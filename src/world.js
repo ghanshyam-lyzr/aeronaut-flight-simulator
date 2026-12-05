@@ -505,6 +505,10 @@ function airportMaterials() {
     gravel: new THREE.MeshStandardMaterial({ color: 0x777264, roughness: 1 }),
     timber: new THREE.MeshStandardMaterial({ color: 0x6b4e36, roughness: .9 }),
     stone: new THREE.MeshStandardMaterial({ color: 0x9a978c, roughness: .95 }),
+    // Coastal beacons, farm barns and the snow on the altiport's roofs.
+    beacon: new THREE.MeshStandardMaterial({ color: 0xb0412e, roughness: .8 }),
+    barn: new THREE.MeshStandardMaterial({ color: 0x7c3b2c, roughness: .9 }),
+    snow: new THREE.MeshStandardMaterial({ color: 0xe8ecee, roughness: .9 }),
     light: new THREE.MeshBasicMaterial({ color: 0xffe1a7 }),
   };
 }
@@ -613,10 +617,12 @@ function networkField(scene, airport, materials) {
   const apron = airport.apron, side = Math.sign(apron.cross[0] + apron.cross[1]), mid = (apron.along[0] + apron.along[1]) / 2;
   const near = side > 0 ? apron.cross[0] : apron.cross[1], far = side > 0 ? apron.cross[1] : apron.cross[0];
   const apronDepth = Math.abs(far - near), apronLength = apron.along[1] - apron.along[0];
-  const deck = kind === 'regional' || kind === 'lakeside' ? materials.concrete : materials.gravel;
+  const large = kind === 'regional' || kind === 'international';
+  const deck = large || kind === 'lakeside' || kind === 'coastal' ? materials.concrete : materials.gravel;
   box(apronDepth, .3, apronLength, (near + far) / 2, 0, at(mid), deck);
   const taxi = Math.abs(near) - W / 2;
-  for (const t of kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid]) box(taxi + 2, .3, kind === 'regional' ? 23 : 15, side * (W / 2 + taxi / 2), 0, at(t), paved ? materials.runway : materials.gravel);
+  const taxiways = kind === 'international' ? [apron.along[0] + 60, mid, apron.along[1] - 60] : kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid];
+  for (const t of taxiways) box(taxi + 2, .3, large ? 23 : 15, side * (W / 2 + taxi / 2), 0, at(t), paved ? materials.runway : materials.gravel);
   if (paved) {
     // Designators, threshold bars, centreline and edge lines, read from each approach.
     const bars = THRESHOLD_BARS.find(([width]) => W >= width)[1], pitch = (W - 6) / bars;
@@ -660,6 +666,38 @@ function networkField(scene, airport, materials) {
     box(20, 1, 48, row, 7.5, along(.3), materials.roof);
     box(7, 18, 7, row + side * 4, 9, along(.08), materials.wall); box(10, 4.5, 10, row + side * 4, 20.2, along(.08), materials.glass); box(11, 1, 11, row + side * 4, 23, along(.08), materials.roof);
     box(32, 11, 36, row, 5.5, along(.78), materials.wall); arch(34, 38, row, 11, along(.78)); box(.4, 8, 28, row - side * 16.2, 4.5, along(.78), materials.roof);
+  } else if (kind === 'international') {
+    // A long glazed terminal with two piers, a tall tower, cargo sheds and three arched hangars.
+    box(34, 14, 300, row, 7, along(.4), materials.wall);
+    box(1, 7, 290, row - side * 17.2, 8, along(.4), materials.glass);
+    box(36, 1.4, 302, row, 14.7, along(.4), materials.roof);
+    for (const t of [.3, .5]) { box(70, 6, 14, row - side * 52, 3, along(t), materials.wall); box(70, .8, 15, row - side * 52, 6.4, along(t), materials.roof); }
+    box(12, 44, 12, row, 22, along(.1), materials.concrete);
+    box(18, 7, 18, row, 47.5, along(.1), materials.glass);
+    box(20, 1.4, 20, row, 51.7, along(.1), materials.roof);
+    for (const t of [.6, .66]) box(60, 12, 50, row, 6, along(t), materials.concrete);
+    for (const t of [.78, .86, .94]) { box(52, 18, 64, row, 9, along(t), materials.wall); arch(54, 66, row, 18, along(t)); box(.4, 14, 50, row - side * 26.2, 7.5, along(t), materials.roof); }
+  } else if (kind === 'coastal') {
+    // Whitewashed terminal and tower, a hangar, and a red-and-white beacon mast by the shore end.
+    box(20, 8, 70, row, 4, along(.32), materials.wall);
+    box(.6, 4, 64, row - side * 10.1, 4.5, along(.32), materials.glass);
+    box(22, 1, 72, row, 8.5, along(.32), materials.roof);
+    box(8, 20, 8, row + side * 4, 10, along(.06), materials.wall); box(11, 5, 11, row + side * 4, 22.5, along(.06), materials.glass); box(12, 1, 12, row + side * 4, 25.5, along(.06), materials.roof);
+    box(36, 12, 42, row, 6, along(.8), materials.wall); arch(38, 44, row, 12, along(.8)); box(.4, 9, 32, row - side * 18.2, 5, along(.8), materials.roof);
+    for (let i = 0; i < 6; i++) box(3, 4, 3, side * (W / 2 + 110), 2 + i * 4, at(-120), i % 2 ? materials.wall : materials.beacon);
+  } else if (kind === 'farm') {
+    // A barn and a lean-to hangar, with a silo, at the edge of the fields.
+    box(16, 6, 26, row, 3, along(.3), materials.barn); gable(17.5, 5, 27, row, 6, along(.3), materials.roof);
+    const silo = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 14, 12), materials.stone); silo.position.set(row + side * 13, 7, along(.12)); group.add(silo);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.6, 12), materials.roof); cap.position.set(row + side * 13, 15.3, along(.12)); group.add(cap);
+    box(22, 5.5, 26, row, 2.75, along(.75), materials.timber); box(24, .6, 28, row, 5.9, along(.75), materials.roof);
+    box(.4, 4.5, 22, row - side * 11.2, 2.4, along(.75), materials.barn);
+  } else if (kind === 'altiport') {
+    // A timber chalet on a stone base and a small hangar, both under snow-laden roofs.
+    box(11, 3, 14, row + side * 4, 1.5, along(.25), materials.stone); box(11, 3, 14, row + side * 4, 4.5, along(.25), materials.timber);
+    gable(12.5, 6, 15, row + side * 4, 6, along(.25), materials.snow);
+    box(18, 6, 20, row, 3, along(.72), materials.timber); gable(19.5, 6.5, 21, row, 6, along(.72), materials.snow);
+    box(.4, 5, 15, row - side * 9.2, 2.6, along(.72), materials.stone);
   } else {
     // Mountain: a stone hut and a small hangar under steep roofs that shed snow.
     box(9, 4, 12, row + side * 4, 2, along(.28), materials.stone); gable(10.5, 5.5, 13, row + side * 4, 4, along(.28), materials.roof);
