@@ -92,3 +92,32 @@ test('canvas shows live values, resets and configuration changes at a frozen clo
   let disposed = 0; resources.forEach(r => r.addEventListener('dispose', () => disposed++));
   disposeObject(deck); assert.equal(disposed, resources.size);
 });
+
+test('hidden Vela panels defer painting and refresh the latest paused state on first reveal', t => {
+  const original = globalThis.document, calls = [];
+  const ctx = new Proxy({}, { get: (_, name) => (...args) => { calls.push([name, ...args]); }, set: () => true });
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });
+  const deck = createVelaCockpit(), { wide, compact } = deck.userData.panels;
+  const state = new FlightController(() => 78, 'jet').state;
+  deck.visible = false;
+  deck.userData.update(state);
+  const versions = [wide.texture.version, compact.texture.version];
+  Object.assign(state, { throttle: .9, spool: .2, gearDown: true, flaps: 2 });
+  deck.userData.update(state);
+  deck.userData.fit(.5);
+  assert.equal(calls.length, 0, 'hidden updates and layout changes do not paint');
+  assert.deepEqual([wide.texture.version, compact.texture.version], versions);
+  const snapshot = JSON.stringify(state);
+  deck.visible = true;
+  deck.userData.update(state);
+  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => value);
+  assert.ok(labels.includes('90%') && labels.includes('20%'));
+  assert.ok(labels.includes('Gear sel. Down') && labels.includes('Flaps sel. 30°'));
+  assert.ok(compact.texture.version > versions[1]);
+  assert.equal(JSON.stringify(state), snapshot);
+  calls.length = 0;
+  deck.userData.update(state);
+  assert.equal(calls.length, 0, 'the revealed panel still caches unchanged values');
+  disposeObject(deck);
+});
