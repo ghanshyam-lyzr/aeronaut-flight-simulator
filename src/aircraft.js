@@ -19,6 +19,7 @@ import { createRacer, createRacerCockpit } from './racer.js';
 import { createPushpull, createPushpullCockpit } from './pushpull.js';
 import { createTandem, createTandemCockpit } from './tandem.js';
 import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
+import { createVelaCockpit } from './vela-cockpit.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -454,7 +455,7 @@ function createVela() {
   };
 }
 
-// Camera-local cockpit. Attach directly to the active camera; no animation loop is needed.
+// Camera-local cockpit. Attach to the active camera and feed userData.update the current flight state.
 export function createCockpit(type = 'jet') {
   if (EXPANDED_AIRCRAFT.includes(type)) return createFleetCockpit(type);
   if (type === 'canard') return createCanardCockpit();
@@ -469,6 +470,7 @@ export function createCockpit(type = 'jet') {
   if (type === 'interceptor') return createInterceptorCockpit();
   if (type === 'helicopter') return createHelicopterCockpit();
   if (type === 'transport') return createTransportCockpit();
+  if (type !== 'fighter' && type !== 'airliner') return createVelaCockpit();
   const fighter = type === 'fighter', airliner = type === 'airliner';
   const info = aircraftType(type);
   const cockpit = new THREE.Group();
