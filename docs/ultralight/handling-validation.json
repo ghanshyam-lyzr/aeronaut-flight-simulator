@@ -1,0 +1,185 @@
+{
+  "units": "metres, seconds, m/s, radians; calm weather; normal timestamped controls at 60 Hz and 120 Hz physics",
+  "results": [
+    {
+      "field": "alpine-field",
+      "direction": "36",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": 900,
+          "y": 79.725,
+          "z": -1492.3200558955057
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 0,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.32005589550567,
+        "cross": 0,
+        "alignment": 0
+      },
+      "rollout": 83.42612121353977,
+      "completionSeconds": 60.46666666666667
+    },
+    {
+      "field": "alpine-field",
+      "direction": "18",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": 899.9999999999998,
+          "y": 79.725,
+          "z": -2107.679944104569
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 3.141592653589793,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.32005589543087,
+        "cross": 1.8969374957228236e-13,
+        "alignment": 0
+      },
+      "rollout": 83.42612121353409,
+      "completionSeconds": 60.46666666666667
+    },
+    {
+      "field": "verdance-meadow",
+      "direction": "35",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": -23871.09653817176,
+          "y": 441.725,
+          "z": -2894.3411828352223
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 6.14355896702004,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.32005589544306,
+        "cross": -5.8975047068088315e-12,
+        "alignment": 0
+      },
+      "rollout": 83.4261212135248,
+      "completionSeconds": 60.46666666666667
+    },
+    {
+      "field": "verdance-meadow",
+      "direction": "17",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": -23928.90346182824,
+          "y": 441.725,
+          "z": -3305.6588171647745
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 3.0019663134302466,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.3200558954462,
+        "cross": -5.4285465012071654e-12,
+        "alignment": 0
+      },
+      "rollout": 83.4261212135248,
+      "completionSeconds": 60.46666666666667
+    },
+    {
+      "field": "brume-col",
+      "direction": "11",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": -11429.477063290007,
+          "y": 1143.725,
+          "z": 2327.2103188279125
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 1.8500490071139897,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.3200558954639,
+        "cross": -1.6548540315852733e-11,
+        "alignment": 2.5444437451708134e-14
+      },
+      "rollout": 83.42612121353886,
+      "completionSeconds": 60.46666666666667
+    },
+    {
+      "field": "brume-col",
+      "direction": "29",
+      "takeoff": {
+        "distance": 77.08628338646855,
+        "speed": 20.00378014730798,
+        "seconds": 9.033333333333333
+      },
+      "touchdown": {
+        "position": {
+          "x": -11270.522936709993,
+          "y": 1143.725,
+          "z": 2372.7896811720852
+        },
+        "speed": 26.160983667957375,
+        "sink": 1.6781101110803935,
+        "heading": 4.991641660703783,
+        "bank": 0,
+        "pitch": -0.06425213125862064,
+        "gearDown": true,
+        "flaps": 0,
+        "stalled": false,
+        "time": 51.733333333333334,
+        "along": 242.32005589546455,
+        "cross": -1.433164698028122e-11,
+        "alignment": 0
+      },
+      "rollout": 83.42612121353883,
+      "completionSeconds": 60.46666666666667
+    }
+  ]
+}

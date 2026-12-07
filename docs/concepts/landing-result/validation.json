@@ -1,0 +1,284 @@
+{
+  "date": "2026-12-07T19:44:47.993Z",
+  "checks": [
+    {
+      "name": "No live simulator runtime",
+      "passed": true
+    },
+    {
+      "name": "One page heading and a labelled table",
+      "passed": true
+    },
+    {
+      "name": "Native table has row and column headers",
+      "passed": true
+    },
+    {
+      "name": "Hard touchdown isolates sink from speed",
+      "passed": true
+    },
+    {
+      "name": "Recorded controller reason is preserved",
+      "passed": true
+    },
+    {
+      "name": "Comparisons have text labels",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "desktop: 44px action and disclosure targets",
+      "passed": true
+    },
+    {
+      "name": "desktop: result and actions fit one viewport",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "laptop: 44px action and disclosure targets",
+      "passed": true
+    },
+    {
+      "name": "laptop: result and actions fit one viewport",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: 44px action and disclosure targets",
+      "passed": true
+    },
+    {
+      "name": "Scenario control accepts keyboard focus",
+      "passed": true
+    },
+    {
+      "name": "Tab proceeds to simulator link",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches requirements disclosure",
+      "passed": true
+    },
+    {
+      "name": "Enter opens further requirements",
+      "passed": true
+    },
+    {
+      "name": "Space closes the disclosure",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches Retry after the disclosure",
+      "passed": true
+    },
+    {
+      "name": "Retry only announces a page-local selection",
+      "passed": true
+    },
+    {
+      "name": "Free flight action is keyboard accessible",
+      "passed": true
+    },
+    {
+      "name": "Rollout failure is retained despite within-limit touchdown readings",
+      "passed": true
+    },
+    {
+      "name": "Phase indicator places the ending in rollout",
+      "passed": true
+    },
+    {
+      "name": "No touchdown gives four unrecorded readings",
+      "passed": true
+    },
+    {
+      "name": "No touchdown cannot be mistaken for zero",
+      "passed": true
+    },
+    {
+      "name": "Completed sample keeps recorded success",
+      "passed": true
+    },
+    {
+      "name": "Completed sample has no unfinished phase",
+      "passed": true
+    },
+    {
+      "name": "Exact sink limit is outside after display rounding",
+      "passed": true
+    },
+    {
+      "name": "Rounding caveat is visible",
+      "passed": true
+    },
+    {
+      "name": "320px phone has no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "Small phone exit remains reachable by document scrolling",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion preserves actions",
+      "passed": true
+    },
+    {
+      "name": "Accessibility tree names units and comparison",
+      "passed": true
+    },
+    {
+      "name": "Sample text token pairs meet 4.5:1",
+      "passed": true
+    },
+    {
+      "name": "No storage changes",
+      "passed": true
+    },
+    {
+      "name": "No simulator or WASM resources",
+      "passed": true
+    },
+    {
+      "name": "No browser page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "height": 900,
+      "scrollWidth": 1600,
+      "result": {
+        "top": 139,
+        "bottom": 770.890625
+      },
+      "targets": [
+        {
+          "label": "Hard touchdownRollout failureNo touchdownLanding completeAt the sink limit",
+          "height": 44
+        },
+        {
+          "label": "What else determines the result?",
+          "height": 44
+        },
+        {
+          "label": "Retry landing ↗",
+          "height": 44
+        },
+        {
+          "label": "Return to free flight",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "result": {
+        "top": 139,
+        "bottom": 770.890625
+      },
+      "targets": [
+        {
+          "label": "Hard touchdownRollout failureNo touchdownLanding completeAt the sink limit",
+          "height": 44
+        },
+        {
+          "label": "What else determines the result?",
+          "height": 44
+        },
+        {
+          "label": "Retry landing ↗",
+          "height": 44
+        },
+        {
+          "label": "Return to free flight",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "result": {
+        "top": 227,
+        "bottom": 1246.890625
+      },
+      "targets": [
+        {
+          "label": "Hard touchdownRollout failureNo touchdownLanding completeAt the sink limit",
+          "height": 44
+        },
+        {
+          "label": "What else determines the result?",
+          "height": 44
+        },
+        {
+          "label": "Retry landing ↗",
+          "height": 44
+        },
+        {
+          "label": "Return to free flight",
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "accessibility": "- table \"Touchdown readings Compared with this aircraft and runway’s requirements\":\n  - caption: Touchdown readings Compared with this aircraft and runway’s requirements\n  - rowgroup:\n    - row \"Reading Recorded Requirement Comparison\":\n      - columnheader \"Reading\"\n      - columnheader \"Recorded\"\n      - columnheader \"Requirement\"\n      - columnheader \"Comparison\"\n  - rowgroup:\n    - row \"Touchdown sink 630 fpm Below 630 fpm Outside limit\":\n      - rowheader \"Touchdown sink\"\n      - cell \"630 fpm\"\n      - cell \"Below 630 fpm\"\n      - cell \"Outside limit\"\n    - row \"Touchdown speed 62 kt Below 89 kt Within limit\":\n      - rowheader \"Touchdown speed\"\n      - cell \"62 kt\"\n      - cell \"Below 89 kt\"\n      - cell \"Within limit\"\n    - row \"Runway alignment 3.2° At most 12.0° Within limit\":\n      - rowheader \"Runway alignment\"\n      - cell \"3.2°\"\n      - cell \"At most 12.0°\"\n      - cell \"Within limit\"\n    - row \"Centreline offset 1.4 m At most 23.5 m Within limit\":\n      - rowheader \"Centreline offset\"\n      - cell \"1.4 m\"\n      - cell \"At most 23.5 m\"\n      - cell \"Within limit\"",
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--muted",
+      "background": "--background",
+      "ratio": 8.998365996285584
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 8.296512252339081
+    },
+    {
+      "text": "--accent",
+      "background": "--surface",
+      "ratio": 13.23480541020407
+    },
+    {
+      "text": "--accent-ink",
+      "background": "--accent",
+      "ratio": 10.839812951392314
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "source_sha256": {
+    "docs/concepts/landing-result/index.html": "fb09b97de5ec9295aeb62aee75f47687a65eb27d19ee62c811192bd32e8821a9",
+    "docs/concepts/landing-result/prototype.css": "c00289674999126aae8984c2a296c4a7ed3ee7fed875d96b44f035b3402ebd64",
+    "docs/concepts/landing-result/prototype.js": "96b9156cdfb558ee5920287752c98574a87c966165c15bb5c00085a74c33b5d1",
+    "docs/concepts/landing-result/samples.js": "7eb6572986055a82cf78d42590f5e538deaae70599c4e08fafba6f21a471928a",
+    "docs/concepts/landing-result/verify-browser.mjs": "437204a84fe5167fd74d04fa899b5c9ebf2dbda17117d2e7de208d4b6d7c0438",
+    "docs/concepts/landing-result/verify-fixtures.mjs": "9dd67c9cda01657fb674fdfa765575a83fe5885cc63b29de6977642b916c171d",
+    "src/landing-mission.js": "22832504d54f6ce0f2a317226f39b21fba1c3d156d908958e869565f87f388e4",
+    "src/fleet.js": "6c091d4c7b1b4033472f99f69c712d60569620232bdf82e2a824240a96bc13a7",
+    "src/airfield.js": "35fece3effa17c13c6f251e11abf9fb66b34e5af3aa22032fccfe056ba9d30a6"
+  }
+}

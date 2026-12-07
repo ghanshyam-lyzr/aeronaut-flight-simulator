@@ -20,6 +20,7 @@ import { createPushpull, createPushpullCockpit } from './pushpull.js';
 import { createTandem, createTandemCockpit } from './tandem.js';
 import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
 import { createVelaCockpit } from './vela-cockpit.js';
+import { createUltralight, createUltralightCockpit } from './ultralight.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -28,6 +29,7 @@ export const AIRCRAFT = { name: 'Vela J8', registration: 'A-VJ08' };
 
 /** Builds the procedural airframe for any fleet id; unknown saved choices fall back to the Vela J8. */
 export function createAircraft(type = 'jet') {
+  if (type === 'ultralight') return createUltralight();
   if (EXPANDED_AIRCRAFT.includes(type)) return createFleetAircraft(type);
   if (type === 'canard') return createCanard();
   if (type === 'utility') return createUtility();
@@ -463,6 +465,7 @@ function createVela() {
 
 // Camera-local cockpit. Attach to the active camera and feed userData.update the current flight state.
 export function createCockpit(type = 'jet') {
+  if (type === 'ultralight') return createUltralightCockpit();
   if (EXPANDED_AIRCRAFT.includes(type)) return createFleetCockpit(type);
   if (type === 'canard') return createCanardCockpit();
   if (type === 'utility') return createUtilityCockpit();

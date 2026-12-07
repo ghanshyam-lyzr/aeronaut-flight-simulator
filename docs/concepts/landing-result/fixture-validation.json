@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-07T19:43:26.793Z",
+  "command": "node docs/concepts/landing-result/verify-fixtures.mjs",
+  "checks": [
+    {"name": "hard: fixture agrees with real landing controller", "passed": true},
+    {"name": "rollout: fixture agrees with real landing controller", "passed": true},
+    {"name": "none: fixture agrees with real landing controller", "passed": true},
+    {"name": "complete: fixture agrees with real landing controller", "passed": true},
+    {"name": "boundary: fixture agrees with real landing controller", "passed": true},
+    {"name": "Exact sink equality remains outside before display rounding", "passed": true},
+    {"name": "Missing or nonfinite readings never become zero/pass", "passed": true},
+    {"name": "Strict and inclusive comparisons preserve their different boundaries", "passed": true}
+  ],
+  "passed": true
+}
