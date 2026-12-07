@@ -16,6 +16,11 @@ The timestamped `FlightInputs` ramp, saved 50–200% axis preferences, bindings,
 
 Run `node scripts/measure-handling.js` for this checkout. Pass a baseline checkout directory as the first argument to run the identical scenarios against its `src` modules, with its dependencies installed/linked. Measurements below compare `849df03` with this change at 120 physics steps/s over flat terrain at 78 m.
 
+For versioned raw traces, repeated deterministic replays, explicit JavaScript/WASM
+and cadence checks, and saved-baseline comparisons, use
+[`npm run benchmark:handling`](handling-benchmark.md). The historical measurements
+below retain their original scenarios and units.
+
 A 100 ms positive tap at 100% response starts from each type's airborne cruise/hover. Attitude corrections are read at 1.6 s. The yaw column is the percentage of the release rate still present 200 ms later; throttle is percentage points of lever travel. Arrows show before → after.
 
 | Aircraft | Pitch correction, ° | Roll correction, ° | Remaining yaw rate, % | Throttle/collective change, pp (unchanged) |

@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runBenchmark, compareReports, LIMITS } from '../scripts/benchmark-handling.js';
+
+// Exercise both a fixed wing and rotorcraft through the actual timestamped input
+// pipeline and both engines, including when test:wasm preinitializes the kernel.
+const report = await runBenchmark({ aircraft: ['trainer', 'tandem'], repeats: 2 });
+const clone = () => structuredClone(report);
+
+test('handling benchmark records repeatable, finite flight evidence and explicit provenance', () => {
+  assert.equal(report.checks.passed, true, JSON.stringify(report.checks.failures));
+  assert.equal(report.runs.length, 2 * 5 * 2 * 3);
+  assert.equal(report.conditions.scenarios.at(-1).wind.seed, 42);
+  assert.equal(report.provenance.commit, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
+  for (const key of ['sourceSha256', 'harnessSha256', 'wasmSha256']) assert.match(report.provenance[key], /^[a-f0-9]{64}$/);
+  assert.equal(report.units.speed, 'm/s'); assert.equal(report.units.pitchRate, 'rad/s');
+  assert.ok(report.checks.backendWorstAbsolute.absolute < LIMITS.backendAbsolute);
+  for (const run of report.runs) {
+    assert.equal(run.repeatSha256.length, 2);
+    assert.equal(new Set(run.repeatSha256).size, 1, `${run.id}: every physics slice replays exactly`);
+    assert.ok(run.slices >= 480);
+    assert.ok(run.minSliceS > 0 && run.maxSliceS <= report.conditions.physicsMaxSliceS + 1e-12);
+    assert.equal(run.trace[0].time, 0); assert.equal(run.trace.at(-1).time, 4);
+    assert.equal(run.trace[0].numbers['position.y'], 5000);
+    assert.ok(run.quaternionNormError <= LIMITS.quaternionNorm);
+    if (run.scenario.endsWith('-reversal')) {
+      const axis = run.scenario.split('-')[0];
+      assert.ok(run.peaks[`${axis}Rate`] > 0.01, `${run.id}: controls actually moved the aircraft`);
+      // Rotorcraft cyclic release commands a return to level, which can still
+      // be rotating here. Fixed-wing rates and rotorcraft pedals simply damp.
+      if (run.aircraft === 'trainer' || axis === 'yaw') {
+        assert.ok(Math.abs(run.trace.at(-1).numbers[`${axis}Rate`]) < 0.001, `${run.id}: released rate decays`);
+      }
+    }
+  }
+});
+
+test('unchanged evidence compares across commits but changed intermediate motion and flags do not', () => {
+  const baseline = clone(); baseline.provenance.commit = 'a'.repeat(40);
+  assert.equal(compareReports(report, baseline).unchanged, true);
+  // The endpoint is still identical: an endpoint-only comparison would miss this.
+  baseline.runs[0].trace[2].numbers.pitch += 0.01;
+  baseline.runs[0].trace[2].flags.stalled = true;
+  const difference = compareReports(report, baseline);
+  assert.equal(difference.unchanged, false); assert.equal(difference.changedValues, 2);
+  assert.equal(difference.worst.field, 'pitch');
+});
+
+test('baseline comparison also detects a between-sample peak change', () => {
+  const baseline = clone(); baseline.runs[0].peaks.maxG += 0.1;
+  const difference = compareReports(report, baseline);
+  assert.equal(difference.unchanged, false);
+  assert.match(difference.changes[0], /peaks maxG/);
+});
+
+test('baseline guards reject changed conditions, environments, units and failed or incomplete evidence', () => {
+  const mutations = [
+    b => { b.conditions.scenarios.at(-1).wind.seed++; },
+    b => { b.environment.node = 'v0.0.0'; },
+    b => { b.environment.dependencyLockSha256 = '0'.repeat(64); },
+    b => { b.units.speed = 'knots'; },
+    b => { b.provenance.harnessSha256 = '0'.repeat(64); },
+    b => { b.checks.passed = false; },
+    b => { b.checks.failures.push('lost time'); },
+    b => { b.runs.pop(); },
+    b => { b.runs[1] = b.runs[0]; },
+    b => { b.runs[0].trace.pop(); },
+    b => { b.runs[0].trace[1].time += 0.001; },
+    b => { delete b.runs[0].trace[0].numbers.speed; },
+    b => { b.runs[0].trace[0].numbers.speed = null; },
+    b => { b.runs[0].trace[0].flags.stalled = 0; },
+  ];
+  for (const mutate of mutations) {
+    const baseline = clone(); mutate(baseline);
+    assert.throws(() => compareReports(report, baseline));
+  }
+});
+
+test('benchmark rejects misspelled aircraft and meaningless repeat counts', async () => {
+  await assert.rejects(runBenchmark({ aircraft: ['trianer'] }), /known fleet ids/);
+  await assert.rejects(runBenchmark({ aircraft: ['trainer', 'trainer'] }), /unique/);
+  await assert.rejects(runBenchmark({ aircraft: [] }), /unique/);
+  for (const repeats of [1, 0, NaN, Infinity, 2.5, 21]) await assert.rejects(runBenchmark({ repeats }), /repeats/);
+});
+
+test('CLI writes a machine-readable report and returns failure for changed evidence', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'aeronaut-handling-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const baselinePath = join(directory, 'baseline.json'), output = join(directory, 'candidate.json');
+  await writeFile(baselinePath, JSON.stringify(report));
+  const args = ['scripts/benchmark-handling.js', '--aircraft', 'trainer,tandem', '--repeats', '2', '--output', output, '--baseline', baselinePath];
+  let result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, true);
+  const changed = clone(); changed.runs[0].trace[1].numbers.speed += 1;
+  await writeFile(baselinePath, JSON.stringify(changed));
+  result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, false);
+  result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--repeats', '0'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /repeats/);
+});
