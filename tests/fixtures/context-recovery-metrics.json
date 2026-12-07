@@ -1,0 +1,529 @@
+{
+  "provenance": {
+    "capturedHead": "6869a7f5e70b85b2cce72ece0ec535750df38483",
+    "renderer": "Chromium WebGL2 SwiftShader",
+    "description": "Validator inputs extracted without changing their values from the prior completed browser recovery run for PR #91. Unused diagnostics omitted. Historical fixture replay only; no new browser run."
+  },
+  "cases": [
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "clear",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "chase",
+          "quality": "low",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 102,
+          "triangles": 253951
+        },
+        "resources": {
+          "geometries": 99,
+          "textures": 4,
+          "programs": 16
+        },
+        "readback": {
+          "width": 1088,
+          "height": 620,
+          "hash": 1014250015
+        }
+      },
+      "recovery": [
+        {
+          "state": {
+            "position": [
+              0,
+              620,
+              1900
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": -51
+            },
+            "windVelocity": [
+              0,
+              0,
+              0
+            ],
+            "aircraft": "trainer",
+            "speed": 51,
+            "throttle": 0.72,
+            "spool": 0.72,
+            "afterburner": false,
+            "brake": 0,
+            "pitchTrim": 0,
+            "heading": 0,
+            "pitch": 0,
+            "bank": 0,
+            "verticalSpeed": 0,
+            "gForce": 1,
+            "gearDown": true,
+            "rotorSpeed": 0,
+            "flaps": 0,
+            "crashed": false,
+            "stalled": false,
+            "grounded": false,
+            "flightTime": 0,
+            "distance": 0,
+            "autopilot": true,
+            "selectedHeading": null,
+            "headingHold": false,
+            "crashReason": "",
+            "touchdown": null,
+            "bodyRates": {
+              "pitch": 0,
+              "roll": 0,
+              "yaw": 0
+            },
+            "airspeed": 51,
+            "groundVelocity": {
+              "speed": 51,
+              "track": 0
+            },
+            "paused": true,
+            "view": "chase",
+            "quality": "low",
+            "weather": "clear",
+            "wind": "calm"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951
+          },
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          },
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "hash": 3112789650
+          },
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          }
+        },
+        {
+          "state": {
+            "position": [
+              0,
+              620,
+              1900
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": -51
+            },
+            "windVelocity": [
+              0,
+              0,
+              0
+            ],
+            "aircraft": "trainer",
+            "speed": 51,
+            "throttle": 0.72,
+            "spool": 0.72,
+            "afterburner": false,
+            "brake": 0,
+            "pitchTrim": 0,
+            "heading": 0,
+            "pitch": 0,
+            "bank": 0,
+            "verticalSpeed": 0,
+            "gForce": 1,
+            "gearDown": true,
+            "rotorSpeed": 0,
+            "flaps": 0,
+            "crashed": false,
+            "stalled": false,
+            "grounded": false,
+            "flightTime": 0,
+            "distance": 0,
+            "autopilot": true,
+            "selectedHeading": null,
+            "headingHold": false,
+            "crashReason": "",
+            "touchdown": null,
+            "bodyRates": {
+              "pitch": 0,
+              "roll": 0,
+              "yaw": 0
+            },
+            "airspeed": 51,
+            "groundVelocity": {
+              "speed": 51,
+              "track": 0
+            },
+            "paused": true,
+            "view": "chase",
+            "quality": "low",
+            "weather": "clear",
+            "wind": "calm"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951
+          },
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          },
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "hash": 3112789650
+          },
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 1600,
+        "height": 900
+      },
+      "before": {
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -100
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "jet",
+          "speed": 100,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": false,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 100,
+          "groundVelocity": {
+            "speed": 100,
+            "track": 0
+          },
+          "paused": true,
+          "view": "cockpit",
+          "quality": "high",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 116,
+          "triangles": 556966
+        },
+        "resources": {
+          "geometries": 86,
+          "textures": 6,
+          "programs": 14
+        },
+        "readback": {
+          "width": 1600,
+          "height": 830,
+          "hash": 1373185586
+        }
+      },
+      "recovery": [
+        {
+          "state": {
+            "position": [
+              0,
+              620,
+              1900
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": -100
+            },
+            "windVelocity": [
+              0,
+              0,
+              0
+            ],
+            "aircraft": "jet",
+            "speed": 100,
+            "throttle": 0.72,
+            "spool": 0.72,
+            "afterburner": false,
+            "brake": 0,
+            "pitchTrim": 0,
+            "heading": 0,
+            "pitch": 0,
+            "bank": 0,
+            "verticalSpeed": 0,
+            "gForce": 1,
+            "gearDown": false,
+            "rotorSpeed": 0,
+            "flaps": 0,
+            "crashed": false,
+            "stalled": false,
+            "grounded": false,
+            "flightTime": 0,
+            "distance": 0,
+            "autopilot": true,
+            "selectedHeading": null,
+            "headingHold": false,
+            "crashReason": "",
+            "touchdown": null,
+            "bodyRates": {
+              "pitch": 0,
+              "roll": 0,
+              "yaw": 0
+            },
+            "airspeed": 100,
+            "groundVelocity": {
+              "speed": 100,
+              "track": 0
+            },
+            "paused": true,
+            "view": "cockpit",
+            "quality": "high",
+            "weather": "clear",
+            "wind": "calm"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966
+          },
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          },
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "hash": 1373185586
+          },
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          }
+        },
+        {
+          "state": {
+            "position": [
+              0,
+              620,
+              1900
+            ],
+            "quaternion": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "velocity": {
+              "x": 0,
+              "y": 0,
+              "z": -100
+            },
+            "windVelocity": [
+              0,
+              0,
+              0
+            ],
+            "aircraft": "jet",
+            "speed": 100,
+            "throttle": 0.72,
+            "spool": 0.72,
+            "afterburner": false,
+            "brake": 0,
+            "pitchTrim": 0,
+            "heading": 0,
+            "pitch": 0,
+            "bank": 0,
+            "verticalSpeed": 0,
+            "gForce": 1,
+            "gearDown": false,
+            "rotorSpeed": 0,
+            "flaps": 0,
+            "crashed": false,
+            "stalled": false,
+            "grounded": false,
+            "flightTime": 0,
+            "distance": 0,
+            "autopilot": true,
+            "selectedHeading": null,
+            "headingHold": false,
+            "crashReason": "",
+            "touchdown": null,
+            "bodyRates": {
+              "pitch": 0,
+              "roll": 0,
+              "yaw": 0
+            },
+            "airspeed": 100,
+            "groundVelocity": {
+              "speed": 100,
+              "track": 0
+            },
+            "paused": true,
+            "view": "cockpit",
+            "quality": "high",
+            "weather": "clear",
+            "wind": "calm"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966
+          },
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          },
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "hash": 1373185586
+          },
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          }
+        }
+      ]
+    }
+  ]
+}

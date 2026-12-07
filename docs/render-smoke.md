@@ -28,6 +28,10 @@ Set `contextCycles: 2` to exercise real `WEBGL_lose_context` loss/restoration ev
 
 Each restoration must draw a healthy frame with identical flight state, scene draw/triangle counts, texture and program counts. Resident geometries may decrease because startup uploaded objects outside the final camera, but may not grow; repeated restores must stabilize at the same resource counts. An additional paused callback must leave both the renderer frame counter and framebuffer hash unchanged. These checks catch a blank restored canvas, missing reflection textures and an accidental continuous redraw. They are bounded recovery checks, not a memory-leak proof.
 
+Recovery comparisons require complete numeric evidence: positive integer resource counts, render counters and framebuffer dimensions, plus unsigned 32-bit hashes (including zero). Idle counters and hashes must also exist. The framebuffer dimensions must match the pre-loss view. This prevents missing values from comparing equal and silently passing, and catches a restored buffer with the wrong size. The existing browser probe already records these fields; its collection behavior is unchanged.
+
+[Validator fault-injection evidence](measurements/recovery-evidence-guards.json) shows that missing geometry counts, paired missing idle/frame hashes or counters, and a changed framebuffer width were previously accepted. They are now rejected. Existing healthy diagnostics still pass offline replay. `tests/fixtures/context-recovery-metrics.json` retains the exact validator inputs from the completed low/high browser checks at `6869a7f`, with unused diagnostics omitted, so CI also protects compatibility. This is historical evidence replay, not a new browser run or a hardware performance result.
+
 Optionally set `resumeFrames: 3` with `contextCycles` to resume flight for three controlled app callbacks after recovery. Flight time must advance and the scene must remain nonuniform, opaque and free of GL, shader and browser errors. Both options accept integers from zero to ten. Example setup:
 
 ```js

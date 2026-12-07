@@ -25,13 +25,32 @@ export function assertRenderFrame(frame, expected) {
 }
 
 export function assertRenderRecovery(before, after, first = after) {
+  const positive = value => Number.isSafeInteger(value) && value > 0;
+  const hash = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+  // Missing metrics must fail before comparisons: undefined === undefined and
+  // range comparisons against undefined can otherwise accept incomplete proof.
+  for (const [label, frame] of [['before', before], ['after', after], ['first', first]]) {
+    for (const key of ['geometries', 'textures', 'programs']) {
+      if (!positive(frame.resources?.[key])) throw new Error(`Context recovery ${label} has invalid ${key} count`);
+    }
+    if (!positive(frame.render?.frame)) throw new Error(`Context recovery ${label} has invalid render frame counter`);
+    if (!hash(frame.readback?.hash)) throw new Error(`Context recovery ${label} has invalid framebuffer hash`);
+    for (const key of ['width', 'height']) {
+      if (!positive(frame.readback?.[key])) throw new Error(`Context recovery ${label} has invalid framebuffer ${key}`);
+    }
+  }
+  if (!positive(after.idle?.frame)) throw new Error('Context recovery has invalid idle frame counter');
+  if (!hash(after.idle?.hash)) throw new Error('Context recovery has invalid idle framebuffer hash');
+  for (const key of ['width', 'height']) {
+    if (after.readback[key] !== before.readback[key] || first.readback[key] !== before.readback[key]) throw new Error(`Context recovery changed framebuffer ${key}`);
+  }
   if (JSON.stringify(before.state) !== JSON.stringify(after.state)) throw new Error('Context recovery changed paused flight state');
   for (const key of ['calls', 'triangles']) {
     if (before.render[key] !== after.render[key]) throw new Error(`Context recovery changed scene ${key}`);
   }
   // Startup can upload geometry absent from the final paused view. Textures and
   // programs must survive in full: losing the sky reflection still draws a scene.
-  if (after.resources.geometries <= 0 || after.resources.geometries > before.resources.geometries) throw new Error('Context recovery grew or lost all geometries');
+  if (after.resources.geometries > before.resources.geometries) throw new Error('Context recovery grew geometries');
   for (const key of ['textures', 'programs']) {
     if (after.resources[key] !== before.resources[key]) throw new Error(`Context recovery changed ${key} count`);
   }
