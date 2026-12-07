@@ -1,0 +1,148 @@
+{
+  "recordedAt": "2026-12-07",
+  "sourceHead": "0279c28dafdee7a31d22a8f02373efb57545e290",
+  "method": "Generated every full/coarse tile with tileGeometry; compared actual curtain intervals along every interior boundary for detail 1/2 and 2/4 in both orientations. Stored Float32 vertex coordinates determine interpolation.",
+  "scope": "CPU geometry coverage only. No browser rendering, visible-crack confirmation, hardware frame-budget or FPS result. Positive counts include both orientations of each boundary.",
+  "commands": [
+    {
+      "command": "node scripts/audit-terrain-seams.js",
+      "exitCode": 1,
+      "expected": "Existing terrain does not cover every mixed-detail boundary."
+    },
+    {
+      "command": "node --import ./tests/init-wasm.js scripts/audit-terrain-seams.js",
+      "exitCode": 1,
+      "expected": "Same geometric finding with the actual WebAssembly engine."
+    }
+  ],
+  "javascript": {
+    "backend": "javascript",
+    "passed": false,
+    "boundaries": 480,
+    "toleranceMetres": 0.001,
+    "pairs": [
+      {
+        "fine": 1,
+        "coarse": 2,
+        "checked": 100800,
+        "uncovered": 100,
+        "maximumGap": 135.77268400752064,
+        "maximumDifference": 294.77268400752064,
+        "worst": {
+          "axis": "x",
+          "boundary": 13,
+          "tile": 2,
+          "fineSide": "negative",
+          "x": 44000,
+          "z": -47976.921875,
+          "coordinate": -47976.921875,
+          "fine": {
+            "coordinate": -47976.921875,
+            "surface": 4317.40869140625,
+            "top": 4316.40869140625,
+            "bottom": 4157.40869140625
+          },
+          "coarse": {
+            "surface": 4022.6360073987294,
+            "top": 4021.6360073987294,
+            "bottom": 3862.6360073987294
+          }
+        }
+      },
+      {
+        "fine": 2,
+        "coarse": 4,
+        "checked": 50880,
+        "uncovered": 1156,
+        "maximumGap": 333.8571361752565,
+        "maximumDifference": 492.8571361752565,
+        "worst": {
+          "axis": "x",
+          "boundary": 4,
+          "tile": 5,
+          "fineSide": "negative",
+          "x": -35200,
+          "z": -19123.076171875,
+          "coordinate": -19123.076171875,
+          "fine": {
+            "coordinate": -19123.076171875,
+            "surface": 5107.78076171875,
+            "top": 5106.78076171875,
+            "bottom": 4947.78076171875
+          },
+          "coarse": {
+            "surface": 4614.9236255434935,
+            "top": 4613.9236255434935,
+            "bottom": 4454.9236255434935
+          }
+        }
+      }
+    ]
+  },
+  "webassembly": {
+    "backend": "webassembly",
+    "passed": false,
+    "boundaries": 480,
+    "toleranceMetres": 0.001,
+    "pairs": [
+      {
+        "fine": 1,
+        "coarse": 2,
+        "checked": 100800,
+        "uncovered": 100,
+        "maximumGap": 135.77268400752064,
+        "maximumDifference": 294.77268400752064,
+        "worst": {
+          "axis": "x",
+          "boundary": 13,
+          "tile": 2,
+          "fineSide": "negative",
+          "x": 44000,
+          "z": -47976.921875,
+          "coordinate": -47976.921875,
+          "fine": {
+            "coordinate": -47976.921875,
+            "surface": 4317.40869140625,
+            "top": 4316.40869140625,
+            "bottom": 4157.40869140625
+          },
+          "coarse": {
+            "surface": 4022.6360073987294,
+            "top": 4021.6360073987294,
+            "bottom": 3862.6360073987294
+          }
+        }
+      },
+      {
+        "fine": 2,
+        "coarse": 4,
+        "checked": 50880,
+        "uncovered": 1156,
+        "maximumGap": 333.8571361752565,
+        "maximumDifference": 492.8571361752565,
+        "worst": {
+          "axis": "x",
+          "boundary": 4,
+          "tile": 5,
+          "fineSide": "negative",
+          "x": -35200,
+          "z": -19123.076171875,
+          "coordinate": -19123.076171875,
+          "fine": {
+            "coordinate": -19123.076171875,
+            "surface": 5107.78076171875,
+            "top": 5106.78076171875,
+            "bottom": 4947.78076171875
+          },
+          "coarse": {
+            "surface": 4614.9236255434935,
+            "top": 4613.9236255434935,
+            "bottom": 4454.9236255434935
+          }
+        }
+      }
+    ]
+  },
+  "backendsMatch": true,
+  "unresolved": "A visible regression and any terrain fix require matched browser screenshots/motion/quality checks. Current previews skill is unavailable; product rendering is unchanged."
+}
