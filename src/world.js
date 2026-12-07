@@ -150,8 +150,9 @@ export function tileGeometry(tx, tz, step) {
   while (!(next = building.next()).done);
   return next.value;
 }
-// Sampling yields every few rows, so a frame can stop part way through a tile.
-function* buildTile(tx, tz, step) {
+// Sampling and vertex assembly yield every few rows, so a frame can stop
+// part way through either phase of a tile.
+export function* buildTile(tx, tz, step) {
   const spacing = WORLD.tileSize / SEGMENTS, segments = SEGMENTS / step, row = segments + 1, heights = new Float32Array((row + 2) * (row + 2));
   const edge = [i => i, i => segments * row + i, i => i * row, i => i * row + segments];
   // One extra ring of heights gives every edge vertex the same normal as its
@@ -165,10 +166,13 @@ function* buildTile(tx, tz, step) {
   }
   const vertices = row * row + 8 * row, position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3);
   const at = (i, j) => heights[(j + 1) * (row + 2) + i + 1];
-  for (let j = 0; j < row; j++) for (let i = 0; i < row; i++) {
-    const v = (j * row + i) * 3, nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), ny = 2 * spacing * step, length = Math.hypot(nx, ny, nz);
-    position[v] = gx(i); position[v + 1] = at(i, j); position[v + 2] = gz(j);
-    normal[v] = nx / length; normal[v + 1] = ny / length; normal[v + 2] = nz / length;
+  for (let j = 0; j < row; j++) {
+    for (let i = 0; i < row; i++) {
+      const v = (j * row + i) * 3, nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), ny = 2 * spacing * step, length = Math.hypot(nx, ny, nz);
+      position[v] = gx(i); position[v + 1] = at(i, j); position[v + 2] = gz(j);
+      normal[v] = nx / length; normal[v + 1] = ny / length; normal[v + 2] = nz / length;
+    }
+    if ((j + 1) % 8 === 0) yield;
   }
   for (const [layer, drop] of [[0, 1], [4, SKIRT_DEPTH]]) for (let k = 0; k < 4; k++) for (let i = 0; i < row; i++) {
     const from = edge[k](i) * 3, to = (row * row + (layer + k) * row + i) * 3;
