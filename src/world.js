@@ -294,18 +294,14 @@ function makeLake(sunDirection) {
         vec3 eye = toEye/range;
         // Each normal contribution follows its wave's travel direction, so
         // crests stay coherent rather than forming a crosshatched grid.
-        // Distance fading bounds fine detail; pixel filtering also accounts
-        // for resolution and grazing angle, which distance alone cannot do.
+        // Broad overlapping swells keep the alpine lake calm. Fine crossing
+        // waves looked like a woven surface from the flight cameras.
         float w1 = p.x*.017+p.y*.011+time*.65;
         float w2 = p.x*-.009+p.y*.023-time*.43;
         float w3 = p.x*.005+p.y*.007+time*.29;
-        float w4 = p.x*.093+p.y*.061+time*1.7;
-        float w5 = p.x*-.052+p.y*.118-time*1.45;
         float near = 1.-smoothstep(500.,3800.,range);
         float c1 = filteredWave(w1), c2 = filteredWave(w2), c3 = filteredWave(w3);
-        float c4 = filteredWave(w4), c5 = filteredWave(w5);
         vec2 slope = vec2(.023,.015)*c1 + vec2(-.008,.021)*c2 + vec2(.009,.013)*c3;
-        slope += (vec2(.026,.017)*c4 + vec2(-.011,.025)*c5)*near;
         slope *= 1.-smoothstep(4000.,16000.,range)*.6;
         vec3 n = normalize(vec3(slope.x,1.,slope.y));
         float depth = 40.;

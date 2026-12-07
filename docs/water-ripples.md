@@ -1,5 +1,7 @@
 # Filtered lake ripples
 
+Historical evidence for #74, which has since merged. The current follow-up uses three broad wave layers; see [Calmer alpine water](water-calm.md) for matched views and newer comparisons. The original performance concern below remains a limitation of the original experiment.
+
 The lake's independent sine/cosine normal components made a repeated crosshatch, while distance-only detail fading left wave bands active even when their crests were smaller than a pixel at grazing angles. Each of the five existing wave bands now contributes a normal in its own travel direction. A Gaussian screen footprint attenuates unresolved bands, and the independent unfiltered body-color stripe has been removed. Existing distance fades still bound detail.
 
 The filter uses the squared screen derivatives of a wave's phase: `cos(phase) * exp(-0.5 * (dx*dx + dy*dy))`. It is evaluated outside branches, before the optional shoreline work. This is a smooth approximation to integrating each sinusoid over a pixel; it does not integrate the nonlinear Fresnel/specular lighting or provide full temporal antialiasing. Close water retains motion, while far and grazing water becomes quieter. Softer fine detail is intentional.
