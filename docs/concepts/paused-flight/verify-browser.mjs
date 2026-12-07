@@ -1,9 +1,14 @@
 // Accept an existing Playwright Page. The caller can persist the returned JSON.
 export async function verify(page, base = 'http://localhost:5173', directory = '/workspace/repo/docs/concepts/paused-flight/screenshots') {
-  const checks = [], errors = [], layouts = [];
+  const checks = [], errors = [], layouts = [], focusSteps = [];
   const onError = error => errors.push(error.message);
   page.on('pageerror', onError);
   const check = (name, passed) => checks.push({ name, passed: !!passed });
+  const recordFocus = async step => {
+    const result = await page.evaluate(() => ({ id: document.activeElement.id, action: document.activeElement.getAttribute('value'), inside: document.querySelector('#confirmation').contains(document.activeElement), documentFocused: document.hasFocus() }));
+    focusSteps.push({ step, ...result });
+    return result;
+  };
   const state = () => page.locator('#flight-card').getAttribute('data-state');
   const storage = () => page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
   const closedOnRestart = () => page.waitForFunction(() => !document.querySelector('#confirmation').open && document.activeElement.id === 'restart');
@@ -31,7 +36,18 @@ export async function verify(page, base = 'http://localhost:5173', directory = '
   check('P does not resume beneath confirmation', await state() === 'paused');
   await page.locator('#confirm-restart').focus();
   await page.keyboard.press('Tab');
-  check('Native dialog keeps Tab inside', await page.locator('[value="cancel"]').evaluate(el => el === document.activeElement));
+  let focus = await recordFocus('Tab from Restart');
+  check('Tab wraps from Restart to Cancel', focus.inside && focus.documentFocused && focus.action === 'cancel');
+  await page.keyboard.press('Shift+Tab');
+  focus = await recordFocus('Shift+Tab from Cancel');
+  check('Shift+Tab wraps from Cancel to Restart', focus.inside && focus.documentFocused && focus.id === 'confirm-restart');
+  await page.keyboard.press('Shift+Tab');
+  focus = await recordFocus('Shift+Tab from Restart');
+  check('Shift+Tab moves from Restart to Cancel', focus.inside && focus.documentFocused && focus.action === 'cancel');
+  await page.keyboard.press('Tab');
+  focus = await recordFocus('Tab from Cancel');
+  check('Tab moves from Cancel to Restart', focus.inside && focus.documentFocused && focus.id === 'confirm-restart');
+  await page.keyboard.press('Tab');
   await page.screenshot({ path: `${directory}/restart-confirmation-phone.png` });
   await page.keyboard.press('Escape');
   await closedOnRestart();
@@ -91,5 +107,5 @@ export async function verify(page, base = 'http://localhost:5173', directory = '
   check('No page errors', errors.length === 0);
   page.off('pageerror', onError);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  return { date: new Date().toISOString(), checks, layouts, contrast, errors, passed: checks.every(item => item.passed) };
+  return { date: new Date().toISOString(), checks, layouts, focusSteps, contrast, errors, passed: checks.every(item => item.passed) };
 }

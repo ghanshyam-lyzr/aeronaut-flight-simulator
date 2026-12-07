@@ -73,6 +73,20 @@ function requestRestart() {
 $('resume').addEventListener('click', resume);
 $('pause-again').addEventListener('click', pause);
 $('restart').addEventListener('click', requestRestart);
+// Keep the confirmation's two actions in one keyboard loop, including at the
+// native dialog boundary where Chromium otherwise moves focus to browser chrome.
+dialog.addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
+  const first = dialog.querySelector('[value="cancel"]');
+  const last = $('confirm-restart');
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 dialog.addEventListener('close', () => {
   if (dialog.returnValue === 'restart') {
     restarted = true;
