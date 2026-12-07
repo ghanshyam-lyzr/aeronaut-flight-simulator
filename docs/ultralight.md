@@ -19,6 +19,8 @@ A 9.6 m cambered parasol wing sits above an exposed seat/foot pod. Petrol struts
 
 The exterior contains 26 meshes, 2,248 triangles and six materials; immutable frame pieces are batched by material. Disposal tests exercise geometry, material and cockpit texture release. The wheel bottoms align with the existing runway render datum (field elevation + 0.925 m). The runway suitability allowance is 250 × 10 m on grass or asphalt, with margins checked against measured takeoff and unbraked rollout below. This is a simulator suitability hint, not a real required runway length or obstacle-clearance guarantee.
 
+The airport registry is included in the native source fingerprint. Regenerating with the repository's Emscripten 3.1.64 toolchain refreshes the manifest; the emitted engine binary is byte-for-byte unchanged because the new suitability entry does not alter compiled terrain or physics.
+
 ## Validation
 
 Run from the repository root, using Node 22:
