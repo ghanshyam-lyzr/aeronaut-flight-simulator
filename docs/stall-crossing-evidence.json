@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T22:30:26.197736+00:00",
+  "implementationCommit": "be0e53f8c3dac4b2ef9f8a787b39f14142545c91",
+  "baseline": {
+    "generatedAt": "2026-12-07T22:26:38.117Z",
+    "provenance": {
+      "commit": "89d2a2ef40e27497bc6c6e6c5a37b15d3a2fa06f",
+      "dirtyStatus": "?? node_modules",
+      "harnessSha256": "84112768dbabeba56ec32db3f1c01140c93d5d88bb063150b0ff03c6b4479964",
+      "sourceSha256": "f61975ba130ac6dba01d33301a5b77af8fb61f7903514871536c8c711dfd09ad",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 2.0237145292867353e-12,
+      "passed": true
+    },
+    "cases": 114,
+    "trials": 342,
+    "rawReportFile": "stall-crossing-baseline.json.gz",
+    "rawJsonSha256": "4ea22b8b28bc2b3b2069d5ef06c5c2f0c0bc3a79b94eea3e0d4b6fabf2e414a2",
+    "gzipSha256": "c08bd10ae79dc9a2a8297a7197827603f7a8b8a2e21e928e156aa10a78bf99c6"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T22:26:48.728Z",
+    "provenance": {
+      "commit": "be0e53f8c3dac4b2ef9f8a787b39f14142545c91",
+      "dirtyStatus": "",
+      "harnessSha256": "84112768dbabeba56ec32db3f1c01140c93d5d88bb063150b0ff03c6b4479964",
+      "sourceSha256": "0ad26e045db425d40f206713b0a10963739403bf68aaa1b2ae72826c49960710",
+      "wasmSha256": "f675f53d07bc1dedf052332a4af2c16642a2fc0b314ac6f0e74e456ca6b7ab6c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 2.0268231537556858e-12,
+      "passed": true
+    },
+    "cases": 114,
+    "trials": 342,
+    "rawReportFile": "stall-crossing-candidate.json.gz",
+    "rawJsonSha256": "d4fb7803e6c8d81ae2b6033dc7906d96f0524491c10e24e4376d7770bcffe204",
+    "gzipSha256": "5175d93b7e5217b00284f042dac1a19c21f807ebcb14aea790be20325910599c"
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "time": "s",
+    "windTime": "s",
+    "dt": "s",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "position": "m",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "verticalSpeed": "m/s",
+    "spool": "fraction",
+    "gForce": "g",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "endpointPositionM": "m",
+    "endpointAttitudeRad": "rad",
+    "stallExitDifferenceS": "s"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "experiment": {
+    "durationS": 4,
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "wind": {
+      "id": "calm",
+      "direction": 0,
+      "speed": 0,
+      "gust": 0,
+      "veer": 0,
+      "seed": 0
+    },
+    "events": [
+      [
+        0.013,
+        {
+          "pitch": -0.2
+        }
+      ],
+      [
+        1.013,
+        {}
+      ]
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "initialStates": "Exact per-aircraft initial states are in both raw reports: level at (0,5000,1900) m, 95% of clean wings-level stall speed, full throttle/zero spool, neutral trim, flaps retracted, default gear, assist off; no state writes after initialization."
+  },
+  "cadenceComparison": {
+    "method": "Worst 30 Hz/irregular endpoint difference from 120 Hz, across both engines. Diagnostic bounds are the unchanged cruise limits, not a fleet-wide low-speed acceptance contract.",
+    "perAircraft": [
+      {
+        "aircraft": "aerobatic",
+        "baselinePositionM": 0.025537198239324477,
+        "baselineAttitudeRad": 0.00016590643181482154,
+        "candidatePositionM": 0.006293279687912341,
+        "candidateAttitudeRad": 2.3514825568354505e-05
+      },
+      {
+        "aircraft": "airliner",
+        "baselinePositionM": 0.019182036504299567,
+        "baselineAttitudeRad": 0.00011986646707580098,
+        "candidatePositionM": 0.012524332848702864,
+        "candidateAttitudeRad": 2.0857452929030978e-05
+      },
+      {
+        "aircraft": "biplane",
+        "baselinePositionM": 0.014646227341301842,
+        "baselineAttitudeRad": 0.00015075537113140287,
+        "candidatePositionM": 0.004135001000372515,
+        "candidateAttitudeRad": 1.818842840405861e-05
+      },
+      {
+        "aircraft": "bush",
+        "baselinePositionM": 0.014719978219261087,
+        "baselineAttitudeRad": 0.0001479465299570656,
+        "candidatePositionM": 0.004751583454637037,
+        "candidateAttitudeRad": 2.064137334000065e-05
+      },
+      {
+        "aircraft": "canard",
+        "baselinePositionM": 0.013495541877363465,
+        "baselineAttitudeRad": 9.777691888274922e-05,
+        "candidatePositionM": 0.004693430161554253,
+        "candidateAttitudeRad": 1.551390514044758e-05
+      },
+      {
+        "aircraft": "cargo",
+        "baselinePositionM": 0.005890868776810308,
+        "baselineAttitudeRad": 7.169080440097676e-05,
+        "candidatePositionM": 0.0021472699775883547,
+        "candidateAttitudeRad": 4.893574005976279e-06
+      },
+      {
+        "aircraft": "cityliner",
+        "baselinePositionM": 0.032795704625169154,
+        "baselineAttitudeRad": 0.0002463183041012223,
+        "candidatePositionM": 0.0049642755939593745,
+        "candidateAttitudeRad": 8.67416547263161e-06
+      },
+      {
+        "aircraft": "commuter",
+        "baselinePositionM": 0.0386807190280883,
+        "baselineAttitudeRad": 0.0002638754291662628,
+        "candidatePositionM": 0.0070256714318759255,
+        "candidateAttitudeRad": 2.1863715749603643e-05
+      },
+      {
+        "aircraft": "fighter",
+        "baselinePositionM": 0.03448176587519659,
+        "baselineAttitudeRad": 0.00013122587280266378,
+        "candidatePositionM": 0.010191150065728698,
+        "candidateAttitudeRad": 1.956860066665439e-05
+      },
+      {
+        "aircraft": "interceptor",
+        "baselinePositionM": 0.02969515411414791,
+        "baselineAttitudeRad": 0.00011544631914025042,
+        "candidatePositionM": 0.008829116875694334,
+        "candidateAttitudeRad": 1.5690123176802187e-05
+      },
+      {
+        "aircraft": "jet",
+        "baselinePositionM": 0.0226285987202094,
+        "baselineAttitudeRad": 0.00010166977436444905,
+        "candidatePositionM": 0.018410879073269642,
+        "candidateAttitudeRad": 1.0294276077915081e-05
+      },
+      {
+        "aircraft": "motorglider",
+        "baselinePositionM": 0.04201526885889315,
+        "baselineAttitudeRad": 0.0005897671295613269,
+        "candidatePositionM": 0.0010008009525610114,
+        "candidateAttitudeRad": 4.495312603704637e-06
+      },
+      {
+        "aircraft": "pushpull",
+        "baselinePositionM": 0.016925994588213308,
+        "baselineAttitudeRad": 0.0001346222925258499,
+        "candidatePositionM": 0.0038148725983046974,
+        "candidateAttitudeRad": 1.3507588239430881e-05
+      },
+      {
+        "aircraft": "racer",
+        "baselinePositionM": 0.025780861195419974,
+        "baselineAttitudeRad": 0.0001526365299624583,
+        "candidatePositionM": 0.005634908390399009,
+        "candidateAttitudeRad": 1.7760058850369777e-05
+      },
+      {
+        "aircraft": "regional",
+        "baselinePositionM": 0.011346813041891344,
+        "baselineAttitudeRad": 6.802325083001423e-05,
+        "candidatePositionM": 0.005780729290837486,
+        "candidateAttitudeRad": 1.215171194390727e-05
+      },
+      {
+        "aircraft": "trainer",
+        "baselinePositionM": 0.10124737256692008,
+        "baselineAttitudeRad": 0.000961025842844402,
+        "candidatePositionM": 0.003986061694512203,
+        "candidateAttitudeRad": 1.801350092783237e-05
+      },
+      {
+        "aircraft": "ultralight",
+        "baselinePositionM": 0.008909715732715717,
+        "baselineAttitudeRad": 0.00012920404618597486,
+        "candidatePositionM": 0.001734921019218155,
+        "candidateAttitudeRad": 8.010340926134269e-06
+      },
+      {
+        "aircraft": "utility",
+        "baselinePositionM": 0.014485975768637662,
+        "baselineAttitudeRad": 0.0001240432518955789,
+        "candidatePositionM": 0.0047103557703365466,
+        "candidateAttitudeRad": 1.720048465875406e-05
+      },
+      {
+        "aircraft": "widebody",
+        "baselinePositionM": 0.014884404839590977,
+        "baselineAttitudeRad": 0.00010270009588416576,
+        "candidatePositionM": 0.006829066576897918,
+        "candidateAttitudeRad": 9.747409823598743e-06
+      }
+    ],
+    "remainingOutsideCruiseBounds": [
+      "airliner",
+      "fighter",
+      "jet"
+    ]
+  },
+  "unchangedCruiseReference": {
+    "path": "/workspace/automation/hourly/handling/state/evidence/854277ca48f0/asymmetric-candidate.json",
+    "provenance": {
+      "commit": "854277ca48f09aa87d702f42de9a8d5f2ff12300",
+      "dirtyStatus": "",
+      "sourceSha256": "f61975ba130ac6dba01d33301a5b77af8fb61f7903514871536c8c711dfd09ad",
+      "harnessSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "reasonForReuse": "The fresh main baseline has exactly the same tracked simulation-source SHA-256 as this passing saved reference; executing cruise harness, conditions and environment also match.",
+    "candidateProvenance": {
+      "commit": "be0e53f8c3dac4b2ef9f8a787b39f14142545c91",
+      "dirtyStatus": "",
+      "sourceSha256": "0ad26e045db425d40f206713b0a10963739403bf68aaa1b2ae72826c49960710",
+      "harnessSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "f675f53d07bc1dedf052332a4af2c16642a2fc0b314ac6f0e74e456ca6b7ab6c"
+    },
+    "comparison": {
+      "baselineCommit": "854277ca48f09aa87d702f42de9a8d5f2ff12300",
+      "unchanged": true,
+      "changedValues": 0,
+      "worst": {
+        "absolute": 0,
+        "field": null
+      },
+      "changes": [],
+      "omittedChanges": 0
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 4.547473508864641e-12,
+        "field": "position.z",
+        "run": "jet/yaw-reversal/webassembly/irregular"
+      },
+      "cadenceWorstPositionM": 0.003320701514398087,
+      "cadenceWorstAttitudeRad": 1.637840307268781e-05,
+      "passed": true
+    },
+    "cases": 792,
+    "trials": 2376,
+    "candidateRawReportFile": "cruise-candidate.json.gz",
+    "candidateRawJsonSha256": "f0e0f3f42d19b69edafeb3f62a5f6dd16470be327d2dcf90aefc095570295a5b",
+    "candidateGzipSha256": "ceffab384d24e98120599aad4bdfc5759327d1272c928af55e4af423f1c78b14"
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/stall-crossing.test.js tests/banked-stall.test.js tests/stall-recovery.test.js tests/wasm.test.js",
+    "focusedPassed": 55,
+    "focusedFailed": 0,
+    "finalMeasurementCheckCommand": "node --test --test-concurrency=2 tests/stall-crossing.test.js",
+    "finalMeasurementCheckPassed": 3,
+    "finalMeasurementCheckFailed": 0,
+    "wasmChecksumCheck": "passed",
+    "compiler": "Emscripten 3.1.64, a1fe3902bf73a3802eae0357d273d0e37ea79898",
+    "compilerCores": 2
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/be0e53f8c3da",
+  "limitations": [
+    "Artificial power-up initial state, not induced stall entry, scored recovery, stable recovery or certified aircraft performance.",
+    "Linear margin interpolation corrects the nose-drop duration; the coupled speed/spool/sink/position integration remains approximate.",
+    "Airliner, fighter and jet still exceed the cruise position bound for this low-speed workload; no bound was relaxed.",
+    "First observed stall/exit timestamps are quantized to integrated slices. Reduced attitude/path error does not mean exact transition timing.",
+    "Raw JSON is retained losslessly in gzip files in the persistent routine session. Decode before checking the raw JSON hashes.",
+    "The measured implementation commit predates the documentation-only evidence commit; both measurement scripts and simulation sources are unchanged."
+  ]
+}

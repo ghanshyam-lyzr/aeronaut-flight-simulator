@@ -68,3 +68,34 @@ margin across several partitions and scales, threshold equality, a real exiting
 slice on both engines for every fixed wing, and repeated trainer flight through
 both backends and all three cadences. Existing banked-stall, stall-recovery,
 handling and WASM suites retain their own contracts.
+
+## Matched measurements
+
+[Evidence](stall-crossing-evidence.json) compares `main`
+`89d2a2ef40e27497bc6c6e6c5a37b15d3a2fa06f` with implementation
+`be0e53f8c3dac4b2ef9f8a787b39f14142545c91`, using the identical executing diagnostic.
+Each report contains all 19 fixed-wing aircraft, both engines, three cadences and
+three trials: 114 cases and 342 trials. Measurement-integrity checks passed,
+including exact repeated hashes and per-slice engine parity within 1e-7.
+
+The trainer's worst cadence endpoint displacement decreased from 0.101247 m to
+0.003986 m, and its attitude difference from 0.000961026 rad to 0.000018014 rad.
+Every measured fixed-wing type has lower worst displacement and attitude error.
+The **airliner, fighter and jet still exceed 1 cm position difference** in this
+artificial low-speed workload; the largest remaining displacement is 0.018411 m
+for the J8. All candidate attitude differences are below 0.0001 rad. These are
+numerical comparisons, not flight-quality scores, and no limit was relaxed.
+
+A separate full-fleet cruise/hover comparison reuses the passing asymmetric
+reference at `854277ca48f09aa87d702f42de9a8d5f2ff12300`: its tracked simulation-source
+hash exactly matches the fresh `main` baseline above, and the executing cruise
+harness, conditions and environment match. All 792 cases / 2,376 trials pass,
+with no changed saved sample or peak values. This reuses validated unchanged
+code while checking that the correction stays confined to stall crossings.
+
+The focused stall/banked-stall/recovery/WASM suite passed 55 tests; after tightening
+the diagnostic's missing-value check, its three focused tests passed again.
+The native engine was rebuilt with Emscripten 3.1.64 and its source/binary manifest
+check passed. Raw JSON, compressed losslessly, and test logs remain in the
+persistent handling session; the evidence records both raw and gzip hashes,
+exact provenance, environment, units, repeats and the remaining limitations.
