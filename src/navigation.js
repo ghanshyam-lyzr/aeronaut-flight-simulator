@@ -228,25 +228,30 @@ export const parentTile = t => t.level ? { ...tile(t.level - 1, t.i >> 1, t.j >>
 const WATER = [37, 86, 92];
 // Ground colour by height: olive valley floors, grey-green slopes, bare rock, then snow.
 const RAMP = [[0, [50, 64, 46]], [900, [84, 92, 74]], [1800, [112, 115, 106]], [2800, [150, 154, 148]]];
-function groundColour(h) {
-  let k = 1;
-  while (k < RAMP.length - 1 && h > RAMP[k][0]) k++;
-  const [h0, c0] = RAMP[k - 1], [h1, c1] = RAMP[k], t = clamp((h - h0) / (h1 - h0), 0, 1);
-  return c0.map((c, i) => c + (c1[i] - c) * t);
-}
 /**
  * Colour for a map pixel from its four corner heights (`spacing` metres apart):
- * teal water, ground by height (groundColour), shaded by slope (lit from the
- * north-west) with a dark contour every 200 m.
+ * teal water, ground by height, shaded by slope (lit from the north-west) with a
+ * dark contour every 200 m. Optionally write RGB into an existing target at an
+ * offset, so raster tiles need no temporary colour arrays for each pixel.
  */
-export function terrainColour(h00, h10, h01, h11, spacing) {
+export function terrainColour(h00, h10, h01, h11, spacing, target = [0, 0, 0], offset = 0) {
   const h = (h00 + h10 + h01 + h11) / 4;
-  if (h <= WATER_LEVEL + .1) return WATER;
+  if (h <= WATER_LEVEL + .1) {
+    target[offset] = WATER[0]; target[offset + 1] = WATER[1]; target[offset + 2] = WATER[2];
+    return target;
+  }
   const gx = (h10 + h11 - h00 - h01) / 2 / spacing, gz = (h01 + h11 - h00 - h10) / 2 / spacing;
   const shade = clamp((gx + gz) * 24, -20, 20);
   const lo = Math.min(h00, h10, h01, h11), hi = Math.max(h00, h10, h01, h11);
   const contour = Math.floor(lo / 200) !== Math.floor(hi / 200) && lo > WATER_LEVEL + 5 ? -8 : 0;
-  return groundColour(h).map(c => clamp(c + shade + contour, 0, 255));
+  let k = 1;
+  while (k < RAMP.length - 1 && h > RAMP[k][0]) k++;
+  const [h0, c0] = RAMP[k - 1], [h1, c1] = RAMP[k], t = clamp((h - h0) / (h1 - h0), 0, 1);
+  for (let channel = 0; channel < 3; channel++) {
+    const c = c0[channel] + (c1[channel] - c0[channel]) * t;
+    target[offset + channel] = clamp(c + shade + contour, 0, 255);
+  }
+  return target;
 }
 
 /**
@@ -257,8 +262,9 @@ export function rasterTile(t, heightAt, pixels = TILE_PIXELS) {
   const n = pixels + 1, step = t.size / pixels, h = new Float64Array(n * n), data = new Uint8ClampedArray(pixels * pixels * 4);
   heightGrid(h, t.minX, t.minZ, step, step, n, n, heightAt);
   for (let j = 0; j < pixels; j++) for (let i = 0; i < pixels; i++) {
-    const c = terrainColour(h[j * n + i], h[j * n + i + 1], h[(j + 1) * n + i], h[(j + 1) * n + i + 1], step), o = (j * pixels + i) * 4;
-    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+    const o = (j * pixels + i) * 4;
+    terrainColour(h[j * n + i], h[j * n + i + 1], h[(j + 1) * n + i], h[(j + 1) * n + i + 1], step, data, o);
+    data[o + 3] = 255;
   }
   return data;
 }

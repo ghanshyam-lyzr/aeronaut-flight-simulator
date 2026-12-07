@@ -1,0 +1,98 @@
+{
+  "baseCommit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+  "totalSampledMs": 13054.238,
+  "topSelfTime": [
+    {
+      "function": "wasm-function[8]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 4764.231,
+      "percent": 36.49566523913536
+    },
+    {
+      "function": "wasm-function[7]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 2106.523,
+      "percent": 16.136698289092017
+    },
+    {
+      "function": "rasterTile",
+      "url": "file:///workspace/repo/src/navigation.js",
+      "selfMs": 1575.961,
+      "percent": 12.072408975537293
+    },
+    {
+      "function": "groundColour",
+      "url": "file:///workspace/repo/src/navigation.js",
+      "selfMs": 944.214,
+      "percent": 7.233007395759141
+    },
+    {
+      "function": "terrainColour",
+      "url": "file:///workspace/repo/src/navigation.js",
+      "selfMs": 789.139,
+      "percent": 6.045079000398185
+    },
+    {
+      "function": "(garbage collector)",
+      "url": "",
+      "selfMs": 545.653,
+      "percent": 4.179891618338811
+    },
+    {
+      "function": "wasm-function[31]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 432.416,
+      "percent": 3.3124568435170247
+    },
+    {
+      "function": "",
+      "url": "file:///workspace/repo/src/navigation.js",
+      "selfMs": 397.088,
+      "percent": 3.041832085488253
+    },
+    {
+      "function": "wasm-function[30]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 251.36,
+      "percent": 1.9255049586195685
+    },
+    {
+      "function": "wasm-function[9]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 147.653,
+      "percent": 1.1310732958905758
+    },
+    {
+      "function": "wasm-function[32]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 143.138,
+      "percent": 1.0964868267301393
+    },
+    {
+      "function": "wasm-function[5]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 128.55,
+      "percent": 0.9847376767606044
+    },
+    {
+      "function": "",
+      "url": "file:///workspace/repo/[eval1]",
+      "selfMs": 101.221,
+      "percent": 0.775388038735007
+    },
+    {
+      "function": "(program)",
+      "url": "",
+      "selfMs": 82.055,
+      "percent": 0.6285698177097737
+    },
+    {
+      "function": "wasm-function[10]",
+      "url": "wasm://wasm/0004cf6a",
+      "selfMs": 59.571,
+      "percent": 0.4563345635340799
+    }
+  ],
+  "command": "node --cpu-prof --cpu-prof-dir=/workspace/automation/hourly/performance/evidence/map-raster --input-type=module - <<'JS'\nimport { readFileSync } from 'node:fs';\nimport { initNumerics } from './src/wasm/runtime.js';\nimport { surfaceHeight } from './src/terrain.js';\nimport { rasterTile, tile } from './src/navigation.js';\nawait initNumerics(readFileSync('./src/wasm/engine.wasm'));\nconst tiles = Array.from({length:64}, (_,i) => tile(4,i%16,Math.floor(i/16)*4+1));\nlet checksum=0;\nfor(let i=0;i<8000;i++) checksum+=rasterTile(tiles[i%tiles.length],surfaceHeight)[0];\nconsole.log({checksum});\nJS",
+  "checksum": 868500
+}

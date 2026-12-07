@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { FlightController } from '../src/flight.js';
 import { FlightInputs } from '../src/controls.js';
 import { groundVelocity, groundTrack } from '../src/flight-path.js';
@@ -315,6 +316,34 @@ test('terrain tiles cover a view, nest in their parents and sample the world hei
   assert.notDeepEqual(at(ALPINE_FIELD.x, ALPINE_FIELD.z + 400), water, 'Alpine Field');
   assert.notDeepEqual(at(21000, -2000), water, 'Orvane Regional');
   assert.ok(terrainColour(2600, 2600, 2600, 2600, 50)[0] > terrainColour(400, 400, 400, 400, 50)[0], 'high ground is paler');
+});
+
+test('map raster preserves reference RGBA bytes across water, ramps, slopes and contours', () => {
+  // Captured from the original allocating raster at 39b3e91. Synthetic heights
+  // cover every ramp and water without coupling the fixture to world edits.
+  const heightAt = (x, z) => Math.max(10, 1400 + Math.sin(x / 200) * 1200 + Math.cos(z / 150) * 900);
+  const expected = new Map([
+    [1, 'c7933fded24729b18756e5eb61c3a9301b8ea8d9cd2f2c756276da92a763239a'],
+    [3, '00bab65f38f24156cc640edf8e4dfa13fa1562d5eb6f5e666ca7c1b729bc7d22'],
+    [7, '2c36624a83dfdf5ddd0b257b7e2373d6277d3285bf1270e4befe4a5e17a9b209'],
+    [32, '60bc21e5064b3cc2cd496c95631a115bae9f62a67ea7b14c7b03f04d257a05a7'],
+  ]);
+  for (const [pixels, digest] of expected) {
+    const data = rasterTile({ minX: -1700, minZ: -900, size: 3500 }, heightAt, pixels);
+    assert.equal(createHash('sha256').update(data).digest('hex'), digest, `${pixels}px`);
+    for (let i = 3; i < data.length; i += 4) assert.equal(data[i], 255);
+  }
+});
+
+test('terrain colour writes only RGB at the requested offset, preserving standalone precision', () => {
+  for (const heights of [[10, 10, 10, 10], [799, 900, 901, 800], [1700, 1900, 1800, 2000], [3000, 3000, 3000, 3000]]) {
+    const expected = terrainColour(...heights, 50), target = new Float64Array(8).fill(-1);
+    assert.equal(terrainColour(...heights, 50, target, 2), target);
+    assert.deepEqual([...target], [-1, -1, ...expected, -1, -1, -1]);
+    const bytes = new Uint8ClampedArray(8).fill(255);
+    terrainColour(...heights, 50, bytes, 4);
+    assert.deepEqual([...bytes], [255, 255, 255, 255, ...new Uint8ClampedArray(expected), 255]);
+  }
 });
 
 test('labels never overlap, stay inside the map and give way by priority', () => {
