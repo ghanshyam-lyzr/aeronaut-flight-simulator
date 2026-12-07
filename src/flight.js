@@ -178,6 +178,7 @@ export class FlightController {
     Object.assign(s, { heading, speed: 0, throttle: 0, spool: 0, gearDown: true, grounded: true, autopilot: false });
     this.holdHeading = heading;
     this.setQuaternion();
+    this.syncAirspeed();
     return s;
   }
 
@@ -189,7 +190,7 @@ export class FlightController {
    */
   setWind(config, options) {
     const previous = this.wind.set(config, options);
-    if (options?.immediate) { this.sampleWindNow(); this.resetLoadSample(); }
+    if (options?.immediate) { this.sampleWindNow(); this.syncAirspeed(); this.resetLoadSample(); }
     return previous;
   }
 
@@ -340,6 +341,11 @@ export class FlightController {
   step(dt, controls) {
     if (this.type.flight.rotorcraft) stepHelicopter(this, dt, controls);
     else this.stepFixedWing(dt, controls);
+    this.syncAirspeed();
+  }
+
+  /** Refresh derived airspeed after a step or a ground/wind setup, without advancing either clock. */
+  syncAirspeed() {
     const s = this.state, w = s.windVelocity;
     if (this.type.flight.rotorcraft) s.airspeed = s.grounded ? Math.hypot(w.x, w.z) : s.speed;
     else s.airspeed = s.grounded ? Math.max(0, s.speed - this.alongWind(w)) : s.speed;
