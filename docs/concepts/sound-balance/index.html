@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An isolated, silent Aeronaut proposal for balancing engine and wind sound separately from warning cues.">
+  <title>Sound balance — Aeronaut concept</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-tools" aria-label="Proposal review tools"><div><strong>Interactive design proposal</strong><span>Silent sample · Changes stay on this page</span></div><a href="/">Open simulator ↗</a></aside>
+  <main>
+    <header class="page-head"><p class="brand">Aeronaut <span>Flight settings</span></p><h1>A quieter flight.</h1><p>Bring down the background. Keep the cues.</p></header>
+    <div class="workspace">
+      <section class="settings" aria-labelledby="sound-title">
+        <header class="section-head"><p class="eyebrow">Sound</p><h2 id="sound-title">Find your balance</h2><p>Master controls affect every sound.</p></header>
+        <label class="toggle" for="flight-sound"><span><strong>Flight sound</strong><small>Engines, wind, warning horns and touchdown</small></span><input id="flight-sound" type="checkbox" aria-describedby="mute-note"></label>
+        <p id="mute-note" class="hint"></p>
+        <div class="setting"><div class="setting-head"><label for="master">Master volume</label><output for="master" id="master-value" aria-live="off"></output></div><input type="range" id="master" min="0" max="100" step="5" aria-describedby="master-help"><p id="master-help" class="hint">Sets the overall level, including warnings and touchdown.</p></div>
+        <div class="setting subordinate"><div class="setting-head"><label for="continuous">Engine and wind</label><output for="continuous" id="continuous-value" aria-live="off"></output></div><input type="range" id="continuous" min="0" max="100" step="5" aria-describedby="continuous-help"><p id="continuous-help" class="hint">Sustained sound only. Warning horns and touchdown still follow master volume.</p></div>
+        <footer><button id="restore">Restore sound defaults</button><p class="hint">Flight sound off · Both levels at 100%</p></footer>
+      </section>
+      <aside class="scope" aria-labelledby="scope-title"><p class="eyebrow">Your sound mix</p><h2 id="scope-title"></h2><p id="scope-note" class="hint"></p>
+        <dl><div><dt>Engine and wind</dt><dd id="continuous-scope"></dd><dd class="route">Master volume → Engine and wind</dd></div><div><dt>Warning horns and touchdown</dt><dd id="cues-scope"></dd><dd class="route">Master volume</dd></div></dl>
+        <p class="visual-note"><strong>Visual warnings stay visible.</strong><span>Flight sound and volume controls affect sound only.</span></p>
+      </aside>
+    </div>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
