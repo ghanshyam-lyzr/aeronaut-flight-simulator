@@ -13,7 +13,11 @@ export async function verify(page, base = 'http://localhost:5173', directory = '
   const storage = () => page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
   const closedOnRestart = () => page.waitForFunction(() => !document.querySelector('#confirmation').open && document.activeElement.id === 'restart');
   const restarted = () => page.waitForFunction(() => document.querySelector('#flight-card').dataset.state === 'restarted');
-  await page.goto(`${base}/docs/concepts/paused-flight/`, { waitUntil: 'networkidle' });
+  await page.bringToFront();
+  await page.goto(`${base}/docs/concepts/paused-flight/`, { waitUntil: 'domcontentloaded' });
+  // Wait for the module's first render and local fonts, rather than unrelated
+  // development-server traffic becoming idle.
+  await page.waitForFunction(() => document.querySelector('#context')?.textContent.includes('Mira T2') && document.fonts.status === 'loaded');
   const before = await storage();
   check('No simulator runtime', await page.evaluate(() => window.aeronaut === undefined));
   check('Landing context names aircraft and runway', (await page.locator('#context').innerText()).includes('Mira T2') && (await page.locator('#context').innerText()).includes('runway 36'));
