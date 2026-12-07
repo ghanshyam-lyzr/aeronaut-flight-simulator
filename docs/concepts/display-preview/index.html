@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut proposal for previewing flight deck visibility before applying changes.">
+  <title>Display layout concept — Aeronaut</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-banner"><span>Interactive design proposal · Changes stay on this page</span><a href="/">Open simulator ↗</a></aside>
+  <main>
+    <header><p class="eyebrow">Aeronaut / Flight settings</p><h1>Make room for the view.</h1><p>Choose what stays on your flight deck. Preview it before you apply.</p></header>
+    <div class="workspace">
+      <section class="choices" aria-labelledby="choices-title">
+        <h2 id="choices-title">Display layout</h2>
+        <p class="muted">Your flight keeps its current layout while you choose.</p>
+        <fieldset id="visibility"><legend class="sr-only">Panel visibility</legend></fieldset>
+        <p class="protection">Warnings and active mission guidance stay visible.</p>
+        <div class="actions"><button id="apply" class="primary" disabled>Apply layout</button><button id="discard" disabled>Discard changes</button></div>
+        <p id="draft-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+      <section class="preview-column" aria-labelledby="preview-title">
+        <div class="preview-heading"><h2 id="preview-title">Your preview</h2><span>Schematic · sample panels</span></div>
+        <fieldset class="scenario"><legend>Preview situation</legend><label><input type="radio" name="situation" value="free" checked> Free flight</label><label><input type="radio" name="situation" value="mission"> Active mission</label></fieldset>
+        <div id="deck" class="deck" role="img" aria-label="Flight deck schematic"></div>
+        <button id="restore">Show hidden panels in preview</button>
+        <p class="muted preview-note">Turning off Flight panels also hides its instruments, map and markers. Their individual choices are kept.</p>
+        <div class="applied"><div><span class="eyebrow">Applied on this page</span><p id="applied-summary"></p></div><button id="undo" disabled>Undo last apply</button></div>
+        <p id="apply-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>

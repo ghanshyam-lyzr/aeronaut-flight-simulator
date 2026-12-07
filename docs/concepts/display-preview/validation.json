@@ -1,0 +1,226 @@
+{
+  "date": "2026-12-07T11:38:40.077Z",
+  "checks": [
+    {
+      "name": "No live simulator runtime",
+      "passed": true
+    },
+    {
+      "name": "Default path marker remains opt-in",
+      "passed": true
+    },
+    {
+      "name": "No changes initially",
+      "passed": true
+    },
+    {
+      "name": "No undo before applying",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "desktop: checkbox labels offer 44px targets",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "laptop: checkbox labels offer 44px targets",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: checkbox labels offer 44px targets",
+      "passed": true
+    },
+    {
+      "name": "Keyboard toggles map in preview",
+      "passed": true
+    },
+    {
+      "name": "Draft leaves applied layout alone",
+      "passed": true
+    },
+    {
+      "name": "Unapplied change is announced",
+      "passed": true
+    },
+    {
+      "name": "Keyboard applies layout",
+      "passed": true
+    },
+    {
+      "name": "Apply offers focused undo",
+      "passed": true
+    },
+    {
+      "name": "Applied draft becomes clean",
+      "passed": true
+    },
+    {
+      "name": "Discard returns to most recent applied layout",
+      "passed": true
+    },
+    {
+      "name": "Discard restores useful focus",
+      "passed": true
+    },
+    {
+      "name": "Undo restores previous layout",
+      "passed": true
+    },
+    {
+      "name": "Undo is single-level",
+      "passed": true
+    },
+    {
+      "name": "Parent hides map and instruments",
+      "passed": true
+    },
+    {
+      "name": "Parent preserves individual choices",
+      "passed": true
+    },
+    {
+      "name": "Hidden preference dependency is explained",
+      "passed": true
+    },
+    {
+      "name": "Path marker respects parent",
+      "passed": true
+    },
+    {
+      "name": "Free flight details hide with parent",
+      "passed": true
+    },
+    {
+      "name": "Warnings survive hidden panels",
+      "passed": true
+    },
+    {
+      "name": "Active mission guidance survives hidden panels",
+      "passed": true
+    },
+    {
+      "name": "Recovery restores panel preferences",
+      "passed": true
+    },
+    {
+      "name": "Recovery preserves opted-in path marker",
+      "passed": true
+    },
+    {
+      "name": "Recovery does not enable opt-in path marker",
+      "passed": true
+    },
+    {
+      "name": "Recovery returns clean when it matches applied",
+      "passed": true
+    },
+    {
+      "name": "Short phone can reach Apply",
+      "passed": true
+    },
+    {
+      "name": "Short phone can reach Undo",
+      "passed": true
+    },
+    {
+      "name": "Keyboard undo returns focus to choices",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion preference supported",
+      "passed": true
+    },
+    {
+      "name": "Sample text token pairs meet 4.5:1",
+      "passed": true
+    },
+    {
+      "name": "Storage is unchanged",
+      "passed": true
+    },
+    {
+      "name": "No flight engine resources requested",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "scrollWidth": 1600,
+      "labels": [
+        101,
+        83,
+        83,
+        83,
+        83,
+        83
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "labels": [
+        101,
+        83,
+        83,
+        83,
+        83,
+        83
+      ]
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "scrollWidth": 390,
+      "labels": [
+        101,
+        83,
+        83,
+        83,
+        83,
+        83
+      ]
+    }
+  ],
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 7.848235359587652
+    },
+    {
+      "text": "--accent",
+      "background": "--surface",
+      "ratio": 13.23480541020407
+    },
+    {
+      "text": "--accent-ink",
+      "background": "--accent",
+      "ratio": 10.839812951392314
+    }
+  ],
+  "errors": [],
+  "passed": true
+}
