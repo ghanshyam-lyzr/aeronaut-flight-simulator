@@ -1,0 +1,994 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T23:23:15.904189+00:00",
+  "baseline": {
+    "generatedAt": "2026-12-07T23:20:39.894Z",
+    "provenance": {
+      "commit": "c1a6b681361ffb08466b5488fdf5dd912db23d54",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "0ad26e045db425d40f206713b0a10963739403bf68aaa1b2ae72826c49960710",
+      "harnessSha256": "e8c0cb67b0dc3b417cf9670eec4adca24b8d7d022075e97794c10d38462d56f9",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "f675f53d07bc1dedf052332a4af2c16642a2fc0b314ac6f0e74e456ca6b7ab6c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 8.526512829121202e-14,
+      "passed": true
+    },
+    "cases": 342,
+    "trials": 1026,
+    "rawReportFile": "braking-baseline.json.gz",
+    "rawJsonSha256": "11955e25e65b45c480e16d157a4322f07eb4ae569985f941e2d68cc47889b51d",
+    "gzipSha256": "cdf223aa0bdd31369013472970fb49d0507285e75c9b15070573aff30ca53507"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T23:21:53.511Z",
+    "provenance": {
+      "commit": "8d550ecf2f6bf442505e39e429b72f91b5d6edf2",
+      "dirtyStatus": "M docs/handling-benchmark.md\n?? docs/braking-benchmark.md",
+      "sourceSha256": "0ad26e045db425d40f206713b0a10963739403bf68aaa1b2ae72826c49960710",
+      "harnessSha256": "e8c0cb67b0dc3b417cf9670eec4adca24b8d7d022075e97794c10d38462d56f9",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "f675f53d07bc1dedf052332a4af2c16642a2fc0b314ac6f0e74e456ca6b7ab6c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 8.526512829121202e-14,
+      "passed": true
+    },
+    "cases": 342,
+    "trials": 1026,
+    "rawReportFile": "braking-candidate.json.gz",
+    "rawJsonSha256": "65e4330f7bfb4d469adadc5971390b0a41f5ee6928b39897e2c2c01eb88d206f",
+    "gzipSha256": "942c19c05f523cdae969bd7236364c1cb382b020e5597fdd60a9773f79545259"
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "distance": "m",
+    "position": "m",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchTrim": "rad",
+    "verticalSpeed": "m/s",
+    "gForce": "g",
+    "brake": "fraction",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "dt": "s",
+    "pressureTimeS": "s",
+    "firstBelowThresholdS": "s",
+    "firstBelowThresholdDistanceM": "m",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "endpointPositionM": "m",
+    "stoppingTimeDifferenceS": "s",
+    "stoppingDistanceDifferenceM": "m"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "conditions": {
+    "workload": "ground-braking",
+    "durationS": 16,
+    "sampleIntervalS": 0.25,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "stoppedBelowMps": 0.5,
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "brakeRampS": 0.8,
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "wind": {
+      "id": "calm",
+      "direction": 0,
+      "speed": 0,
+      "gust": 0,
+      "veer": 0,
+      "seed": 0
+    },
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "coast",
+        "events": [],
+        "pressureTimeS": 0
+      },
+      {
+        "id": "held",
+        "events": [
+          [
+            0.013,
+            {
+              "brake": 1
+            }
+          ]
+        ],
+        "pressureTimeS": 15.587
+      },
+      {
+        "id": "release",
+        "events": [
+          [
+            0.013,
+            {
+              "brake": 1
+            }
+          ],
+          [
+            1.013,
+            {}
+          ]
+        ],
+        "pressureTimeS": 0.6
+      }
+    ],
+    "initials": [
+      {
+        "aircraft": "aerobatic",
+        "position": [
+          0,
+          80.675,
+          0
+        ],
+        "speed": 38.25,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.8
+      },
+      {
+        "aircraft": "airliner",
+        "position": [
+          0,
+          82.53,
+          0
+        ],
+        "speed": 61.199999999999996,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.4
+      },
+      {
+        "aircraft": "biplane",
+        "position": [
+          0,
+          80.2,
+          0
+        ],
+        "speed": 22.95,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.2
+      },
+      {
+        "aircraft": "bush",
+        "position": [
+          0,
+          80.875,
+          0
+        ],
+        "speed": 22.95,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 3.4
+      },
+      {
+        "aircraft": "canard",
+        "position": [
+          0,
+          80.585,
+          0
+        ],
+        "speed": 34,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.6
+      },
+      {
+        "aircraft": "cargo",
+        "position": [
+          0,
+          81.975,
+          0
+        ],
+        "speed": 42.5,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2
+      },
+      {
+        "aircraft": "cityliner",
+        "position": [
+          0,
+          81.375,
+          0
+        ],
+        "speed": 43.35,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.6
+      },
+      {
+        "aircraft": "commuter",
+        "position": [
+          0,
+          81.925,
+          0
+        ],
+        "speed": 45.05,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.8
+      },
+      {
+        "aircraft": "fighter",
+        "position": [
+          0,
+          80.8,
+          0
+        ],
+        "speed": 59.5,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.7
+      },
+      {
+        "aircraft": "interceptor",
+        "position": [
+          0,
+          80.525,
+          0
+        ],
+        "speed": 61.199999999999996,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.4
+      },
+      {
+        "aircraft": "jet",
+        "position": [
+          0,
+          80.8,
+          0
+        ],
+        "speed": 47.6,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 3
+      },
+      {
+        "aircraft": "motorglider",
+        "position": [
+          0,
+          79.465,
+          0
+        ],
+        "speed": 21.25,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2
+      },
+      {
+        "aircraft": "pushpull",
+        "position": [
+          0,
+          80.525,
+          0
+        ],
+        "speed": 32.3,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.9
+      },
+      {
+        "aircraft": "racer",
+        "position": [
+          0,
+          80.25,
+          0
+        ],
+        "speed": 39.1,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.6
+      },
+      {
+        "aircraft": "regional",
+        "position": [
+          0,
+          81.625,
+          0
+        ],
+        "speed": 56.1,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.6
+      },
+      {
+        "aircraft": "trainer",
+        "position": [
+          0,
+          80.475,
+          0
+        ],
+        "speed": 28.05,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 3
+      },
+      {
+        "aircraft": "ultralight",
+        "position": [
+          0,
+          79.725,
+          0
+        ],
+        "speed": 22.099999999999998,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.5
+      },
+      {
+        "aircraft": "utility",
+        "position": [
+          0,
+          80.725,
+          0
+        ],
+        "speed": 31.45,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 3
+      },
+      {
+        "aircraft": "widebody",
+        "position": [
+          0,
+          83.925,
+          0
+        ],
+        "speed": 65.45,
+        "throttle": 0,
+        "spool": 0,
+        "gearDown": true,
+        "flaps": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "pitchTrim": 0,
+        "grounded": true,
+        "autopilot": false,
+        "brakeDecelerationMps2": 2.1
+      }
+    ]
+  },
+  "comparison": {
+    "baselineCommit": "c1a6b681361ffb08466b5488fdf5dd912db23d54",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0,
+    "changedReplayRuns": []
+  },
+  "worstCadenceObservations": {
+    "endpointPositionM": {
+      "id": "widebody/held/javascript/irregular",
+      "endpointPositionM": 0.008881837954561433,
+      "stoppingTimeDifferenceS": 0.007666666666790611,
+      "stoppingDistanceDifferenceM": 0.005070586234836583
+    },
+    "stoppingDistanceDifferenceM": {
+      "id": "jet/held/javascript/irregular",
+      "endpointPositionM": 0.006686346437902557,
+      "stoppingTimeDifferenceS": 0.006999999999954376,
+      "stoppingDistanceDifferenceM": 0.009870011797190159
+    },
+    "stoppingTimeDifferenceS": {
+      "id": "cityliner/coast/javascript/irregular",
+      "endpointPositionM": 0.0052896609911528,
+      "stoppingTimeDifferenceS": 0.008000000000075502,
+      "stoppingDistanceDifferenceM": 0.009235353442377914
+    }
+  },
+  "stoppingObservations120hzJavascript": [
+    {
+      "aircraft": "aerobatic",
+      "initialSpeedMps": 38.25,
+      "brakeDecelerationMps2": 2.8,
+      "coast": {
+        "firstBelowThresholdS": 12.399999999999936,
+        "firstBelowThresholdDistanceM": 107.70378714983454,
+        "endpointDistanceM": 108.7228821426167
+      },
+      "held": {
+        "firstBelowThresholdS": 4.916666666666701,
+        "firstBelowThresholdDistanceM": 71.63631517719088,
+        "endpointDistanceM": 71.67603318814473
+      },
+      "release": {
+        "firstBelowThresholdS": 12.23333333333328,
+        "firstBelowThresholdDistanceM": 102.895855012202,
+        "endpointDistanceM": 103.93880950637649
+      }
+    },
+    {
+      "aircraft": "airliner",
+      "initialSpeedMps": 61.199999999999996,
+      "brakeDecelerationMps2": 2.4,
+      "coast": {
+        "firstBelowThresholdS": 13.741666666666527,
+        "firstBelowThresholdDistanceM": 173.17903915455022,
+        "endpointDistanceM": 173.9566114281855
+      },
+      "held": {
+        "firstBelowThresholdS": 6.400000000000108,
+        "firstBelowThresholdDistanceM": 132.07497679348418,
+        "endpointDistanceM": 132.12169126111905
+      },
+      "release": {
+        "firstBelowThresholdS": 13.649999999999865,
+        "firstBelowThresholdDistanceM": 169.0569073595371,
+        "endpointDistanceM": 169.85626632464192
+      }
+    },
+    {
+      "aircraft": "biplane",
+      "initialSpeedMps": 22.95,
+      "brakeDecelerationMps2": 2.2,
+      "coast": {
+        "firstBelowThresholdS": 10.933333333333353,
+        "firstBelowThresholdDistanceM": 64.04964842716547,
+        "endpointDistanceM": 65.23372928556991
+      },
+      "held": {
+        "firstBelowThresholdS": 4.266666666666668,
+        "firstBelowThresholdDistanceM": 39.79275428019186,
+        "endpointDistanceM": 39.844463593582766
+      },
+      "release": {
+        "firstBelowThresholdS": 10.716666666666699,
+        "firstBelowThresholdDistanceM": 60.27297565002071,
+        "endpointDistanceM": 61.47474292521613
+      }
+    },
+    {
+      "aircraft": "bush",
+      "initialSpeedMps": 22.95,
+      "brakeDecelerationMps2": 3.4,
+      "coast": {
+        "firstBelowThresholdS": 10.933333333333353,
+        "firstBelowThresholdDistanceM": 64.04964842716547,
+        "endpointDistanceM": 65.23372928556991
+      },
+      "held": {
+        "firstBelowThresholdS": 3.4583333333333237,
+        "firstBelowThresholdDistanceM": 34.49715423220322,
+        "endpointDistanceM": 34.52716945616149
+      },
+      "release": {
+        "firstBelowThresholdS": 10.591666666666706,
+        "firstBelowThresholdDistanceM": 58.21309161199635,
+        "endpointDistanceM": 59.42425958996281
+      }
+    },
+    {
+      "aircraft": "canard",
+      "initialSpeedMps": 34,
+      "brakeDecelerationMps2": 2.6,
+      "coast": {
+        "firstBelowThresholdS": 12.05833333333329,
+        "firstBelowThresholdDistanceM": 95.57606626850624,
+        "endpointDistanceM": 96.64256190454823
+      },
+      "held": {
+        "firstBelowThresholdS": 4.808333333333362,
+        "firstBelowThresholdDistanceM": 62.928921565379554,
+        "endpointDistanceM": 62.96963526062593
+      },
+      "release": {
+        "firstBelowThresholdS": 11.891666666666632,
+        "firstBelowThresholdDistanceM": 91.11520428275213,
+        "endpointDistanceM": 92.20019332647762
+      }
+    },
+    {
+      "aircraft": "cargo",
+      "initialSpeedMps": 42.5,
+      "brakeDecelerationMps2": 2,
+      "coast": {
+        "firstBelowThresholdS": 12.69999999999992,
+        "firstBelowThresholdDistanceM": 119.82843159486312,
+        "endpointDistanceM": 120.80320238068504
+      },
+      "held": {
+        "firstBelowThresholdS": 5.908333333333417,
+        "firstBelowThresholdDistanceM": 88.40515306355397,
+        "endpointDistanceM": 88.45992179607165
+      },
+      "release": {
+        "firstBelowThresholdS": 12.591666666666592,
+        "firstBelowThresholdDistanceM": 116.3933103197842,
+        "endpointDistanceM": 117.3861617989859
+      }
+    },
+    {
+      "aircraft": "cityliner",
+      "initialSpeedMps": 43.35,
+      "brakeDecelerationMps2": 2.6,
+      "coast": {
+        "firstBelowThresholdS": 12.749999999999917,
+        "firstBelowThresholdDistanceM": 122.25018233574015,
+        "endpointDistanceM": 123.21926642829877
+      },
+      "held": {
+        "firstBelowThresholdS": 5.375000000000057,
+        "firstBelowThresholdDistanceM": 85.38886847316596,
+        "endpointDistanceM": 85.42956965832614
+      },
+      "release": {
+        "firstBelowThresholdS": 12.61666666666659,
+        "firstBelowThresholdDistanceM": 117.7871555516175,
+        "endpointDistanceM": 118.7769928118479
+      }
+    },
+    {
+      "aircraft": "commuter",
+      "initialSpeedMps": 45.05,
+      "brakeDecelerationMps2": 2.8,
+      "coast": {
+        "firstBelowThresholdS": 12.866666666666577,
+        "firstBelowThresholdDistanceM": 127.10361772881254,
+        "endpointDistanceM": 128.05139452352594
+      },
+      "held": {
+        "firstBelowThresholdS": 5.300000000000053,
+        "firstBelowThresholdDistanceM": 87.97691840936548,
+        "endpointDistanceM": 88.01598750281495
+      },
+      "release": {
+        "firstBelowThresholdS": 12.724999999999918,
+        "firstBelowThresholdDistanceM": 122.2955761821739,
+        "endpointDistanceM": 123.26739095028161
+      }
+    },
+    {
+      "aircraft": "fighter",
+      "initialSpeedMps": 59.5,
+      "brakeDecelerationMps2": 2.7,
+      "coast": {
+        "firstBelowThresholdS": 13.658333333333198,
+        "firstBelowThresholdDistanceM": 168.32755824614077,
+        "endpointDistanceM": 169.12448333295887
+      },
+      "held": {
+        "firstBelowThresholdS": 6.058333333333424,
+        "firstBelowThresholdDistanceM": 124.7472035311471,
+        "endpointDistanceM": 124.7874280966836
+      },
+      "release": {
+        "firstBelowThresholdS": 13.558333333333204,
+        "firstBelowThresholdDistanceM": 163.69313247100263,
+        "endpointDistanceM": 164.5115001298516
+      }
+    },
+    {
+      "aircraft": "interceptor",
+      "initialSpeedMps": 61.199999999999996,
+      "brakeDecelerationMps2": 2.4,
+      "coast": {
+        "firstBelowThresholdS": 13.741666666666527,
+        "firstBelowThresholdDistanceM": 173.17903915455022,
+        "endpointDistanceM": 173.9566114281855
+      },
+      "held": {
+        "firstBelowThresholdS": 6.400000000000108,
+        "firstBelowThresholdDistanceM": 132.07497679348418,
+        "endpointDistanceM": 132.12169126111905
+      },
+      "release": {
+        "firstBelowThresholdS": 13.649999999999865,
+        "firstBelowThresholdDistanceM": 169.0569073595371,
+        "endpointDistanceM": 169.85626632464192
+      }
+    },
+    {
+      "aircraft": "jet",
+      "initialSpeedMps": 47.6,
+      "brakeDecelerationMps2": 3,
+      "coast": {
+        "firstBelowThresholdS": 13.0249999999999,
+        "firstBelowThresholdDistanceM": 134.37921996074155,
+        "endpointDistanceM": 135.29958666636756
+      },
+      "held": {
+        "firstBelowThresholdS": 5.275000000000052,
+        "firstBelowThresholdDistanceM": 92.64253904463997,
+        "endpointDistanceM": 92.68042804793511
+      },
+      "release": {
+        "firstBelowThresholdS": 12.883333333333242,
+        "firstBelowThresholdDistanceM": 129.2288433279564,
+        "endpointDistanceM": 130.17386176920394
+      }
+    },
+    {
+      "aircraft": "motorglider",
+      "initialSpeedMps": 21.25,
+      "brakeDecelerationMps2": 2,
+      "coast": {
+        "firstBelowThresholdS": 10.716666666666699,
+        "firstBelowThresholdDistanceM": 59.20119289224703,
+        "endpointDistanceM": 60.40160119034252
+      },
+      "held": {
+        "firstBelowThresholdS": 4.29166666666667,
+        "firstBelowThresholdDistanceM": 37.04253170639943,
+        "endpointDistanceM": 37.09638700906191
+      },
+      "release": {
+        "firstBelowThresholdS": 10.508333333333377,
+        "firstBelowThresholdDistanceM": 55.76997190789332,
+        "endpointDistanceM": 56.98434478678191
+      }
+    },
+    {
+      "aircraft": "pushpull",
+      "initialSpeedMps": 32.3,
+      "brakeDecelerationMps2": 2.9,
+      "coast": {
+        "firstBelowThresholdS": 11.91666666666663,
+        "firstBelowThresholdDistanceM": 90.72843824363898,
+        "endpointDistanceM": 91.81043380932076
+      },
+      "held": {
+        "firstBelowThresholdS": 4.466666666666678,
+        "firstBelowThresholdDistanceM": 57.14055262463337,
+        "endpointDistanceM": 57.177036878589874
+      },
+      "release": {
+        "firstBelowThresholdS": 11.708333333333309,
+        "firstBelowThresholdDistanceM": 85.74717797134956,
+        "endpointDistanceM": 86.8554271316882
+      }
+    },
+    {
+      "aircraft": "racer",
+      "initialSpeedMps": 39.1,
+      "brakeDecelerationMps2": 2.6,
+      "coast": {
+        "firstBelowThresholdS": 12.458333333333266,
+        "firstBelowThresholdDistanceM": 110.12659440749172,
+        "endpointDistanceM": 111.13894619023036
+      },
+      "held": {
+        "firstBelowThresholdS": 5.125000000000044,
+        "firstBelowThresholdDistanceM": 75.0739561692565,
+        "endpointDistanceM": 75.11764880636038
+      },
+      "release": {
+        "firstBelowThresholdS": 12.308333333333275,
+        "firstBelowThresholdDistanceM": 105.66264687884868,
+        "endpointDistanceM": 106.696629409407
+      }
+    },
+    {
+      "aircraft": "regional",
+      "initialSpeedMps": 56.1,
+      "brakeDecelerationMps2": 2.6,
+      "coast": {
+        "firstBelowThresholdS": 13.491666666666541,
+        "firstBelowThresholdDistanceM": 158.62815466155143,
+        "endpointDistanceM": 159.460227142504
+      },
+      "held": {
+        "firstBelowThresholdS": 6.000000000000088,
+        "firstBelowThresholdDistanceM": 117.10039502936834,
+        "endpointDistanceM": 117.1419511756093
+      },
+      "release": {
+        "firstBelowThresholdS": 13.391666666666547,
+        "firstBelowThresholdDistanceM": 154.16645856254038,
+        "endpointDistanceM": 155.0180830191706
+      }
+    },
+    {
+      "aircraft": "trainer",
+      "initialSpeedMps": 28.05,
+      "brakeDecelerationMps2": 3,
+      "coast": {
+        "firstBelowThresholdS": 11.50833333333332,
+        "firstBelowThresholdDistanceM": 78.60066329426306,
+        "endpointDistanceM": 79.730113571252
+      },
+      "held": {
+        "firstBelowThresholdS": 4.09166666666666,
+        "firstBelowThresholdDistanceM": 47.047389506537726,
+        "endpointDistanceM": 47.08403670958317
+      },
+      "release": {
+        "firstBelowThresholdS": 11.266666666666667,
+        "firstBelowThresholdDistanceM": 73.45120351397367,
+        "endpointDistanceM": 74.60419011797624
+      }
+    },
+    {
+      "aircraft": "ultralight",
+      "initialSpeedMps": 22.099999999999998,
+      "brakeDecelerationMps2": 2.5,
+      "coast": {
+        "firstBelowThresholdS": 10.825000000000026,
+        "firstBelowThresholdDistanceM": 61.62436542692382,
+        "endpointDistanceM": 62.817665237956135
+      },
+      "held": {
+        "firstBelowThresholdS": 3.9416666666666553,
+        "firstBelowThresholdDistanceM": 36.39410525530198,
+        "endpointDistanceM": 36.43902750007227
+      },
+      "release": {
+        "firstBelowThresholdS": 10.57500000000004,
+        "firstBelowThresholdDistanceM": 57.33638539636702,
+        "endpointDistanceM": 58.54604941091462
+      }
+    },
+    {
+      "aircraft": "utility",
+      "initialSpeedMps": 31.45,
+      "brakeDecelerationMps2": 3,
+      "coast": {
+        "firstBelowThresholdS": 11.833333333333302,
+        "firstBelowThresholdDistanceM": 88.29984766911176,
+        "endpointDistanceM": 89.39436976170674
+      },
+      "held": {
+        "firstBelowThresholdS": 4.341666666666672,
+        "firstBelowThresholdDistanceM": 54.64832571430062,
+        "endpointDistanceM": 54.682564252862264
+      },
+      "release": {
+        "firstBelowThresholdS": 11.62499999999998,
+        "firstBelowThresholdDistanceM": 83.15344634747689,
+        "endpointDistanceM": 84.26848083992908
+      }
+    },
+    {
+      "aircraft": "widebody",
+      "initialSpeedMps": 65.45,
+      "brakeDecelerationMps2": 2.1,
+      "coast": {
+        "firstBelowThresholdS": 13.933333333333183,
+        "firstBelowThresholdDistanceM": 185.30411691271513,
+        "endpointDistanceM": 186.03693166625422
+      },
+      "held": {
+        "firstBelowThresholdS": 6.891666666666799,
+        "firstBelowThresholdDistanceM": 146.4246224919088,
+        "endpointDistanceM": 146.47503292514517
+      },
+      "release": {
+        "firstBelowThresholdS": 13.858333333333187,
+        "firstBelowThresholdDistanceM": 181.6974164545329,
+        "endpointDistanceM": 182.44925056089585
+      }
+    }
+  ],
+  "validation": {
+    "command": "node --test --test-concurrency=2 tests/braking-benchmark.test.js tests/brakes.test.js",
+    "passed": 15,
+    "failed": 0,
+    "wasmManifest": "source and binary checksums match"
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/8d550ecf2f6b",
+  "limitations": [
+    "Artificial straight idle ground rolls over flat terrain; no touchdown, slope, wet runway, crosswind, taxi power or powered run-up.",
+    "Numerical/input correctness and reproducibility, not certified stopping performance or subjective feel.",
+    "Stopping time and distance are first observations below 0.5 m/s at physics-slice endpoints; they include quantization.",
+    "Cadence differences are observations, not a fleet-wide expansion of the airborne acceptance contract; no limits changed.",
+    "Raw reports retain sparse sampled states and full-slice replay hashes; temporary dense traces used for engine parity are not retained.",
+    "Candidate dirty status identifies documentation work in progress; measured simulation source, WASM and dependencies match baseline exactly.",
+    "This new diagnostic measures unchanged flight code; no handling improvement is inferred from an unchanged comparison."
+  ]
+}

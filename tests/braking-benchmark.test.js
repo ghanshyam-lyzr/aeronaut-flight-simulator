@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { benchmarkBrakes, compareBrakingReports } from '../scripts/benchmark-brakes.js';
+import { LIMITS } from '../scripts/benchmark-handling.js';
+
+const report = await benchmarkBrakes({ aircraft: ['trainer', 'widebody'], repeats: 2 });
+const clone = () => structuredClone(report);
+
+test('braking recordings replay on explicit engines with complete clocks, ground state and provenance', () => {
+  assert.equal(report.checks.passed, true, JSON.stringify(report.checks.failures));
+  assert.equal(report.runs.length, 2 * 3 * 2 * 3);
+  assert.ok(report.checks.backendWorstAbsolute < LIMITS.backendAbsolute);
+  for (const key of ['harnessSha256', 'sourceSha256', 'wasmSha256', 'comparatorSha256']) assert.match(report.provenance[key], /^[a-f0-9]{64}$/);
+  assert.equal(report.units.brake, 'fraction'); assert.equal(report.units.pressureTimeS, 's');
+  for (const run of report.runs) {
+    assert.equal(new Set(run.repeatSha256).size, 1);
+    assert.equal(run.repeatSha256.length, 2);
+    assert.ok(run.slices >= 16 * 120);
+    assert.ok(run.minSliceS > 0 && run.maxSliceS <= 1 / 120 + 1e-12);
+    assert.ok(run.trace.length >= 60);
+    const initial = report.conditions.initials.find(i => i.aircraft === run.aircraft);
+    assert.equal(run.trace[0].numbers.speed, initial.speed);
+    assert.equal(run.trace[0].numbers.airspeed, initial.speed);
+    assert.equal(run.trace[0].numbers['velocity.z'], -initial.speed);
+    for (const sample of run.trace) {
+      assert.equal(sample.flags.grounded, true); assert.equal(sample.flags.crashed, false);
+      assert.equal(sample.numbers['position.y'], initial.position[1]);
+      assert.equal(sample.numbers.spool, 0);
+    }
+    assert.ok(Math.abs(run.trace.at(-1).numbers.flightTime - 16) < LIMITS.clockS);
+  }
+});
+
+test('coast follows the existing exponential speed law; held brakes stop; recorded release has no residual pressure', () => {
+  for (const run of report.runs) {
+    const initial = report.conditions.initials.find(i => i.aircraft === run.aircraft);
+    const scenario = report.conditions.scenarios.find(s => s.id === run.scenario);
+    assert.ok(Math.abs(run.peaks.pressureTimeS - scenario.pressureTimeS) < LIMITS.clockS);
+    assert.ok(run.peaks.firstBelowThresholdS > 0 && run.peaks.firstBelowThresholdS < 16);
+    assert.ok(run.peaks.firstBelowThresholdDistanceM > 0);
+    if (run.scenario === 'coast') {
+      for (const sample of run.trace) assert.ok(Math.abs(sample.numbers.speed - initial.speed * Math.exp(-0.35 * sample.numbers.flightTime)) < LIMITS.backendAbsolute);
+    } else if (run.scenario === 'held') {
+      assert.equal(run.trace.at(-1).numbers.speed, 0);
+      const stopped = run.trace.findIndex(s => s.numbers.speed === 0);
+      assert.ok(stopped > 0); assert.ok(run.trace.slice(stopped).every(s => s.numbers.speed === 0));
+    } else {
+      assert.ok(run.trace.some(s => s.numbers.brake > 0));
+      assert.ok(run.trace.filter(s => s.time >= 1.013 + 1 / 120).every(s => s.numbers.brake === 0));
+    }
+  }
+  assert.equal(report.cadenceDifferences.length, 2 * 3 * 2 * 2);
+});
+
+test('matched baseline comparison detects sampled, metric and unsampled replay changes', () => {
+  const before = clone(); before.provenance.commit = 'a'.repeat(40);
+  assert.equal(compareBrakingReports(report, before).unchanged, true);
+  before.runs[0].trace[2].numbers.speed += 0.01;
+  assert.equal(compareBrakingReports(report, before).unchanged, false);
+  const metric = clone(); metric.runs[0].peaks.firstBelowThresholdDistanceM += 0.1;
+  assert.equal(compareBrakingReports(report, metric).unchanged, false);
+  const betweenSamples = clone(); betweenSamples.runs[0].repeatSha256.fill('b'.repeat(64));
+  const comparison = compareBrakingReports(report, betweenSamples);
+  assert.equal(comparison.unchanged, false);
+  assert.deepEqual(comparison.changedReplayRuns, [report.runs[0].id]);
+});
+
+test('comparison rejects unlike experiments and incomplete or failed evidence', () => {
+  for (const mutate of [
+    b => { b.conditions.scenarios[1].events[0][0] += 0.001; },
+    b => { b.environment.node = 'v0'; },
+    b => { b.provenance.comparatorSha256 = 'c'.repeat(64); },
+    b => { b.checks.passed = false; },
+    b => { b.runs.pop(); },
+    b => { b.runs[0].trace.pop(); },
+    b => { delete b.runs[0].trace[0].numbers.brake; },
+    b => { b.runs[0].trace[0].numbers.brake = null; },
+    b => { b.runs[0].repeatSha256.pop(); },
+    b => { b.runs[0].repeatSha256[1] = 'd'.repeat(64); },
+  ]) {
+    const b = clone(); mutate(b); assert.throws(() => compareBrakingReports(report, b));
+  }
+});
+
+test('braking diagnostics reject rotorcraft, duplicate aircraft and invalid repeats', async () => {
+  for (const aircraft of [['tandem'], ['missing'], ['trainer', 'trainer'], []]) await assert.rejects(benchmarkBrakes({ aircraft }), /fixed-wing/);
+  for (const repeats of [1, 0, 21, NaN, 2.5]) await assert.rejects(benchmarkBrakes({ repeats }), /repeats/);
+});
+
+test('CLI returns success for matching evidence, failure for a changed replay, and configuration errors separately', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'aeronaut-braking-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const baseline = join(directory, 'baseline.json'), output = join(directory, 'output.json');
+  await writeFile(baseline, JSON.stringify(report));
+  const args = ['scripts/benchmark-brakes.js', '--aircraft', 'trainer,widebody', '--repeats', '2', '--baseline', baseline, '--output', output];
+  let result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, true);
+  const changed = clone(); changed.runs[0].repeatSha256.fill('e'.repeat(64));
+  await writeFile(baseline, JSON.stringify(changed));
+  result = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, false);
+  result = spawnSync(process.execPath, ['scripts/benchmark-brakes.js', '--repeats', '1'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /repeats/);
+});

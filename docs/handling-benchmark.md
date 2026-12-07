@@ -270,3 +270,7 @@ settings. Exact commits, raw-report hashes, environment, units, repeats and
 limitations are in the evidence JSON. This one asymmetric combination adds
 coverage of mixed preferences; it does not exhaust the four-dimensional response
 space or assess low-speed recovery, physical accuracy or subjective handling.
+
+[Ground-braking diagnostic](braking-benchmark.md) adds separate recorded coast,
+held-brake and press/release rolls with explicit engines and matching baselines.
+Its ground cadence observations do not expand the airborne acceptance contract.
