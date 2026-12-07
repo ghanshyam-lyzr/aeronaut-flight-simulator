@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T19:45:24.810254+00:00",
+  "implementationCommit": "23c813cd20e4f3748c8eac6668106040aef7f110",
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "position": "m",
+    "distance": "m",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchRate": "rad/s",
+    "rollRate": "rad/s",
+    "yawRate": "rad/s",
+    "pitchTrim": "rad",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "gForce": "g",
+    "minG": "g",
+    "maxG": "g",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "rotorSpeed": "fraction"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "experiment": {
+    "durationS": 4,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "sampleIntervalS": 0.25,
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "neutral",
+        "wind": {
+          "id": "calm",
+          "direction": 0,
+          "speed": 0,
+          "gust": 0,
+          "veer": 0,
+          "seed": 0
+        },
+        "events": []
+      },
+      {
+        "id": "pitch-reversal",
+        "wind": {
+          "id": "calm",
+          "direction": 0,
+          "speed": 0,
+          "gust": 0,
+          "veer": 0,
+          "seed": 0
+        },
+        "events": [
+          [
+            0.013,
+            {
+              "pitch": 0.2
+            }
+          ],
+          [
+            1.013,
+            {
+              "pitch": -0.2
+            }
+          ],
+          [
+            2.013,
+            {}
+          ]
+        ]
+      },
+      {
+        "id": "roll-reversal",
+        "wind": {
+          "id": "calm",
+          "direction": 0,
+          "speed": 0,
+          "gust": 0,
+          "veer": 0,
+          "seed": 0
+        },
+        "events": [
+          [
+            0.013,
+            {
+              "roll": 0.2
+            }
+          ],
+          [
+            1.013,
+            {
+              "roll": -0.2
+            }
+          ],
+          [
+            2.013,
+            {}
+          ]
+        ]
+      },
+      {
+        "id": "yaw-reversal",
+        "wind": {
+          "id": "calm",
+          "direction": 0,
+          "speed": 0,
+          "gust": 0,
+          "veer": 0,
+          "seed": 0
+        },
+        "events": [
+          [
+            0.013,
+            {
+              "yaw": 0.2
+            }
+          ],
+          [
+            1.013,
+            {
+              "yaw": -0.2
+            }
+          ],
+          [
+            2.013,
+            {}
+          ]
+        ]
+      },
+      {
+        "id": "trim-reversal-hold",
+        "wind": {
+          "id": "calm",
+          "direction": 0,
+          "speed": 0,
+          "gust": 0,
+          "veer": 0,
+          "seed": 0
+        },
+        "events": [
+          [
+            0.013,
+            {
+              "trim": 0.5
+            }
+          ],
+          [
+            1.013,
+            {
+              "trim": -0.25
+            }
+          ],
+          [
+            2.013,
+            {}
+          ]
+        ]
+      },
+      {
+        "id": "mixed-gusts",
+        "wind": {
+          "id": "benchmark",
+          "direction": 1.3962634015954636,
+          "speed": 4.63,
+          "gust": 1.54,
+          "veer": 0.15,
+          "seed": 42
+        },
+        "events": [
+          [
+            0.013,
+            {
+              "pitch": 0.22,
+              "roll": -0.3,
+              "yaw": 0.15,
+              "throttle": 0.2
+            }
+          ],
+          [
+            0.113,
+            {}
+          ],
+          [
+            0.537,
+            {
+              "pitch": -0.18,
+              "roll": 0.2,
+              "yaw": -0.12,
+              "throttle": -0.15
+            }
+          ],
+          [
+            0.713,
+            {}
+          ],
+          [
+            1.137,
+            {
+              "pitch": 0.08,
+              "roll": -0.06,
+              "yaw": 0.04,
+              "throttle": 0.04
+            }
+          ],
+          [
+            2.613,
+            {}
+          ]
+        ]
+      }
+    ],
+    "aircraft": [
+      "aerobatic",
+      "airliner",
+      "biplane",
+      "bush",
+      "canard",
+      "cargo",
+      "cityliner",
+      "commuter",
+      "fighter",
+      "helicopter",
+      "interceptor",
+      "jet",
+      "motorglider",
+      "pushpull",
+      "racer",
+      "regional",
+      "tandem",
+      "trainer",
+      "transport",
+      "utility",
+      "widebody"
+    ],
+    "initialStates": "Full exact per-aircraft state, position and velocity are in each raw report. Airborne at 5000 m; cruise speed and power from each recorded aircraft definition, hover velocity for rotorcraft."
+  },
+  "workloads": [
+    {
+      "id": "slow",
+      "baseline": {
+        "generatedAt": "2026-12-07T19:42:07.012Z",
+        "provenance": {
+          "commit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+          "dirtyStatus": "?? node_modules",
+          "sourceSha256": "92d2b72a4543df277b0a327ac7a1216fa00489558b374aa4722c3d03b0eabd16",
+          "harnessSha256": "e47b9ae7285e9abfd585946a34ead5627d048d7e951c669b791ea6194ab4600b",
+          "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+        },
+        "checks": {
+          "failures": [],
+          "backendWorstAbsolute": {
+            "absolute": 3.410605131648481e-12,
+            "field": "position.z",
+            "run": "jet/neutral/webassembly/120hz"
+          },
+          "cadenceWorstPositionM": 0.0033312898334036476,
+          "cadenceWorstAttitudeRad": 4.733881040696346e-06,
+          "passed": true
+        },
+        "cases": 756,
+        "trials": 2268,
+        "rawReportFile": "response-slow-baseline.json",
+        "rawReportSha256": "0f471e9e4d8f880bc5665de6286d338ef39e4a98b7ae56563fd79eceeac39b1e"
+      },
+      "comparison": {
+        "baselineCommit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+        "unchanged": true,
+        "changedValues": 0,
+        "worst": {
+          "absolute": 0,
+          "field": null
+        },
+        "changes": [],
+        "omittedChanges": 0
+      },
+      "response": {
+        "pitch": 0.5,
+        "roll": 0.5,
+        "yaw": 0.5,
+        "throttle": 0.5
+      },
+      "compatibilitySha256": "315723fe6a70bf492ab1f3f31ebac840270d153a37ac198160c97361b2d0bfb9",
+      "candidate": {
+        "generatedAt": "2026-12-07T19:42:58.778Z",
+        "provenance": {
+          "commit": "23c813cd20e4f3748c8eac6668106040aef7f110",
+          "dirtyStatus": "",
+          "sourceSha256": "6879f77235498c93bab43990d06311831d3fee61104377f3c83cca0b14a12800",
+          "harnessSha256": "e47b9ae7285e9abfd585946a34ead5627d048d7e951c669b791ea6194ab4600b",
+          "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+        },
+        "checks": {
+          "failures": [],
+          "backendWorstAbsolute": {
+            "absolute": 3.410605131648481e-12,
+            "field": "position.z",
+            "run": "jet/neutral/webassembly/120hz"
+          },
+          "cadenceWorstPositionM": 0.0033312898334036476,
+          "cadenceWorstAttitudeRad": 4.733881040696346e-06,
+          "passed": true
+        },
+        "cases": 756,
+        "trials": 2268,
+        "rawReportFile": "response-slow-candidate.json",
+        "rawReportSha256": "6e941b73e50e727a988ff2b69e827e841d49ec75a0587b28885b1105f84f7966"
+      }
+    },
+    {
+      "id": "fast",
+      "baseline": {
+        "generatedAt": "2026-12-07T19:43:49.071Z",
+        "provenance": {
+          "commit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+          "dirtyStatus": "?? node_modules",
+          "sourceSha256": "92d2b72a4543df277b0a327ac7a1216fa00489558b374aa4722c3d03b0eabd16",
+          "harnessSha256": "e47b9ae7285e9abfd585946a34ead5627d048d7e951c669b791ea6194ab4600b",
+          "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+        },
+        "checks": {
+          "failures": [],
+          "backendWorstAbsolute": {
+            "absolute": 3.410605131648481e-12,
+            "field": "position.z",
+            "run": "jet/neutral/webassembly/120hz"
+          },
+          "cadenceWorstPositionM": 0.0034033159951576187,
+          "cadenceWorstAttitudeRad": 1.637840307268781e-05,
+          "passed": true
+        },
+        "cases": 756,
+        "trials": 2268,
+        "rawReportFile": "response-fast-baseline.json",
+        "rawReportSha256": "1d235847a45e5ca16cfff89ec398c5dc04be312661286efd00b62d4151b0a4d1"
+      },
+      "comparison": {
+        "baselineCommit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+        "unchanged": true,
+        "changedValues": 0,
+        "worst": {
+          "absolute": 0,
+          "field": null
+        },
+        "changes": [],
+        "omittedChanges": 0
+      },
+      "response": {
+        "pitch": 2,
+        "roll": 2,
+        "yaw": 2,
+        "throttle": 2
+      },
+      "compatibilitySha256": "a0d3a9c719f70267031ffacd720abf5fda3e39ee016533f2c7bed18020e52fdd",
+      "candidate": {
+        "generatedAt": "2026-12-07T19:44:34.422Z",
+        "provenance": {
+          "commit": "23c813cd20e4f3748c8eac6668106040aef7f110",
+          "dirtyStatus": "",
+          "sourceSha256": "6879f77235498c93bab43990d06311831d3fee61104377f3c83cca0b14a12800",
+          "harnessSha256": "e47b9ae7285e9abfd585946a34ead5627d048d7e951c669b791ea6194ab4600b",
+          "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+        },
+        "checks": {
+          "failures": [],
+          "backendWorstAbsolute": {
+            "absolute": 3.410605131648481e-12,
+            "field": "position.z",
+            "run": "jet/neutral/webassembly/120hz"
+          },
+          "cadenceWorstPositionM": 0.0034033159951576187,
+          "cadenceWorstAttitudeRad": 1.637840307268781e-05,
+          "passed": true
+        },
+        "cases": 756,
+        "trials": 2268,
+        "rawReportFile": "response-fast-candidate.json",
+        "rawReportSha256": "b7c7186a64da52297155a51a44bfaa2be9e1f81dff7c1f7a58cf14ea01e4bf3e"
+      }
+    }
+  ],
+  "responseExample": {
+    "run": "trainer/pitch-reversal/javascript/120hz",
+    "samples": [
+      {
+        "workload": "slow",
+        "sampleTimeS": 0.2583333333333333,
+        "pitchRad": 0.0013893652851371032
+      },
+      {
+        "workload": "fast",
+        "sampleTimeS": 0.2583333333333333,
+        "pitchRad": 0.003225372582365067
+      }
+    ],
+    "interpretation": "The early pitch correction changes when response changes. This is an input-response illustration, not a physical-accuracy or feel score."
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/handling-benchmark.test.js tests/controls.test.js tests/trim.test.js",
+    "passed": 35,
+    "failed": 0,
+    "log": "focused-tests.tap"
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/23c813cd20e4",
+  "baselineWorkingTree": "Tracked files match the recorded commit. The untracked node_modules symlink shares the installation under the same dependency lockfile.",
+  "limitations": [
+    "All four stick/power axes use one response value; asymmetric settings and intermediate values are not exhaustively measured. Brakes and trim retain their independent rates.",
+    "These four-second airborne recordings do not assess takeoff, landing, stall recovery, assist capture, maximum envelope or DOM-to-simulation latency.",
+    "Numerical checks and like-response baseline comparisons do not establish physical accuracy or pilot preference.",
+    "Raw reports remain in the persistent handling routine session; regenerate both sides with this executing harness and the same response. Sparse baseline traces and peaks can miss intermediate differences."
+  ]
+}
