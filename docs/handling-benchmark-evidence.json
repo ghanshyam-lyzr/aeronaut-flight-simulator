@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T09:29:04.387765+00:00",
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "experiment": {
+    "aircraft": [
+      "aerobatic",
+      "airliner",
+      "biplane",
+      "bush",
+      "canard",
+      "cargo",
+      "cityliner",
+      "commuter",
+      "fighter",
+      "helicopter",
+      "interceptor",
+      "jet",
+      "motorglider",
+      "pushpull",
+      "racer",
+      "regional",
+      "tandem",
+      "trainer",
+      "transport",
+      "utility",
+      "widebody"
+    ],
+    "scenarios": [
+      "neutral",
+      "pitch-reversal",
+      "roll-reversal",
+      "yaw-reversal",
+      "mixed-gusts"
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "repeats": 3,
+    "durationS": 4,
+    "compatibilitySha256": "f896b22d029f470c4c518220939d0d2a1b287271e45cfd0bd27888a991ad3554"
+  },
+  "baseline": {
+    "generatedAt": "2026-12-07T09:18:25.070Z",
+    "provenance": {
+      "commit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "92d2b72a4543df277b0a327ac7a1216fa00489558b374aa4722c3d03b0eabd16",
+      "harnessSha256": "5bc3284aa2c626ed60d9fddccd85bc06af6ea51910a01cebd65bc9e22eaf13b5",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033706899380397024,
+      "cadenceWorstAttitudeRad": 4.900103610964282e-06,
+      "passed": true
+    },
+    "cases": 630,
+    "trials": 1890,
+    "rawReportFile": "baseline-report.json",
+    "rawReportSha256": "bf4e867ff175da738a9795dbc63f08d5847ccbd562000a3b2d484741f556e36f"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T09:26:22.152Z",
+    "provenance": {
+      "commit": "fa62664784ae8c55631bbbe0320d0a6a6b80080f",
+      "dirtyStatus": "",
+      "sourceSha256": "d38c44a73f142decc5c5809731615759657e931d5e01f250983eef1cdd4650c3",
+      "harnessSha256": "5bc3284aa2c626ed60d9fddccd85bc06af6ea51910a01cebd65bc9e22eaf13b5",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033706899380397024,
+      "cadenceWorstAttitudeRad": 4.900103610964282e-06,
+      "passed": true
+    },
+    "cases": 630,
+    "trials": 1890,
+    "rawReportFile": "candidate-report.json",
+    "rawReportSha256": "1d7ac86fd261c17e43cc005cfb3b465f914627fcf391989969c44257b49ff9b1"
+  },
+  "comparison": {
+    "baselineCommit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0
+  },
+  "validation": {
+    "javascript": {
+      "command": "node --test --test-concurrency=2 tests/*.test.js",
+      "passed": 789,
+      "failed": 0
+    },
+    "webassembly": {
+      "command": "node --import ./tests/init-wasm.js --test --test-concurrency=2 tests/*.test.js",
+      "passed": 789,
+      "failed": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "passed": true,
+      "advisory": "Vite reports a chunk larger than 500 kB."
+    }
+  },
+  "baselineWorkingTree": "Tracked files are unchanged from main. The recorded untracked node_modules symlink reuses the candidate checkout installation under the identical dependency lockfile.",
+  "rawEvidence": "Full sparse traces, exact inputs, initial states, units, per-slice replay hashes and validation logs are retained in /workspace/automation/hourly/handling/state/evidence/fa62664784ae in the persistent hourly-handling session. The raw reports are not committed; reproduce with the commands in docs/handling-benchmark.md.",
+  "limitations": [
+    "Four-second airborne scenarios; no hardware or subjective feel rating.",
+    "Baseline comparison checks sparse traces and per-slice extrema, not all intermediate samples.",
+    "No takeoff, touchdown, stall recovery, assist capture or DOM latency measurement in this benchmark."
+  ]
+}

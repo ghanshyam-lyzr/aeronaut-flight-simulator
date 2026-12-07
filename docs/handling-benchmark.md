@@ -105,3 +105,24 @@ of those behaviors; hardware and subjective flight testing remain separate.
 `tests/handling-benchmark.test.js` exercises actual fixed-wing and rotorcraft runs
 on both engines, exact repeats, intermediate-motion/flag/peak detection,
 incompatible and corrupt baselines, CLI output and nonzero exit statuses.
+
+## Initial measurement
+
+[Recorded evidence](handling-benchmark-evidence.json) compares `main`
+`39b3e91d62d3d44acc95a54fc30492817d381c93` with the benchmark implementation at
+`fa62664784ae8c55631bbbe0320d0a6a6b80080f`, using the identical executing harness
+on Node v22.23.4, Linux x64. Each report includes all 21 aircraft, five recordings,
+both engines, three cadences and three trials: 630 distinct cases and 1,890 trials.
+All repeated trials matched exactly, all checks passed, and the baseline comparison
+found zero changed sample or peak values. Flight physics are unchanged by this PR.
+
+The largest cadence endpoint displacement was 0.003371 m; the largest attitude
+difference was 4.9001e-6 rad. Maximum JavaScript/WASM sample difference was
+3.411e-12 m in `position.z` (J8 neutral at 120 Hz). Both full regression suites
+passed all 789 tests, and the production build passed with Vite's chunk-size
+advisory. The evidence JSON records exact values, provenance and raw-report
+hashes. The roughly 9 MB raw report files remain in the persistent routine session
+instead of enlarging the repository; the commands above reproduce them.
+The baseline's tracked files were clean; its recorded dirty status is the
+untracked `node_modules` symlink used to share the same installed dependencies.
+The candidate report was measured from a clean checkout of the implementation.
