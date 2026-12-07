@@ -207,3 +207,31 @@ Audit routing rather than turning down the current master bus: that would also r
 Open PRs were screened this run: none describes audio mixing; gamepad, landing history and airport work remain separate. Recheck shared settings/main/flight changes before implementation. This research adds no sound code, dependencies or telemetry.
 
 A future implementation should test category isolation, overall mute/zero volume, default-mix preservation, finite bounds, old/corrupt/blocked-storage fallback and restore defaults without moving a flight or changing activity ownership. Exercise all engine families, aircraft switches, warning onset/clear, touchdown ducking, pause/hidden tab and failed audio resume. Existing [`settings tests`](../../tests/settings.test.js) use a stub context for routing; extend meaningful graph/lifecycle checks, then verify actual browser output because stubs cannot establish audibility. Check slider keyboard operation, phone layout and saved values after reload. Observe whether pilots can quiet engines while identifying visual/audible warning state before claiming a comfort or usability improvement.
+
+## 2026-12-07 — More map area during live exploration
+
+### Baseline and evidence boundary
+
+Compared against `main` at [`ccf86ed09bf28297beee5717f2224c025c04e54e`](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/commit/ccf86ed09bf28297beee5717f2224c025c04e54e). This question concerns navigating Aeronaut's fictional world while flight continues; it is independent of the earlier proposal to select scenic destinations.
+
+**Repository facts:** [`src/style.css`](../../src/style.css) gives `.map-panel` fixed widths at responsive breakpoints, including a final phone width of 142 CSS pixels. There is no user-selected live-map size. [`src/main.js`](../../src/main.js) sends the expand action to `showDialog('chart')`; its `canFly` condition excludes an open dialog. The larger chart therefore pauses flight. Zoom and route/aircraft/world framing already exist and should not be re-proposed as missing. The phone landing-mode rule hides the compact map, leaving the chart available. These are code observations, not measured readability failures or a rendered-device inspection.
+
+**S11 — IPACS, [Aerofly FS: Overlays, Moving Map](https://www.aerofly.com/tutorials/overlays/).** Accessed 2026-12-07 UTC; publication date and application build not established. The official guide documents dragging a map corner to resize the overlay, separately from map zoom and pan. **Supports:** changing overlay area is a documented simulator interaction distinct from changing map scale. It does not establish a best size, touch accessibility, rendering cost, or improved navigation outcomes for Aeronaut. No competitor flight or hands-on resize was performed.
+
+**Interpretation:** the current options ask a pilot to choose between a compact live map and a larger paused chart. An optional larger live map could be useful during exploration, but actual demand, legibility gains and acceptable obstruction remain unknown. A larger canvas at the same world scale can show more context; zoom alone changes metres per pixel within the same area. Resizing does not itself enlarge text, so it cannot be claimed as a solution to small type.
+
+### Scoped opportunity
+
+**Candidate navigation experiment: two bounded live-map sizes for laptop free flight.** Start with a compact/enlarged button using a clear label and keyboard operation, plus a reliable return to compact. Choose actual dimensions after viewport/occlusion checks; this report sets no unmeasured pixel or frame-time target. Keep the paused chart for detailed planning. Defer free dragging, arbitrary window placement, detached windows, mobile enlargement and changed landing-mode visibility until the bounded option proves useful.
+
+Keep resizing separate from airport selection, map framing, zoom, pause and flight assist. It must not relocate the aircraft or start an activity. Define the resize anchor/scale contract explicitly: preserve the selected framing and zoom, keep the aircraft/destination visible in route mode, and preserve the world point at the viewport centre in a panned view where bounds permit. Avoid silently switching framing just to fill the larger area. Preserve selection, trail, destination labels, scale bar and off-screen pointers through repeated size changes.
+
+Do not enlarge by stretching the existing bitmap. [`NavigationMap.fit()`](../../src/nav-map.js) already sizes the backing canvas from CSS size and caps pixel ratio by quality; an implementation should exercise that path with the new dimensions. It still needs measured cost: additional area may increase terrain tiles, backing-store memory, label layout and draw work. Preserve bounded terrain sampling, quality-dependent pixel-ratio caps and the current HUD update cadence described in [navigation documentation](../navigation-map.md). A larger map is no reason to redraw it on every animation frame or increase tile budgets without evidence.
+
+### Priority and proof needed
+
+Within map customization, test a bounded size choice before implementing Aerofly-style free resizing because it constrains layout and recovery work. This is an engineering-scope judgment, not demonstrated user preference. Open PRs were screened this run; none described map sizing. Recheck shared main/style/map changes before implementation.
+
+Before implementation sizing is settled, inspect representative laptop viewports and ensure the map leaves attitude, power, warnings and activity actions usable. Compare identical flights/framing/quality at both sizes, recording actual draw time, pending tiles and backing dimensions; label software rendering honestly and do not infer hardware performance. Test keyboard focus/recovery, viewport shrinking, reload if persisted, corrupt saved sizes, hidden HUD and all framing modes. Confirm flight continues when only size changes and the chart still pauses. Observe whether pilots locate a destination with fewer chart interruptions without losing flight awareness; no such study was performed here.
+
+No rendered baseline measurement was performed. This research-only change contains no UI implementation, screenshots, performance measurements or claim of improved readability; those remain prerequisites for a product decision.
