@@ -5,6 +5,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runBenchmark, compareReports, LIMITS } from '../scripts/benchmark-handling.js';
+import { TRIM_RATE, hasPitchTrim } from '../src/flight.js';
+import { FLEET } from '../src/fleet.js';
 
 // Exercise both a fixed wing and rotorcraft through the actual timestamped input
 // pipeline and both engines, including when test:wasm preinitializes the kernel.
@@ -13,7 +15,7 @@ const clone = () => structuredClone(report);
 
 test('handling benchmark records repeatable, finite flight evidence and explicit provenance', () => {
   assert.equal(report.checks.passed, true, JSON.stringify(report.checks.failures));
-  assert.equal(report.runs.length, 2 * 5 * 2 * 3);
+  assert.equal(report.runs.length, 2 * 6 * 2 * 3);
   assert.equal(report.conditions.scenarios.at(-1).wind.seed, 42);
   assert.equal(report.provenance.commit, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
   for (const key of ['sourceSha256', 'harnessSha256', 'wasmSha256']) assert.match(report.provenance[key], /^[a-f0-9]{64}$/);
@@ -35,6 +37,24 @@ test('handling benchmark records repeatable, finite flight evidence and explicit
       if (run.aircraft === 'trainer' || axis === 'yaw') {
         assert.ok(Math.abs(run.trace.at(-1).numbers[`${axis}Rate`]) < 0.001, `${run.id}: released rate decays`);
       }
+    }
+  }
+});
+
+test('trim recording reverses the wheel and holds released trim on both engines and every cadence', () => {
+  const runs = report.runs.filter(run => run.scenario === 'trim-reversal-hold');
+  assert.equal(runs.length, 2 * 2 * 3);
+  for (const run of runs) {
+    for (const sample of run.trace) {
+      const positiveSeconds = Math.max(0, Math.min(sample.time, 1.013) - 0.013);
+      const negativeSeconds = Math.max(0, Math.min(sample.time, 2.013) - 1.013);
+      const expected = hasPitchTrim(FLEET[run.aircraft])
+        ? TRIM_RATE * (0.5 * positiveSeconds - 0.25 * negativeSeconds) : 0;
+      assert.ok(Math.abs(sample.numbers.pitchTrim - expected) < 1e-9,
+        `${run.id} at ${sample.time}s: trim follows the held time, then stays fixed`);
+    }
+    if (hasPitchTrim(FLEET[run.aircraft])) {
+      assert.ok(run.trace.at(-1).numbers.pitchTrim > 0, `${run.id}: release retains nonzero trim`);
     }
   }
 });

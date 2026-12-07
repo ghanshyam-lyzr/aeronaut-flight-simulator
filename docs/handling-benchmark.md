@@ -53,9 +53,14 @@ velocity are embedded in `conditions.initials`; the other controller reset
 defaults are supplied by the recorded source revision. There is no wall clock,
 random input or adaptive pilot.
 
-Each aircraft flies five four-second recordings: neutral, separate positive to
-negative pitch/roll/yaw steps followed by release, and combined small inputs with
-gusts seeded at 42. Every timestamp, axis value, response preference and wind
+Each aircraft flies six four-second recordings: neutral, separate positive to
+negative pitch/roll/yaw steps followed by release, a trim reversal and release,
+and combined small inputs with gusts seeded at 42. The trim wheel is held at +0.5
+from 0.013–1.013 s, then −0.25 until 2.013 s, then released. At the documented
+2°/s full-input wheel rate, supported fixed-wing aircraft retain +0.5° trim;
+rotorcraft and free-attitude aircraft ignore the wheel. This uses the existing
+trim contract in `tests/trim.test.js`, not a new handling preference. Every
+timestamp, axis value, response preference and wind
 parameter is stored in `conditions`. Commands reach `FlightInputs`, rather than
 bypassing its input shaping. Throttle/collective is exercised in the mixed run.
 Each recording is replayed on explicit JavaScript and initialized WebAssembly
@@ -110,7 +115,11 @@ of those behaviors; hardware and subjective flight testing remain separate.
 
 `tests/handling-benchmark.test.js` exercises actual fixed-wing and rotorcraft runs
 on both engines, exact repeats, intermediate-motion/flag/peak detection,
-incompatible and corrupt baselines, CLI output and nonzero exit statuses.
+incompatible and corrupt baselines, CLI output and nonzero exit statuses. The
+trim recording is checked against its exact held-time integral (within the
+existing trim suite's 1e-9 rad tolerance), including the released hold and the
+absence of trim on rotorcraft. Existing reports without this recording are
+incompatible; regenerate both reports with the same current harness.
 
 ## Initial measurement
 
@@ -132,3 +141,20 @@ instead of enlarging the repository; the commands above reproduce them.
 The baseline's tracked files were clean; its recorded dirty status is the
 untracked `node_modules` symlink used to share the same installed dependencies.
 The candidate report was measured from a clean checkout of the implementation.
+
+## Trim recording expansion
+
+[Trim expansion evidence](handling-trim-benchmark-evidence.json) compares the same
+baseline `39b3e91` with implementation `7a9c13c`, using the expanded harness for
+both checkouts. Across all 21 aircraft, six recordings, both engines, three
+cadences and three trials, each report contains 756 cases and 2,268 trials.
+All replay, engine and cadence checks passed with no changed baseline sample or
+peak values. The 126 trim cases also matched the held-time integral at every
+saved sample: worst absolute error was 5.725e-17 rad against the existing
+1e-9 rad tolerance. Unsupported aircraft retained zero trim. Focused benchmark
+and trim suites passed; raw reports and logs remain in the persistent routine
+session at the path recorded in the evidence JSON.
+
+This short recording adds a saved-baseline check for trim reversal and release.
+Long-term hold, saturation, runway behavior and assist handover remain covered
+by `tests/trim.test.js`; they are not measured by this recording.

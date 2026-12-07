@@ -33,6 +33,8 @@ export function scenarios() {
     { id: 'neutral', wind: calm, events: [] },
     ...['pitch', 'roll', 'yaw'].map(axis => ({ id: `${axis}-reversal`, wind: calm,
       events: [[0.013, { [axis]: 0.2 }], [1.013, { [axis]: -0.2 }], [2.013, {}]] })),
+    { id: 'trim-reversal-hold', wind: calm,
+      events: [[0.013, { trim: 0.5 }], [1.013, { trim: -0.25 }], [2.013, {}]] },
     { id: 'mixed-gusts', wind: { id: 'benchmark', direction: 80 * Math.PI / 180,
       speed: 4.63, gust: 1.54, veer: 0.15, seed: 42 },
     events: [[0.013, { pitch: 0.22, roll: -0.3, yaw: 0.15, throttle: 0.2 }], [0.113, {}],

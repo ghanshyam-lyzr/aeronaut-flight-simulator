@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T13:23:14.919Z",
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "baseline": {
+    "generatedAt": "2026-12-07T13:21:40.041Z",
+    "provenance": {
+      "commit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "92d2b72a4543df277b0a327ac7a1216fa00489558b374aa4722c3d03b0eabd16",
+      "harnessSha256": "5696c992a26e3f93ae3457c35814c5d34e6736a907c52b86353a9230856b80ab",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "cases": 756,
+    "trials": 2268,
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033706899380397024,
+      "cadenceWorstAttitudeRad": 4.900103610964282e-06,
+      "passed": true
+    },
+    "trimChecks": {
+      "passed": true,
+      "cases": 126,
+      "samples": 2142,
+      "worst": {
+        "absoluteRad": 5.724587470723463e-17,
+        "run": "airliner/trim-reversal-hold/javascript/30hz",
+        "timeS": 1.2666666666666673
+      }
+    },
+    "rawReportFile": "baseline-report.json",
+    "rawReportSha256": "f9e640f9698a6849e56a962acf22000089ce111af19d82fb17395e828a1288d0"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T13:22:19.527Z",
+    "provenance": {
+      "commit": "7a9c13cd8a19e5a912f5524d46503891a4c9b996",
+      "dirtyStatus": "",
+      "sourceSha256": "8435c3b117a6e03247af335a5bd22c070cccff4385e40755d5901583012272db",
+      "harnessSha256": "5696c992a26e3f93ae3457c35814c5d34e6736a907c52b86353a9230856b80ab",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "cases": 756,
+    "trials": 2268,
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033706899380397024,
+      "cadenceWorstAttitudeRad": 4.900103610964282e-06,
+      "passed": true
+    },
+    "trimChecks": {
+      "passed": true,
+      "cases": 126,
+      "samples": 2142,
+      "worst": {
+        "absoluteRad": 5.724587470723463e-17,
+        "run": "airliner/trim-reversal-hold/javascript/30hz",
+        "timeS": 1.2666666666666673
+      }
+    },
+    "rawReportFile": "candidate-report.json",
+    "rawReportSha256": "42b23e68beb243b89f3994e60ef46228e7cf63440e85bc1b56aef70224360376"
+  },
+  "comparison": {
+    "baselineCommit": "39b3e91d62d3d44acc95a54fc30492817d381c93",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0
+  },
+  "trimContract": {
+    "fullInputRateRadS": 0.03490658503988659,
+    "absoluteToleranceRad": 1e-09,
+    "expectedReleasedTrimRad": 0.008726646259971648,
+    "supportedAircraft": [
+      "jet",
+      "airliner",
+      "trainer",
+      "bush",
+      "commuter",
+      "regional",
+      "widebody",
+      "canard",
+      "utility",
+      "cargo",
+      "motorglider",
+      "biplane",
+      "cityliner",
+      "racer",
+      "pushpull"
+    ],
+    "ignoredAircraft": [
+      "fighter",
+      "helicopter",
+      "aerobatic",
+      "transport",
+      "tandem",
+      "interceptor"
+    ]
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/handling-benchmark.test.js tests/trim.test.js",
+    "passed": 19,
+    "failed": 0
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/7a9c13cd8a19",
+  "baselineWorkingTree": "Tracked files match the recorded commit. The untracked node_modules symlink shares the installation under the same dependency lockfile.",
+  "limitations": [
+    "Four-second airborne trim reversal and release; does not measure long-term trim hold, saturation, runway trim or assist handover (covered by existing focused tests).",
+    "This is a numerical and control-contract check, not a physical-accuracy or pilot-feel rating.",
+    "Full raw reports remain in the persistent routine session; regenerate both sides with this harness because the scenario set changed."
+  ],
+  "experiment": {
+    "durationS": 4,
+    "repeats": 3,
+    "terrainHeightM": 78,
+    "aircraft": [
+      "aerobatic",
+      "airliner",
+      "biplane",
+      "bush",
+      "canard",
+      "cargo",
+      "cityliner",
+      "commuter",
+      "fighter",
+      "helicopter",
+      "interceptor",
+      "jet",
+      "motorglider",
+      "pushpull",
+      "racer",
+      "regional",
+      "tandem",
+      "trainer",
+      "transport",
+      "utility",
+      "widebody"
+    ],
+    "scenarios": [
+      "neutral",
+      "pitch-reversal",
+      "roll-reversal",
+      "yaw-reversal",
+      "trim-reversal-hold",
+      "mixed-gusts"
+    ],
+    "trimEvents": [
+      [
+        0.013,
+        {
+          "trim": 0.5
+        }
+      ],
+      [
+        1.013,
+        {
+          "trim": -0.25
+        }
+      ],
+      [
+        2.013,
+        {}
+      ]
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "compatibilitySha256": "ccd25234c448e6eb0320391f237965753bf826f983ab720eba93c7db4355a8d6"
+  }
+}
