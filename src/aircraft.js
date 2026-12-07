@@ -102,15 +102,21 @@ function createVela() {
     });
   }
   function grid(rings, sides, vertex) {
-    const vertices = [], indices = [];
-    for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) vertices.push(...vertex(i / rings, j / sides));
+    const count = (rings + 1) * (sides + 1), vertices = new Float32Array(count * 3);
+    const indices = count >= 65536 ? new Uint32Array(rings * sides * 6) : new Uint16Array(rings * sides * 6);
+    let offset = 0;
+    for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) {
+      vertices.set(vertex(i / rings, j / sides), offset); offset += 3;
+    }
+    offset = 0;
     for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
       const a = i * (sides + 1) + j, b = a + sides + 1;
-      indices.push(a, a + 1, b, b, a + 1, b + 1);
+      indices[offset++] = a; indices[offset++] = a + 1; indices[offset++] = b;
+      indices[offset++] = b; indices[offset++] = a + 1; indices[offset++] = b + 1;
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
     return geometry;
   }
