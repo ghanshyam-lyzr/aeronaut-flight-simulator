@@ -797,7 +797,8 @@ export function createWorld(scene, renderer) {
   // The active aircraft reflects the actual sky. Only the object handed to
   // reflectSky() samples it: on the terrain and forest it would cost a lot and
   // add little. A new aircraft replaces the previous one, so nothing is retained.
-  const pmrem = new THREE.PMREMGenerator(renderer), environmentScene = new THREE.Scene();
+  let pmrem = new THREE.PMREMGenerator(renderer);
+  const environmentScene = new THREE.Scene();
   const environmentSky = new THREE.Mesh(sky.geometry, sky.material); environmentSky.scale.setScalar(50);
   const environmentGround = new THREE.Mesh(new THREE.CircleGeometry(90, 24), new THREE.MeshBasicMaterial({ color: 0x3d4630 }));
   environmentGround.rotation.x = -Math.PI / 2; environmentGround.position.y = -6;
@@ -805,6 +806,7 @@ export function createWorld(scene, renderer) {
   let environment, environmentIntensity = .7;
   let reflective = null;
   function applyEnvironment(root) {
+    if (!environment) return;
     root.traverse(object => {
       const material = object.material;
       if (!material?.isMeshStandardMaterial) return;
@@ -813,10 +815,22 @@ export function createWorld(scene, renderer) {
     });
   }
   function refreshEnvironment() {
+    if (renderer.getContext().isContextLost()) return;
     environment?.dispose();
     environment = pmrem.fromScene(environmentScene, 0, .1, 200);
     if (reflective) applyEnvironment(reflective);
   }
+  // Render-target pixels cannot be re-uploaded like ordinary textures. Rebuild
+  // the aircraft's sky reflection after Three.js restores the WebGL renderer.
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    environment?.dispose();
+    environment = null;
+    pmrem.dispose();
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    pmrem = new THREE.PMREMGenerator(renderer);
+    refreshEnvironment();
+  });
   function reflectSky(root) { reflective = root; applyEnvironment(root); }
   const sun = new THREE.DirectionalLight(0xfff0da, 3.25); sun.position.copy(sunDirection).multiplyScalar(7000); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -900; sun.shadow.camera.right = 900; sun.shadow.camera.top = 900; sun.shadow.camera.bottom = -900; sun.shadow.camera.near = 10; sun.shadow.camera.far = 17000; sun.shadow.normalBias = 1.5; sun.shadow.bias = -.00015;
