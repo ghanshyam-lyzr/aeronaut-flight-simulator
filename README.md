@@ -13,6 +13,8 @@ The development server binds to `0.0.0.0:5173`. Production build: `npm run build
 
 The optimized WebAssembly binary is checked in, so the normal Node/Vite workflow needs no C++ compiler. To rebuild native code use `npm run build:wasm` with Emscripten 3.1.64; `npm run build` checks that its source and binary match. Run `npm run test:wasm` for the full regression suite on the native engine and `npm run benchmark:wasm` for CPU comparisons. [Architecture, rebuilding and measurements](docs/webassembly.md).
 
+For actual browser shader and framebuffer checks across graphics qualities, weather and camera modes, run the [WebGL rendering smoke probe](docs/render-smoke.md).
+
 ## Fly
 
 The simulator opens airborne with flight assist holding heading and altitude. Select **Take control**, or use the flight keys to disengage assistance. The **Explore** menu also offers a runway start and a scrollable aircraft roster; its heading counts the aircraft available. Arrow keys and Home / End select aircraft while the roster has focus. Changing aircraft saves the current flight and starts the new one in the air; restarts and runway starts keep the chosen aircraft, and the choice is remembered in this browser.

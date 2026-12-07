@@ -1,0 +1,42 @@
+# Actual WebGL rendering smoke checks
+
+The Node regressions and production build do not draw the world. A shader can fail to link while `gl.getError()` remains `NO_ERROR`; an app can also submit geometry and still produce only its clear color. `scripts/check-rendering.browser.js` checks the initialized app, shader compilation/linking and actual RGBA output together, without adding production diagnostics or dependencies.
+
+## Run
+
+Start the normal Vite app on port 5173 with `npm run dev`. With the browser MCP, run `browser_run_code_unsafe` using the absolute path to `scripts/check-rendering.browser.js` as its `filename` argument. The script throws on a failed case and closes every isolated browser context in `finally`. A successful result contains the raw frame diagnostics for each case. Save that JSON with the revision under test.
+
+Optional setup, through `browser_run_code_unsafe`'s `code` argument:
+
+```js
+async page => {
+  page.__renderSmokeOptions = {
+    baseURL: 'http://localhost:5173',
+    screenshots: true,
+    cases: [{quality: 'low', weather: 'clear', view: 'chase', aircraft: 'trainer', width: 1280, height: 800}],
+  };
+}
+```
+
+Omit `cases` to run the default matrix. Omit the entire options object for the default matrix without screenshots. Screenshots, when enabled, are written to `/tmp/forge-browser/render-smoke-*.png`. Completed cases remain in `page.__renderSmokeResults` if a later case fails.
+
+The default cases cover all three graphics qualities, clear/golden/overcast weather, chase/orbit/cockpit cameras, trainer/jet aircraft and phone/laptop viewport sizes. Each case uses fresh storage and an isolated context with DPR 1. It freezes startup time and queues animation callbacks, waits for the real `aeronaut` API with timer polling, pauses and executes one normal app animation callback. This exercises the app's camera/world/render path while flight time stays at zero.
+
+## Failure criteria
+
+- The requested quality, weather, camera and aircraft must actually be selected.
+- The normal WebAssembly backend must initialize; silent JavaScript fallback is reported as a failure.
+- Actual WebGL shader compile/link results must succeed, including shaders compiled during initialization.
+- No page/console errors, lost context or WebGL error is accepted.
+- Scene draw calls, triangles and renderer programs must exist.
+- A synchronous full RGBA readback must contain opaque pixels and more than one RGB value. A uniformly colored or fully transparent buffer fails even when draw calls are positive.
+
+`scripts/render-smoke-assertions.js` contains the shared acceptance checks. `node --test tests/render-smoke.test.js` runs negative fixtures for rejected shaders with `NO_ERROR`, uniform opaque output, missing draws/programs, context loss, partial/transparent readback, ignored settings, browser errors and backend fallback. These tests also run in normal Node and WebAssembly CI suites. The full browser matrix is an explicitly run browser check, not a step in the existing CI workflow.
+
+## Scope and limits
+
+The probe instruments browser APIs only in its isolated contexts. It does not change application source, graphics quality, resolution limits or frame work in production. It does not compare pixel hashes across machines: renderer versions, fonts and GPU drivers can change pixels. The hash identifies an observed readback for debugging; it is not a golden image assertion.
+
+[Recorded validation](measurements/render-smoke.json) on base `5515946` passed the default matrix with Chromium/WebGL2/SwiftShader, including the normal WebAssembly engine, no shader/browser/GL errors and nonuniform opaque readbacks. Separate isolated requests injected invalid GLSL into a world shader and cleared a rendered frame to one opaque color. Both trials were rejected by the probe; their exact errors are included in the evidence. Laptop and phone screenshots were inspected. No production rendering code changed, so this harness adds no runtime drawing cost.
+
+Passing establishes that a nonuniform scene was drawn with the selected variants. It does not establish visual correctness, antialiasing quality, readability, motion quality, shader coverage at every world location, or memory-leak freedom. Screenshots and targeted scene checks remain necessary for visual changes. Synchronous readback and shader-status inspection deliberately stall the renderer, and the controlled clock makes timing meaningless. No FPS, frame-budget or hardware performance conclusion can be drawn from this smoke check.
