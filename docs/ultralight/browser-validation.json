@@ -1,0 +1,931 @@
+{
+  "results": [
+    {
+      "check": "roster selects complete Sova on normal WebAssembly engine",
+      "state": {
+        "position": [
+          0,
+          620,
+          1892.3649999999998
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -30.54
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.54,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0.25,
+        "distance": 7.635000000000004,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.54,
+        "groundVelocity": {
+          "speed": 30.54,
+          "track": 0
+        },
+        "paused": false,
+        "view": "chase",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "errors": []
+    },
+    {
+      "check": "normal keyboard pitch, bank and power with moving surfaces",
+      "state": {
+        "position": [
+          0.1940480417455056,
+          620.3288355637698,
+          1861.7528024160263
+        ],
+        "quaternion": [
+          0.05723046845375333,
+          -0.00586663871511171,
+          -0.13978170417500094,
+          0.9885096515505971
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.947118419564074,
+        "throttle": 1,
+        "spool": 0.9302547767672689,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0.02777476042336513,
+        "pitch": 0.11173801356323164,
+        "bank": 0.28250376597074894,
+        "verticalSpeed": 1.3473777776443143,
+        "gForce": 1.4143842312586665,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 1.25,
+        "distance": 38.24875431560983,
+        "autopilot": false,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.947118419564074,
+        "groundVelocity": {
+          "speed": 30.754126020105264,
+          "track": 0.02777476042336513
+        },
+        "paused": false,
+        "view": "chase",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0.30038470655046967,
+            -0.30038470655046967
+          ],
+          "elevators": [
+            -0.31833449116176854
+          ],
+          "rudder": [
+            -0.04158925949843738,
+            -0.04158925949843738
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Manual",
+          "Airspeed / kt",
+          "60",
+          "Altitude / ft",
+          "2035",
+          "VSI / fpm",
+          "265",
+          "Engine spool / %",
+          "93",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "paused fixed gear and no-flap keys preserve configuration",
+      "state": {
+        "position": [
+          0.1940480417455056,
+          620.3288355637698,
+          1861.7528024160263
+        ],
+        "quaternion": [
+          0.05723046845375333,
+          -0.00586663871511171,
+          -0.13978170417500094,
+          0.9885096515505971
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.947118419564074,
+        "throttle": 1,
+        "spool": 0.9302547767672689,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0.02777476042336513,
+        "pitch": 0.11173801356323164,
+        "bank": 0.28250376597074894,
+        "verticalSpeed": 1.3473777776443143,
+        "gForce": 1.4143842312586665,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 1.25,
+        "distance": 38.24875431560983,
+        "autopilot": false,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.947118419564074,
+        "groundVelocity": {
+          "speed": 30.754126020105264,
+          "track": 0.02777476042336513
+        },
+        "paused": true,
+        "view": "chase",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0.23103379726108267,
+            -0.23103379726108267
+          ],
+          "elevators": [
+            -0.24483944984036987
+          ],
+          "rudder": [
+            -0.0744738917920621,
+            -0.0744738917920621
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Manual",
+          "Airspeed / kt",
+          "60",
+          "Altitude / ft",
+          "2035",
+          "VSI / fpm",
+          "265",
+          "Engine spool / %",
+          "93",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "restart retains Sova and live cockpit matches state",
+      "state": {
+        "position": [
+          0,
+          620,
+          1892.3649999999998
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.54,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0.25,
+        "distance": 7.635000000000004,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.54,
+        "groundVelocity": {
+          "speed": 30.54,
+          "track": 0
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Flight assist",
+          "Airspeed / kt",
+          "59",
+          "Altitude / ft",
+          "2034",
+          "VSI / fpm",
+          "0",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "cockpit layout 1280x800",
+      "state": {
+        "position": [
+          0,
+          620,
+          1884.7299999999996
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.54,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0.5,
+        "distance": 15.269999999999984,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.54,
+        "groundVelocity": {
+          "speed": 30.54,
+          "track": 0
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Flight assist",
+          "Airspeed / kt",
+          "59",
+          "Altitude / ft",
+          "2034",
+          "VSI / fpm",
+          "0",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "cockpit layout 390x844",
+      "state": {
+        "position": [
+          0,
+          620,
+          1877.0949999999993
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.54,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0.75,
+        "distance": 22.905000000000012,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.54,
+        "groundVelocity": {
+          "speed": 30.54,
+          "track": 0
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Flight assist",
+          "Airspeed / kt",
+          "59",
+          "Altitude / ft",
+          "2034",
+          "VSI / fpm",
+          "0",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ],
+        "compact": [
+          "Sova U1",
+          "Flight assist",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "cockpit layout 1600x900",
+      "state": {
+        "position": [
+          0,
+          620,
+          1869.4599999999991
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 30.54,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 1,
+        "distance": 30.540000000000045,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 30.54,
+        "groundVelocity": {
+          "speed": 30.54,
+          "track": 0
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Flight assist",
+          "Airspeed / kt",
+          "59",
+          "Altitude / ft",
+          "2034",
+          "VSI / fpm",
+          "0",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ],
+        "compact": [
+          "Sova U1",
+          "Flight assist",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "normal public runway start at Verdance Meadow",
+      "state": {
+        "position": [
+          -23851.289414663977,
+          441.725,
+          -2753.4061759404503
+        ],
+        "quaternion": [
+          0,
+          -0.06975647374412552,
+          0,
+          -0.9975640502598242
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 0,
+        "throttle": 0,
+        "spool": 0,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 6.14355896702004,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": true,
+        "flightTime": 0.25,
+        "distance": 0,
+        "autopilot": false,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 0,
+        "groundVelocity": {
+          "speed": 0,
+          "track": 6.14355896702004
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            0
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "On ground",
+          "Airspeed / kt",
+          "0",
+          "Altitude / ft",
+          "1449",
+          "VSI / fpm",
+          "0",
+          "Engine spool / %",
+          "0",
+          "Fixed gear · No flaps"
+        ],
+        "compact": [
+          "Sova U1",
+          "Flight assist",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    },
+    {
+      "check": "ordinary keyboard takeoff from grass",
+      "state": {
+        "position": [
+          -23864.801027872385,
+          445.51273710459276,
+          -2849.546299464264
+        ],
+        "quaternion": [
+          -0.16958949061543868,
+          -0.06874105940808778,
+          0.011858852417861544,
+          -0.9830429487278677
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "ultralight",
+        "speed": 22.517113480640965,
+        "throttle": 1,
+        "spool": 0.9999999999999493,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 6.14355896702004,
+        "pitch": 0.3416666666666671,
+        "bank": 0,
+        "verticalSpeed": 5.196847146492937,
+        "gForce": 1.400379665282037,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 10.25,
+        "distance": 97.0849475596909,
+        "autopilot": false,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 22.517113480640965,
+        "groundVelocity": {
+          "speed": 21.215569032584945,
+          "track": 6.14355896702004
+        },
+        "paused": false,
+        "view": "cockpit",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "aircraft": {
+        "id": "ultralight",
+        "name": "Sova U1",
+        "gearPosition": 1,
+        "surfaces": {
+          "ailerons": [
+            0,
+            0
+          ],
+          "elevators": [
+            -0.346827872105711
+          ],
+          "rudder": [
+            0,
+            0
+          ],
+          "flaps": []
+        }
+      },
+      "text": {
+        "wide": [
+          "Sova U1",
+          "Manual",
+          "Airspeed / kt",
+          "44",
+          "Altitude / ft",
+          "1462",
+          "VSI / fpm",
+          "1023",
+          "Engine spool / %",
+          "100",
+          "Fixed gear · No flaps"
+        ],
+        "compact": [
+          "Sova U1",
+          "Flight assist",
+          "Engine spool / %",
+          "72",
+          "Fixed gear · No flaps"
+        ]
+      },
+      "errors": []
+    }
+  ],
+  "note": "Controlled 250 ms frames, normal GPU draws, Performance graphics. Functional proof only; no hardware frame-rate claim."
+}
