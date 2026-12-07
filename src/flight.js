@@ -3,7 +3,7 @@ import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
 import { angularResponse } from './handling.js';
 import { Wind } from './wind.js';
-import { stallSpeed } from './stall.js';
+import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
 import { updateWasmFlight } from './wasm/flight.js';
 
@@ -359,6 +359,7 @@ export class FlightController {
   stepFixedWing(dt, controls) {
     const s = this.state;
     const f = this.type.flight;
+    const stallMarginBefore = s.speed - stallSpeed(this.type, s.flaps, s);
     // Inertial velocity at this step's start, using wind at the same endpoint as the air-relative velocity.
     this.previousVelocity.set(0, 0, -s.speed).applyQuaternion(s.quaternion);
     this.previousVelocity.y = s.verticalSpeed;
@@ -450,11 +451,14 @@ export class FlightController {
     const effectiveStall = stallSpeed(this.type, s.flaps, s);
     s.stalled = s.speed < effectiveStall;
     const stallAmount = clamp((effectiveStall + 4 - s.speed) / 12, 0, 1);
-    if (s.stalled) {
-      if (free) this.dropNose(1 - Math.exp(-(0.7 + stallAmount) * dt));
-      else s.pitch = mix(s.pitch, -0.25, 0.7 + stallAmount, dt);
-      s.autopilot = false;
+    // A threshold crossing occupies only part of this slice. Using the endpoint
+    // flag alone adds or removes an entire slice of nose drop as frames repartition.
+    const stallDt = dt * belowStallFraction(stallMarginBefore, s.speed - effectiveStall);
+    if (stallDt) {
+      if (free) this.dropNose(1 - Math.exp(-(0.7 + stallAmount) * stallDt));
+      else s.pitch = mix(s.pitch, -0.25, 0.7 + stallAmount, stallDt);
     }
+    if (s.stalled) s.autopilot = false;
 
     const idleSink = Math.max(0, 0.32 - s.spool) * (f.idleSink ?? 6);
     const lowSpeedSink = stallAmount * stallAmount * 8;

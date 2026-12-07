@@ -11,6 +11,12 @@ inline double mix(double a, double b, double t) { return a + (b - a) * t; }
 inline double damp(double a, double b, double rate, double dt) { return mix(a, b, 1 - exp(-rate * dt)); }
 inline double wrap(double a) { return std::fmod(std::fmod(a, TAU) + TAU, TAU); }
 inline double angleError(double a, double b) { return std::atan2(sin(a - b), cos(a - b)); }
+// Linear speed-minus-stall interpolation, matching src/stall.js.
+inline double belowStallFraction(double before, double after) {
+  if(before>=0 && after>=0) return 0;
+  if(before<0 && after<0) return 1;
+  return before<0 ? -before/(after-before) : -after/(before-after);
+}
 struct vec2 { double x, y; vec2(double x, double y): x(x), y(y) {} };
 inline double length(vec2 v) { return sqrt(v.x * v.x + v.y * v.y); }
 #include "generated/terrain.h"
@@ -76,6 +82,10 @@ class Flight {
   double raw(double x, double z) const { return nativeHeight ? max(10.,terrain::groundHeight(x,z)) : height_at(x,z); }
   double ground(double x, double z) const { double h=raw(x,z); return max(10.,std::isfinite(h)?h:0.); }
   double along(V v) const { return v.x*sin(s.heading)-v.z*cos(s.heading); }
+  double stallSpeed() const {
+    double demand=!s.grounded && !f.aerobatic && abs(s.bank)<PI/2 ? 1/max(0.5,cos(s.bank)) : 1;
+    return (f.stallSpeed-s.flaps*f.flapStallGain)*sqrt(demand);
+  }
   V sample(double t) const {
     double phase=wind.seed*2.399963;
     double gust=wind.gust>0 ? (0.5*sin(TAU*t/7.3+phase*1.618)+0.3*sin(TAU*t/3.1+phase*2.618)+0.2*sin(TAU*t/1.7+phase*3.618)+1)/2 : 0;
@@ -162,6 +172,7 @@ class Flight {
     }
   }
   void fixedWing(double dt) {
+    double stallMarginBefore=s.speed-stallSpeed();
     previous=q.apply({0,0,-s.speed}); previous.y=s.verticalSpeed; previous.x+=endpoint.x; previous.z+=endpoint.z;
     V before=advanceWind(dt);
     if(!s.grounded) { double change=((endpoint.x-before.x)*sin(s.heading)-(endpoint.z-before.z)*cos(s.heading))*cos(s.pitch); if(change) s.speed=max(0.,s.speed-change); }
@@ -196,10 +207,11 @@ class Flight {
     double thrust=f.idleSpeed+s.spool*f.thrustSpeed+burner;
     double target=clamp(thrust-s.flaps*f.flapDrag-(s.gearDown?f.gearDrag:0)-abs(sin(s.bank))*f.bankDrag-max(0.,sin(s.pitch))*f.climbDrag+max(0.,-sin(s.pitch))*f.diveGain,f.minSpeed,f.maxSpeed);
     double next=damp(s.speed,target,f.speedRate,dt); s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
-    double loadDemand=!f.aerobatic && abs(s.bank)<PI/2 ? 1/max(0.5,cos(s.bank)) : 1;
-    double stall=(f.stallSpeed-s.flaps*f.flapStallGain)*sqrt(loadDemand);
+    double stall=stallSpeed();
     s.stalled=s.speed<stall; double amount=clamp((stall+4-s.speed)/12,0,1);
-    if(s.stalled) { if(free) dropNose(1-exp(-(0.7+amount)*dt)); else s.pitch=damp(s.pitch,-0.25,0.7+amount,dt); s.autopilot=0; }
+    double stallDt=dt*belowStallFraction(stallMarginBefore,s.speed-stall);
+    if(stallDt) { if(free) dropNose(1-exp(-(0.7+amount)*stallDt)); else s.pitch=damp(s.pitch,-0.25,0.7+amount,stallDt); }
+    if(s.stalled) s.autopilot=0;
     double idleSink=max(0.,0.32-s.spool)*f.idleSink, lowSink=amount*amount*8, turnSink=abs(sin(s.bank))*0.9;
     if(free) {
       turnFree(dt); V forward=q.apply({0,0,-1});
