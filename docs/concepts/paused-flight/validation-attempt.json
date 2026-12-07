@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-07T17:33:49Z",
+  "status": "incomplete",
+  "passed": false,
+  "diagnostic_head": "2a8ea47cc79dde610f39ab0129cdef674057827f",
+  "diagnostic": [
+    {"step":"open","id":"","tag":"BUTTON","inside":true,"documentFocused":true},
+    {"step":"focus final button","id":"confirm-restart","tag":"BUTTON","inside":true,"documentFocused":true},
+    {"step":"Tab from final button","id":"","tag":"BODY","inside":false,"documentFocused":false},
+    {"step":"next Tab","id":"","tag":"BUTTON","inside":true,"documentFocused":true},
+    {"step":"Shift+Tab from cancel","id":"","tag":"BODY","inside":false,"documentFocused":false}
+  ],
+  "revision": "Explicit forward/reverse Tab boundary wrapping and focus target recording in helper; not yet browser validated.",
+  "browser_attempt": {
+    "url":"http://localhost:5173/docs/concepts/paused-flight/",
+    "error":"TimeoutError: page.goto: Timeout 30000ms exceeded while waiting until networkidle",
+    "checks_run":0,
+    "screenshots_updated":false
+  },
+  "action":"Stopped this run; keep PR draft. No merge or deployment."
+}
