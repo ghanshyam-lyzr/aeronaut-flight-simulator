@@ -73,3 +73,39 @@ Then observe pilots reviewing and retrying a fixed approach: can they locate tou
 ### Research maintenance
 
 For later runs, rotate to another topic unless fresh replay evidence changes this recommendation. Preserve source access dates, distinguish documentation from hands-on observations, and compare against a new recorded Aeronaut commit. Correct stale findings when code or sources change; do not open a timestamp-only PR.
+
+## 2026-12-07 — Keyboard assignments and discoverability
+
+### Baseline and gap
+
+Compared against `main` at [`b14e49fb653584b781bde10fa61c2f4fea9ae71c`](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/commit/b14e49fb653584b781bde10fa61c2f4fea9ae71c). Aeronaut's accessible, keyboard-capable browser experience remains the audience context above; no new audience study was performed.
+
+**Observed in the repository:** [`src/main.js`](../../src/main.js) hard-codes continuous controls in `queueControls` (including pitch, roll, yaw, power, brake and trim), discrete actions in the `keydown` handler, and browser-default suppression in `handledKeys`. It uses physical `KeyboardEvent.code` values. [`src/settings.js`](../../src/settings.js) and [customization documentation](../customization-settings.md) provide per-axis response, pitch inversion and optional mouse steering, but no saved keyboard binding map. Response changes how input ramps; it does not change which key invokes an action. Existing arrow-key pitch/roll alternatives are useful but do not relocate yaw, power or brake keys.
+
+**Interpretation:** a pilot who cannot comfortably reach the default combination cannot solve that problem with the response sliders. The size of this audience and any effect on engagement are unknown. Physical key positions also need clear labels on different keyboard layouts; this is an implementation risk to test, not evidence of a measured current failure on a particular layout.
+
+### Primary sources
+
+**S3 — Laminar Research, [X-Plane 12 Desktop Manual: Configuring Keyboard Shortcuts](https://www.x-plane.com/manuals/desktop/#configuringkeyboardshortcuts).** Accessed 2026-12-07 UTC. The page identifies manual version 12.0 and a last-update date of **13 May 2024**; it is not proof of the latest simulator build. The section documents searching/categorizing commands, adding/changing/removing key assignments, and displaying shortcuts in menus and an essential-command list. **Supports:** editable bindings paired with discoverable reminders are documented interaction patterns. It does not establish accessibility conformance or learning outcomes. X-Plane is a desktop simulator reference, not a browser performance comparator.
+
+**S4 — FlightGear, [2024.1 Manual, §5.2 Keyboard controls](https://flightgear.gitlab.io/getstart/release-2024.1/en/HTML/getstart-ench5.html).** Accessed 2026-12-07 UTC. Release path is version-scoped; publication date was not established. It documents user-adjustable bindings through a separate keyboard XML configuration loaded with `--config`, cautions that editing is not ideal for beginners, and notes aircraft-specific bindings. **Supports:** customization is available, with a documented configuration burden. It does not prove an in-app keyboard editor exists. For Aeronaut's immediate-play browser context, an XML/file workflow is an unsuitable pattern to copy without evidence of demand.
+
+Both pages were opened during this run. Findings are documentation observations; neither competitor was installed or flown. No competitor code/assets were copied and no performance or usability measurements were taken.
+
+### Proposed priority and scope
+
+**Next controls opportunity: a small in-app keyboard binding editor with matching help text.** This is a proposal for a separate product change. It complements the earlier approach-debrief recommendation; this review supplies no evidence for ranking their business impact against one another.
+
+- Begin with a global binding map for the existing flight actions, with the current assignments as defaults. Let pilots replace a binding, see a conflict, cancel an edit and restore defaults. Keep an on-screen route into Controls so recovery never depends on remembering a changed key. Defer per-aircraft profiles, macros, modifier chords and configuration import/export.
+- Resolve key-to-action mapping once for continuous inputs, discrete actions, default prevention and key hints. Use the resolved actions to feed the existing timestamped `FlightInputs` path. Changing a label alone, or changing only `keydown` while `keyup` still follows old bindings, would leave inconsistent or stuck controls.
+- Show the current effective assignments in Controls and flight hints. Test physical-code versus displayed-key behavior across layouts before selecting the storage/label contract. Preserve existing alternative keys deliberately; never silently bind one key to opposing axes or to both a flight command and restart.
+- Capture keys while the binding editor owns focus and flight is suspended. Keep ordinary text fields, browser shortcuts and dialog navigation usable. Release held inputs on apply/cancel, pause, blur and hidden-tab transitions; require release before a newly bound key can fly. Preserve response settings and the current flight when restoring bindings.
+- Save a versioned, validated map using the existing safe storage boundary, with clear fallback for corrupt/unsupported data or blocked storage. Treat browser/OS-reserved combinations as unavailable where necessary rather than promising every key can be captured.
+
+[Gamepad PR #65](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/pull/65) was still open when checked this run. Its description covers one opt-in standard-mapped controller and a stick dead zone; this proposal concerns keyboard assignments and does not duplicate controller implementation. Recheck that PR's state and shared `main.js`/settings changes before implementation. No other open PR title indicated keyboard remapping; this is overlap screening, not a claim that no concurrent unpublished work exists.
+
+### Acceptance evidence needed
+
+A future implementation should prove default bindings preserve current input behavior, remapped press/release pairs do not stick, conflicts cannot activate contradictory actions, repeats do not duplicate discrete actions, and help/hints show the same assignments the simulator uses. Exercise editing and recovery without a mouse, text fields, layout changes, reload, corrupt/blocked storage, aircraft switches, pauses/dialogs and hidden tabs. Re-run existing controls/settings regressions and any affected ranked-recorder checks; remapping must not alter normalized physics or ranked rules. Check touch controls still work and the editor fits a phone, even though keyboard remapping targets keyboard users.
+
+Before claiming an accessibility or onboarding improvement, observe pilots with differing keyboard layouts or reach preferences configure and recover bindings without assistance. Record actual difficulties and successful tasks. Documentation feature parity alone establishes neither benefit nor urgency. This run changes research only; it adds no editor, telemetry, dependencies or product behavior.
