@@ -247,3 +247,22 @@ Only seed 1 receives full-fleet measurement here; the integer range is not
 exhaustively tested. Default seed 42 is retained and covered by the focused
 suite. These short airborne recordings retain the numerical and scope limits
 above; they do not establish weather realism or preferred aircraft handling.
+
+## Asymmetric response measurement
+
+[Recorded evidence](handling-asymmetric-response-evidence.json) compares `main`
+`3d4494d3e0c2e738abc7e5db936cd511840bd38a` with implementation `854277ca48f09aa87d702f42de9a8d5f2ff12300`, using the same executing harness with pitch
+response 0.5, roll 2, yaw 0.75 and throttle 1.5. Both reports cover all 22 aircraft,
+six recordings, two engines, three cadences and three trials: 792 cases and 2,376
+trials per report. All checks and exact repeated trials passed; the matching
+baseline comparison found no changed sample or peak values. The largest cadence
+endpoint displacement was 0.003321 m, attitude difference 0.000016379 rad, and
+JavaScript/WASM sample difference 4.548e-12 m. The existing limits are unchanged.
+
+The focused benchmark/control suite passed 26 tests, covering pitch-override
+isolation on fixed-wing and rotorcraft, partial overrides, argument order,
+equivalent resolved configurations, changed-axis baseline rejection and invalid
+settings. Exact commits, raw-report hashes, environment, units, repeats and
+limitations are in the evidence JSON. This one asymmetric combination adds
+coverage of mixed preferences; it does not exhaust the four-dimensional response
+space or assess low-speed recovery, physical accuracy or subjective handling.
