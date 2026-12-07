@@ -116,10 +116,16 @@ function differences(a, b, tolerance, label, failures) {
   return worst;
 }
 
-export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3, response = 1, windSeed = 42 } = {}) {
+export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3, response = 1, axisResponse = {}, windSeed = 42 } = {}) {
   root = resolve(root);
   if (!Number.isInteger(repeats) || repeats < 2 || repeats > 20) throw new Error('repeats must be an integer from 2 to 20');
   if (!Number.isFinite(response) || response < 0.5 || response > 2) throw new Error('response must be a number from 0.5 to 2');
+  if (!axisResponse || typeof axisResponse !== 'object' || Array.isArray(axisResponse)
+    || ![Object.prototype, null].includes(Object.getPrototypeOf(axisResponse))
+    || Object.entries(axisResponse).some(([axis, value]) => !axes.includes(axis)
+      || !Number.isFinite(value) || value < 0.5 || value > 2)) {
+    throw new Error('axisResponse must contain only pitch, roll, yaw or throttle numbers from 0.5 to 2');
+  }
   const recordings = scenarios(windSeed);
   const load = file => import(pathToFileURL(resolve(root, 'src', file)));
   const [{ FlightController }, { FlightInputs }, { FLEET }, { initNumerics }] = await Promise.all([
@@ -132,7 +138,7 @@ export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3, 
   await initNumerics(wasm);
   const conditions = {
     durationS: 4, physicsMaxSliceS: 1 / 120, sampleIntervalS: 0.25, terrainHeightM: 78, repeats,
-    response: Object.fromEntries(axes.map(axis => [axis, response])),
+    response: Object.fromEntries(axes.map(axis => [axis, axisResponse[axis] ?? response])),
     backends: ['javascript', 'webassembly'],
     cadences: [{ id: '120hz', stepsS: [1 / 120] }, { id: '30hz', stepsS: [1 / 30] },
       { id: 'irregular', stepsS: [0.011, 0.023, 0.083, 0.017, 0.13, 0.003] }],
@@ -247,10 +253,11 @@ export function compareReports(current, baseline) {
 
 async function main() {
   const options = {}, args = process.argv.slice(2);
+  const responseOptions = axes.map(axis => `--${axis}-response`);
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
-    if (!['--root', '--aircraft', '--repeats', '--response', '--wind-seed', '--output', '--baseline'].includes(key) || !args[i + 1] || args[i + 1].startsWith('--')) {
-      throw new Error('Usage: node scripts/benchmark-handling.js [--root checkout] [--aircraft trainer,fighter] [--repeats 3] [--response 0.5] [--wind-seed 1] [--output report.json] [--baseline report.json]');
+    if (!['--root', '--aircraft', '--repeats', '--response', ...responseOptions, '--wind-seed', '--output', '--baseline'].includes(key) || !args[i + 1] || args[i + 1].startsWith('--')) {
+      throw new Error('Usage: node scripts/benchmark-handling.js [--root checkout] [--aircraft trainer,fighter] [--repeats 3] [--response 0.5] [--pitch-response 0.5] [--roll-response 2] [--yaw-response 0.75] [--throttle-response 1.5] [--wind-seed 1] [--output report.json] [--baseline report.json]');
     }
     if (options[key] !== undefined) throw new Error(`Duplicate option ${key}`);
     options[key] = args[++i];
@@ -259,6 +266,8 @@ async function main() {
   const baseline = options['--baseline'] ? JSON.parse(await readFile(resolve(options['--baseline']), 'utf8')) : null;
   const report = await runBenchmark({ root: options['--root'], repeats: options['--repeats'] === undefined ? 3 : Number(options['--repeats']),
     aircraft: options['--aircraft']?.split(','), response: options['--response'] === undefined ? 1 : Number(options['--response']),
+    axisResponse: Object.fromEntries(axes.filter(axis => options[`--${axis}-response`] !== undefined)
+      .map(axis => [axis, Number(options[`--${axis}-response`])])),
     windSeed: options['--wind-seed'] === undefined ? 42 : Number(options['--wind-seed']) });
   if (baseline) report.comparison = compareReports(report, baseline);
   const output = JSON.stringify(report) + '\n';

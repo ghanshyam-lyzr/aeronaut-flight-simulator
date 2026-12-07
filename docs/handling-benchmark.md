@@ -45,6 +45,25 @@ node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.
 # Repeat both commands with --response 2 and separate fast report paths.
 ```
 
+Individual `--pitch-response`, `--roll-response`, `--yaw-response` and
+`--throttle-response` options override `--response` for that axis, regardless of
+argument order. Omitted axes keep the uniform value (or the default 1). Each
+override must be a finite number from 0.5 to 2; unknown or duplicate options fail.
+This reproduces the app's independent response preferences, including a slow
+pitch input alongside a fast roll input:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --response 0.75 --pitch-response 0.5 --roll-response 2 --throttle-response 1.5 --output /tmp/asymmetric-baseline.json
+node scripts/benchmark-handling.js --response 0.75 --pitch-response 0.5 --roll-response 2 --throttle-response 1.5 --baseline /tmp/asymmetric-baseline.json --output /tmp/asymmetric-candidate.json
+```
+
+The API equivalent is `runBenchmark({ response: 0.75, axisResponse:
+{ pitch: 0.5, roll: 2, throttle: 1.5 } })`. Only known axes and numeric values
+are accepted; caller settings are not mutated. Reports store the four resolved
+values in `conditions.response`, so equivalent configurations share a baseline
+and a difference in any axis makes the baseline incompatible. Input events,
+trim/brake rates and flight tuning are unchanged.
+
 `--wind-seed 1` selects the mixed-gust recording's deterministic wind phase;
 the default remains 42. Only integers from 0 to 1,000,000 are accepted, matching
 the wind model's seed range without silent rounding or clamping. Calm recordings

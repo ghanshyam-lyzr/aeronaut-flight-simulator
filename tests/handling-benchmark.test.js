@@ -98,6 +98,24 @@ test('wind seeds rotate only the gust recording and require a matching baseline'
   assert.equal(compareReports(seeded, structuredClone(seeded)).unchanged, true);
 });
 
+test('a pitch response override changes pitch inputs without changing independent recordings', async () => {
+  const axisResponse = { pitch: 0.5 };
+  const workload = await runBenchmark({ aircraft: ['trainer', 'tandem'], repeats: 2, axisResponse });
+  assert.equal(workload.checks.passed, true, JSON.stringify(workload.checks.failures));
+  assert.deepEqual(workload.conditions.response, { pitch: 0.5, roll: 1, yaw: 1, throttle: 1 });
+  assert.deepEqual(axisResponse, { pitch: 0.5 }, 'caller settings remain unchanged');
+  for (const run of workload.runs) {
+    const original = report.runs.find(r => r.id === run.id);
+    if (['pitch-reversal', 'mixed-gusts'].includes(run.scenario)) {
+      assert.notDeepEqual(run.trace, original.trace, `${run.id}: pitch input shaping changes motion`);
+    } else {
+      assert.deepEqual(run, original, `${run.id}: inactive pitch settings do not affect other inputs`);
+    }
+  }
+  assert.throws(() => compareReports(workload, report), /Incompatible/);
+  assert.equal(compareReports(workload, structuredClone(workload)).unchanged, true);
+});
+
 test('unchanged evidence compares across commits but changed intermediate motion and flags do not', () => {
   const baseline = clone(); baseline.provenance.commit = 'a'.repeat(40);
   assert.equal(compareReports(report, baseline).unchanged, true);
@@ -173,6 +191,10 @@ test('benchmark rejects misspelled aircraft and meaningless repeat counts', asyn
   for (const windSeed of [-1, 1e6 + 1, 1.5, NaN, Infinity, '1', null]) {
     await assert.rejects(runBenchmark({ windSeed }), /windSeed/);
   }
+  for (const axisResponse of [null, 1, '1', [], new Date(), { pith: 1 }, { pitch: null },
+    { roll: '1' }, { yaw: NaN }, { throttle: Infinity }, { pitch: 0.49 }, { roll: 2.01 }]) {
+    await assert.rejects(runBenchmark({ axisResponse }), /axisResponse/);
+  }
 });
 
 test('CLI writes a machine-readable report and returns failure for changed evidence', async t => {
@@ -207,4 +229,25 @@ test('CLI writes a machine-readable report and returns failure for changed evide
   assert.equal(result.status, 2); assert.match(result.stderr, /Incompatible/);
   result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--wind-seed', '0.5'], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.match(result.stderr, /windSeed/);
+  const axisArgs = ['scripts/benchmark-handling.js', '--aircraft', 'trainer,tandem', '--repeats', '2',
+    '--roll-response', '2', '--response', '0.75', '--pitch-response', '0.5', '--throttle-response', '1.5', '--output', output];
+  result = spawnSync(process.execPath, axisArgs, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const asymmetric = JSON.parse(await readFile(output, 'utf8'));
+  assert.deepEqual(asymmetric.conditions.response, { pitch: 0.5, roll: 2, yaw: 0.75, throttle: 1.5 });
+  await writeFile(baselinePath, JSON.stringify(asymmetric));
+  result = spawnSync(process.execPath, [...axisArgs, '--baseline', baselinePath], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, true);
+  result = spawnSync(process.execPath, [...axisArgs, '--yaw-response', '0.75', '--baseline', baselinePath], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  // Every explicit axis is recognized, and a changed resolved axis is incompatible.
+  result = spawnSync(process.execPath, [...axisArgs, '--yaw-response', '1', '--baseline', baselinePath], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /Incompatible/);
+  for (const axis of ['pitch', 'roll', 'yaw', 'throttle']) {
+    result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', `--${axis}-response`, '2.1'], { encoding: 'utf8' });
+    assert.equal(result.status, 2); assert.match(result.stderr, /axisResponse/);
+  }
+  result = spawnSync(process.execPath, [...axisArgs, '--roll-response', '1'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /Duplicate/);
 });
