@@ -1,0 +1,733 @@
+{
+  "results": [
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "clear",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -51
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "trainer",
+        "speed": 51,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 51,
+        "groundVelocity": {
+          "speed": 51,
+          "track": 0
+        },
+        "paused": true,
+        "view": "chase",
+        "quality": "low",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 102,
+        "triangles": 253951,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 99,
+        "textures": 4,
+        "programs": 16,
+        "materials": [
+          "f812e15f-363b-4ff4-b6dc-c016f1f02a8e",
+          "29a90ff3-c87f-43ec-a226-0e64591f9543",
+          "796fa37c-6db4-4275-a52e-0262141f72f5",
+          "22109d78-9b95-4077-a95c-b0101cebbfeb",
+          "c1a5e6c8-330e-462a-97da-c702730f70b1",
+          "7ffc3426-1efd-434a-9865-cc6309bea3d2",
+          "b9dbeeb1-f330-4bb0-a9c2-a9e02cb26caa",
+          "4ad7c8f0-a145-4cb9-a2e1-d624bd26bf3c",
+          "b3c0f61a-177e-432f-9733-563ac570d3d6",
+          "6d915b2b-6e5f-4e00-8b97-5c1bb35f4be3"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 1088,
+        "height": 620,
+        "bytes": 2698240,
+        "distinctRGB": true,
+        "opaquePixels": 674560,
+        "hash": 1014250015
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-0-low-chase.png"
+    },
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "overcast",
+        "view": "orbit",
+        "aircraft": "trainer",
+        "width": 390,
+        "height": 844
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -51
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "trainer",
+        "speed": 51,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 51,
+        "groundVelocity": {
+          "speed": 51,
+          "track": 0
+        },
+        "paused": true,
+        "view": "orbit",
+        "quality": "low",
+        "weather": "overcast",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 64,
+        "triangles": 158550,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 67,
+        "textures": 3,
+        "programs": 15,
+        "materials": [
+          "edd5e4bb-0b03-4574-8b43-64c1831cb1c2",
+          "32ed43ab-cbad-413e-b95d-d56c9bd6e407",
+          "126b693e-eb65-4c60-a17b-a89b1b8cfb2c",
+          "91913ad8-a789-4e6d-aeec-405ec0cb22c5",
+          "08f34abe-cebe-4d64-b8c1-5c2926437b8d",
+          "492b1725-1c51-43ad-aa62-462d9ee7c7f1",
+          "0df05b82-8f5e-46f0-898e-1667ec1ff93e",
+          "ecb35ce6-0f96-4a58-9237-40693e8bc518",
+          "a90aff00-ccca-4d07-8aef-88d118076a1e",
+          "6390ca4b-82f8-4e29-a465-e60fe4d0b924"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 331,
+        "height": 668,
+        "bytes": 884432,
+        "distinctRGB": true,
+        "opaquePixels": 221108,
+        "hash": 14203614
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-1-low-orbit.png"
+    },
+    {
+      "scenario": {
+        "quality": "medium",
+        "weather": "golden",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -51
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "trainer",
+        "speed": 51,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 51,
+        "groundVelocity": {
+          "speed": 51,
+          "track": 0
+        },
+        "paused": true,
+        "view": "chase",
+        "quality": "medium",
+        "weather": "golden",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 116,
+        "triangles": 338333,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 101,
+        "textures": 4,
+        "programs": 16,
+        "materials": [
+          "407e298f-5535-4ba1-9bf3-80714a059e1b",
+          "a7edfbda-2dad-4864-9200-296e9d913fb7",
+          "be991be9-a914-4e4d-b064-f7046e1b3888",
+          "46830ac5-101c-4fb6-aeff-8a94289806e6",
+          "98d7ad71-ba3e-4f87-b8a6-b669a60e4ec0",
+          "e1b1cf15-aea5-4085-a620-24801dc12d23",
+          "0eec433a-14c2-4758-a298-c44566d0baba",
+          "566e0004-74dc-44a1-8bef-9637c706b2ec",
+          "0eddf1da-85eb-4a75-a284-97f4478b74c6",
+          "0146d010-c52f-4c6a-a754-7759aa8eb9f7"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 1280,
+        "height": 730,
+        "bytes": 3737600,
+        "distinctRGB": true,
+        "opaquePixels": 934400,
+        "hash": 3069049667
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-2-medium-chase.png"
+    },
+    {
+      "scenario": {
+        "quality": "medium",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 390,
+        "height": 844
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -100
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "jet",
+        "speed": 100,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": false,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 100,
+        "groundVelocity": {
+          "speed": 100,
+          "track": 0
+        },
+        "paused": true,
+        "view": "cockpit",
+        "quality": "medium",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 71,
+        "triangles": 240088,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 65,
+        "textures": 5,
+        "programs": 14,
+        "materials": [
+          "26a7f566-182a-493e-b9c3-e847ca15400d",
+          "d4923729-905b-4f10-a161-3b5c9bbbd6c2",
+          "51fe747c-2e7d-4994-9972-28175afc8feb",
+          "6b6684a0-36e5-40fa-83a1-50314d528aba",
+          "6c72a9ed-4222-482b-b7d0-7e5797591e4b",
+          "cd26887f-6a6b-4c68-9b24-c5c1754df22f",
+          "15fabf02-90a3-46ff-b8d1-f4f1bc5eb049",
+          "93f463d7-4ab5-48d6-99f2-ca45902a24dd",
+          "b82d88da-8e18-44a6-8c6a-7cc8531dac6b",
+          "f8f8e8b2-6903-493c-87cf-d2055a07381c",
+          "f90a4ad1-3128-4b03-b915-f5bc2a413031",
+          "33bf9b44-a053-48b2-b791-ef48628ebf67",
+          "dd1ac5ed-a926-4c39-9ba6-65ba665e3cd2",
+          "be48e714-3c3a-4b8e-87cf-e518b3c7aeab",
+          "47b5c5b9-2f2c-4df9-aa07-af979029ebcd",
+          "27b43882-3b07-4161-a868-7c0bdaa9420c",
+          "55a6aaea-bcaa-4752-94bb-b41a63221128",
+          "4233bb45-03ce-4335-b9d7-245001691d19",
+          "ad34baa9-5b00-4778-a412-c21d839ee7ff",
+          "464fbca3-121a-4484-94af-df4484df40ab",
+          "64ddab91-838c-48ad-b606-39cbc4eae4df",
+          "5c1da8e3-dad3-4b03-9bf5-3379252cc162",
+          "ff790460-d285-487f-a38b-8a1f867654b5"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 390,
+        "height": 786,
+        "bytes": 1226160,
+        "distinctRGB": true,
+        "opaquePixels": 306540,
+        "hash": 2190178799
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-3-medium-cockpit.png"
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 1600,
+        "height": 900
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -100
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "jet",
+        "speed": 100,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": false,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 100,
+        "groundVelocity": {
+          "speed": 100,
+          "track": 0
+        },
+        "paused": true,
+        "view": "cockpit",
+        "quality": "high",
+        "weather": "clear",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 116,
+        "triangles": 556966,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 86,
+        "textures": 6,
+        "programs": 14,
+        "materials": [
+          "750c7d5f-fd50-4e76-9bc3-0b50e3d58d5a",
+          "9cbed959-840e-41cb-a999-143ab87972ad",
+          "e5cc9ca4-11bb-48e4-8c2e-97d4ce6bbb65",
+          "ade7aa70-11fe-4945-9954-fbf341ebc5c5",
+          "56ed7436-60f7-40d5-9008-de4a3f5f0926",
+          "d95cf122-7223-4cdd-bc5f-030fc35cdf57",
+          "7477db7c-a4a4-4334-8245-e5e4c0aff226",
+          "529b779d-3f26-4452-9a0f-3f5a06242828",
+          "fbc5ee80-1091-4c89-ad63-bdfe8cf63eec",
+          "e3d4879d-0a97-4708-95fc-5fe80eabf32d",
+          "8a955226-b18a-4b1f-96e1-d135a359554e",
+          "56b7ee0c-0180-4fa8-8f89-a2ee5f538947",
+          "d4f45b42-83d8-4ebe-87f0-5612a9501c1a",
+          "cd68e312-faed-47b8-a436-f93ca439a980",
+          "26cffb5c-5980-4796-b19b-51f506bc950b",
+          "86c71e94-e6bd-4600-a751-59a9582b5964",
+          "8a25b1e8-5b32-4a2a-a631-9c079f874f9f",
+          "f4f00de5-d147-405d-afc0-94ef17e2d40a",
+          "fc4f544c-e02d-4022-894a-23d41a748e81",
+          "f02232f1-3141-45d4-9b25-3e5b4ca5a61d",
+          "67c76e64-a59f-436c-ac16-4c2c33d877c4",
+          "b4228506-6883-4ac1-86e9-8e600388b769",
+          "f54acf40-4373-4cd8-b9f9-c40c9ede6292"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 1600,
+        "height": 830,
+        "bytes": 5312000,
+        "distinctRGB": true,
+        "opaquePixels": 1328000,
+        "hash": 1373185586
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-4-high-cockpit.png"
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "overcast",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "state": {
+        "position": [
+          0,
+          620,
+          1900
+        ],
+        "quaternion": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": -51
+        },
+        "windVelocity": [
+          0,
+          0,
+          0
+        ],
+        "aircraft": "trainer",
+        "speed": 51,
+        "throttle": 0.72,
+        "spool": 0.72,
+        "afterburner": false,
+        "brake": 0,
+        "pitchTrim": 0,
+        "heading": 0,
+        "pitch": 0,
+        "bank": 0,
+        "verticalSpeed": 0,
+        "gForce": 1,
+        "gearDown": true,
+        "rotorSpeed": 0,
+        "flaps": 0,
+        "crashed": false,
+        "stalled": false,
+        "grounded": false,
+        "flightTime": 0,
+        "distance": 0,
+        "autopilot": true,
+        "selectedHeading": null,
+        "headingHold": false,
+        "crashReason": "",
+        "touchdown": null,
+        "bodyRates": {
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        },
+        "airspeed": 51,
+        "groundVelocity": {
+          "speed": 51,
+          "track": 0
+        },
+        "paused": true,
+        "view": "chase",
+        "quality": "high",
+        "weather": "overcast",
+        "wind": "calm"
+      },
+      "engine": {
+        "backend": "webassembly",
+        "terrain": "webassembly"
+      },
+      "render": {
+        "frame": 67,
+        "calls": 125,
+        "triangles": 531831,
+        "points": 0,
+        "lines": 0
+      },
+      "resources": {
+        "geometries": 101,
+        "textures": 5,
+        "programs": 17,
+        "materials": [
+          "fab82bdd-623d-4dce-a200-2077ac06fdf8",
+          "06856b72-c7fa-473f-8094-1b4a336c046e",
+          "e19bce04-0f5e-494a-8dbb-7d351bdaf5d3",
+          "675f0bcb-736b-4967-a299-2f309a838b8e",
+          "7e3b4623-fea9-4edb-b200-c677ed74f19b",
+          "95bfffc1-ea9b-4564-bf1b-1f578f6abeef",
+          "c0543e04-7ad7-4355-b8e8-4ab17cbf1a21",
+          "477e358c-5916-45cb-a710-4ba3e8999271",
+          "3912cdaa-f1ca-4595-8497-37fe9ddd50f1",
+          "bc2948d9-5ffb-40b1-b893-32baebfd1eb9"
+        ]
+      },
+      "contextLost": false,
+      "glError": 0,
+      "shaderErrors": [],
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "readback": {
+        "width": 1280,
+        "height": 730,
+        "bytes": 3737600,
+        "distinctRGB": true,
+        "opaquePixels": 934400,
+        "hash": 95106230
+      },
+      "consoleErrors": [],
+      "screenshot": "/tmp/forge-browser/render-smoke-5-high-chase.png"
+    }
+  ],
+  "scope": "Real app initialization, shader compile/link, paused app frame and synchronous RGBA readback. No FPS, frame-budget, visual-quality or hardware-performance claim.",
+  "baseRevision": "5515946",
+  "environment": "Chromium / WebGL2 / ANGLE SwiftShader (software renderer)",
+  "negativeTrials": [
+    {
+      "injection": "Invalid GLSL token inserted into first world shader main via isolated request interception",
+      "result": "### Error\nError: {\"quality\":\"low\",\"weather\":\"clear\",\"view\":\"chase\",\"aircraft\":\"trainer\",\"width\":1280,\"height\":800}: page.evaluate: Error: Rendering smoke failed: WebGL error: 1282; shader compilation/link failure\n    at assertRenderFrame (http://localhost:5173/scripts/render-smoke-assertions.js:23:30)\n    at eval (eval at evaluate (:311:30), <anonymous>:29:9)\n    at async <anonymous>:337:30"
+    },
+    {
+      "injection": "gl.clear to an opaque uniform color immediately before readPixels, while renderer draw counts remained positive",
+      "result": "### Error\nError: {\"quality\":\"low\",\"weather\":\"clear\",\"view\":\"chase\",\"aircraft\":\"trainer\",\"width\":1280,\"height\":800}: page.evaluate: Error: Rendering smoke failed: blank or uniform RGB frame\n    at assertRenderFrame (http://localhost:5173/scripts/render-smoke-assertions.js:23:30)\n    at eval (eval at evaluate (:311:30), <anonymous>:31:9)\n    at async <anonymous>:337:30"
+    }
+  ]
+}
