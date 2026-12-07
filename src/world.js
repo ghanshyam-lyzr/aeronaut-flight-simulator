@@ -276,21 +276,32 @@ function makeLake(sunDirection) {
       #include <common>
       #include <fog_pars_fragment>
       ${groundShader}
+      // A Gaussian pixel footprint suppresses wave bands once their phase
+      // changes too much across a pixel (especially at grazing angles).
+      // Evaluate derivatives outside conditionals for every water fragment.
+      float filteredWave(float phase) {
+        vec2 footprint = vec2(dFdx(phase), dFdy(phase));
+        return cos(phase) * exp(-.5 * dot(footprint, footprint));
+      }
       void main() {
         vec2 p = vLakePosition.xz;
         vec3 toEye = cameraPosition-vLakePosition;
         float range = length(toEye);
         vec3 eye = toEye/range;
-        // Broad, low-amplitude swells stay smooth at flight altitude; the finer
-        // ripples fade out with distance so the far lake never shimmers.
+        // Each normal contribution follows its wave's travel direction, so
+        // crests stay coherent rather than forming a crosshatched grid.
+        // Distance fading bounds fine detail; pixel filtering also accounts
+        // for resolution and grazing angle, which distance alone cannot do.
         float w1 = p.x*.017+p.y*.011+time*.65;
         float w2 = p.x*-.009+p.y*.023-time*.43;
         float w3 = p.x*.005+p.y*.007+time*.29;
         float w4 = p.x*.093+p.y*.061+time*1.7;
         float w5 = p.x*-.052+p.y*.118-time*1.45;
         float near = 1.-smoothstep(500.,3800.,range);
-        vec2 slope = vec2(cos(w1)*.023+cos(w2)*.014, sin(w1)*.017+sin(w3)*.025);
-        slope += vec2(cos(w4)*.026+cos(w5)*.017, sin(w4)*.019-sin(w5)*.024)*near;
+        float c1 = filteredWave(w1), c2 = filteredWave(w2), c3 = filteredWave(w3);
+        float c4 = filteredWave(w4), c5 = filteredWave(w5);
+        vec2 slope = vec2(.023,.015)*c1 + vec2(-.008,.021)*c2 + vec2(.009,.013)*c3;
+        slope += (vec2(.026,.017)*c4 + vec2(-.011,.025)*c5)*near;
         slope *= 1.-smoothstep(4000.,16000.,range)*.6;
         vec3 n = normalize(vec3(slope.x,1.,slope.y));
         float depth = 40.;
@@ -312,7 +323,7 @@ function makeLake(sunDirection) {
         vec3 bed = vec3(.43,.45,.34);
         vec3 body = mix(deep,shallow,shelf);
         body = mix(body,bed,(1.-smoothstep(0.,3.5,depth))*.5);
-        body *= .82+.18*max(sunDirection.y,0.)+sin(w3)*.02;
+        body *= .82+.18*max(sunDirection.y,0.);
         vec3 reflected = reflect(-eye,n);
         vec3 sky = mix(skyColor*1.02,skyColor*vec3(.74,.86,.99),clamp(reflected.y,0.,1.));
         float fresnel = .02+.98*pow(1.-max(dot(eye,n),0.),5.);
