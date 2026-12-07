@@ -145,6 +145,9 @@ const horizontalQuat=new THREE.Quaternion(),horizontalEuler=new THREE.Euler();
 // An aerobatic aircraft is followed along its nose, so the outside cameras never flip at the top of a loop.
 const followFrame=new FollowFrame();
 let initialCamera=true, cockpit=createCockpit(settings.aircraft), toastTimeout, lastNotice='', lastCrash=false, sceneDirty=true;
+// Three.js rebuilds GPU resources first; paused flights still need one fresh
+// scene draw after restoration, even without a resize or camera interaction.
+renderer.domElement.addEventListener('webglcontextrestored',()=>{sceneDirty=true;});
 camera.add(cockpit);cockpit.visible=false;
 const weatherData={clear:{label:'Clear skies',icon:'sun',temperature:'18°C',time:'14:32'},golden:{label:'Golden hour',icon:'cloud-sun',temperature:'16°C',time:'18:45'},overcast:{label:'Cloud cover',icon:'cloud',temperature:'12°C',time:'11:20'}};
 const windChoices={calm:{label:'Calm',description:'Still air, as before.'},breeze:{label:'Breeze',description:'A steady wind; it drifts you off track.'},gusts:{label:'Gusts',description:'Stronger, gusting and veering wind.'}};

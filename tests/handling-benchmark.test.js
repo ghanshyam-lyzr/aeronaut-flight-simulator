@@ -17,6 +17,7 @@ test('handling benchmark records repeatable, finite flight evidence and explicit
   assert.equal(report.checks.passed, true, JSON.stringify(report.checks.failures));
   assert.equal(report.runs.length, 2 * 6 * 2 * 3);
   assert.equal(report.conditions.scenarios.at(-1).wind.seed, 42);
+  assert.deepEqual(Object.values(report.conditions.response), [1, 1, 1, 1]);
   assert.equal(report.provenance.commit, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
   for (const key of ['sourceSha256', 'harnessSha256', 'wasmSha256']) assert.match(report.provenance[key], /^[a-f0-9]{64}$/);
   assert.equal(report.units.speed, 'm/s'); assert.equal(report.units.pitchRate, 'rad/s');
@@ -57,6 +58,26 @@ test('trim recording reverses the wheel and holds released trim on both engines 
       assert.ok(run.trace.at(-1).numbers.pitchTrim > 0, `${run.id}: release retains nonzero trim`);
     }
   }
+});
+
+test('response workloads change stick motion, preserve trim and cannot share baselines', async () => {
+  const workloads = [];
+  for (const response of [0.5, 2]) {
+    const workload = await runBenchmark({ aircraft: ['trainer', 'tandem'], repeats: 2, response });
+    assert.deepEqual(Object.values(workload.conditions.response), Array(4).fill(response));
+    assert.equal(workload.checks.passed, true, JSON.stringify(workload.checks.failures));
+    for (const run of workload.runs.filter(r => r.scenario === 'trim-reversal-hold')) {
+      assert.deepEqual(run.trace, report.runs.find(r => r.id === run.id).trace, `${run.id}: axis response does not affect trim`);
+    }
+    workloads.push(workload);
+  }
+  const [slow, fast] = workloads;
+  for (const backend of ['javascript', 'webassembly']) {
+    const id = `trainer/pitch-reversal/${backend}/120hz`;
+    const pitch = r => Math.abs(r.runs.find(run => run.id === id).trace[1].numbers.pitch);
+    assert.ok(pitch(fast) > pitch(slow), `${id}: faster response changes the early correction`);
+  }
+  assert.throws(() => compareReports(slow, fast), /Incompatible/);
 });
 
 test('unchanged evidence compares across commits but changed intermediate motion and flags do not', () => {
@@ -128,6 +149,9 @@ test('benchmark rejects misspelled aircraft and meaningless repeat counts', asyn
   await assert.rejects(runBenchmark({ aircraft: ['trainer', 'trainer'] }), /unique/);
   await assert.rejects(runBenchmark({ aircraft: [] }), /unique/);
   for (const repeats of [1, 0, NaN, Infinity, 2.5, 21]) await assert.rejects(runBenchmark({ repeats }), /repeats/);
+  for (const response of [0, 0.49, 2.01, NaN, Infinity, '1', null]) {
+    await assert.rejects(runBenchmark({ response }), /response/);
+  }
 });
 
 test('CLI writes a machine-readable report and returns failure for changed evidence', async t => {
@@ -146,4 +170,12 @@ test('CLI writes a machine-readable report and returns failure for changed evide
   assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, false);
   result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--repeats', '0'], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.match(result.stderr, /repeats/);
+  const responseArgs = ['scripts/benchmark-handling.js', '--aircraft', 'trainer,tandem', '--repeats', '2', '--response', '0.5', '--output', output];
+  result = spawnSync(process.execPath, responseArgs, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(Object.values(JSON.parse(await readFile(output, 'utf8')).conditions.response), Array(4).fill(0.5));
+  result = spawnSync(process.execPath, [...responseArgs, '--baseline', baselinePath], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /Incompatible/);
+  result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--response', '2.1'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /response/);
 });

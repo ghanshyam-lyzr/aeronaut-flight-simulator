@@ -31,6 +31,20 @@ node scripts/benchmark-handling.js --baseline /tmp/handling-baseline.json --outp
 `--aircraft trainer,fighter,widebody,tandem` selects a smaller experiment; the
 default includes every fleet id in sorted order. `--repeats 2` changes the default
 three trials (allowed range 2–20). Keep these options identical when comparing.
+`--response 0.5` selects 50% response for all four stick/power axes; `--response 2`
+selects 200%. Any finite value from 0.5 to 2 is accepted, defaulting to 1 (100%).
+The exact per-axis values are recorded in `conditions.response` and must match
+the baseline. Out-of-range values fail instead of silently clamping. Brakes and
+the trim wheel retain their existing independent rates.
+
+To rotate response workloads, generate a separate matching baseline for each:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --response 0.5 --output /tmp/slow-baseline.json
+node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.json --output /tmp/slow-candidate.json
+# Repeat both commands with --response 2 and separate fast report paths.
+```
+
 Reports include the measured checkout's commit and dirty status, a SHA-256 of
 tracked `src/`, `native/`, package and lockfile contents, the executing harness's
 hash, the WASM binary hash, Node, OS, CPU, architecture and dependency-lock hash.
@@ -158,3 +172,24 @@ session at the path recorded in the evidence JSON.
 This short recording adds a saved-baseline check for trim reversal and release.
 Long-term hold, saturation, runway behavior and assist handover remain covered
 by `tests/trim.test.js`; they are not measured by this recording.
+
+## Response workload coverage
+
+[Response evidence](handling-response-benchmark-evidence.json) rotates the same
+experiment through the supported 50% and 200% stick/power response limits. Both
+settings cover all 21 aircraft, six recordings, both engines, three cadences and
+three exact repeats: 756 cases and 2,268 trials per report. Each uses its own
+matching baseline at `39b3e91` and the same executing harness as the candidate
+implementation at `23c813c`.
+
+All replay, engine-parity and cadence checks passed, and both baseline comparisons
+found no changed saved samples or peaks. The focused benchmark, controls and trim
+suites passed all 35 tests, including response-dependent early motion, unchanged
+trim, invalid arguments and rejection of mismatched-response baselines. Exact
+checks, response values, environment, provenance and raw-report hashes are in the
+evidence JSON. Raw reports remain in the persistent routine session.
+
+These workloads set the four axes uniformly. Asymmetric response settings and
+intermediate values are not exhaustively measured; the existing short-airborne
+coverage limitations still apply. Changing response intentionally changes early
+control motion, so only reports with the same response are comparable.

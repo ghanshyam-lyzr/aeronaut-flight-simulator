@@ -115,9 +115,10 @@ function differences(a, b, tolerance, label, failures) {
   return worst;
 }
 
-export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3 } = {}) {
+export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3, response = 1 } = {}) {
   root = resolve(root);
   if (!Number.isInteger(repeats) || repeats < 2 || repeats > 20) throw new Error('repeats must be an integer from 2 to 20');
+  if (!Number.isFinite(response) || response < 0.5 || response > 2) throw new Error('response must be a number from 0.5 to 2');
   const load = file => import(pathToFileURL(resolve(root, 'src', file)));
   const [{ FlightController }, { FlightInputs }, { FLEET }, { initNumerics }] = await Promise.all([
     load('flight.js'), load('controls.js'), load('fleet.js'), load('wasm/runtime.js'),
@@ -129,7 +130,7 @@ export async function runBenchmark({ root = defaultRoot, aircraft, repeats = 3 }
   await initNumerics(wasm);
   const conditions = {
     durationS: 4, physicsMaxSliceS: 1 / 120, sampleIntervalS: 0.25, terrainHeightM: 78, repeats,
-    response: Object.fromEntries(axes.map(axis => [axis, 1])),
+    response: Object.fromEntries(axes.map(axis => [axis, response])),
     backends: ['javascript', 'webassembly'],
     cadences: [{ id: '120hz', stepsS: [1 / 120] }, { id: '30hz', stepsS: [1 / 30] },
       { id: 'irregular', stepsS: [0.011, 0.023, 0.083, 0.017, 0.13, 0.003] }],
@@ -246,8 +247,8 @@ async function main() {
   const options = {}, args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
-    if (!['--root', '--aircraft', '--repeats', '--output', '--baseline'].includes(key) || !args[i + 1] || args[i + 1].startsWith('--')) {
-      throw new Error('Usage: node scripts/benchmark-handling.js [--root checkout] [--aircraft trainer,fighter] [--repeats 3] [--output report.json] [--baseline report.json]');
+    if (!['--root', '--aircraft', '--repeats', '--response', '--output', '--baseline'].includes(key) || !args[i + 1] || args[i + 1].startsWith('--')) {
+      throw new Error('Usage: node scripts/benchmark-handling.js [--root checkout] [--aircraft trainer,fighter] [--repeats 3] [--response 0.5] [--output report.json] [--baseline report.json]');
     }
     if (options[key] !== undefined) throw new Error(`Duplicate option ${key}`);
     options[key] = args[++i];
@@ -255,7 +256,7 @@ async function main() {
   // Read a baseline before opening the output, so one path can be reused safely.
   const baseline = options['--baseline'] ? JSON.parse(await readFile(resolve(options['--baseline']), 'utf8')) : null;
   const report = await runBenchmark({ root: options['--root'], repeats: options['--repeats'] === undefined ? 3 : Number(options['--repeats']),
-    aircraft: options['--aircraft']?.split(',') });
+    aircraft: options['--aircraft']?.split(','), response: options['--response'] === undefined ? 1 : Number(options['--response']) });
   if (baseline) report.comparison = compareReports(report, baseline);
   const output = JSON.stringify(report) + '\n';
   if (options['--output']) await writeFile(resolve(options['--output']), output);

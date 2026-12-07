@@ -1,0 +1,1502 @@
+{
+  "base": "a41828c76d2f96ce69e769e27e81375d1bd83a89",
+  "scope": "Chromium WebGL2 SwiftShader correctness only; paused deterministic frames, no hardware FPS or timing claim.",
+  "baseline": [
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "clear",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 102,
+          "triangles": 253951,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 1088,
+          "height": 620,
+          "bytes": 2698240,
+          "distinctRGB": true,
+          "opaquePixels": 674560,
+          "hash": 1014250015
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-0-low-chase.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "chase",
+          "quality": "low",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 99,
+          "textures": 4,
+          "programs": 16
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 0,
+            "calls": 0,
+            "triangles": 0,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "bytes": 2698240,
+            "distinctRGB": false,
+            "opaquePixels": 0,
+            "hash": 4210396613
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-0-0-low-chase.png",
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 0,
+            "textures": 0,
+            "programs": 0
+          }
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "clear",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 102,
+          "triangles": 253951,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 1088,
+          "height": 620,
+          "bytes": 2698240,
+          "distinctRGB": true,
+          "opaquePixels": 674560,
+          "hash": 1014250015
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-0-low-chase.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "chase",
+          "quality": "low",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 99,
+          "textures": 4,
+          "programs": 16
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "bytes": 2698240,
+            "distinctRGB": true,
+            "opaquePixels": 674560,
+            "hash": 3112789650
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-0-0-low-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "bytes": 2698240,
+            "distinctRGB": true,
+            "opaquePixels": 674560,
+            "hash": 3112789650
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-0-1-low-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "overcast",
+        "view": "orbit",
+        "aircraft": "trainer",
+        "width": 390,
+        "height": 844
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 64,
+          "triangles": 158550,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 331,
+          "height": 668,
+          "bytes": 884432,
+          "distinctRGB": true,
+          "opaquePixels": 221108,
+          "hash": 14203614
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-1-low-orbit.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "orbit",
+          "quality": "low",
+          "weather": "overcast",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 67,
+          "textures": 3,
+          "programs": 15
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 64,
+            "triangles": 158550,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 331,
+            "height": 668,
+            "bytes": 884432,
+            "distinctRGB": true,
+            "opaquePixels": 221108,
+            "hash": 2623499908
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-1-0-low-orbit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 2623499908
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 65,
+            "textures": 3,
+            "programs": 15
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 64,
+            "triangles": 158550,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 331,
+            "height": 668,
+            "bytes": 884432,
+            "distinctRGB": true,
+            "opaquePixels": 221108,
+            "hash": 2623499908
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-1-1-low-orbit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 2623499908
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 65,
+            "textures": 3,
+            "programs": 15
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "medium",
+        "weather": "golden",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 116,
+          "triangles": 338333,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 1280,
+          "height": 730,
+          "bytes": 3737600,
+          "distinctRGB": true,
+          "opaquePixels": 934400,
+          "hash": 3069049667
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-2-medium-chase.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "chase",
+          "quality": "medium",
+          "weather": "golden",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 101,
+          "textures": 4,
+          "programs": 16
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 338333,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1280,
+            "height": 730,
+            "bytes": 3737600,
+            "distinctRGB": true,
+            "opaquePixels": 934400,
+            "hash": 3069049667
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-2-0-medium-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 3069049667
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 101,
+            "textures": 4,
+            "programs": 16
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 338333,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1280,
+            "height": 730,
+            "bytes": 3737600,
+            "distinctRGB": true,
+            "opaquePixels": 934400,
+            "hash": 3069049667
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-2-1-medium-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 3069049667
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 101,
+            "textures": 4,
+            "programs": 16
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "medium",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 390,
+        "height": 844
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 71,
+          "triangles": 240088,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 390,
+          "height": 786,
+          "bytes": 1226160,
+          "distinctRGB": true,
+          "opaquePixels": 306540,
+          "hash": 2190178799
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-3-medium-cockpit.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -100
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "jet",
+          "speed": 100,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": false,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 100,
+          "groundVelocity": {
+            "speed": 100,
+            "track": 0
+          },
+          "paused": true,
+          "view": "cockpit",
+          "quality": "medium",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 65,
+          "textures": 5,
+          "programs": 14
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 71,
+            "triangles": 240088,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 390,
+            "height": 786,
+            "bytes": 1226160,
+            "distinctRGB": true,
+            "opaquePixels": 306540,
+            "hash": 2190178799
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-3-0-medium-cockpit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 2190178799
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 65,
+            "textures": 5,
+            "programs": 14
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 71,
+            "triangles": 240088,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 390,
+            "height": 786,
+            "bytes": 1226160,
+            "distinctRGB": true,
+            "opaquePixels": 306540,
+            "hash": 2190178799
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-3-1-medium-cockpit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 2190178799
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 65,
+            "textures": 5,
+            "programs": 14
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 1600,
+        "height": 900
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 116,
+          "triangles": 556966,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 1600,
+          "height": 830,
+          "bytes": 5312000,
+          "distinctRGB": true,
+          "opaquePixels": 1328000,
+          "hash": 1373185586
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-4-high-cockpit.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -100
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "jet",
+          "speed": 100,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": false,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 100,
+          "groundVelocity": {
+            "speed": 100,
+            "track": 0
+          },
+          "paused": true,
+          "view": "cockpit",
+          "quality": "high",
+          "weather": "clear",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 86,
+          "textures": 6,
+          "programs": 14
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "bytes": 5312000,
+            "distinctRGB": true,
+            "opaquePixels": 1328000,
+            "hash": 1373185586
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-4-0-high-cockpit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "bytes": 5312000,
+            "distinctRGB": true,
+            "opaquePixels": 1328000,
+            "hash": 1373185586
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-4-1-high-cockpit.png",
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "overcast",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "engine": {
+          "backend": "webassembly",
+          "terrain": "webassembly"
+        },
+        "render": {
+          "frame": 67,
+          "calls": 125,
+          "triangles": 531831,
+          "points": 0,
+          "lines": 0
+        },
+        "contextLost": false,
+        "glError": 0,
+        "shaderErrors": [],
+        "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "readback": {
+          "width": 1280,
+          "height": 730,
+          "bytes": 3737600,
+          "distinctRGB": true,
+          "opaquePixels": 934400,
+          "hash": 95106230
+        },
+        "consoleErrors": [],
+        "screenshot": "/tmp/forge-browser/render-smoke-5-high-chase.png",
+        "state": {
+          "position": [
+            0,
+            620,
+            1900
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "velocity": {
+            "x": 0,
+            "y": 0,
+            "z": -51
+          },
+          "windVelocity": [
+            0,
+            0,
+            0
+          ],
+          "aircraft": "trainer",
+          "speed": 51,
+          "throttle": 0.72,
+          "spool": 0.72,
+          "afterburner": false,
+          "brake": 0,
+          "pitchTrim": 0,
+          "heading": 0,
+          "pitch": 0,
+          "bank": 0,
+          "verticalSpeed": 0,
+          "gForce": 1,
+          "gearDown": true,
+          "rotorSpeed": 0,
+          "flaps": 0,
+          "crashed": false,
+          "stalled": false,
+          "grounded": false,
+          "flightTime": 0,
+          "distance": 0,
+          "autopilot": true,
+          "selectedHeading": null,
+          "headingHold": false,
+          "crashReason": "",
+          "touchdown": null,
+          "bodyRates": {
+            "pitch": 0,
+            "roll": 0,
+            "yaw": 0
+          },
+          "airspeed": 51,
+          "groundVelocity": {
+            "speed": 51,
+            "track": 0
+          },
+          "paused": true,
+          "view": "chase",
+          "quality": "high",
+          "weather": "overcast",
+          "wind": "calm"
+        },
+        "resources": {
+          "geometries": 101,
+          "textures": 5,
+          "programs": 17
+        }
+      },
+      "recovery": [
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 125,
+            "triangles": 531831,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1280,
+            "height": 730,
+            "bytes": 3737600,
+            "distinctRGB": true,
+            "opaquePixels": 934400,
+            "hash": 95106230
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-5-0-high-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 95106230
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 101,
+            "textures": 5,
+            "programs": 17
+          }
+        },
+        {
+          "engine": {
+            "backend": "webassembly",
+            "terrain": "webassembly"
+          },
+          "render": {
+            "frame": 33,
+            "calls": 125,
+            "triangles": 531831,
+            "points": 0,
+            "lines": 0
+          },
+          "contextLost": false,
+          "glError": 0,
+          "shaderErrors": [],
+          "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "readback": {
+            "width": 1280,
+            "height": 730,
+            "bytes": 3737600,
+            "distinctRGB": true,
+            "opaquePixels": 934400,
+            "hash": 95106230
+          },
+          "consoleErrors": [],
+          "screenshot": "/tmp/forge-browser/render-recovery-5-1-high-chase.png",
+          "idle": {
+            "frame": 33,
+            "hash": 95106230
+          },
+          "flightStateUnchanged": true,
+          "resources": {
+            "geometries": 101,
+            "textures": 5,
+            "programs": 17
+          }
+        }
+      ]
+    }
+  ],
+  "finalCodeChecks": [
+    {
+      "scenario": {
+        "quality": "low",
+        "weather": "clear",
+        "view": "chase",
+        "aircraft": "trainer",
+        "width": 1280,
+        "height": 800
+      },
+      "completed": true,
+      "before": {
+        "render": {
+          "frame": 67,
+          "calls": 102,
+          "triangles": 253951,
+          "points": 0,
+          "lines": 0
+        },
+        "resources": {
+          "geometries": 99,
+          "textures": 4,
+          "programs": 16
+        },
+        "readback": {
+          "width": 1088,
+          "height": 620,
+          "bytes": 2698240,
+          "distinctRGB": true,
+          "opaquePixels": 674560,
+          "hash": 1014250015
+        },
+        "glError": 0,
+        "contextLost": false,
+        "shaderErrors": [],
+        "consoleErrors": [],
+        "flightTime": 0,
+        "paused": true
+      },
+      "recovery": [
+        {
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951,
+            "points": 0,
+            "lines": 0
+          },
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          },
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "bytes": 2698240,
+            "distinctRGB": true,
+            "opaquePixels": 674560,
+            "hash": 3112789650
+          },
+          "glError": 0,
+          "contextLost": false,
+          "shaderErrors": [],
+          "consoleErrors": [],
+          "flightTime": 0,
+          "paused": true,
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          }
+        },
+        {
+          "render": {
+            "frame": 33,
+            "calls": 102,
+            "triangles": 253951,
+            "points": 0,
+            "lines": 0
+          },
+          "resources": {
+            "geometries": 95,
+            "textures": 4,
+            "programs": 16
+          },
+          "readback": {
+            "width": 1088,
+            "height": 620,
+            "bytes": 2698240,
+            "distinctRGB": true,
+            "opaquePixels": 674560,
+            "hash": 3112789650
+          },
+          "glError": 0,
+          "contextLost": false,
+          "shaderErrors": [],
+          "consoleErrors": [],
+          "flightTime": 0,
+          "paused": true,
+          "idle": {
+            "frame": 33,
+            "hash": 3112789650
+          }
+        }
+      ],
+      "resumed": {
+        "render": {
+          "frame": 36,
+          "calls": 102,
+          "triangles": 253951,
+          "points": 0,
+          "lines": 0
+        },
+        "resources": {
+          "geometries": 95,
+          "textures": 4,
+          "programs": 16
+        },
+        "readback": {
+          "width": 1088,
+          "height": 620,
+          "bytes": 2698240,
+          "distinctRGB": true,
+          "opaquePixels": 674560,
+          "hash": 751513155
+        },
+        "glError": 0,
+        "contextLost": false,
+        "shaderErrors": [],
+        "consoleErrors": [],
+        "flightTime": 0.050000000000000044,
+        "paused": false
+      }
+    },
+    {
+      "scenario": {
+        "quality": "high",
+        "weather": "clear",
+        "view": "cockpit",
+        "aircraft": "jet",
+        "width": 1600,
+        "height": 900
+      },
+      "completed": true,
+      "before": {
+        "render": {
+          "frame": 67,
+          "calls": 116,
+          "triangles": 556966,
+          "points": 0,
+          "lines": 0
+        },
+        "resources": {
+          "geometries": 86,
+          "textures": 6,
+          "programs": 14
+        },
+        "readback": {
+          "width": 1600,
+          "height": 830,
+          "bytes": 5312000,
+          "distinctRGB": true,
+          "opaquePixels": 1328000,
+          "hash": 1373185586
+        },
+        "glError": 0,
+        "contextLost": false,
+        "shaderErrors": [],
+        "consoleErrors": [],
+        "flightTime": 0,
+        "paused": true
+      },
+      "recovery": [
+        {
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966,
+            "points": 0,
+            "lines": 0
+          },
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          },
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "bytes": 5312000,
+            "distinctRGB": true,
+            "opaquePixels": 1328000,
+            "hash": 1373185586
+          },
+          "glError": 0,
+          "contextLost": false,
+          "shaderErrors": [],
+          "consoleErrors": [],
+          "flightTime": 0,
+          "paused": true,
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          }
+        },
+        {
+          "render": {
+            "frame": 33,
+            "calls": 116,
+            "triangles": 556966,
+            "points": 0,
+            "lines": 0
+          },
+          "resources": {
+            "geometries": 86,
+            "textures": 6,
+            "programs": 14
+          },
+          "readback": {
+            "width": 1600,
+            "height": 830,
+            "bytes": 5312000,
+            "distinctRGB": true,
+            "opaquePixels": 1328000,
+            "hash": 1373185586
+          },
+          "glError": 0,
+          "contextLost": false,
+          "shaderErrors": [],
+          "consoleErrors": [],
+          "flightTime": 0,
+          "paused": true,
+          "idle": {
+            "frame": 33,
+            "hash": 1373185586
+          }
+        }
+      ],
+      "resumed": {
+        "render": {
+          "frame": 36,
+          "calls": 116,
+          "triangles": 556966,
+          "points": 0,
+          "lines": 0
+        },
+        "resources": {
+          "geometries": 86,
+          "textures": 6,
+          "programs": 14
+        },
+        "readback": {
+          "width": 1600,
+          "height": 830,
+          "bytes": 5312000,
+          "distinctRGB": true,
+          "opaquePixels": 1328000,
+          "hash": 643191827
+        },
+        "glError": 0,
+        "contextLost": false,
+        "shaderErrors": [],
+        "consoleErrors": [],
+        "flightTime": 0.050000000000000044,
+        "paused": false
+      }
+    }
+  ]
+}

@@ -22,6 +22,33 @@ Omit `cases` to run the default matrix. Omit the entire options object for the d
 
 The default cases cover all three graphics qualities, clear/golden/overcast weather, chase/orbit/cockpit cameras, trainer/jet aircraft and phone/laptop viewport sizes. Each case uses fresh storage and an isolated context with DPR 1. It freezes startup time and queues animation callbacks, waits for the real `aeronaut` API with timer polling, pauses and executes one normal app animation callback. This exercises the app's camera/world/render path while flight time stays at zero.
 
+## Context loss and restoration
+
+Set `contextCycles: 2` to exercise real `WEBGL_lose_context` loss/restoration events, followed by the normal paused app callback. Missing extension support or an event timeout fails explicitly. Use one or two entries in `cases` per invocation: the full repeated-recovery matrix can exceed a browser tool's call timeout under software rendering. `page.__renderSmokeComplete` becomes true only after every case finishes and its context closes; partial diagnostics remain in `page.__renderSmokeResults`.
+
+Each restoration must draw a healthy frame with identical flight state, scene draw/triangle counts, texture and program counts. Resident geometries may decrease because startup uploaded objects outside the final camera, but may not grow; repeated restores must stabilize at the same resource counts. An additional paused callback must leave both the renderer frame counter and framebuffer hash unchanged. These checks catch a blank restored canvas, missing reflection textures and an accidental continuous redraw. They are bounded recovery checks, not a memory-leak proof.
+
+Optionally set `resumeFrames: 3` with `contextCycles` to resume flight for three controlled app callbacks after recovery. Flight time must advance and the scene must remain nonuniform, opaque and free of GL, shader and browser errors. Both options accept integers from zero to ten. Example setup:
+
+```js
+async page => {
+  page.__renderSmokeOptions = {
+    contextCycles: 2, resumeFrames: 3, screenshots: true,
+    cases: [{quality: 'low', weather: 'clear', view: 'chase', aircraft: 'trainer', width: 1280, height: 800}],
+  };
+}
+```
+
+[Recovery evidence](measurements/context-recovery.json) reproduces the original paused-canvas failure on base `a41828c`: after restoration, the buffer was transparent/uniform with no scene draws or renderer programs. Marking the scene dirty fixes the blank canvas; rebuilding the GPU-only sky reflection also preserves aircraft lighting. Dispose the invalid PMREM generator and target while the context is lost, then recreate them after Three.js restores its renderer. Reusing them or disposing their stale GL handles after restoration produced `INVALID_OPERATION` during investigation.
+
+The corrected six-case matrix survived two restores per case, retained flight state and scene submission counts, and returned to idle after the recovery frame. Desktop and phone cockpit/exterior captures were inspected. The production change only handles context events: it adds no per-frame draw, shader work, geometry or pixel-resolution increase. A context restoration performs the necessary one-time sky prefilter and scene redraw. Software readback instrumentation cannot establish hardware frame pacing or recovery latency; no such claim is made.
+
+Matched paused trainer/chase/clear/low captures at 1280×800 after a real context restoration:
+
+![Before: panels remain but the restored world canvas is blank](measurements/context-recovery-before.png)
+
+![After: the paused world and aircraft lighting recover](measurements/context-recovery-after.png)
+
 ## Failure criteria
 
 - The requested quality, weather, camera and aircraft must actually be selected.
