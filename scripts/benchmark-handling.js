@@ -230,7 +230,11 @@ export function compareReports(current, baseline) {
       const difference = differences(run.trace[i], before.trace[i], LIMITS.baselineAbsolute, `${run.id} sample ${i}`, changes);
       if (difference.absolute > worst.absolute) worst = { ...difference, run: run.id, sample: i };
     }
-    differences({ numbers: run.peaks, flags: {} }, { numbers: before.peaks, flags: {} }, LIMITS.baselineAbsolute, `${run.id} peaks`, changes);
+    const peakDifference = differences({ numbers: run.peaks, flags: {} }, { numbers: before.peaks, flags: {} },
+      LIMITS.baselineAbsolute, `${run.id} peaks`, changes);
+    if (peakDifference.absolute > worst.absolute) {
+      worst = { ...peakDifference, field: `peaks.${peakDifference.field}`, run: run.id };
+    }
   }
   return { baselineCommit: baseline.provenance.commit, unchanged: changes.length === 0, changedValues: changes.length,
     worst, changes: changes.slice(0, 100), omittedChanges: Math.max(0, changes.length - 100) };

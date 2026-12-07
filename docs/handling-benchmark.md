@@ -93,6 +93,12 @@ harness versions, units, limits, Node versions, platforms, architectures or
 dependency lockfiles, and rejects incomplete or failing baselines. CPU and OS
 release remain recorded context; no execution timings are compared.
 
+The comparison's `worst` summary includes both samples and per-slice peaks. A
+sample identifies its run, sample index and field; a peak identifies its run and
+a `peaks.`-prefixed field. It reports the largest absolute numerical difference
+across these fields, whose units differ; consult `units` for the field's meaning.
+It is not a normalized severity score. `changes` retains the individual changes.
+
 These numerical limits identify reproducibility and changes in simulation
 behavior. They are not aircraft operating limits or a rating of pilot preference.
 Sparse baseline traces and extrema can miss changes between samples that preserve
