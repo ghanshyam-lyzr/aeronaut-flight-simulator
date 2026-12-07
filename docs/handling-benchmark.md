@@ -160,6 +160,10 @@ not assess takeoff, touchdown, stall recovery, assist capture, maximum envelope,
 DOM-to-simulation latency or physical accuracy. Existing focused suites cover many
 of those behaviors; hardware and subjective flight testing remain separate.
 
+The separate [stall-crossing diagnostic](stall-crossing.md) measures an artificial
+low-speed power-up state, including known residual cadence differences. Its
+observations do not expand this cruise/hover benchmark's acceptance contract.
+
 `tests/handling-benchmark.test.js` exercises actual fixed-wing and rotorcraft runs
 on both engines, exact repeats, intermediate-motion/flag/peak detection,
 incompatible and corrupt baselines, CLI output and nonzero exit statuses. The

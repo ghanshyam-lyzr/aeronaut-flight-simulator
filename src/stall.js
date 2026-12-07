@@ -18,3 +18,10 @@ export function stallSpeed(type, flaps = 0, state = {}) {
   const level = type.flight.stallSpeed - flaps * type.flight.flapStallGain;
   return level * Math.sqrt(turnLoadDemand(type, state));
 }
+
+/** Fraction of a step below stall, linearly interpolating speed-minus-threshold (m/s). */
+export function belowStallFraction(before, after) {
+  if (before >= 0 && after >= 0) return 0;
+  if (before < 0 && after < 0) return 1;
+  return before < 0 ? -before / (after - before) : -after / (before - after);
+}
