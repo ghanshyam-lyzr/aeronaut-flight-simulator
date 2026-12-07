@@ -55,6 +55,29 @@ test('baseline comparison also detects a between-sample peak change', () => {
   const difference = compareReports(report, baseline);
   assert.equal(difference.unchanged, false);
   assert.match(difference.changes[0], /peaks maxG/);
+  assert.deepEqual(difference.worst, {
+    absolute: Math.abs(report.runs[0].peaks.maxG - baseline.runs[0].peaks.maxG),
+    field: 'peaks.maxG', run: report.runs[0].id,
+  });
+});
+
+test('worst difference selects the largest sample or peak and identifies its location', () => {
+  const baseline = clone();
+  baseline.runs[0].trace[2].numbers.pitch += 0.01;
+  // Use a later run to exercise replacement of an earlier sample maximum.
+  baseline.runs[1].peaks.pitchRate += 0.1;
+  let difference = compareReports(report, baseline);
+  assert.deepEqual(difference.worst, {
+    absolute: Math.abs(report.runs[1].peaks.pitchRate - baseline.runs[1].peaks.pitchRate),
+    field: 'peaks.pitchRate', run: report.runs[1].id,
+  });
+  // A still larger sample in a later run replaces the peak maximum.
+  baseline.runs[2].trace[3].numbers.pitch += 0.2;
+  difference = compareReports(report, baseline);
+  assert.deepEqual(difference.worst, {
+    absolute: Math.abs(report.runs[2].trace[3].numbers.pitch - baseline.runs[2].trace[3].numbers.pitch),
+    field: 'pitch', run: report.runs[2].id, sample: 3,
+  });
 });
 
 test('baseline guards reject changed conditions, environments, units and failed or incomplete evidence', () => {
