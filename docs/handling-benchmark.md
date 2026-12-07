@@ -141,3 +141,20 @@ instead of enlarging the repository; the commands above reproduce them.
 The baseline's tracked files were clean; its recorded dirty status is the
 untracked `node_modules` symlink used to share the same installed dependencies.
 The candidate report was measured from a clean checkout of the implementation.
+
+## Trim recording expansion
+
+[Trim expansion evidence](handling-trim-benchmark-evidence.json) compares the same
+baseline `39b3e91` with implementation `7a9c13c`, using the expanded harness for
+both checkouts. Across all 21 aircraft, six recordings, both engines, three
+cadences and three trials, each report contains 756 cases and 2,268 trials.
+All replay, engine and cadence checks passed with no changed baseline sample or
+peak values. The 126 trim cases also matched the held-time integral at every
+saved sample: worst absolute error was 5.725e-17 rad against the existing
+1e-9 rad tolerance. Unsupported aircraft retained zero trim. Focused benchmark
+and trim suites passed; raw reports and logs remain in the persistent routine
+session at the path recorded in the evidence JSON.
+
+This short recording adds a saved-baseline check for trim reversal and release.
+Long-term hold, saturation, runway behavior and assist handover remain covered
+by `tests/trim.test.js`; they are not measured by this recording.
