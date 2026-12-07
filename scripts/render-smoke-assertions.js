@@ -23,3 +23,22 @@ export function assertRenderFrame(frame, expected) {
   if (failures.length) throw new Error(`Rendering smoke failed: ${failures.join('; ')}`);
   return frame;
 }
+
+export function assertRenderRecovery(before, after, first = after) {
+  if (JSON.stringify(before.state) !== JSON.stringify(after.state)) throw new Error('Context recovery changed paused flight state');
+  for (const key of ['calls', 'triangles']) {
+    if (before.render[key] !== after.render[key]) throw new Error(`Context recovery changed scene ${key}`);
+  }
+  // Startup can upload geometry absent from the final paused view. Textures and
+  // programs must survive in full: losing the sky reflection still draws a scene.
+  if (after.resources.geometries <= 0 || after.resources.geometries > before.resources.geometries) throw new Error('Context recovery grew or lost all geometries');
+  for (const key of ['textures', 'programs']) {
+    if (after.resources[key] !== before.resources[key]) throw new Error(`Context recovery changed ${key} count`);
+  }
+  for (const key of ['geometries', 'textures', 'programs']) {
+    if (after.resources[key] !== first.resources[key]) throw new Error(`Repeated recovery changed ${key} count`);
+  }
+  if (after.idle.frame !== after.render.frame) throw new Error('Idle paused scene kept redrawing after restoration');
+  if (after.idle.hash !== after.readback.hash) throw new Error('Idle restored framebuffer changed');
+  return after;
+}
