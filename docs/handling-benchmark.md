@@ -45,6 +45,25 @@ node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.
 # Repeat both commands with --response 2 and separate fast report paths.
 ```
 
+Individual `--pitch-response`, `--roll-response`, `--yaw-response` and
+`--throttle-response` options override `--response` for that axis, regardless of
+argument order. Omitted axes keep the uniform value (or the default 1). Each
+override must be a finite number from 0.5 to 2; unknown or duplicate options fail.
+This reproduces the app's independent response preferences, including a slow
+pitch input alongside a fast roll input:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --response 0.75 --pitch-response 0.5 --roll-response 2 --throttle-response 1.5 --output /tmp/asymmetric-baseline.json
+node scripts/benchmark-handling.js --response 0.75 --pitch-response 0.5 --roll-response 2 --throttle-response 1.5 --baseline /tmp/asymmetric-baseline.json --output /tmp/asymmetric-candidate.json
+```
+
+The API equivalent is `runBenchmark({ response: 0.75, axisResponse:
+{ pitch: 0.5, roll: 2, throttle: 1.5 } })`. Only known axes and numeric values
+are accepted; caller settings are not mutated. Reports store the four resolved
+values in `conditions.response`, so equivalent configurations share a baseline
+and a difference in any axis makes the baseline incompatible. Input events,
+trim/brake rates and flight tuning are unchanged.
+
 `--wind-seed 1` selects the mixed-gust recording's deterministic wind phase;
 the default remains 42. Only integers from 0 to 1,000,000 are accepted, matching
 the wind model's seed range without silent rounding or clamping. Calm recordings
@@ -228,3 +247,22 @@ Only seed 1 receives full-fleet measurement here; the integer range is not
 exhaustively tested. Default seed 42 is retained and covered by the focused
 suite. These short airborne recordings retain the numerical and scope limits
 above; they do not establish weather realism or preferred aircraft handling.
+
+## Asymmetric response measurement
+
+[Recorded evidence](handling-asymmetric-response-evidence.json) compares `main`
+`3d4494d3e0c2e738abc7e5db936cd511840bd38a` with implementation `854277ca48f09aa87d702f42de9a8d5f2ff12300`, using the same executing harness with pitch
+response 0.5, roll 2, yaw 0.75 and throttle 1.5. Both reports cover all 22 aircraft,
+six recordings, two engines, three cadences and three trials: 792 cases and 2,376
+trials per report. All checks and exact repeated trials passed; the matching
+baseline comparison found no changed sample or peak values. The largest cadence
+endpoint displacement was 0.003321 m, attitude difference 0.000016379 rad, and
+JavaScript/WASM sample difference 4.548e-12 m. The existing limits are unchanged.
+
+The focused benchmark/control suite passed 26 tests, covering pitch-override
+isolation on fixed-wing and rotorcraft, partial overrides, argument order,
+equivalent resolved configurations, changed-axis baseline rejection and invalid
+settings. Exact commits, raw-report hashes, environment, units, repeats and
+limitations are in the evidence JSON. This one asymmetric combination adds
+coverage of mixed preferences; it does not exhaust the four-dimensional response
+space or assess low-speed recovery, physical accuracy or subjective handling.

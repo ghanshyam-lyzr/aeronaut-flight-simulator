@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T21:23:10.598108+00:00",
+  "implementationCommit": "854277ca48f09aa87d702f42de9a8d5f2ff12300",
+  "baseline": {
+    "generatedAt": "2026-12-07T21:21:22.665Z",
+    "provenance": {
+      "commit": "3d4494d3e0c2e738abc7e5db936cd511840bd38a",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "f61975ba130ac6dba01d33301a5b77af8fb61f7903514871536c8c711dfd09ad",
+      "harnessSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 4.547473508864641e-12,
+        "field": "position.z",
+        "run": "jet/yaw-reversal/webassembly/irregular"
+      },
+      "cadenceWorstPositionM": 0.003320701514398087,
+      "cadenceWorstAttitudeRad": 1.637840307268781e-05,
+      "passed": true
+    },
+    "cases": 792,
+    "trials": 2376,
+    "rawReportFile": "asymmetric-baseline.json",
+    "rawReportSha256": "ca0ca2f43e7083344d679ed266473bd6018fcfbe2321b63fe49951d6c2714703"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T21:22:15.349Z",
+    "provenance": {
+      "commit": "854277ca48f09aa87d702f42de9a8d5f2ff12300",
+      "dirtyStatus": "",
+      "sourceSha256": "f61975ba130ac6dba01d33301a5b77af8fb61f7903514871536c8c711dfd09ad",
+      "harnessSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 4.547473508864641e-12,
+        "field": "position.z",
+        "run": "jet/yaw-reversal/webassembly/irregular"
+      },
+      "cadenceWorstPositionM": 0.003320701514398087,
+      "cadenceWorstAttitudeRad": 1.637840307268781e-05,
+      "passed": true
+    },
+    "cases": 792,
+    "trials": 2376,
+    "rawReportFile": "asymmetric-candidate.json",
+    "rawReportSha256": "9dc16d69db63aba82419e3e407236eef0942954cea40d6d927b2a1bfaa00b316"
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "position": "m",
+    "distance": "m",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchRate": "rad/s",
+    "rollRate": "rad/s",
+    "yawRate": "rad/s",
+    "pitchTrim": "rad",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "gForce": "g",
+    "minG": "g",
+    "maxG": "g",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "rotorSpeed": "fraction"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "comparison": {
+    "baselineCommit": "3d4494d3e0c2e738abc7e5db936cd511840bd38a",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0
+  },
+  "experiment": {
+    "durationS": 4,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "sampleIntervalS": 0.25,
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "response": {
+      "pitch": 0.5,
+      "roll": 2,
+      "yaw": 0.75,
+      "throttle": 1.5
+    },
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "aircraftIds": [
+      "aerobatic",
+      "airliner",
+      "biplane",
+      "bush",
+      "canard",
+      "cargo",
+      "cityliner",
+      "commuter",
+      "fighter",
+      "helicopter",
+      "interceptor",
+      "jet",
+      "motorglider",
+      "pushpull",
+      "racer",
+      "regional",
+      "tandem",
+      "trainer",
+      "transport",
+      "ultralight",
+      "utility",
+      "widebody"
+    ],
+    "scenarioIds": [
+      "neutral",
+      "pitch-reversal",
+      "roll-reversal",
+      "yaw-reversal",
+      "trim-reversal-hold",
+      "mixed-gusts"
+    ],
+    "windSeeds": {
+      "neutral": 0,
+      "pitch-reversal": 0,
+      "roll-reversal": 0,
+      "yaw-reversal": 0,
+      "trim-reversal-hold": 0,
+      "mixed-gusts": 42
+    },
+    "initialStates": "Exact per-aircraft initial state, position and velocity and all event timestamps are in both matching raw reports. The executing harness defines these unchanged cruise/hover recordings."
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/handling-benchmark.test.js tests/controls.test.js",
+    "passed": 26,
+    "failed": 0,
+    "log": "focused-tests.tap"
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/854277ca48f0",
+  "baselineWorkingTree": "Tracked files match the recorded commit. Untracked node_modules is a symlink to the candidate installation under the same package lock.",
+  "limitations": [
+    "One asymmetric response combination is measured across the fleet; the continuous four-axis response space is not exhausted.",
+    "Four-second airborne cruise/hover recordings do not evaluate low-speed stall recovery, takeoff or landing.",
+    "Numerical repeatability and baseline parity do not establish physical accuracy or preferred flight feel.",
+    "Sparse cross-revision traces and peaks can miss differences between samples; per-slice hashes prove repeatability within each report.",
+    "Raw reports remain in this persistent routine session; regenerate both sides with the same current harness and workload options."
+  ]
+}
