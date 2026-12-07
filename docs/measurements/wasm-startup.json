@@ -1,0 +1,3602 @@
+{
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+  "viewport": {
+    "width": 1600,
+    "height": 900
+  },
+  "network": {
+    "offline": false,
+    "latency": 80,
+    "downloadThroughput": 750000,
+    "uploadThroughput": 250000,
+    "connectionType": "cellular4g"
+  },
+  "warmupPairs": 3,
+  "trials": 21,
+  "cache": "Cleared HTTP cache before each navigation; normal preload reuse enabled. Browser process, connection and compiled-code caches warmed.",
+  "scope": "Real production HTML and JS, until engine instantiation; WebGL intentionally stopped. No time-to-fly or rendered frame-rate claim.",
+  "baselineReadyMs": {
+    "p50": 1012,
+    "p95": 1028,
+    "p99": 1041.1000000014901,
+    "min": 988.0999999996275,
+    "max": 1041.1000000014901
+  },
+  "candidateReadyMs": {
+    "p50": 915.8000000007451,
+    "p95": 930.2999999988824,
+    "p99": 940.0999999996275,
+    "min": 907.3000000007451,
+    "max": 940.0999999996275
+  },
+  "pairedReadyReductionMs": {
+    "p50": 90.39999999850988,
+    "p95": 110.8000000026077,
+    "p99": 114.59999999962747,
+    "min": 52.09999999962747,
+    "max": 114.59999999962747
+  },
+  "pairedReadyReductionPercent": {
+    "p50": 8.89851363309799,
+    "p95": 10.78662733522664,
+    "p99": 11.14785992214275,
+    "min": 5.250957468218766,
+    "max": 11.14785992214275
+  },
+  "candidateFasterTrials": 21,
+  "samples": [
+    {
+      "trial": 0,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1015.8999999985099,
+          "abi": 1
+        },
+        "startupStop": 1020.7999999988824,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.39999999850988,
+            "responseEnd": 746.8999999985099,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 95.59999999962747,
+            "responseEnd": 214.7999999988824,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 223,
+            "responseEnd": 445.2999999988824,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 223.39999999850988,
+            "responseEnd": 453.2999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 223.69999999925494,
+            "responseEnd": 457.09999999962747,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 224.09999999962747,
+            "responseEnd": 488.69999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 224.59999999962747,
+            "responseEnd": 492.59999999962747,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 823.5,
+            "responseEnd": 1014.6999999992549,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 925.5,
+          "abi": 1
+        },
+        "startupStop": 933.1999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.09999999962747,
+            "responseEnd": 485.40000000037253,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96,
+            "responseEnd": 849.0999999996275,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.09999999962747,
+            "responseEnd": 235.69999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 243.5,
+            "responseEnd": 473.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 243.69999999925494,
+            "responseEnd": 481.19999999925494,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 243.80000000074506,
+            "responseEnd": 479.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 243.90000000037253,
+            "responseEnd": 504.09999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 244.40000000037253,
+            "responseEnd": 615.1999999992549,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 90.39999999850988,
+      "readyReductionPercent": 8.89851363309799
+    },
+    {
+      "trial": 1,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 910.8999999985099,
+          "abi": 1
+        },
+        "startupStop": 917.6999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 91.5,
+            "responseEnd": 487.5,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.59999999962747,
+            "responseEnd": 849,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.19999999925494,
+            "responseEnd": 233.2999999988824,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 241.19999999925494,
+            "responseEnd": 468.8999999985099,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 241.59999999962747,
+            "responseEnd": 473.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 241.89999999850988,
+            "responseEnd": 476.7999999988824,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 242.09999999962747,
+            "responseEnd": 503.7999999988824,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 242.19999999925494,
+            "responseEnd": 609.3999999985099,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 988.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 993.4000000003725,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.90000000037253,
+            "responseEnd": 737.7999999988824,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.40000000037253,
+            "responseEnd": 211.2999999988824,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 218.5,
+            "responseEnd": 437.5,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 218.69999999925494,
+            "responseEnd": 447.69999999925494,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 219.2999999988824,
+            "responseEnd": 449.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 220,
+            "responseEnd": 483.59999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 220.19999999925494,
+            "responseEnd": 485.69999999925494,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 796.9000000003725,
+            "responseEnd": 986.2999999988824,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 77.20000000111759,
+      "readyReductionPercent": 7.812974395420169
+    },
+    {
+      "trial": 2,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1001.5,
+          "abi": 1
+        },
+        "startupStop": 1006.6999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.89999999850988,
+            "responseEnd": 750.3999999985099,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.5,
+            "responseEnd": 214,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 221.09999999962747,
+            "responseEnd": 440.3999999985099,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 221.19999999925494,
+            "responseEnd": 448.7999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 221.2999999988824,
+            "responseEnd": 450.3999999985099,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 221.5,
+            "responseEnd": 482.3999999985099,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 221.69999999925494,
+            "responseEnd": 499,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 813.8999999985099,
+            "responseEnd": 999.8999999985099,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 921.8000000007451,
+          "abi": 1
+        },
+        "startupStop": 929.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 95,
+            "responseEnd": 492.5,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96,
+            "responseEnd": 852.0999999996275,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.5,
+            "responseEnd": 236.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 243.59999999962747,
+            "responseEnd": 470.59999999962747,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 243.80000000074506,
+            "responseEnd": 476.30000000074506,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 243.80000000074506,
+            "responseEnd": 477.80000000074506,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 244,
+            "responseEnd": 504.2000000011176,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 244.2000000011176,
+            "responseEnd": 614.5999999996275,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 79.69999999925494,
+      "readyReductionPercent": 7.958062905567144
+    },
+    {
+      "trial": 3,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 913.4000000003725,
+          "abi": 1
+        },
+        "startupStop": 922.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.09999999962747,
+            "responseEnd": 488.59999999962747,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.70000000111759,
+            "responseEnd": 234.2000000011176,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.70000000111759,
+            "responseEnd": 848.4000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 243.2000000011176,
+            "responseEnd": 471.90000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 243.30000000074506,
+            "responseEnd": 475.7000000011176,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 243.40000000037253,
+            "responseEnd": 475.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 243.5,
+            "responseEnd": 502.40000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 243.7000000011176,
+            "responseEnd": 613.7000000011176,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1028,
+          "abi": 1
+        },
+        "startupStop": 1033.0999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94,
+            "responseEnd": 752.2999999988824,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 95.29999999888241,
+            "responseEnd": 216.2999999988824,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 224.09999999962747,
+            "responseEnd": 438,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 224.2999999988824,
+            "responseEnd": 444.09999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 224.40000000037253,
+            "responseEnd": 447,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 224.40000000037253,
+            "responseEnd": 480.40000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 224.69999999925494,
+            "responseEnd": 485,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 839.6999999992549,
+            "responseEnd": 1026.699999999255,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 114.59999999962747,
+      "readyReductionPercent": 11.14785992214275
+    },
+    {
+      "trial": 4,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1013,
+          "abi": 1
+        },
+        "startupStop": 1017.8000000007451,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.40000000037253,
+            "responseEnd": 745.6000000014901,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 92.80000000074506,
+            "responseEnd": 213.5,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 221.60000000149012,
+            "responseEnd": 453.90000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 221.80000000074506,
+            "responseEnd": 462.1000000014901,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 221.90000000037253,
+            "responseEnd": 465.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 222,
+            "responseEnd": 500.1000000014901,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 222.40000000037253,
+            "responseEnd": 496,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 821.5,
+            "responseEnd": 1011.3000000007451,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 913.4000000003725,
+          "abi": 1
+        },
+        "startupStop": 918.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.40000000037253,
+            "responseEnd": 493,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.80000000074506,
+            "responseEnd": 850.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.90000000037253,
+            "responseEnd": 235,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 242.2000000011176,
+            "responseEnd": 462.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 242.40000000037253,
+            "responseEnd": 464.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 242.40000000037253,
+            "responseEnd": 468.80000000074506,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 242.7000000011176,
+            "responseEnd": 498.40000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 242.90000000037253,
+            "responseEnd": 602.2000000011176,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 99.59999999962747,
+      "readyReductionPercent": 9.832181638660165
+    },
+    {
+      "trial": 5,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 914.5999999996275,
+          "abi": 1
+        },
+        "startupStop": 919.5,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 91.59999999962747,
+            "responseEnd": 476.09999999962747,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94,
+            "responseEnd": 843.8000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 95.80000000074506,
+            "responseEnd": 233.80000000074506,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 241.5,
+            "responseEnd": 470,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 242.09999999962747,
+            "responseEnd": 475.80000000074506,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 242.2000000011176,
+            "responseEnd": 479.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 242.40000000037253,
+            "responseEnd": 499.90000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 242.59999999962747,
+            "responseEnd": 613.9000000003725,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1000.6999999992549,
+          "abi": 1
+        },
+        "startupStop": 1006.0999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.09999999962747,
+            "responseEnd": 749,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.29999999888241,
+            "responseEnd": 213.69999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 222.19999999925494,
+            "responseEnd": 447.90000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 222.40000000037253,
+            "responseEnd": 450.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 222.40000000037253,
+            "responseEnd": 453.90000000037253,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 222.59999999962747,
+            "responseEnd": 483.7999999988824,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 222.7999999988824,
+            "responseEnd": 486.5,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 811.9000000003725,
+            "responseEnd": 999.0999999996275,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 86.09999999962747,
+      "readyReductionPercent": 8.603977215918015
+    },
+    {
+      "trial": 6,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1014.4000000003725,
+          "abi": 1
+        },
+        "startupStop": 1019.1999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94,
+            "responseEnd": 745.9000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.59999999962747,
+            "responseEnd": 217,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 225.30000000074506,
+            "responseEnd": 447.19999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 225.5,
+            "responseEnd": 449.19999999925494,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 225.59999999962747,
+            "responseEnd": 451.90000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 225.59999999962747,
+            "responseEnd": 484.59999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 225.80000000074506,
+            "responseEnd": 485.09999999962747,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 825.3000000007451,
+            "responseEnd": 1013.0999999996275,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 925.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 930.1999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 93.40000000037253,
+            "responseEnd": 489,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 93.69999999925494,
+            "responseEnd": 849.1999999992549,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.5,
+            "responseEnd": 235.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 243.09999999962747,
+            "responseEnd": 466.19999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 243.2999999988824,
+            "responseEnd": 472.7999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 243.40000000037253,
+            "responseEnd": 474.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 243.5,
+            "responseEnd": 502.19999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 243.7999999988824,
+            "responseEnd": 607.5,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 89.30000000074506,
+      "readyReductionPercent": 8.80323343855602
+    },
+    {
+      "trial": 7,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 912.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 918.6999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 93.90000000037253,
+            "responseEnd": 488,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96.5,
+            "responseEnd": 845.8000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.90000000037253,
+            "responseEnd": 236.19999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 244.30000000074506,
+            "responseEnd": 465.69999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 244.80000000074506,
+            "responseEnd": 474.09999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 244.80000000074506,
+            "responseEnd": 477,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 245,
+            "responseEnd": 505.59999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 245.19999999925494,
+            "responseEnd": 604,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1012,
+          "abi": 1
+        },
+        "startupStop": 1018.1999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 95,
+            "responseEnd": 747.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.90000000037253,
+            "responseEnd": 217.90000000037253,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 226.2999999988824,
+            "responseEnd": 449.90000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 226.40000000037253,
+            "responseEnd": 452.7999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 226.59999999962747,
+            "responseEnd": 454.19999999925494,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 226.69999999925494,
+            "responseEnd": 485.5,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 226.90000000037253,
+            "responseEnd": 499.09999999962747,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 817.2999999988824,
+            "responseEnd": 1010.1999999992549,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 99.90000000037253,
+      "readyReductionPercent": 9.871541502013097
+    },
+    {
+      "trial": 8,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1016.5,
+          "abi": 1
+        },
+        "startupStop": 1021.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96.70000000111759,
+            "responseEnd": 757.8000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.30000000074506,
+            "responseEnd": 215.60000000149012,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 227.10000000149012,
+            "responseEnd": 451.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 227.5,
+            "responseEnd": 461.90000000037253,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 227.60000000149012,
+            "responseEnd": 472.2000000011176,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 227.80000000074506,
+            "responseEnd": 497.90000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 228.2000000011176,
+            "responseEnd": 502,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 822.9000000003725,
+            "responseEnd": 1015.3000000007451,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 913.2000000011176,
+          "abi": 1
+        },
+        "startupStop": 920.8000000007451,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 91.10000000149012,
+            "responseEnd": 485.40000000037253,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.10000000149012,
+            "responseEnd": 841,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 92.60000000149012,
+            "responseEnd": 231.90000000037253,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 239.60000000149012,
+            "responseEnd": 467.7000000011176,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 239.80000000074506,
+            "responseEnd": 471.40000000037253,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 239.90000000037253,
+            "responseEnd": 475.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 239.90000000037253,
+            "responseEnd": 501.5,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 240,
+            "responseEnd": 609.6000000014901,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 103.29999999888241,
+      "readyReductionPercent": 10.162321691970725
+    },
+    {
+      "trial": 9,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 916.7000000011176,
+          "abi": 1
+        },
+        "startupStop": 923.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94,
+            "responseEnd": 492.2000000011176,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 98.20000000111759,
+            "responseEnd": 853.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 98.60000000149012,
+            "responseEnd": 237.7000000011176,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 244.80000000074506,
+            "responseEnd": 473.6000000014901,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 244.90000000037253,
+            "responseEnd": 482.40000000037253,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 245,
+            "responseEnd": 480.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 245.2000000011176,
+            "responseEnd": 507.30000000074506,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 245.30000000074506,
+            "responseEnd": 619.4000000003725,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 996.3999999985099,
+          "abi": 1
+        },
+        "startupStop": 1001.2999999988824,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.69999999925494,
+            "responseEnd": 746.1999999992549,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 95.39999999850988,
+            "responseEnd": 214.5,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 222.69999999925494,
+            "responseEnd": 437.8999999985099,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 222.7999999988824,
+            "responseEnd": 449.3999999985099,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 222.89999999850988,
+            "responseEnd": 452.3999999985099,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 223.09999999962747,
+            "responseEnd": 486.7999999988824,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 223.2999999988824,
+            "responseEnd": 487.5,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 808.0999999996275,
+            "responseEnd": 994.5999999996275,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 79.6999999973923,
+      "readyReductionPercent": 7.99879566414206
+    },
+    {
+      "trial": 10,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1011.3999999985099,
+          "abi": 1
+        },
+        "startupStop": 1016.2999999988824,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96.29999999888241,
+            "responseEnd": 755.7999999988824,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.79999999888241,
+            "responseEnd": 220.69999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 229.89999999850988,
+            "responseEnd": 446.19999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 230.09999999962747,
+            "responseEnd": 473.7999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 230.19999999925494,
+            "responseEnd": 469.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 230.5,
+            "responseEnd": 503,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 230.89999999850988,
+            "responseEnd": 499.8999999985099,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 819.2999999988824,
+            "responseEnd": 1009.8999999985099,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 907.6999999992549,
+          "abi": 1
+        },
+        "startupStop": 912.9000000003725,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 90.90000000037253,
+            "responseEnd": 484.90000000037253,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 91.19999999925494,
+            "responseEnd": 842.4000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 91.5,
+            "responseEnd": 230.80000000074506,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 240.40000000037253,
+            "responseEnd": 459.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 240.5,
+            "responseEnd": 474.69999999925494,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 240.59999999962747,
+            "responseEnd": 476.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 240.69999999925494,
+            "responseEnd": 502.19999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 241.09999999962747,
+            "responseEnd": 600.0999999996275,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 103.69999999925494,
+      "readyReductionPercent": 10.25311449470118
+    },
+    {
+      "trial": 11,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 907.3000000007451,
+          "abi": 1
+        },
+        "startupStop": 912.0999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.40000000037253,
+            "responseEnd": 484.09999999962747,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.80000000074506,
+            "responseEnd": 844.8000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.20000000111759,
+            "responseEnd": 236.09999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 244.09999999962747,
+            "responseEnd": 472.30000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 244.2000000011176,
+            "responseEnd": 476.2000000011176,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 244.30000000074506,
+            "responseEnd": 481,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 244.7000000011176,
+            "responseEnd": 504.40000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 244.80000000074506,
+            "responseEnd": 614.3000000007451,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1017,
+          "abi": 1
+        },
+        "startupStop": 1021.5,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 93.30000000074506,
+            "responseEnd": 748,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.70000000111759,
+            "responseEnd": 218,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 226.30000000074506,
+            "responseEnd": 458.5,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 226.40000000037253,
+            "responseEnd": 468.2000000011176,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 226.5,
+            "responseEnd": 466.7000000011176,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 226.7000000011176,
+            "responseEnd": 496,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 226.80000000074506,
+            "responseEnd": 498,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 827.2000000011176,
+            "responseEnd": 1015.7000000011176,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 109.69999999925494,
+      "readyReductionPercent": 10.78662733522664
+    },
+    {
+      "trial": 12,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1041.1000000014901,
+          "abi": 1
+        },
+        "startupStop": 1045.9000000003725,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94,
+            "responseEnd": 758.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.90000000037253,
+            "responseEnd": 216.2000000011176,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 227.90000000037253,
+            "responseEnd": 462,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 228.10000000149012,
+            "responseEnd": 468.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 228.10000000149012,
+            "responseEnd": 470.2000000011176,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 228.40000000037253,
+            "responseEnd": 501.5,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 228.7000000011176,
+            "responseEnd": 508.40000000037253,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 851.6000000014901,
+            "responseEnd": 1039.800000000745,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 930.2999999988824,
+          "abi": 1
+        },
+        "startupStop": 938.5,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.39999999850988,
+            "responseEnd": 483.09999999962747,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.79999999888241,
+            "responseEnd": 849.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 98.19999999925494,
+            "responseEnd": 237.39999999850988,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 245.5,
+            "responseEnd": 473.59999999962747,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 245.69999999925494,
+            "responseEnd": 476.69999999925494,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 245.69999999925494,
+            "responseEnd": 480.69999999925494,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 245.89999999850988,
+            "responseEnd": 506.09999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 246,
+            "responseEnd": 614.3999999985099,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 110.8000000026077,
+      "readyReductionPercent": 10.642589568960629
+    },
+    {
+      "trial": 13,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 926.7000000011176,
+          "abi": 1
+        },
+        "startupStop": 932.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 96.59999999962747,
+            "responseEnd": 475.90000000037253,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 99.09999999962747,
+            "responseEnd": 858.7000000011176,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 99.59999999962747,
+            "responseEnd": 239.5,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 246.80000000074506,
+            "responseEnd": 477.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 247.09999999962747,
+            "responseEnd": 480.09999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 247.2000000011176,
+            "responseEnd": 483.5,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 247.30000000074506,
+            "responseEnd": 505,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 247.5,
+            "responseEnd": 615.3000000007451,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1013.7999999988824,
+          "abi": 1
+        },
+        "startupStop": 1019.1999999992549,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 92.79999999888241,
+            "responseEnd": 750.2999999988824,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94,
+            "responseEnd": 214.2999999988824,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 221.59999999962747,
+            "responseEnd": 439.8999999985099,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 221.69999999925494,
+            "responseEnd": 450.3999999985099,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 221.7999999988824,
+            "responseEnd": 451.7999999988824,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 221.89999999850988,
+            "responseEnd": 485,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 222.09999999962747,
+            "responseEnd": 491,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 815,
+            "responseEnd": 1006.5,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 87.09999999776483,
+      "readyReductionPercent": 8.591438153270945
+    },
+    {
+      "trial": 14,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 992.1999999992549,
+          "abi": 1
+        },
+        "startupStop": 997,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 95,
+            "responseEnd": 744.5999999996275,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 95.59999999962747,
+            "responseEnd": 215.19999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 223.7999999988824,
+            "responseEnd": 448.40000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 224,
+            "responseEnd": 451.09999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 224,
+            "responseEnd": 453.19999999925494,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 224.19999999925494,
+            "responseEnd": 489.19999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 224.2999999988824,
+            "responseEnd": 492.69999999925494,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 804.1999999992549,
+            "responseEnd": 990.9000000003725,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 940.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 949.5,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 92.69999999925494,
+            "responseEnd": 486.19999999925494,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 93.09999999962747,
+            "responseEnd": 862,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.29999999888241,
+            "responseEnd": 232.89999999850988,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 238.89999999850988,
+            "responseEnd": 468.2999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 242,
+            "responseEnd": 471.8999999985099,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 242.19999999925494,
+            "responseEnd": 507.7999999988824,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 242.39999999850988,
+            "responseEnd": 511,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 242.69999999925494,
+            "responseEnd": 590.3999999985099,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 52.09999999962747,
+      "readyReductionPercent": 5.250957468218766
+    },
+    {
+      "trial": 15,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 912.2999999988824,
+          "abi": 1
+        },
+        "startupStop": 917,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 93.90000000037253,
+            "responseEnd": 494.7999999988824,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.40000000037253,
+            "responseEnd": 847.1999999992549,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.59999999962747,
+            "responseEnd": 233.09999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 241.2999999988824,
+            "responseEnd": 458.7999999988824,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 241.40000000037253,
+            "responseEnd": 469.59999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 241.5,
+            "responseEnd": 471.2999999988824,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 241.69999999925494,
+            "responseEnd": 502.5,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 241.7999999988824,
+            "responseEnd": 602.5999999996275,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1007,
+          "abi": 1
+        },
+        "startupStop": 1011.9000000003725,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 93.20000000111759,
+            "responseEnd": 749.8000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 93.70000000111759,
+            "responseEnd": 216.5,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 224.40000000037253,
+            "responseEnd": 443.80000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 224.60000000149012,
+            "responseEnd": 449.2000000011176,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 224.60000000149012,
+            "responseEnd": 450.90000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 224.80000000074506,
+            "responseEnd": 481.7000000011176,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 225.10000000149012,
+            "responseEnd": 488,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 817.1000000014901,
+            "responseEnd": 1005.6000000014901,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 94.70000000111759,
+      "readyReductionPercent": 9.404170804480396
+    },
+    {
+      "trial": 16,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1005.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 1009.8999999985099,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 91,
+            "responseEnd": 753.6999999992549,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 91.5,
+            "responseEnd": 212.5,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 217.7999999988824,
+            "responseEnd": 431.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 220.89999999850988,
+            "responseEnd": 437.7999999988824,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 221.09999999962747,
+            "responseEnd": 482.5,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 221.19999999925494,
+            "responseEnd": 483,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 221.69999999925494,
+            "responseEnd": 449.7999999988824,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 815.6999999992549,
+            "responseEnd": 1003.7999999988824,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 915.8000000007451,
+          "abi": 1
+        },
+        "startupStop": 926.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.5,
+            "responseEnd": 491.59999999962747,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.90000000037253,
+            "responseEnd": 854.3000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.09999999962747,
+            "responseEnd": 237.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 245.5,
+            "responseEnd": 469.90000000037253,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 245.59999999962747,
+            "responseEnd": 474.40000000037253,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 245.7000000011176,
+            "responseEnd": 479.59999999962747,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 245.80000000074506,
+            "responseEnd": 504.09999999962747,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 245.90000000037253,
+            "responseEnd": 610.5,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 89.29999999888241,
+      "readyReductionPercent": 8.884688090629341
+    },
+    {
+      "trial": 17,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 909.9000000003725,
+          "abi": 1
+        },
+        "startupStop": 915.0999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 92.09999999962747,
+            "responseEnd": 494.80000000074506,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.59999999962747,
+            "responseEnd": 847.4000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 94.80000000074506,
+            "responseEnd": 233.80000000074506,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 242.09999999962747,
+            "responseEnd": 464.09999999962747,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 242.30000000074506,
+            "responseEnd": 471.80000000074506,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 242.40000000037253,
+            "responseEnd": 469.59999999962747,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 242.5,
+            "responseEnd": 498,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 242.7000000011176,
+            "responseEnd": 609.5999999996275,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1009.1999999992549,
+          "abi": 1
+        },
+        "startupStop": 1014.3000000007451,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 97.30000000074506,
+            "responseEnd": 754.3000000007451,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 98.19999999925494,
+            "responseEnd": 217.69999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 226.40000000037253,
+            "responseEnd": 449.69999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 226.59999999962747,
+            "responseEnd": 457.80000000074506,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 226.59999999962747,
+            "responseEnd": 460.80000000074506,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 226.80000000074506,
+            "responseEnd": 492.40000000037253,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 227.09999999962747,
+            "responseEnd": 494.30000000074506,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 819.9000000003725,
+            "responseEnd": 1007.9000000003725,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 99.29999999888241,
+      "readyReductionPercent": 9.839476813214004
+    },
+    {
+      "trial": 18,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1014.2999999988824,
+          "abi": 1
+        },
+        "startupStop": 1019.5999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 93,
+            "responseEnd": 756.3999999985099,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97.19999999925494,
+            "responseEnd": 218.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 229,
+            "responseEnd": 424.19999999925494,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 229.19999999925494,
+            "responseEnd": 464.2999999988824,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 229.39999999850988,
+            "responseEnd": 471.59999999962747,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 229.59999999962747,
+            "responseEnd": 501.8999999985099,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 229.7999999988824,
+            "responseEnd": 504.3999999985099,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 822.5999999996275,
+            "responseEnd": 1012.6999999992549,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 926.5,
+          "abi": 1
+        },
+        "startupStop": 933.5999999996275,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 96,
+            "responseEnd": 490.30000000074506,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 97.30000000074506,
+            "responseEnd": 858.9000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 98.80000000074506,
+            "responseEnd": 239.80000000074506,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 249.69999999925494,
+            "responseEnd": 475.30000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 249.90000000037253,
+            "responseEnd": 481,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 250,
+            "responseEnd": 479.40000000037253,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 250.19999999925494,
+            "responseEnd": 509.69999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 250.40000000037253,
+            "responseEnd": 617.3000000007451,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 87.79999999888241,
+      "readyReductionPercent": 8.656216109531613
+    },
+    {
+      "trial": 19,
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 920.8000000007451,
+          "abi": 1
+        },
+        "startupStop": 927.2000000011176,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 91.80000000074506,
+            "responseEnd": 492.30000000074506,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 94.59999999962747,
+            "responseEnd": 847.9000000003725,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.30000000074506,
+            "responseEnd": 237.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 245.40000000037253,
+            "responseEnd": 472.2000000011176,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 245.7000000011176,
+            "responseEnd": 477.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 245.90000000037253,
+            "responseEnd": 480.2000000011176,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 246.2000000011176,
+            "responseEnd": 505.30000000074506,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 246.40000000037253,
+            "responseEnd": 613.5999999996275,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1012.0999999996275,
+          "abi": 1
+        },
+        "startupStop": 1016.7999999988824,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 95.5,
+            "responseEnd": 748.5,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 96.5,
+            "responseEnd": 218.59999999962747,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 227.19999999925494,
+            "responseEnd": 444.59999999962747,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 227.2999999988824,
+            "responseEnd": 454.59999999962747,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 227.39999999850988,
+            "responseEnd": 459,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 227.5,
+            "responseEnd": 489,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 227.69999999925494,
+            "responseEnd": 492.59999999962747,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 819.3999999985099,
+            "responseEnd": 1010.3999999985099,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 91.29999999888241,
+      "readyReductionPercent": 9.02084774221085
+    },
+    {
+      "trial": 20,
+      "baseline": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 1005.9000000003725,
+          "abi": 1
+        },
+        "startupStop": 1011,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96.80000000074506,
+            "responseEnd": 750.6999999992549,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 98.09999999962747,
+            "responseEnd": 218.19999999925494,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 226.5,
+            "responseEnd": 448.30000000074506,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 226.80000000074506,
+            "responseEnd": 452.5,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 226.80000000074506,
+            "responseEnd": 454.09999999962747,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 226.90000000037253,
+            "responseEnd": 486.69999999925494,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 227,
+            "responseEnd": 491.19999999925494,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          },
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "fetch",
+            "startTime": 817.5999999996275,
+            "responseEnd": 1004.5,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "candidate": {
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+        "dpr": 1,
+        "ready": {
+          "time": 918.4000000003725,
+          "abi": 1
+        },
+        "startupStop": 926.6000000014901,
+        "resources": [
+          {
+            "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+            "initiatorType": "link",
+            "startTime": 94.90000000037253,
+            "responseEnd": 481.80000000074506,
+            "transferSize": 79110,
+            "encodedBodySize": 78810
+          },
+          {
+            "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+            "initiatorType": "script",
+            "startTime": 96.20000000111759,
+            "responseEnd": 848.6000000014901,
+            "transferSize": 315550,
+            "encodedBodySize": 315250
+          },
+          {
+            "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+            "initiatorType": "link",
+            "startTime": 97,
+            "responseEnd": 236.30000000074506,
+            "transferSize": 13628,
+            "encodedBodySize": 13328
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+            "initiatorType": "css",
+            "startTime": 243.80000000074506,
+            "responseEnd": 466.6000000014901,
+            "transferSize": 14444,
+            "encodedBodySize": 14144
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+            "initiatorType": "css",
+            "startTime": 243.90000000037253,
+            "responseEnd": 468.2000000011176,
+            "transferSize": 14604,
+            "encodedBodySize": 14304
+          },
+          {
+            "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+            "initiatorType": "css",
+            "startTime": 244,
+            "responseEnd": 474.1000000014901,
+            "transferSize": 14500,
+            "encodedBodySize": 14200
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+            "initiatorType": "css",
+            "startTime": 244.10000000149012,
+            "responseEnd": 501,
+            "transferSize": 21464,
+            "encodedBodySize": 21164
+          },
+          {
+            "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+            "initiatorType": "css",
+            "startTime": 244.5,
+            "responseEnd": 606.7000000011176,
+            "transferSize": 21724,
+            "encodedBodySize": 21424
+          }
+        ],
+        "expectedWebGLStopErrors": [
+          "WebGL is unavailable"
+        ]
+      },
+      "readyReductionMs": 87.5,
+      "readyReductionPercent": 8.69867780097103
+    }
+  ],
+  "source": {
+    "baselineCommit": "405edaa293f411528eb2bf39633d09b42a810c37",
+    "candidateSourceCommit": "eefc143487fa72b782d39fafd3841bb380e5ac53",
+    "benchmarkSha256": "7da7970719d6b385d59c34decee61c922b71182df2d3408e47df83538c46c4ce",
+    "indexSourceSha256": "07450ffef717d78b2d2f08c48968529648bfa6caa4a23485a8d9dcebaa38f8bf",
+    "buildCommand": "npm run build",
+    "nodeVersion": "v22.23.4",
+    "cpu": "2 vCPU Linux VM",
+    "memoryBytes": 2088026112,
+    "onlyBuiltHTMLChanged": true,
+    "productionAssets": {
+      "index.html": {
+        "bytes": 20790,
+        "sha256": "cdf506e997cbd0c45f5b4eb400ecc3b8f527faea1c35cec58f27da0412bb00c9"
+      },
+      "assets/index-CZnFG-jB.js": {
+        "bytes": 1063552,
+        "sha256": "9221ae25c1324be4e01380b98154be4a62a37a1e19587e1b3a99e823e77f29d6"
+      },
+      "assets/index-BkTlZfB-.css": {
+        "bytes": 70835,
+        "sha256": "940061aa5f77a0f08341e4e49c95ab8ef90eed2c351624e405c482c31393a609"
+      },
+      "assets/engine-Dipyh3e2.wasm": {
+        "bytes": 78810,
+        "sha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+      }
+    },
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "logicalCpus": 2,
+    "platform": "Linux-6.1.175-x86_64-with-glibc2.39",
+    "recordedAt": "2026-12-07T11:30:21.172561+00:00"
+  },
+  "initialBaselineProfile": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.7977.8 Safari/537.36",
+    "ready": {
+      "time": 1029.1000000014901,
+      "abi": 1
+    },
+    "resources": [
+      {
+        "name": "http://localhost:5174/assets/index-CZnFG-jB.js",
+        "startTime": 96.80000000074506,
+        "responseEnd": 751.2000000011176,
+        "duration": 654.4000000003725,
+        "initiatorType": "script",
+        "transferSize": 315550,
+        "encodedBodySize": 315250
+      },
+      {
+        "name": "http://localhost:5174/assets/index-BkTlZfB-.css",
+        "startTime": 97.30000000074506,
+        "responseEnd": 220,
+        "duration": 122.69999999925494,
+        "initiatorType": "link",
+        "transferSize": 13628,
+        "encodedBodySize": 13328
+      },
+      {
+        "name": "http://localhost:5174/assets/dm-sans-latin-600-normal-Aqo67rzb.woff2",
+        "startTime": 227.60000000149012,
+        "responseEnd": 415.30000000074506,
+        "duration": 187.69999999925494,
+        "initiatorType": "css",
+        "transferSize": 14444,
+        "encodedBodySize": 14144
+      },
+      {
+        "name": "http://localhost:5174/assets/dm-sans-latin-500-normal-B9HHJjqV.woff2",
+        "startTime": 227.80000000074506,
+        "responseEnd": 425.30000000074506,
+        "duration": 197.5,
+        "initiatorType": "css",
+        "transferSize": 14604,
+        "encodedBodySize": 14304
+      },
+      {
+        "name": "http://localhost:5174/assets/dm-sans-latin-400-normal-CW0RaeGs.woff2",
+        "startTime": 227.90000000037253,
+        "responseEnd": 429.90000000037253,
+        "duration": 202,
+        "initiatorType": "css",
+        "transferSize": 14500,
+        "encodedBodySize": 14200
+      },
+      {
+        "name": "http://localhost:5174/assets/barlow-condensed-latin-400-normal-Dc2u_eUW.woff2",
+        "startTime": 228,
+        "responseEnd": 459.5,
+        "duration": 231.5,
+        "initiatorType": "css",
+        "transferSize": 21464,
+        "encodedBodySize": 21164
+      },
+      {
+        "name": "http://localhost:5174/assets/barlow-condensed-latin-500-normal-BgYH2mbd.woff2",
+        "startTime": 228.40000000037253,
+        "responseEnd": 462.1000000014901,
+        "duration": 233.7000000011176,
+        "initiatorType": "css",
+        "transferSize": 21724,
+        "encodedBodySize": 21424
+      },
+      {
+        "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+        "startTime": 840.1000000014901,
+        "responseEnd": 1027.4000000003725,
+        "duration": 187.2999999988824,
+        "initiatorType": "fetch",
+        "transferSize": 79110,
+        "encodedBodySize": 78810
+      }
+    ],
+    "errors": [
+      "WebGL is unavailable"
+    ]
+  },
+  "fallbackValidation": [
+    {
+      "mode": "wrong-mime",
+      "abi": 1,
+      "method": "instantiate",
+      "engineResources": [
+        {
+          "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+          "initiatorType": "link",
+          "encodedBodySize": 78810
+        }
+      ],
+      "message": "WebGL is needed to fly.Enable hardware acceleration in your browser, then reload.",
+      "warnings": [],
+      "expectedWebGLStopErrors": [
+        "WebGL is unavailable"
+      ]
+    },
+    {
+      "mode": "missing",
+      "abi": null,
+      "method": null,
+      "engineResources": [
+        {
+          "name": "http://localhost:5174/assets/engine-Dipyh3e2.wasm",
+          "initiatorType": "link",
+          "encodedBodySize": 0
+        }
+      ],
+      "message": "WebGL is needed to fly.Enable hardware acceleration in your browser, then reload.",
+      "warnings": [
+        "Using JavaScript flight engine: Error: WebAssembly request failed (404)\n    at http://localhost:5174/assets/index-CZnFG-jB.js:3835:19468\n    at async i5 (http://localhost:5174/assets/index-CZnFG-jB.js:3835:19791)\n    at async http://localhost:5174/assets/index-CZnFG-jB.js:4327:46235"
+      ],
+      "expectedWebGLStopErrors": [
+        "WebGL is unavailable"
+      ]
+    },
+    {
+      "mode": "development",
+      "abi": 1,
+      "method": "instantiateStreaming",
+      "engineResources": [
+        {
+          "name": "http://localhost:5173/src/wasm/engine.wasm",
+          "initiatorType": "link",
+          "encodedBodySize": 78810
+        }
+      ],
+      "message": "WebGL is needed to fly.Enable hardware acceleration in your browser, then reload.",
+      "warnings": [],
+      "expectedWebGLStopErrors": [
+        "WebGL is unavailable"
+      ]
+    }
+  ]
+}

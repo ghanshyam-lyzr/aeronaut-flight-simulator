@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#151719"/><meta name="description" content="Take to the skies in Aeronaut, a cinematic 3D browser flight simulator. Explore an alpine world with real flight controls."/><title>Aeronaut — Web Flight Simulator</title></head>
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#151719"/><meta name="description" content="Take to the skies in Aeronaut, a cinematic 3D browser flight simulator. Explore an alpine world with real flight controls."/><title>Aeronaut — Web Flight Simulator</title>
+<!-- Match the runtime fetch's URL and CORS mode so the browser reuses this response. -->
+<link rel="preload" href="/src/wasm/engine.wasm" as="fetch" type="application/wasm" crossorigin>
+</head>
 <body>
 <div id="app">
   <header class="topbar">
