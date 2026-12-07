@@ -42,8 +42,8 @@ The outer fields are far apart: Calmeterre is 37 km from Orvane, the nearest oth
 | Col de Brume | rotorcraft, bush, biplane, motorglider, trainer, utility, canard, aerobatic | — | commuter, cityliner, jet, regional, fighter, cargo, airliner, widebody |
 | Calmeterre International | all aircraft | — | — |
 | Aurin Estuary | every aircraft except the widebody, airliner (737) included | — | widebody (needs 45 m width) |
-| Sorre Meadow | rotorcraft, bush, biplane, motorglider, trainer, utility, push-pull, aerobatic | commuter | canard, racer, cityliner, jet, regional, fighter, interceptor, cargo, airliner, widebody |
-| Altiport du Pic Blanc | rotorcraft, bush, biplane, motorglider, trainer, utility, push-pull, canard, aerobatic, racer | commuter | cityliner, jet, regional, fighter, interceptor, cargo, airliner, widebody |
+| Sorre Meadow | rotorcraft, ultralight, bush, biplane, motorglider, trainer, utility, push-pull, aerobatic | commuter | canard, racer, cityliner, jet, regional, fighter, interceptor, cargo, airliner, widebody |
+| Altiport du Pic Blanc | rotorcraft, ultralight, bush, biplane, motorglider, trainer, utility, push-pull, canard, aerobatic, racer | commuter | cityliner, jet, regional, fighter, interceptor, cargo, airliner, widebody |
 
 Each field also carries a one-line `caution` (elevation, grass, short and narrow) for selection and mission UI. Density altitude is not modelled by the flight model, so Orvane and the col fly like sea level; the caution text says what a pilot should expect, not what the model enforces.
 
