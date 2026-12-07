@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-07T14:37:49.635Z",
+  "checks": [
+    {
+      "name": "No simulator runtime",
+      "passed": true
+    },
+    {
+      "name": "Landing context names aircraft and runway",
+      "passed": true
+    },
+    {
+      "name": "Paused state retains sample clock",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "desktop: controls have 44px height",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "laptop: controls have 44px height",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: controls have 44px height",
+      "passed": true
+    },
+    {
+      "name": "R requests confirmation instead of resetting",
+      "passed": true
+    },
+    {
+      "name": "Confirmation gives Cancel initial focus",
+      "passed": true
+    },
+    {
+      "name": "Landing consequence names the reset and destination",
+      "passed": true
+    },
+    {
+      "name": "P does not resume beneath confirmation",
+      "passed": true
+    },
+    {
+      "name": "Native dialog keeps Tab inside",
+      "passed": false
+    },
+    {
+      "name": "Escape preserves attempt and restores focus",
+      "passed": true
+    },
+    {
+      "name": "Default Enter cancels restart",
+      "passed": true
+    },
+    {
+      "name": "Held R does not open a new confirmation",
+      "passed": true
+    },
+    {
+      "name": "Modified shortcut is ignored",
+      "passed": true
+    },
+    {
+      "name": "Shortcuts do not consume the scenario select",
+      "passed": true
+    },
+    {
+      "name": "P resumes with course progress retained",
+      "passed": true
+    },
+    {
+      "name": "Resuming gives focus to Pause",
+      "passed": true
+    },
+    {
+      "name": "P pauses and focuses Resume",
+      "passed": true
+    },
+    {
+      "name": "Course consequence explains gate reset",
+      "passed": true
+    },
+    {
+      "name": "Confirmed course restart resets clock and gate",
+      "passed": true
+    },
+    {
+      "name": "Confirmed restart gives focus to Pause",
+      "passed": true
+    },
+    {
+      "name": "Free flight explains local log and reset",
+      "passed": true
+    },
+    {
+      "name": "Free flight Cancel names the flight",
+      "passed": true
+    },
+    {
+      "name": "Short phone dialog fits the viewport",
+      "passed": true
+    },
+    {
+      "name": "Short phone confirmation is reachable",
+      "passed": true
+    },
+    {
+      "name": "Free flight restart starts a fresh sample",
+      "passed": true
+    },
+    {
+      "name": "Repeated confirmation cannot reuse an old restart result",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion remains usable",
+      "passed": true
+    },
+    {
+      "name": "Sample text token pairs meet 4.5:1",
+      "passed": true
+    },
+    {
+      "name": "No storage writes",
+      "passed": true
+    },
+    {
+      "name": "No live engine or simulator resources",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "scrollWidth": 1600,
+      "targets": [
+        {
+          "label": "Landing attemptCheckpoint courseFree flight",
+          "height": 44
+        },
+        {
+          "label": "Resume approach P",
+          "height": 44
+        },
+        {
+          "label": "Restart landing attempt… R",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "targets": [
+        {
+          "label": "Landing attemptCheckpoint courseFree flight",
+          "height": 44
+        },
+        {
+          "label": "Resume approach P",
+          "height": 44
+        },
+        {
+          "label": "Restart landing attempt… R",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "scrollWidth": 390,
+      "targets": [
+        {
+          "label": "Landing attemptCheckpoint courseFree flight",
+          "height": 44
+        },
+        {
+          "label": "Resume approach P",
+          "height": 44
+        },
+        {
+          "label": "Restart landing attempt… R",
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 7.848235359587652
+    },
+    {
+      "text": "--accent",
+      "background": "--background",
+      "ratio": 14.35442018868358
+    },
+    {
+      "text": "--accent-ink",
+      "background": "--accent",
+      "ratio": 10.839812951392314
+    }
+  ],
+  "errors": [],
+  "passed": false
+}

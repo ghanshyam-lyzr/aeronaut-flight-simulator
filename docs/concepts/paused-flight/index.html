@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut pause and restart interaction proposal with current-attempt context.">
+  <title>Paused flight concept — Aeronaut</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-tools" aria-label="Proposal review tools">
+    <div><strong>Interactive design proposal</strong><span>Sample data · Actions affect this page only</span></div>
+    <label for="scenario">Sample scenario <select id="scenario"><option value="landing">Landing attempt</option><option value="course">Checkpoint course</option><option value="free">Free flight</option></select></label>
+    <a href="/">Open simulator ↗</a>
+  </aside>
+  <main>
+    <div class="brand">Aeronaut <span>Flight simulator</span></div>
+    <section class="stage" aria-label="Sample flight">
+      <div class="landscape" aria-hidden="true"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice"><path d="M-50 200 80 100 190 210 360 20 520 220 690 95 850 230 1050 140M-50 270 80 170 190 280 360 90 520 290 690 165 850 300 1050 210M-50 340 80 240 190 350 360 160 520 360 690 235 850 370 1050 280M-50 410 80 310 190 420 360 230 520 430 690 305 850 440 1050 350M-50 480 80 380 190 490 360 300 520 500 690 375 850 510 1050 420"/><path class="route" d="M160 650q250-80 170-240t90-290"/><path class="plane" d="m320 280-7 25-46 18v7l46-8-3 23-13 8v6l23-4 23 4v-6l-13-8-3-23 46 8v-7l-46-18Z"/></svg><span>Alpine Field<br>Lake Azure</span></div>
+      <article id="flight-card" class="flight-card" data-state="paused" aria-labelledby="card-title">
+        <p class="eyebrow" id="mode-label">Landing mission</p>
+        <h1 id="card-title" tabindex="-1">Flight paused.</h1>
+        <p id="card-intro" class="intro">Your approach is right where you left it.</p>
+        <div class="attempt-heading"><div><span id="clock-label">Attempt time</span><strong id="clock">00:23</strong></div><span id="state-label" class="state-label">Paused</span></div>
+        <dl id="context"></dl>
+        <p id="resume-note" class="resume-note">Resume continues this attempt. Restart begins it again.</p>
+        <div id="paused-actions"><button id="resume" class="primary">Resume approach <kbd>P</kbd></button><button id="restart">Restart landing attempt… <kbd>R</kbd></button></div>
+        <button id="pause-again" class="primary" hidden>Pause flight <kbd>P</kbd></button>
+      </article>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="consequence">
+    <form method="dialog">
+      <p class="eyebrow">Start again</p><h2 id="confirm-title">Restart this landing attempt?</h2>
+      <p id="consequence"></p>
+      <div class="confirmation-actions"><button value="cancel" autofocus>Keep this attempt</button><button id="confirm-restart" class="primary" value="restart">Restart landing attempt</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
