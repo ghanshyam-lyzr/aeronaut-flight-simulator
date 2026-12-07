@@ -1,0 +1,87 @@
+{
+  "time": "2026-12-07T09:24:00.263Z",
+  "checks": [
+    "Full fleet and explicit current aircraft on entry",
+    "Current aircraft cannot be switched to again",
+    "Search handles multiple terms, case and diacritics",
+    "Keyboard moves from search into family controls",
+    "Family and search combine into an honest empty state",
+    "Filtering does not silently change inspection or current aircraft",
+    "Empty-state recovery resets filters and restores search focus",
+    "Helicopter family includes all three rotorcraft",
+    "Helicopter details show hover collective and fixed gear, not an approach speed",
+    "Jet family includes regional, cityliner and fighter types",
+    "Propeller family includes turboprops and the motorglider",
+    "Keyboard inspection leaves current aircraft unchanged",
+    "Inspection updates pressed semantics and preserves result focus",
+    "Read-details link moves focus past results",
+    "Switch opens a native modal with cancel focused",
+    "Confirmation names the flight-reset consequence",
+    "Confirmation action is keyboard reachable",
+    "Escape cancels without switching",
+    "Cancelled switch returns focus to its trigger",
+    "Confirmed keyboard switch updates only the page-local current aircraft",
+    "Confirmed switch moves focus to details rather than a disabled trigger",
+    "Search text remains data and empty results retain the inspected aircraft",
+    "Clearing filters retains confirmed current and inspected aircraft",
+    "Prototype interactions do not write localStorage or sessionStorage",
+    "Prototype does not load the live simulator runtime",
+    "Long helicopter guidance uses fleet-derived tuning",
+    "Primary, muted, selected and button text token pairs meet 4.5:1 contrast",
+    "No horizontal overflow at 1600 × 900",
+    "Search visible on entry at 1600 × 900",
+    "Switch action fits first screen at 1600 × 900",
+    "No horizontal overflow at 1280 × 800",
+    "Search visible on entry at 1280 × 800",
+    "Switch action fits first screen at 1280 × 800",
+    "No horizontal overflow at 390 × 844",
+    "Search visible on entry at 390 × 844",
+    "Phone confirmation fits the viewport with long aircraft name",
+    "Confirmation remains reachable in a short phone viewport",
+    "Reduced-motion preference removes control transitions",
+    "No browser page errors during concept checks"
+  ],
+  "passed": 39,
+  "layouts": [
+    {
+      "width": 1600,
+      "scrollWidth": 1600
+    },
+    {
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390
+    }
+  ],
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 7.848235359587652
+    },
+    {
+      "text": "--accent",
+      "background": "--selection",
+      "ratio": 9.488183918764362
+    },
+    {
+      "text": "--accent-ink",
+      "background": "--accent",
+      "ratio": 10.839812951392314
+    }
+  ],
+  "pageErrors": [],
+  "limitations": [
+    "Page-local switching only; no flight or activity integration.",
+    "Screen reader and physical touch device not available.",
+    "Baseline scenery draws suppressed after headless SwiftShader stalls; concept checked without WebGL."
+  ]
+}

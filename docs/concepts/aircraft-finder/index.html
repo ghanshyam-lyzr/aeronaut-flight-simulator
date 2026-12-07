@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut aircraft discovery and switching design proposal.">
+  <title>Aircraft finder concept — Aeronaut</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-banner" aria-label="Review context">
+    <span>Interactive design proposal · Does not control your flight</span>
+    <a href="/">Open simulator ↗</a>
+  </aside>
+  <main>
+    <header class="finder-header">
+      <div><p class="eyebrow">Aeronaut / Explore</p><h1>Find your next aircraft</h1><p>Browse the fleet. Take a closer look before you switch.</p></div>
+      <div class="current-flight"><span>Current aircraft</span><strong id="current-aircraft"></strong></div>
+    </header>
+    <div class="workspace">
+      <section class="browser" aria-label="Browse aircraft">
+        <div class="search-tools">
+          <label for="aircraft-search">Search aircraft</label>
+          <input id="aircraft-search" type="search" placeholder="Name, type or feature" autocomplete="off" aria-controls="aircraft-list">
+          <fieldset><legend>Aircraft family</legend><div class="families">
+            <button type="button" data-family="all" aria-pressed="true">All aircraft</button>
+            <button type="button" data-family="prop" aria-pressed="false">Propeller</button>
+            <button type="button" data-family="jet" aria-pressed="false">Jets</button>
+            <button type="button" data-family="rotor" aria-pressed="false">Helicopters</button>
+          </div></fieldset>
+          <div class="result-heading"><p id="result-count" role="status" aria-live="polite" aria-atomic="true"></p><button id="clear-filters" type="button">Clear filters</button></div>
+        </div>
+        <div id="aircraft-list" class="aircraft-list" aria-label="Matching aircraft"></div>
+        <div id="empty-state" class="empty-state" hidden><h2>No aircraft found</h2><p>Try a name like Mira, a feature like tailwheel, or clear your filters.</p><button id="empty-clear" type="button">Show all aircraft</button></div>
+        <a class="details-link" href="#aircraft-details">Read details of inspected aircraft ↓</a>
+      </section>
+      <section id="aircraft-details" class="details" tabindex="-1" aria-labelledby="detail-name">
+        <div id="detail-content"></div>
+        <div class="switch-area">
+          <p id="switch-consequence"></p>
+          <button id="switch-aircraft" class="primary" type="button"></button>
+          <p class="small-note">Browsing keeps your current aircraft.</p>
+        </div>
+      </section>
+    </div>
+    <p id="switch-status" class="switch-status" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <dialog id="switch-dialog" aria-labelledby="switch-title" aria-describedby="confirm-description">
+    <form method="dialog">
+      <p class="eyebrow">Change aircraft</p><h2 id="switch-title">Switch aircraft?</h2>
+      <p id="confirm-description"></p>
+      <div class="dialog-actions"><button value="cancel" autofocus>Keep current aircraft</button><button id="confirm-switch" class="primary" value="confirm"></button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
