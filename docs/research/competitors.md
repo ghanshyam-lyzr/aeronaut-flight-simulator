@@ -143,3 +143,37 @@ Keep custom wind out of ranked v1 boards. [`src/ranked-rules.js`](../../src/rank
 Prioritize the small steady-wind editor over live-weather or multilayer parity **within a weather task** because it exposes existing bounded capability without a new weather source. This is an engineering-scope judgment, not an evidence-backed business ranking above the earlier debrief or keyboard proposals. Open PRs were screened this run: none describes custom wind; existing takeoff/hover exercises and the leaderboard service remain separate scopes and must retain their own prescribed setups. Recheck before implementation.
 
 A future change should prove direction-from/sign/unit conversion at cardinal bearings, calm behavior, finite bounds, old/corrupt/blocked-storage recovery, and consistent windsock/map/runway readouts. Exercise Apply/Cancel without a position reset, wind blending only in simulation time, identical retries, deferred changes during practice, exact restoration across activity replacement/aircraft switches, and unchanged ranked-v1 acceptance. Check keyboard/numeric entry and phone layout. Then observe whether pilots can set opposite crosswinds and explain the resulting drift; do not claim training or engagement improvements without those observations. This research adds no product implementation.
+
+## 2026-12-07 — Navigating to scenic landmarks
+
+### Baseline and gap
+
+Compared against `main` at [`85a4ee76f483bbae8a727527e14a95311d9e4e59`](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/commit/85a4ee76f483bbae8a727527e14a95311d9e4e59). Aeronaut's fictional alpine world supports scenic exploration as well as landing practice.
+
+**Repository observations:** [`src/regions.js`](../../src/regions.js) defines named landmarks with world-space positions, and the navigation map labels them. However, [`src/navigation.js`](../../src/navigation.js) derives the destination only from the mission field or selected airport. The chart in [`src/main.js`](../../src/main.js) offers an airfield destination list and calls airport selection. A landmark label therefore does not provide the same destination bearing/distance/progress readouts as an airfield. [Navigation documentation](../navigation-map.md) confirms that selection also owns future departures and that an active landing mission keeps its field.
+
+**Interpretation:** selecting a named lake, pass or town could give an exploring pilot a concrete destination without adding another airport. This is a candidate usability improvement, not measured demand or evidence of increased engagement.
+
+### Primary evidence
+
+**S7 — GeoFS, [Instructions: Flight Plan](https://www.geo-fs.com/pages/instructions.php).** Accessed 2026-12-07 UTC; publication/release date not established. The manual documents adding navaids and GPS fixes from navigation-map popups, accepting coordinate fixes, and displaying distance/course for flight-plan legs. **Supports:** browser flight navigation can target points beyond departure/destination runways through a map workflow. It does not document Aeronaut-style fictional scenic landmarks, demonstrate terrain-safe routing, or establish usability on phones.
+
+**S8 — FlightGear, [2024.1 Manual, §5.4, Autopilot / Route Manager](https://flightgear.gitlab.io/getstart/release-2024.1/en/HTML/getstart-ench5.html).** Accessed 2026-12-07 UTC. The release path scopes the manual to 2024.1; publication date was not established. It describes waypoint types including fixes and geographic coordinates, with heading, distance and time to the current waypoint available on the HUD. The menu is aircraft-dependent. **Supports:** waypoint progress is a documented desktop interaction reference. It does not prove browser performance, universal aircraft support or an Aeronaut implementation.
+
+Both official pages were opened this run. These are documentation observations; neither simulator was installed or flown. No competitor code/assets, accounts or purchases were used.
+
+### Scoped recommendation and priority
+
+**First navigation extension: one named scenic destination for local exploration.** Offer existing landmark names in a keyboard-accessible chart list, with region/type context and a clear selected state; map selection can complement the list. Show the name, direct bearing, horizontal distance and existing closing-speed estimate. Keep airport destinations available and provide an explicit return to the selected airfield. Defer multi-leg routes, arbitrary coordinates, external geographic datasets, import/export, autopilot and arrival scoring. Within navigation work, this is a smaller first experiment than copying a full route manager; its business priority against earlier proposals is unknown.
+
+Keep a scenic target separate from departure-airport selection: choosing a lake must not relocate the aircraft, change a runway or start a mission. An active landing mission must retain its field and Retry behavior. A proposed ownership rule is to defer a scenic choice made during that mission until exit, say so in the chart, and restore it on cancellation/completion. Define behavior during other activities, aircraft changes and resets explicitly rather than inheriting airport side effects.
+
+The existing bearing/distance math accepts world-space points, but integration is not automatically generic. Audit destination identifiers, edge-pointer text and runway/threshold rendering in [`src/nav-map.js`](../../src/nav-map.js); scenic destinations must not acquire runway symbols or approach centrelines. Replace airfield-only readout wording where appropriate. Landmarks currently lack explicit stable IDs: introduce validated IDs if retaining selection, with fallback for removed/corrupt targets instead of persisting display names or array indices.
+
+Label the line as a direct bearing, with a clear terrain-clearance caveat. It can point through a mountain; it is not a flyable route or recommended altitude. Landmark elevation must not become an altitude command. Keep current hover/outbound/near-destination estimate guards, explain that time assumes present closing speed, and never interpret proximity as a successful landing or mission completion.
+
+[Airport expansion PR #68](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/pull/68) was open when screened this run; more airfields do not provide scenic destination selection. No other open PR title described this scope. Recheck navigation/airport work before implementation; this screening does not cover unpublished work.
+
+### Evidence needed before shipping
+
+Prove landmark bearing/distance and estimate guards, airport/scenic switching, deferred mission selection, Retry/cancel/completion ownership, reset/aircraft policy and stale-target fallback. Verify navigation never changes flight state or ranked results. Check list operation by keyboard and touch, long names, small screens, edge pointers and absence of runway cues at landmarks. Then observe whether pilots can choose and identify a landmark while understanding that the line provides no terrain clearance. No such user study or runtime validation was performed here; this change is research only.
