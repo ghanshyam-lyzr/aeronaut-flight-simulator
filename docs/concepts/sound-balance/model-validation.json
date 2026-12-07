@@ -1,0 +1,34 @@
+{
+  "command": "node docs/concepts/sound-balance/verify-model.mjs",
+  "checks": [
+    {
+      "name": "Uses existing master defaults and unchanged sustained mix",
+      "passed": true
+    },
+    {
+      "name": "Preparing a muted mix retains both independent settings",
+      "passed": true
+    },
+    {
+      "name": "Enabling sound retains the prepared mix and warning scope",
+      "passed": true
+    },
+    {
+      "name": "Continuous zero retains warning route; master zero silences it",
+      "passed": true
+    },
+    {
+      "name": "Master mute silences both routes without altering settings",
+      "passed": true
+    },
+    {
+      "name": "Bounds, steps and invalid changes cannot corrupt the model",
+      "passed": true
+    },
+    {
+      "name": "Defaults are fresh and restoring cannot mutate a prior mix",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

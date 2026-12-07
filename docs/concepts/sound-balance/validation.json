@@ -1,0 +1,224 @@
+{
+  "date": "2026-12-07T22:37:35.120Z",
+  "checks": [
+    {
+      "name": "Existing muted default is explicit and both settings start at 100%",
+      "passed": true
+    },
+    {
+      "name": "One native control per setting with descriptions",
+      "passed": true
+    },
+    {
+      "name": "Space enables sound and retains control focus",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches master before subordinate level",
+      "passed": true
+    },
+    {
+      "name": "Arrow key updates master setting and accessible value",
+      "passed": true
+    },
+    {
+      "name": "Master zero clearly silences warning and continuous routes",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches Engine and wind next",
+      "passed": true
+    },
+    {
+      "name": "Continuous zero leaves warnings following master",
+      "passed": true
+    },
+    {
+      "name": "Editing sustained sound preserves the master value",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "desktop: interactive hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "laptop: interactive hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: interactive hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "Mute retains the mix but describes every sound as silent",
+      "passed": true
+    },
+    {
+      "name": "Levels can be prepared while muted and survive enabling sound",
+      "passed": true
+    },
+    {
+      "name": "Accessibility tree names ranges, values and visual-warning scope",
+      "passed": true
+    },
+    {
+      "name": "Keyboard restore returns real muted defaults and retains focus",
+      "passed": true
+    },
+    {
+      "name": "Small phone has no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "Small-phone restore is reachable by document scrolling",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion has no animation and retains controls",
+      "passed": true
+    },
+    {
+      "name": "Sampled text and focus tokens meet 4.5:1",
+      "passed": true
+    },
+    {
+      "name": "No storage changes, audio contexts, simulator or WASM loads",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "scrollWidth": 1600,
+      "targets": [
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "Flight soundEngines, wind, warning horns and touchdown",
+          "height": 56
+        },
+        {
+          "label": "master",
+          "height": 44
+        },
+        {
+          "label": "continuous",
+          "height": 44
+        },
+        {
+          "label": "restore",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "targets": [
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "Flight soundEngines, wind, warning horns and touchdown",
+          "height": 56
+        },
+        {
+          "label": "master",
+          "height": 44
+        },
+        {
+          "label": "continuous",
+          "height": 44
+        },
+        {
+          "label": "restore",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "scrollWidth": 390,
+      "targets": [
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "Flight soundEngines, wind, warning horns and touchdown",
+          "height": 61
+        },
+        {
+          "label": "master",
+          "height": 44
+        },
+        {
+          "label": "continuous",
+          "height": 44
+        },
+        {
+          "label": "restore",
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "accessibility": "- main:\n  - paragraph: Aeronaut Flight settings\n  - heading \"A quieter flight.\" [level=1]\n  - paragraph: Bring down the background. Keep the cues.\n  - region \"Find your balance\":\n    - paragraph: Sound\n    - heading \"Find your balance\" [level=2]\n    - paragraph: Master controls affect every sound.\n    - strong: Flight sound\n    - text: Engines, wind, warning horns and touchdown\n    - checkbox \"Flight sound Engines, wind, warning horns and touchdown\" [checked]\n    - paragraph: On · Turn off to silence every sound.\n    - text: Master volume\n    - status: 75%\n    - slider \"Master volume\": \"75\"\n    - paragraph: Sets the overall level, including warnings and touchdown.\n    - text: Engine and wind\n    - status: 20%\n    - slider \"Engine and wind\": \"20\"\n    - paragraph: Sustained sound only. Warning horns and touchdown still follow master volume.\n    - button \"Restore sound defaults\"\n    - paragraph: Flight sound off · Both levels at 100%\n  - complementary \"Sound on\":\n    - paragraph: Your sound mix\n    - heading \"Sound on\" [level=2]\n    - paragraph: Master volume affects every sound. Engine and wind adjusts sustained sound only.\n    - term: Engine and wind\n    - definition: 20% setting · Follows master\n    - definition: Master volume → Engine and wind\n    - term: Warning horns and touchdown\n    - definition: Follows master · Unchanged by Engine and wind\n    - definition: Master volume\n    - paragraph:\n      - strong: Visual warnings stay visible.\n      - text: Flight sound and volume controls affect sound only.\n  - status: Sound on. Master volume 75%. Engine and wind 20%. Follows master · Unchanged by Engine and wind.",
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--foreground",
+      "background": "--surface",
+      "ratio": 15.313445592125968
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 8.296512252339081
+    },
+    {
+      "text": "--muted",
+      "background": "--background",
+      "ratio": 8.998365996285584
+    },
+    {
+      "text": "--accent",
+      "background": "--surface",
+      "ratio": 13.23480541020407
+    }
+  ],
+  "isolation": {
+    "audioContexts": 0,
+    "storageWrites": 0,
+    "simulatorLoaded": false,
+    "resources": []
+  },
+  "errors": [],
+  "passed": true
+}
