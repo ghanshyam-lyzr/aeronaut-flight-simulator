@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-07T20:14:42.388162+00:00",
+  "implementationCommit": "4dbe47df006c346c0120f7238d7ae4b871f9830c",
+  "baseline": {
+    "generatedAt": "2026-12-07T20:12:53.918Z",
+    "provenance": {
+      "commit": "6dce7e5fd4e3a7d8187a3994d14a977bcf9ee838",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "049cada26de7c2ce4281ab971cc9503943772739ad3444fdf9170eb225b032f3",
+      "harnessSha256": "1b39dcd78fb2200f601191c245ef1332794e838ef19020bde0158339f3a25304",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033654956149404944,
+      "cadenceWorstAttitudeRad": 4.921716168217519e-06,
+      "passed": true
+    },
+    "cases": 792,
+    "trials": 2376,
+    "rawReportFile": "wind-seed-baseline.json",
+    "rawReportSha256": "140425206d43eee2b8572a633fd82fb219b6eb609becfae05367ee2b44aed441"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-07T20:13:42.175Z",
+    "provenance": {
+      "commit": "4dbe47df006c346c0120f7238d7ae4b871f9830c",
+      "dirtyStatus": "",
+      "sourceSha256": "049cada26de7c2ce4281ab971cc9503943772739ad3444fdf9170eb225b032f3",
+      "harnessSha256": "1b39dcd78fb2200f601191c245ef1332794e838ef19020bde0158339f3a25304",
+      "wasmSha256": "2580ac066da7da19feb61bb27c5a9dcf11c6bf3cb9794f97fe629c058653797c"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": {
+        "absolute": 3.410605131648481e-12,
+        "field": "position.z",
+        "run": "jet/neutral/webassembly/120hz"
+      },
+      "cadenceWorstPositionM": 0.0033654956149404944,
+      "cadenceWorstAttitudeRad": 4.921716168217519e-06,
+      "passed": true
+    },
+    "cases": 792,
+    "trials": 2376,
+    "rawReportFile": "wind-seed-candidate.json",
+    "rawReportSha256": "b58dd51c0ac7d692df303333fc247ff39731fb98eeacf471d27e201658c0e5e6"
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "position": "m",
+    "distance": "m",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchRate": "rad/s",
+    "rollRate": "rad/s",
+    "yawRate": "rad/s",
+    "pitchTrim": "rad",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "gForce": "g",
+    "minG": "g",
+    "maxG": "g",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "rotorSpeed": "fraction"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "comparison": {
+    "baselineCommit": "6dce7e5fd4e3a7d8187a3994d14a977bcf9ee838",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0
+  },
+  "compatibilitySha256": "0cf04daade22de8f2b01d4e5b5c3d0eb04389a29a4c465b2ab0229320865603b",
+  "experiment": {
+    "durationS": 4,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "sampleIntervalS": 0.25,
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "aircraft": [
+      "aerobatic",
+      "airliner",
+      "biplane",
+      "bush",
+      "canard",
+      "cargo",
+      "cityliner",
+      "commuter",
+      "fighter",
+      "helicopter",
+      "interceptor",
+      "jet",
+      "motorglider",
+      "pushpull",
+      "racer",
+      "regional",
+      "tandem",
+      "trainer",
+      "transport",
+      "ultralight",
+      "utility",
+      "widebody"
+    ],
+    "scenarioIds": [
+      "neutral",
+      "pitch-reversal",
+      "roll-reversal",
+      "yaw-reversal",
+      "trim-reversal-hold",
+      "mixed-gusts"
+    ],
+    "mixedGustRecording": {
+      "id": "mixed-gusts",
+      "wind": {
+        "id": "benchmark",
+        "direction": 1.3962634015954636,
+        "speed": 4.63,
+        "gust": 1.54,
+        "veer": 0.15,
+        "seed": 1
+      },
+      "events": [
+        [
+          0.013,
+          {
+            "pitch": 0.22,
+            "roll": -0.3,
+            "yaw": 0.15,
+            "throttle": 0.2
+          }
+        ],
+        [
+          0.113,
+          {}
+        ],
+        [
+          0.537,
+          {
+            "pitch": -0.18,
+            "roll": 0.2,
+            "yaw": -0.12,
+            "throttle": -0.15
+          }
+        ],
+        [
+          0.713,
+          {}
+        ],
+        [
+          1.137,
+          {
+            "pitch": 0.08,
+            "roll": -0.06,
+            "yaw": 0.04,
+            "throttle": 0.04
+          }
+        ],
+        [
+          2.613,
+          {}
+        ]
+      ]
+    },
+    "initialStates": "The exact per-aircraft initial state, position and velocity are in each raw report and match between baseline and candidate. Airborne at 5000 m, cruise power and speed from the recorded definitions, hover velocity for rotorcraft."
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/handling-benchmark.test.js tests/wind.test.js",
+    "passed": 28,
+    "failed": 0,
+    "log": "focused-tests.tap"
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/4dbe47df006c",
+  "baselineWorkingTree": "Tracked files match the recorded commit. Untracked node_modules is a symlink to the candidate dependency installation under the same lockfile.",
+  "limitations": [
+    "Only seed 1 is measured across the full fleet in this evidence. Default seed 42 and seed isolation are exercised by focused regression tests; the integer seed range is not exhaustively evaluated.",
+    "Four-second airborne recordings do not measure long-duration weather, takeoff, landing, stall recovery or maximum flight envelope.",
+    "Numerical reproducibility and baseline parity are not physical-accuracy or subjective handling-quality claims.",
+    "Sparse baseline traces and extrema can miss intermediate differences; exact per-slice digests establish repeatability within each report.",
+    "Raw reports remain in the persistent handling routine session. Regenerate both sides with the same executing harness, seed, aircraft and other options."
+  ]
+}

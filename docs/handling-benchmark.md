@@ -207,3 +207,24 @@ These workloads set the four axes uniformly. Asymmetric response settings and
 intermediate values are not exhaustively measured; the existing short-airborne
 coverage limitations still apply. Changing response intentionally changes early
 control motion, so only reports with the same response are comparable.
+
+## Wind-seed workload coverage
+
+[Wind-seed evidence](handling-wind-benchmark-evidence.json) measures seed 1 against
+baseline `6dce7e5` with the same executing harness on both checkouts. All 22
+current aircraft, including the Sova U1 ultralight, cover six recordings, both
+engines, three cadences and three exact repeats: 792 cases and 2,376 trials per
+report. All numerical checks passed, all repeats matched exactly, and the
+baseline comparison found no changed saved samples or peaks. The tracked flight
+source, dependency lockfile and WASM binary match between the measured checkouts.
+
+The focused benchmark and wind suites passed all 28 tests. These exercise another
+seed's effect on fixed-wing and rotorcraft flight, unchanged calm recordings,
+matching/mismatched seed baselines, default and boundary seeds, invalid arguments
+and CLI output. Full exact initial states and per-slice repeat digests remain in
+the raw reports at the evidence JSON's session-local path.
+
+Only seed 1 receives full-fleet measurement here; the integer range is not
+exhaustively tested. Default seed 42 is retained and covered by the focused
+suite. These short airborne recordings retain the numerical and scope limits
+above; they do not establish weather realism or preferred aircraft handling.
