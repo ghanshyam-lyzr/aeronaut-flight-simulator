@@ -177,3 +177,33 @@ Label the line as a direct bearing, with a clear terrain-clearance caveat. It ca
 ### Evidence needed before shipping
 
 Prove landmark bearing/distance and estimate guards, airport/scenic switching, deferred mission selection, Retry/cancel/completion ownership, reset/aircraft policy and stale-target fallback. Verify navigation never changes flight state or ranked results. Check list operation by keyboard and touch, long names, small screens, edge pointers and absence of runway cues at landmarks. Then observe whether pilots can choose and identify a landmark while understanding that the line provides no terrain clearance. No such user study or runtime validation was performed here; this change is research only.
+
+## 2026-12-07 — Quiet engines while retaining warning cues
+
+### Baseline and observed gap
+
+Compared against `main` at [`55159461df6920790aedee3c0ad2302a76b12c17`](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/commit/55159461df6920790aedee3c0ad2302a76b12c17). Aeronaut offers casual browser exploration and short practice flights; this review examines control over sustained sound, not aircraft acoustic realism.
+
+**Repository facts:** [`src/settings.js`](../../src/settings.js) persists only master `volume` and `muted` sound preferences. [`src/main.js`](../../src/main.js) exposes Flight sound and Master volume. [`FlightAudio` in `src/flight.js`](../../src/flight.js) has separate aircraft engine buses and a wind gain, but engines, wind and the stall/gear horns share a downstream master/output path. Touchdown effects connect directly to the output, bypassing the engine-dependent master gain, and already duck when a warning is active. [Customization documentation](../customization-settings.md) describes the single overall volume and browser gesture requirement. Lowering that slider therefore lowers warnings along with continuous sound; there is no user-facing engine/wind balance.
+
+**Interpretation:** a pilot who prefers quieter engines/wind while retaining the existing warning level has no independent setting. This suggests a small customization experiment. No listening test established actual masking, discomfort, hearing safety, accessibility conformance or demand, and this review does not claim any of them.
+
+### Official competitor evidence
+
+**S9 — Laminar Research, [X-Plane 12 Desktop Manual: Configuring the Sound](https://www.x-plane.com/manuals/desktop/#configuringthesound).** Accessed 2026-12-07 UTC. The page identifies manual version 12.0 and last update 13 May 2024; it is not a pinned current simulator build. It documents relative sound-volume sliders and separate ATC sound/text controls. **Supports:** selective audio settings are an established desktop simulator interaction pattern. The prose does not establish Aeronaut's proposed channel categories, browser audio behavior or a measured user benefit.
+
+**S10 — IPACS, [Aerofly FS: Copilot and Assistances, Auto warnings](https://www.aerofly.com/tutorials/copilot/).** Accessed 2026-12-07 UTC; publication date and specific application build not established. The tutorial documents optional warning auto-muting after a few seconds, manual mute and recall. **Supports:** warning audibility can be deliberately controlled separately as an assistance behavior. It does not demonstrate that auto-silencing is suitable for Aeronaut, or that all platforms expose identical controls. Both sources were opened; neither competitor was installed, flown or listened to.
+
+### Prioritized proposal within sound work
+
+**First experiment: one Engine and wind level beneath the existing master volume.** Lower sustained sound without reducing the existing stall/gear cues or touchdown feedback. Retain the current master mute and overall volume as the clear way to silence/reduce everything. Label the new control's scope explicitly; reducing Engine and wind must not imply that all effects are quiet. Keep existing levels as defaults. Defer separate aircraft profiles, device selection, spatial audio, ATC, warning timers and automatic ducking beyond current touchdown behavior. This is a scope judgment within sound customization, not a business ranking above earlier research proposals.
+
+Do not copy Aerofly's auto-warning silence in the first scope: that introduces acknowledgement, recall and rearming semantics which the present arcade warning system does not expose. Preserve visual warning indications independently of sound, including while muted, and avoid presenting audio as the only way to notice a stall or gear condition. Do not add a horn to the existing visual terrain alert merely because a competitor lists one.
+
+Audit routing rather than turning down the current master bus: that would also reduce the horns. A candidate design is a user-controlled gain on continuous engine/wind paths while keeping warning/contact paths under the overall output. Preserve existing aircraft-dependent dynamics and touchdown ducking; a routing change is not permission to normalize warning loudness across aircraft. The engineer must verify every engine family, including fighter afterburner and rotorcraft, and avoid reconnecting/creating voices on each slider movement. Keep one context, gesture-gated startup, saved mute, and no delayed playback of missed contact events.
+
+### Overlap and acceptance evidence
+
+Open PRs were screened this run: none describes audio mixing; gamepad, landing history and airport work remain separate. Recheck shared settings/main/flight changes before implementation. This research adds no sound code, dependencies or telemetry.
+
+A future implementation should test category isolation, overall mute/zero volume, default-mix preservation, finite bounds, old/corrupt/blocked-storage fallback and restore defaults without moving a flight or changing activity ownership. Exercise all engine families, aircraft switches, warning onset/clear, touchdown ducking, pause/hidden tab and failed audio resume. Existing [`settings tests`](../../tests/settings.test.js) use a stub context for routing; extend meaningful graph/lifecycle checks, then verify actual browser output because stubs cannot establish audibility. Check slider keyboard operation, phone layout and saved values after reload. Observe whether pilots can quiet engines while identifying visual/audible warning state before claiming a comfort or usability improvement.
