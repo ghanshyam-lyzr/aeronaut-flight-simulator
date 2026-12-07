@@ -31,6 +31,20 @@ node scripts/benchmark-handling.js --baseline /tmp/handling-baseline.json --outp
 `--aircraft trainer,fighter,widebody,tandem` selects a smaller experiment; the
 default includes every fleet id in sorted order. `--repeats 2` changes the default
 three trials (allowed range 2–20). Keep these options identical when comparing.
+`--response 0.5` selects 50% response for all four stick/power axes; `--response 2`
+selects 200%. Any finite value from 0.5 to 2 is accepted, defaulting to 1 (100%).
+The exact per-axis values are recorded in `conditions.response` and must match
+the baseline. Out-of-range values fail instead of silently clamping. Brakes and
+the trim wheel retain their existing independent rates.
+
+To rotate response workloads, generate a separate matching baseline for each:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --response 0.5 --output /tmp/slow-baseline.json
+node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.json --output /tmp/slow-candidate.json
+# Repeat both commands with --response 2 and separate fast report paths.
+```
+
 Reports include the measured checkout's commit and dirty status, a SHA-256 of
 tracked `src/`, `native/`, package and lockfile contents, the executing harness's
 hash, the WASM binary hash, Node, OS, CPU, architecture and dependency-lock hash.
