@@ -47,6 +47,7 @@ export class LandingMission {
       verticalSpeed: p.helicopter ? 0 : -p.speed * p.slope });
     s.velocity.set(Math.sin(s.heading) * s.speed, s.verticalSpeed, -Math.cos(s.heading) * s.speed);
     flight.setQuaternion();
+    flight.syncAirspeed();
     this.status = 'flying';
     return s;
   }

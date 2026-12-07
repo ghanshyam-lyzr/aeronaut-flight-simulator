@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FlightController } from '../src/flight.js';
 import { FlightInputs } from '../src/controls.js';
 import { FLEET } from '../src/fleet.js';
+import { AIRPORTS, runwayDirection } from '../src/airports.js';
 import { AIRFIELD, runwayCoordinates, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
 import { groundHeight } from '../src/world.js';
@@ -31,7 +32,8 @@ function settle(flight, mission, seconds = 2.1) {
 for (const id of Object.keys(FLEET)) {
   test(`${id}: repeatable start uses real airfield, safe clearance and appropriate configuration`, () => {
     const { flight, mission, s } = attempt(id), profile = landingProfile(flight.type);
-    const initial = { position: s.position.toArray(), speed: s.speed, power: s.throttle };
+    const initial = { position: s.position.toArray(), speed: s.speed, airspeed: s.airspeed, power: s.throttle };
+    assert.equal(s.airspeed, profile.speed, 'approach airspeed is ready before the first physics step');
     assert.equal(s.heading, AIRFIELD.heading);
     assert.equal(s.gearDown, true); assert.equal(s.autopilot, false);
     assert.equal(s.flaps, profile.flaps);
@@ -40,7 +42,7 @@ for (const id of Object.keys(FLEET)) {
     if (!profile.helicopter) assert.ok(s.speed > flight.type.flight.stallSpeed - 2 * flight.type.flight.flapStallGain);
     Object.assign(s, { crashed: true, throttle: 1, autopilot: true, flaps: 0, gearDown: false });
     mission.start(flight);
-    assert.deepEqual({ position: s.position.toArray(), speed: s.speed, power: s.throttle }, initial);
+    assert.deepEqual({ position: s.position.toArray(), speed: s.speed, airspeed: s.airspeed, power: s.throttle }, initial);
     assert.equal(s.touchdown, null); assert.equal(s.crashed, false); assert.equal(mission.stableTime, 0);
   });
 
@@ -66,6 +68,34 @@ for (const id of Object.keys(FLEET)) {
     assert.ok(p.helicopter || mission.touchdown.speed > p.speed * 0.75, 'impact speed retained after rollout');
   });
 }
+
+test('approach setup and free-flight handoff keep current airspeed for every field, direction and wind', () => {
+  for (const [id, type] of Object.entries(FLEET)) {
+    const flight = new FlightController(groundHeight, id);
+    const expected = type.flight.rotorcraft ? 0 : type.landing.speed;
+    for (const airport of AIRPORTS) for (const runway of [airport.runway, airport.reciprocal]) {
+      const field = runwayDirection(airport, runway), mission = new LandingMission(field);
+      for (const wind of ['calm', 'breeze', 'gusts']) {
+        flight.setWind(wind, { immediate: true });
+        const s = mission.start(flight), label = `${id} / ${airport.id} / ${runway} / ${wind}`;
+        assert.equal(s.airspeed, expected, label);
+        assert.equal(s.speed, expected, label);
+        assert.equal(s.grounded, false, label);
+        assert.equal(s.flightTime, 0, `${label}: no synthetic step`);
+        assert.equal(flight.windSnapshot().time, 0, `${label}: wind clock remains at start`);
+        assert.equal(s.distance, 0, label);
+        assert.ok([...s.position.toArray(), ...s.quaternion.toArray(), s.airspeed].every(Number.isFinite), label);
+        assert.equal(s.heading, field.heading, label);
+        assert.equal(s.crashed, false, label);
+        assert.equal(s.touchdown, null, label);
+        // main.js also uses this setup for free flight, then cancels just the mission.
+        mission.cancel();
+        assert.equal(mission.active, false, label);
+        assert.equal(s.airspeed, expected, `${label}: free approach retains the initial airspeed`);
+      }
+    }
+  }
+});
 
 test('world terrain is flat under the actual runway and runway coordinates rotate correctly', () => {
   for (const along of [0, 60, 220, 550, 1100]) {
