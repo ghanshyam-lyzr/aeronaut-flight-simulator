@@ -172,3 +172,24 @@ session at the path recorded in the evidence JSON.
 This short recording adds a saved-baseline check for trim reversal and release.
 Long-term hold, saturation, runway behavior and assist handover remain covered
 by `tests/trim.test.js`; they are not measured by this recording.
+
+## Response workload coverage
+
+[Response evidence](handling-response-benchmark-evidence.json) rotates the same
+experiment through the supported 50% and 200% stick/power response limits. Both
+settings cover all 21 aircraft, six recordings, both engines, three cadences and
+three exact repeats: 756 cases and 2,268 trials per report. Each uses its own
+matching baseline at `39b3e91` and the same executing harness as the candidate
+implementation at `23c813c`.
+
+All replay, engine-parity and cadence checks passed, and both baseline comparisons
+found no changed saved samples or peaks. The focused benchmark, controls and trim
+suites passed all 35 tests, including response-dependent early motion, unchanged
+trim, invalid arguments and rejection of mismatched-response baselines. Exact
+checks, response values, environment, provenance and raw-report hashes are in the
+evidence JSON. Raw reports remain in the persistent routine session.
+
+These workloads set the four axes uniformly. Asymmetric response settings and
+intermediate values are not exhaustively measured; the existing short-airborne
+coverage limitations still apply. Changing response intentionally changes early
+control motion, so only reports with the same response are comparable.
