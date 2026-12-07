@@ -1,0 +1,317 @@
+{
+  "date": "2026-12-07T20:39:06.361Z",
+  "checks": [
+    {
+      "name": "One heading and native labelled place group",
+      "passed": true
+    },
+    {
+      "name": "Initial preview does not replace airfield navigation",
+      "passed": true
+    },
+    {
+      "name": "Preview uses northbound sample values from the real navigation math",
+      "passed": true
+    },
+    {
+      "name": "Arrow keys preview another radio without committing it",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches the explicit navigation action",
+      "passed": true
+    },
+    {
+      "name": "Keyboard commit changes the named active target",
+      "passed": true
+    },
+    {
+      "name": "Return to airfield restores destination and recovers focus",
+      "passed": true
+    },
+    {
+      "name": "Search finds a long name by type",
+      "passed": true
+    },
+    {
+      "name": "Combined filters expose an honest empty state",
+      "passed": true
+    },
+    {
+      "name": "Empty results retain both preview and committed destination",
+      "passed": true
+    },
+    {
+      "name": "Clear recovers all choices and search focus",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "desktop: controls and radio hit areas are at least 44px high",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "laptop: controls and radio hit areas are at least 44px high",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: controls and radio hit areas are at least 44px high",
+      "passed": true
+    },
+    {
+      "name": "Mission choice visibly queues while active field stays authoritative",
+      "passed": true
+    },
+    {
+      "name": "Mission action names deferred effect",
+      "passed": true
+    },
+    {
+      "name": "Cancelling queue retains mission and restores action focus",
+      "passed": true
+    },
+    {
+      "name": "Reviewer mission exit applies queued destination and restores focus",
+      "passed": true
+    },
+    {
+      "name": "Departure field remains separate throughout",
+      "passed": true
+    },
+    {
+      "name": "Flying away does not show a projected arrival time",
+      "passed": true
+    },
+    {
+      "name": "Nearness has neutral destination wording and no completion claim",
+      "passed": true
+    },
+    {
+      "name": "Diagram has text equivalent and terrain caveat",
+      "passed": true
+    },
+    {
+      "name": "Accessibility tree exposes native radio, active destination and units",
+      "passed": true
+    },
+    {
+      "name": "Small phone has no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "Small-phone action remains reachable by document scrolling",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion preserves controls without animations",
+      "passed": true
+    },
+    {
+      "name": "Sampled text tokens meet 4.5:1",
+      "passed": true
+    },
+    {
+      "name": "No storage writes or simulator resources",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "scrollWidth": 1600,
+      "targets": [
+        {
+          "label": "snapshot",
+          "height": 44
+        },
+        {
+          "label": "search",
+          "height": 44
+        },
+        {
+          "label": "region",
+          "height": 44
+        },
+        {
+          "label": "Lake Azurelake \u00b7 Alpine Valley",
+          "height": 60
+        },
+        {
+          "label": "Mont Argentpeak \u00b7 Alpine Valley",
+          "height": 60
+        },
+        {
+          "label": "Lac Sereinlake \u00b7 Serein Basin",
+          "height": 60
+        },
+        {
+          "label": "Lanz Gorgegorge \u00b7 Outer Ranges",
+          "height": 60
+        },
+        {
+          "label": "Glacier de Vauclairglacier \u00b7 Vauclair Glaciers",
+          "height": 60
+        },
+        {
+          "label": "Mer d'Aurinsea \u00b7 Aurin Coast",
+          "height": 60
+        },
+        {
+          "label": "navigate",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "targets": [
+        {
+          "label": "snapshot",
+          "height": 44
+        },
+        {
+          "label": "search",
+          "height": 44
+        },
+        {
+          "label": "region",
+          "height": 44
+        },
+        {
+          "label": "Lake Azurelake \u00b7 Alpine Valley",
+          "height": 60
+        },
+        {
+          "label": "Mont Argentpeak \u00b7 Alpine Valley",
+          "height": 60
+        },
+        {
+          "label": "Lac Sereinlake \u00b7 Serein Basin",
+          "height": 60
+        },
+        {
+          "label": "Lanz Gorgegorge \u00b7 Outer Ranges",
+          "height": 60
+        },
+        {
+          "label": "Glacier de Vauclairglacier \u00b7 Vauclair Glaciers",
+          "height": 60
+        },
+        {
+          "label": "Mer d'Aurinsea \u00b7 Aurin Coast",
+          "height": 60
+        },
+        {
+          "label": "navigate",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "scrollWidth": 390,
+      "targets": [
+        {
+          "label": "snapshot",
+          "height": 44
+        },
+        {
+          "label": "search",
+          "height": 44
+        },
+        {
+          "label": "region",
+          "height": 44
+        },
+        {
+          "label": "Lake Azurelake \u00b7 Alpine Valley",
+          "height": 72
+        },
+        {
+          "label": "Mont Argentpeak \u00b7 Alpine Valley",
+          "height": 72
+        },
+        {
+          "label": "Lac Sereinlake \u00b7 Serein Basin",
+          "height": 72
+        },
+        {
+          "label": "Lanz Gorgegorge \u00b7 Outer Ranges",
+          "height": 72
+        },
+        {
+          "label": "Glacier de Vauclairglacier \u00b7 Vauclair Glaciers",
+          "height": 74
+        },
+        {
+          "label": "Mer d'Aurinsea \u00b7 Aurin Coast",
+          "height": 74
+        },
+        {
+          "label": "navigate",
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "accessibility": "- main:\n  - paragraph: Aeronaut Navigation chart\n  - heading \"Where next?\" [level=1]\n  - paragraph: Find a place. Keep your flight.\n  - region \"Current navigation destination\":\n    - text: Navigating to airfield\n    - strong: Alpine Field\n    - paragraph: 119\u00b0 \u00b7 0.6 NM\n  - status\n  - region \"Scenic places\":\n    - heading \"Scenic places\" [level=2]\n    - paragraph: A selection from the alpine world\n    - text: Find a place\n    - searchbox \"Find a place\": Lake Azure\n    - text: Region\n    - combobox \"Region\":\n      - option \"All regions\" [selected]\n      - option \"Alpine Valley\"\n      - option \"Serein Basin\"\n      - option \"Outer Ranges\"\n      - option \"Vauclair Glaciers\"\n      - option \"Aurin Coast\"\n    - status: 1 place\n    - group \"Preview a scenic place\":\n      - text: Preview a scenic place\n      - radio \"Lake Azure lake \u00b7 Alpine Valley\" [checked]\n      - text: Lake Azure lake \u00b7 Alpine Valley\n    - button \"Clear filters\"\n  - region \"Lake Azure\":\n    - paragraph: lake\n    - heading \"Lake Azure\" [level=2]\n    - paragraph: Alpine Valley\n    - figure \"Position diagram \u00b7 North up \u00b7 No terrain shown\":\n      - img \"Direct bearing to the previewed place A position diagram. It contains no terrain or safe route information.\": N \u2191 Place Your position\n      - text: Position diagram \u00b7 North up \u00b7 No terrain shown\n    - term: Direct bearing\n    - definition: 360\u00b0\n    - term: Distance\n    - definition: 0.0 NM\n    - term: Est. time\n    - definition: \u2014\n    - paragraph: Near destination\n    - paragraph: Direct bearing only. It may cross mountains; choose your own terrain clearance.\n    - button \"Navigate here\"\n    - paragraph: Changes navigation only. Your aircraft and departure airfield stay as they are.\n    - paragraph:\n      - text: \"Departure airfield:\"\n      - strong: Alpine Field \u00b7 RWY 36\n  - status: Sample flight changed. No live flight was changed.",
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--background",
+      "ratio": 16.6089055148814
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 8.296512252339081
+    },
+    {
+      "text": "--muted",
+      "background": "--background",
+      "ratio": 8.998365996285584
+    },
+    {
+      "text": "--accent",
+      "background": "--surface",
+      "ratio": 13.23480541020407
+    },
+    {
+      "text": "--accent-ink",
+      "background": "--accent",
+      "ratio": 10.839812951392314
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "source_sha256": {
+    "docs/concepts/scenic-destination/index.html": "94730e39029e453ff08311f98153b1cbe337955e575256081d6a9a6f1eb03983",
+    "docs/concepts/scenic-destination/prototype.css": "5c794b79129c28eef280ed87484558b8c837f8eace768263522cc9d1a78fced7",
+    "docs/concepts/scenic-destination/prototype.js": "3eb9ad1e95d9e411cf3348f7af1f6ac7c403defb954e65cb3e023bdc71ab8ad1",
+    "docs/concepts/scenic-destination/model.js": "d8005397780d4e67e6df9cc5c15ed9c95c964bac6f57ff2e6eee86db4173014d",
+    "docs/concepts/scenic-destination/verify-browser.mjs": "44ff006d56bdc18d7c303ec5318555902f39e82141ddeb3db13287ced76f342b",
+    "docs/concepts/scenic-destination/verify-model.mjs": "8c2e8a518ca8c0b7c9088a9234f8414e10c9b2ac15de37d18ea68d95e26be203",
+    "src/navigation.js": "6c111efcd440e329afab80549fad612df45464c80c8b2c36ad0868578ded1bc3",
+    "src/regions.js": "3e2370fee0603198504d6f3047118a0723efc6384daa127668376c70a5d0ad72",
+    "src/airports.js": "384a7ad860635e8c89218e99de355c0dea572d6e163fc5766cb3fc79cd2c91d9"
+  }
+}

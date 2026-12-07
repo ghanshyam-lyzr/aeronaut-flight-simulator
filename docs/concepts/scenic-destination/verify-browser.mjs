@@ -1,0 +1,73 @@
+// Invoke with a Playwright Page; persist the returned object beside this file.
+export async function verify(page, base = 'http://localhost:5173', directory = '/workspace/repo/docs/concepts/scenic-destination/screenshots') {
+  const checks = [], layouts = [], errors = [];
+  const check = (name, passed) => checks.push({ name, passed: !!passed });
+  const onError = e => errors.push(e.message); page.on('pageerror', onError);
+  const storage = () => page.evaluate(() => JSON.stringify({ ...localStorage, session: { ...sessionStorage } }));
+  await page.bringToFront(); await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/docs/concepts/scenic-destination/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelectorAll('[name=place]').length === 6 && document.fonts.status === 'loaded');
+  const before = await storage();
+  check('One heading and native labelled place group', await page.getByRole('heading', { level: 1 }).count() === 1 && await page.getByRole('group', { name: 'Preview a scenic place' }).count() === 1);
+  check('Initial preview does not replace airfield navigation', await page.locator('#place-title').innerText() === 'Lake Azure' && await page.locator('#active-name').innerText() === 'Alpine Field');
+  check('Preview uses northbound sample values from the real navigation math', await page.locator('#bearing').innerText() === '360°' && await page.locator('#distance').innerText() === '4.5 NM' && await page.locator('#estimate').innerText() === '2 min');
+  await page.locator('[value="lake-azure"]').focus(); await page.keyboard.press('ArrowDown');
+  check('Arrow keys preview another radio without committing it', await page.locator('#place-title').innerText() === 'Mont Argent' && await page.locator('#active-name').innerText() === 'Alpine Field');
+  await page.keyboard.press('Tab');
+  check('Tab reaches the explicit navigation action', await page.locator('#navigate').evaluate(el => document.activeElement === el));
+  await page.keyboard.press('Enter');
+  check('Keyboard commit changes the named active target', await page.locator('#active-name').innerText() === 'Mont Argent' && (await page.locator('#announcement').innerText()).includes('Aircraft position unchanged'));
+  await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  check('Return to airfield restores destination and recovers focus', await page.locator('#active-name').innerText() === 'Alpine Field' && await page.locator('#navigate').evaluate(el => document.activeElement === el));
+  await page.locator('#search').fill('glacier');
+  check('Search finds a long name by type', await page.getByRole('radio').count() === 1 && (await page.locator('#places').innerText()).includes('Glacier de Vauclair'));
+  await page.locator('#region').selectOption('southern-coast');
+  check('Combined filters expose an honest empty state', await page.locator('#empty').isVisible() && await page.getByRole('radio').count() === 0);
+  check('Empty results retain both preview and committed destination', await page.locator('#place-title').innerText() === 'Mont Argent' && await page.locator('#active-name').innerText() === 'Alpine Field');
+  await page.screenshot({ path: `${directory}/empty-laptop.png`, fullPage: true });
+  await page.locator('#clear').click();
+  check('Clear recovers all choices and search focus', await page.getByRole('radio').count() === 6 && await page.locator('#search').evaluate(el => document.activeElement === el));
+  await page.locator('[value="glacier-vauclair"]').check();
+  for (const [name, width, height] of [['desktop', 1600, 900], ['laptop', 1280, 800], ['phone', 390, 844]]) {
+    await page.setViewportSize({ width, height }); await page.evaluate(() => scrollTo(0,0));
+    const layout = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, targets: [...document.querySelectorAll('button,select,input:not([type=radio]),.place')].filter(el => el.getClientRects().length).map(el => ({ label: el.id || el.textContent.trim(), height: el.getBoundingClientRect().height })) }));
+    layouts.push({ name, ...layout });
+    check(`${name}: no horizontal overflow`, layout.scrollWidth <= width);
+    check(`${name}: controls and radio hit areas are at least 44px high`, layout.targets.every(t => t.height >= 44));
+    await page.screenshot({ path: `${directory}/preview-${name}.png`, fullPage: true });
+  }
+  await page.locator('#search').fill('Lake Azure'); await page.locator('[value="lake-azure"]').check();
+  await page.locator('#snapshot').selectOption('mission');
+  await page.locator('#navigate').click();
+  check('Mission choice visibly queues while active field stays authoritative', (await page.locator('#queue').innerText()).includes('Lake Azure queued') && await page.locator('#active-name').innerText() === 'Alpine Field' && (await page.locator('#active-kind').innerText()).includes('Landing mission'));
+  check('Mission action names deferred effect', (await page.locator('#navigate').innerText()).includes('Use after mission') && (await page.locator('#effect').innerText()).includes('Keep the mission field now'));
+  await page.screenshot({ path: `${directory}/queued-phone.png`, fullPage: true });
+  await page.locator('#cancel-queue').click();
+  check('Cancelling queue retains mission and restores action focus', await page.locator('#queue').innerText() === '' && await page.locator('#active-name').innerText() === 'Alpine Field' && await page.locator('#navigate').evaluate(el => document.activeElement === el));
+  await page.locator('#navigate').click(); await page.locator('#leave-mission').click();
+  check('Reviewer mission exit applies queued destination and restores focus', await page.locator('#active-name').innerText() === 'Lake Azure' && await page.locator('#snapshot').inputValue() === 'free' && await page.locator('#snapshot').evaluate(el => document.activeElement === el));
+  check('Departure field remains separate throughout', (await page.locator('.airfield').innerText()).includes('Alpine Field · RWY 36'));
+  await page.locator('#snapshot').selectOption('away');
+  check('Flying away does not show a projected arrival time', await page.locator('#estimate').innerText() === '—' && await page.locator('#estimate-note').innerText() === 'Not closing');
+  await page.locator('#snapshot').selectOption('near');
+  check('Nearness has neutral destination wording and no completion claim', await page.locator('#estimate').innerText() === '—' && await page.locator('#estimate-note').innerText() === 'Near destination' && !(await page.locator('main').innerText()).includes('Mission complete'));
+  check('Diagram has text equivalent and terrain caveat', await page.getByRole('img', { name: 'Direct bearing to the previewed place' }).count() === 1 && (await page.locator('figcaption').innerText()).includes('No terrain') && (await page.locator('.caution').innerText()).includes('may cross mountains'));
+  const accessibility = await page.locator('main').ariaSnapshot();
+  check('Accessibility tree exposes native radio, active destination and units', accessibility.includes('radio "Lake Azure') && accessibility.includes('Navigating to airfield') && accessibility.includes('NM'));
+  await page.setViewportSize({ width: 320, height: 568 });
+  check('Small phone has no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('#navigate').focus(); await page.locator('#navigate').scrollIntoViewIfNeeded();
+  check('Small-phone action remains reachable by document scrolling', await page.locator('#navigate').evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && document.activeElement === el; }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  check('Reduced motion preserves controls without animations', await page.locator('#navigate').isVisible() && await page.evaluate(() => document.getAnimations().length === 0));
+  const contrast = await page.evaluate(() => {
+    const lum = c => c.match(/[\d.]+/g).slice(0,3).map(Number).map(n => { const v=n/255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4; }).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+    const color = token => { const e=document.createElement('span'); e.style.color=`var(${token})`; document.body.append(e); const c=getComputedStyle(e).color; e.remove(); return c; };
+    return [['--foreground','--background'],['--muted','--surface'],['--muted','--background'],['--accent','--surface'],['--accent-ink','--accent']].map(([text,background])=>{ const a=lum(color(text)),b=lum(color(background)); return {text,background,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}; });
+  });
+  check('Sampled text tokens meet 4.5:1', contrast.every(p => p.ratio >= 4.5));
+  check('No storage writes or simulator resources', before === await storage() && await page.evaluate(() => !window.aeronaut && !performance.getEntriesByType('resource').some(e => /engine\.wasm|\/src\/main\.js/.test(e.name))));
+  check('No page errors', errors.length === 0);
+  page.off('pageerror', onError); await page.emulateMedia({ reducedMotion: 'no-preference' });
+  return { date: new Date().toISOString(), checks, layouts, accessibility, contrast, errors, passed: checks.every(c => c.passed) };
+}

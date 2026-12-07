@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-07T20:37:30.416Z",
+  "checks": [
+    {
+      "name": "Curated places retain registry coordinates and have unique fixture IDs",
+      "passed": true
+    },
+    {
+      "name": "Free exploration starts at the airfield and choosing a place preserves previous state",
+      "passed": true
+    },
+    {
+      "name": "Mission choice queues a place while retaining the field, then applies after exit",
+      "passed": true
+    },
+    {
+      "name": "Replacing or cancelling a queued choice never changes the mission field",
+      "passed": true
+    },
+    {
+      "name": "Unsupported fixture IDs do not silently replace a valid choice",
+      "passed": true
+    },
+    {
+      "name": "Search supports accents, type, region and combined filters",
+      "passed": true
+    },
+    {
+      "name": "Known northbound sample uses actual bearing, distance and closing-time math",
+      "passed": true
+    },
+    {
+      "name": "Outbound and near-target samples never imply arrival or a time estimate",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut proposal for choosing a scenic destination without moving the aircraft.">
+  <title>Scenic destinations — Aeronaut concept</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-tools" aria-label="Proposal review tools">
+    <div><strong>Interactive design proposal</strong><span>Sample flight snapshots · No live flight changes</span></div>
+    <label for="snapshot">Flight snapshot <select id="snapshot"></select></label>
+    <button id="leave-mission" hidden>Leave sample mission</button><a href="/">Open simulator ↗</a>
+  </aside>
+  <main>
+    <header class="page-head"><div><p class="brand">Aeronaut <span>Navigation chart</span></p><h1>Where next?</h1></div><p>Find a place. Keep your flight.</p></header>
+    <section class="active" aria-label="Current navigation destination"><div><span id="active-kind"></span><strong id="active-name"></strong></div><p id="active-reading"></p></section>
+    <p id="queue" class="queue" role="status" aria-live="polite"></p>
+    <div class="workspace">
+      <section class="browse" aria-labelledby="browse-title">
+        <h2 id="browse-title">Scenic places</h2><p class="muted">A selection from the alpine world</p>
+        <label for="search">Find a place<input id="search" type="search" placeholder="Name, region or type" autocomplete="off"></label>
+        <label for="region">Region<select id="region"><option value="">All regions</option></select></label>
+        <p id="count" class="muted" role="status" aria-live="polite"></p>
+        <fieldset><legend class="sr-only">Preview a scenic place</legend><div id="places"></div></fieldset>
+        <p id="empty" hidden>No places match. Try another name or region.</p><button id="clear" hidden>Clear filters</button>
+      </section>
+      <section class="preview" aria-labelledby="place-title">
+        <header><p id="place-type" class="eyebrow"></p><h2 id="place-title"></h2><p id="place-region" class="muted"></p></header>
+        <figure><svg id="diagram" viewBox="0 0 600 220" role="img" aria-labelledby="diagram-title diagram-desc"><title id="diagram-title">Direct bearing to the previewed place</title><desc id="diagram-desc">A position diagram. It contains no terrain or safe route information.</desc><g id="plot"></g></svg><figcaption>Position diagram · North up · No terrain shown</figcaption></figure>
+        <dl class="readings"><div><dt>Direct bearing</dt><dd id="bearing"></dd></div><div><dt>Distance</dt><dd id="distance"></dd></div><div><dt>Est. time</dt><dd id="estimate"></dd></div></dl>
+        <p id="estimate-note" class="muted"></p>
+        <p class="caution">Direct bearing only. It may cross mountains; choose your own terrain clearance.</p>
+        <div class="commit"><button id="navigate" class="primary">Navigate here <span aria-hidden="true">↗</span></button><p id="effect"></p></div>
+        <p class="airfield">Departure airfield: <strong>Alpine Field · RWY 36</strong><button id="return" hidden>Return navigation to Alpine Field</button><button id="cancel-queue" hidden>Cancel queued place</button></p>
+      </section>
+    </div>
+    <p id="announcement" class="announcement" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
