@@ -45,6 +45,20 @@ node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.
 # Repeat both commands with --response 2 and separate fast report paths.
 ```
 
+`--wind-seed 1` selects the mixed-gust recording's deterministic wind phase;
+the default remains 42. Only integers from 0 to 1,000,000 are accepted, matching
+the wind model's seed range without silent rounding or clamping. Calm recordings
+and input timestamps stay unchanged. The exact seed is recorded with the wind
+conditions; a different seed requires its own matching baseline:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --wind-seed 1 --output /tmp/seed1-baseline.json
+node scripts/benchmark-handling.js --wind-seed 1 --baseline /tmp/seed1-baseline.json --output /tmp/seed1-candidate.json
+```
+
+Choose a baseline checkout containing the same selected aircraft. Use
+`--aircraft` on both commands when comparing a fleet subset across revisions.
+
 Reports include the measured checkout's commit and dirty status, a SHA-256 of
 tracked `src/`, `native/`, package and lockfile contents, the executing harness's
 hash, the WASM binary hash, Node, OS, CPU, architecture and dependency-lock hash.

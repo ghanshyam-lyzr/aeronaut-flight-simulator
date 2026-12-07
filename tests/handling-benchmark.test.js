@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runBenchmark, compareReports, LIMITS } from '../scripts/benchmark-handling.js';
+import { runBenchmark, compareReports, scenarios, LIMITS } from '../scripts/benchmark-handling.js';
 import { TRIM_RATE, hasPitchTrim } from '../src/flight.js';
 import { FLEET } from '../src/fleet.js';
 
@@ -80,6 +80,24 @@ test('response workloads change stick motion, preserve trim and cannot share bas
   assert.throws(() => compareReports(slow, fast), /Incompatible/);
 });
 
+test('wind seeds rotate only the gust recording and require a matching baseline', async () => {
+  for (const windSeed of [0, 1e6]) assert.equal(scenarios(windSeed).at(-1).wind.seed, windSeed);
+  assert.equal(scenarios().at(-1).wind.seed, 42, 'building another workload does not mutate the default');
+  const seeded = await runBenchmark({ aircraft: ['trainer', 'tandem'], repeats: 2, windSeed: 1 });
+  assert.equal(seeded.conditions.scenarios.at(-1).wind.seed, 1);
+  assert.equal(seeded.checks.passed, true, JSON.stringify(seeded.checks.failures));
+  for (const run of seeded.runs) {
+    const original = report.runs.find(r => r.id === run.id);
+    if (run.scenario === 'mixed-gusts') {
+      assert.notDeepEqual(run.trace, original.trace, `${run.id}: another seed changes the gust-driven flight`);
+    } else {
+      assert.deepEqual(run, original, `${run.id}: calm recordings are unaffected`);
+    }
+  }
+  assert.throws(() => compareReports(seeded, report), /Incompatible/);
+  assert.equal(compareReports(seeded, structuredClone(seeded)).unchanged, true);
+});
+
 test('unchanged evidence compares across commits but changed intermediate motion and flags do not', () => {
   const baseline = clone(); baseline.provenance.commit = 'a'.repeat(40);
   assert.equal(compareReports(report, baseline).unchanged, true);
@@ -152,6 +170,9 @@ test('benchmark rejects misspelled aircraft and meaningless repeat counts', asyn
   for (const response of [0, 0.49, 2.01, NaN, Infinity, '1', null]) {
     await assert.rejects(runBenchmark({ response }), /response/);
   }
+  for (const windSeed of [-1, 1e6 + 1, 1.5, NaN, Infinity, '1', null]) {
+    await assert.rejects(runBenchmark({ windSeed }), /windSeed/);
+  }
 });
 
 test('CLI writes a machine-readable report and returns failure for changed evidence', async t => {
@@ -178,4 +199,12 @@ test('CLI writes a machine-readable report and returns failure for changed evide
   assert.equal(result.status, 2); assert.match(result.stderr, /Incompatible/);
   result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--response', '2.1'], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.match(result.stderr, /response/);
+  const seedArgs = ['scripts/benchmark-handling.js', '--aircraft', 'trainer,tandem', '--repeats', '2', '--wind-seed', '1', '--output', output];
+  result = spawnSync(process.execPath, seedArgs, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).conditions.scenarios.at(-1).wind.seed, 1);
+  result = spawnSync(process.execPath, [...seedArgs, '--baseline', baselinePath], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /Incompatible/);
+  result = spawnSync(process.execPath, ['scripts/benchmark-handling.js', '--wind-seed', '0.5'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /windSeed/);
 });
