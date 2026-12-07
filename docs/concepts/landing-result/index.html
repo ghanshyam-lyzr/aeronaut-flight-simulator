@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut landing-result proposal that places recorded touchdown readings beside their requirements.">
+  <title>Landing result concept — Aeronaut</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-tools" aria-label="Proposal review tools">
+    <div><strong>Interactive design proposal</strong><span>Sample snapshots · Actions affect this page only</span></div>
+    <label for="scenario">Sample result <select id="scenario"></select></label>
+    <a href="/">Open simulator ↗</a>
+  </aside>
+  <main>
+    <div class="brand">Aeronaut <span>Flight simulator</span></div>
+    <article class="result" aria-labelledby="title">
+      <aside class="context" aria-label="Attempt context">
+        <p class="eyebrow">Landing mission</p><h2>Mira T2</h2>
+        <p>Alpine Field<br>Runway 36</p>
+        <ol id="phases" aria-label="Recorded attempt phases"></ol>
+        <p class="model-note">Simplified arcade model</p>
+      </aside>
+      <div class="evidence">
+        <header><p id="outcome" class="eyebrow"></p><h1 id="title">Landing not completed.</h1><p id="reason" class="reason"></p></header>
+        <section class="interpretation" aria-labelledby="interpretation-title"><h2 id="interpretation-title"></h2><p id="explanation"></p></section>
+        <table>
+          <caption>Touchdown readings <span>Compared with this aircraft and runway’s requirements</span></caption>
+          <thead><tr><th scope="col">Reading</th><th scope="col">Recorded</th><th scope="col">Requirement</th><th scope="col">Comparison</th></tr></thead>
+          <tbody id="readings"></tbody>
+        </table>
+        <p class="rounding-note">Readings and limits are rounded for display. Sink and speed must be below their limits; a rounded match can still be outside.</p>
+        <details id="requirements"><summary>What else determines the result?</summary><p>These four readings are part of the landing requirements. The touchdown zone, landing gear, stall state, bank and pitch, flaps and a controlled rollout also matter. The recorded outcome above includes those checks; the comparisons here do not replace it.</p><p>For this aircraft, rollout means staying on the runway, gear down, slowing below 6 kt, keeping alignment within 12° and power below 20% for 2 seconds.</p></details>
+        <div class="actions"><button id="retry" class="primary">Retry landing <span aria-hidden="true">↗</span></button><button id="exit">Return to free flight</button></div>
+      </div>
+    </article>
+    <p class="review-status" id="action-state" role="status" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
