@@ -109,6 +109,9 @@ export function createVelaCockpit() {
   }
   root.userData.update = state => {
     currentState = state;
+    // main's tick also updates hidden decks in chase/orbit view. Keep the state
+    // for layout changes, and paint the latest values when the deck is visible.
+    if (!root.visible) return;
     const v = velaReadout(state), key = `${layout}|${JSON.stringify(v)}`;
     // Values, not flight time: switches, resets and assist/gear changes still refresh while paused.
     if (key === lastKey) return;
