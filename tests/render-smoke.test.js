@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {assertRenderFrame, assertRenderRecovery} from '../scripts/render-smoke-assertions.js';
 
 const expected = {quality: 'high', weather: 'clear', view: 'cockpit', aircraft: 'jet'};
@@ -93,4 +94,61 @@ test('rejects continual redraw or framebuffer changes while paused after recover
   assert.throws(() => assertRenderRecovery(recoveredFrame(), after), /kept redrawing/);
   after.idle.frame--; after.idle.hash++;
   assert.throws(() => assertRenderRecovery(recoveredFrame(), after), /framebuffer changed/);
+});
+
+test('rejects missing recovered geometry counts instead of accepting unknown resources', () => {
+  const after = recoveredFrame(); delete after.resources.geometries;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), after), /invalid geometries count/);
+});
+test('rejects absent or invalid resource counts in recovery reference frames', () => {
+  for (const key of ['geometries', 'textures', 'programs']) {
+    for (const value of [undefined, 0, -1, 1.5, NaN, Infinity, '4']) {
+      const before = recoveredFrame(), after = recoveredFrame();
+      before.resources[key] = after.resources[key] = value;
+      assert.throws(() => assertRenderRecovery(before, after), /invalid .* count/);
+    }
+  }
+  const first = recoveredFrame(); delete first.resources.geometries;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), recoveredFrame(), first), /first.*invalid geometries count/);
+});
+test('rejects missing paused counters and hashes rather than comparing undefined values', () => {
+  const counter = recoveredFrame(); delete counter.render.frame; delete counter.idle.frame;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), counter), /invalid.*frame counter/);
+  const hash = recoveredFrame(); delete hash.readback.hash; delete hash.idle.hash;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), hash), /invalid.*hash/);
+  for (const value of [0, -1, 1.5, NaN, Infinity, '33']) {
+    const after = recoveredFrame(); after.render.frame = after.idle.frame = value;
+    assert.throws(() => assertRenderRecovery(recoveredFrame(), after), /invalid.*frame counter/);
+  }
+  for (const value of [undefined, -1, 1.5, NaN, Infinity, 2 ** 32, '42']) {
+    const after = recoveredFrame(); after.readback.hash = after.idle.hash = value;
+    assert.throws(() => assertRenderRecovery(recoveredFrame(), after), /invalid.*hash/);
+  }
+  const idle = recoveredFrame(); delete idle.idle;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), idle), /invalid idle frame counter/);
+  const idleHash = recoveredFrame(); delete idleHash.idle.hash;
+  assert.throws(() => assertRenderRecovery(recoveredFrame(), idleHash), /invalid idle framebuffer hash/);
+});
+test('accepts a valid zero-valued framebuffer hash', () => {
+  const after = recoveredFrame(); after.readback.hash = after.idle.hash = 0;
+  assert.equal(assertRenderRecovery(recoveredFrame(), after), after);
+});
+test('rejects resized or missing framebuffer dimensions across context recovery', () => {
+  for (const key of ['width', 'height']) {
+    const resized = recoveredFrame(); resized.readback[key] *= 2; resized.readback.bytes *= 2;
+    assert.throws(() => assertRenderRecovery(recoveredFrame(), resized), new RegExp(`framebuffer ${key}`));
+    const before = recoveredFrame(), after = recoveredFrame();
+    delete before.readback[key]; delete after.readback[key];
+    assert.throws(() => assertRenderRecovery(before, after), new RegExp(`invalid framebuffer ${key}`));
+  }
+});
+test('accepts retained low and high browser recovery metrics across repeated cycles', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/context-recovery-metrics.json', import.meta.url), 'utf8'));
+  assert.equal(fixture.cases.length, 2);
+  for (const row of fixture.cases) {
+    assert.equal(row.recovery.length, 2);
+    for (const after of row.recovery) {
+      assert.equal(assertRenderRecovery(row.before, after, row.recovery[0]), after);
+    }
+  }
 });

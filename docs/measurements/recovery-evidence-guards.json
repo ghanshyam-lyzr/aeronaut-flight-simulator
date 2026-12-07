@@ -1,0 +1,70 @@
+{
+  "scope": "Pure-validator fault injections and replay of historical diagnostics, not new browser/render/performance evidence.",
+  "before": {
+    "kind": "Validator fault injections into retained prior browser capture, not fresh renders",
+    "capturedHead": "6869a7f5e70b85b2cce72ece0ec535750df38483",
+    "results": [
+      {
+        "name": "valid retained capture",
+        "accepted": true
+      },
+      {
+        "name": "missing recovered geometry count",
+        "accepted": true
+      },
+      {
+        "name": "missing recovered and idle hashes",
+        "accepted": true
+      },
+      {
+        "name": "missing recovered and idle frame counters",
+        "accepted": true
+      },
+      {
+        "name": "framebuffer width changed",
+        "accepted": true
+      }
+    ]
+  },
+  "after": {
+    "scope": "Offline replay of retained historical Chromium/SwiftShader diagnostics plus explicit validator fault injections. No new browser run or rendered-frame/performance claim.",
+    "summaries": [
+      {
+        "file": "raw-matrix.json",
+        "cases": 6,
+        "recoveryCycles": 12,
+        "result": "passed",
+        "recordedBase": "a41828c"
+      },
+      {
+        "file": "combined-head-browser.json",
+        "cases": 2,
+        "recoveryCycles": 4,
+        "result": "passed",
+        "recordedHead": "6869a7f5e70b85b2cce72ece0ec535750df38483"
+      }
+    ],
+    "faults": [
+      {
+        "name": "missing recovered geometry count",
+        "accepted": false,
+        "error": "Context recovery after has invalid geometries count"
+      },
+      {
+        "name": "missing recovered and idle hashes",
+        "accepted": false,
+        "error": "Context recovery after has invalid framebuffer hash"
+      },
+      {
+        "name": "missing recovered and idle frame counters",
+        "accepted": false,
+        "error": "Context recovery after has invalid render frame counter"
+      },
+      {
+        "name": "framebuffer width changed",
+        "accepted": false,
+        "error": "Context recovery changed framebuffer width"
+      }
+    ]
+  }
+}
