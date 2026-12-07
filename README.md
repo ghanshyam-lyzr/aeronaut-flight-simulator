@@ -72,7 +72,7 @@ Clear, golden-hour, and overcast presets affect the sky, sunlight, fog, clouds, 
 
 Fixed-wing aircraft have a heading bug: open **Sel** on the heading instrument, type or step a heading, then **Hold heading** (flight assist turns there and holds the altitude). Choosing a value alone never steers; Space still holds the heading you are flying, and any stick or rudder input takes back control. See docs/heading-select.md.
 
-All scenery, aircraft geometry, textures, and sound are generated in code. The world is inspired by the Swiss Alps; it is not a real geospatial dataset. The original Vela, Arolla and 737 cockpit face textures are decorative; the newer fleet aircraft, helicopter panels and HUD carry live flight data. Weather presets are simulated; wind (Calm, Breeze or Gusts, chosen in the Weather dialog) moves the aircraft over the ground, see docs/wind-model.md. No external imagery or model assets are used.
+All scenery, aircraft geometry, textures, and sound are generated in code. The world is inspired by the Swiss Alps; it is not a real geospatial dataset. The Vela J8, newer fleet aircraft, helicopter panels and HUD carry live flight data; the original Arolla and 737 cockpit face textures remain decorative. The Vela's desktop deck shows attitude, airspeed, altitude, heading, vertical speed, thrust lever, shared engine spool and selected gear/flaps. Its compact phone deck keeps power and configuration visible above the flight instruments. See [Vela cockpit](docs/vela-cockpit.md). Weather presets are simulated; wind (Calm, Breeze or Gusts, chosen in the Weather dialog) moves the aircraft over the ground, see docs/wind-model.md. No external imagery or model assets are used.
 
 
 ## Boeing 737-800
