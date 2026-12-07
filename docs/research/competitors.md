@@ -109,3 +109,37 @@ Both pages were opened during this run. Findings are documentation observations;
 A future implementation should prove default bindings preserve current input behavior, remapped press/release pairs do not stick, conflicts cannot activate contradictory actions, repeats do not duplicate discrete actions, and help/hints show the same assignments the simulator uses. Exercise editing and recovery without a mouse, text fields, layout changes, reload, corrupt/blocked storage, aircraft switches, pauses/dialogs and hidden tabs. Re-run existing controls/settings regressions and any affected ranked-recorder checks; remapping must not alter normalized physics or ranked rules. Check touch controls still work and the editor fits a phone, even though keyboard remapping targets keyboard users.
 
 Before claiming an accessibility or onboarding improvement, observe pilots with differing keyboard layouts or reach preferences configure and recover bindings without assistance. Record actual difficulties and successful tasks. Documentation feature parity alone establishes neither benefit nor urgency. This run changes research only; it adds no editor, telemetry, dependencies or product behavior.
+
+## 2026-12-07 — Custom wind without a full weather simulator
+
+### Baseline and observed gap
+
+Compared against `main` at [`405edaa293f411528eb2bf39633d09b42a810c37`](https://github.com/ghanshyam-lyzr/aeronaut-flight-simulator/commit/405edaa293f411528eb2bf39633d09b42a810c37). Aeronaut supports short, repeatable landing/crosswind practice in a fictional alpine world; realism of global weather is not required to extend that experience.
+
+**Repository observations:** [`src/wind.js`](../../src/wind.js) already normalizes bounded custom direction, speed, gust addition, veer and seed, and defines wind as coming **from** a true bearing. This is an interface/persistence gap, not an absent wind model. [`src/main.js`](../../src/main.js) exposes only Calm, Breeze and Gusts through `windChoices`/`setWind`; [`src/settings.js`](../../src/settings.js) normalizes the saved wind to a preset identifier. The default crosswind exercise instead owns a prescribed configuration in [`src/crosswind-practice.js`](../../src/crosswind-practice.js). [`ActivityWind`](../../src/activity-wind.js) preserves the pilot's choice during an exercise and restores it on exit. [Runway advice](../runway-wind.md) already explains the wind components for a selected runway without moving the flight.
+
+**Interpretation:** a pilot cannot currently choose an arbitrary wind direction/speed in Weather to compare left versus right drift on the same selected runway. The existing crosswind exercise remains useful; changing its fixed setup would undermine repeatability. No pilot demand or learning benefit was measured.
+
+### Primary evidence
+
+**S5 — GeoFS, [public simulator page](https://www.geo-fs.com/geofs.php).** Accessed 2026-12-07 UTC; no publication date established. The returned page identifies GeoFS version 3.9 and includes an Environment section with a manual-environment option and wind-speed (knots) and wind-direction (degrees) input labels. **Supports:** the public browser interface exposes separate manual wind parameters. Evidence is the fetched page's form text, not interaction with a running simulator; it does not establish whether controls work on a given device, their limits, physical fidelity or persistence.
+
+**S6 — Laminar Research, [X-Plane 12 Desktop Manual: Setting the Weather / Advanced Weather Customization](https://www.x-plane.com/manuals/desktop/#settingtheweather).** Accessed 2026-12-07 UTC. Manual version 12.0, last updated 13 May 2024. It documents starting from presets, then editing wind-layer parameters with sliders/numeric entry and direction with a circular control. **Supports:** presets can coexist with precise customization. Its layered desktop weather system is a reference for progressive disclosure, not an appropriate scope or performance target for Aeronaut. No current simulator build or hands-on result is established by this older manual.
+
+Both primary pages were opened this run. Neither competitor was flown; no accounts, purchases, third-party assets or code were used.
+
+### Scoped recommendation
+
+**Candidate weather improvement: custom steady wind for local flying, behind the existing presets.** Preserve the simple first choice. Offer direction-from in degrees true and steady speed in knots, an explicit Apply, Cancel and return to Calm. Keep cloud/light presets separate. Start without editable gusts/veer, layers, live METAR, terrain lift or external weather services; those need different evidence and design.
+
+Reuse the existing bounded wind model and transition rather than adding physics. Label the actual applied wind and show existing runway components for the selected runway before departure. Applying weather must not silently change runway, aircraft or position. Persist a versioned, validated custom configuration and migrate older preset strings; the current preset-only settings normalization will otherwise discard it. Display proposed limits clearly, using engine bounds as technical constraints rather than real-aircraft operating limits.
+
+Preserve activity ownership: an edit during prescribed practice must update the saved pilot choice and clearly state that it applies after that activity, while the current attempt and Retry retain their prescribed wind. Restore the full configuration, not just an identifier, on exit and aircraft change. The existing `ActivityWind` accepts normalized objects, but UI and persistence still need end-to-end validation.
+
+Keep custom wind out of ranked v1 boards. [`src/ranked-rules.js`](../../src/ranked-rules.js) restricts course/landing setups to its prescribed presets; a custom flight cannot silently be labelled Calm or another ranked setup. Any future ranked mode must explicitly start its canonical setup or explain why a custom local run is unranked. Do not expand v1's accepted setup identifiers or alter score verification for this UI proposal.
+
+### Priority, overlap and proof needed
+
+Prioritize the small steady-wind editor over live-weather or multilayer parity **within a weather task** because it exposes existing bounded capability without a new weather source. This is an engineering-scope judgment, not an evidence-backed business ranking above the earlier debrief or keyboard proposals. Open PRs were screened this run: none describes custom wind; existing takeoff/hover exercises and the leaderboard service remain separate scopes and must retain their own prescribed setups. Recheck before implementation.
+
+A future change should prove direction-from/sign/unit conversion at cardinal bearings, calm behavior, finite bounds, old/corrupt/blocked-storage recovery, and consistent windsock/map/runway readouts. Exercise Apply/Cancel without a position reset, wind blending only in simulation time, identical retries, deferred changes during practice, exact restoration across activity replacement/aircraft switches, and unchanged ranked-v1 acceptance. Check keyboard/numeric entry and phone layout. Then observe whether pilots can set opposite crosswinds and explain the resulting drift; do not claim training or engagement improvements without those observations. This research adds no product implementation.
