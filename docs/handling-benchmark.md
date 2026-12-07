@@ -45,6 +45,20 @@ node scripts/benchmark-handling.js --response 0.5 --baseline /tmp/slow-baseline.
 # Repeat both commands with --response 2 and separate fast report paths.
 ```
 
+`--wind-seed 1` selects the mixed-gust recording's deterministic wind phase;
+the default remains 42. Only integers from 0 to 1,000,000 are accepted, matching
+the wind model's seed range without silent rounding or clamping. Calm recordings
+and input timestamps stay unchanged. The exact seed is recorded with the wind
+conditions; a different seed requires its own matching baseline:
+
+```sh
+node scripts/benchmark-handling.js --root /tmp/aeronaut-baseline --wind-seed 1 --output /tmp/seed1-baseline.json
+node scripts/benchmark-handling.js --wind-seed 1 --baseline /tmp/seed1-baseline.json --output /tmp/seed1-candidate.json
+```
+
+Choose a baseline checkout containing the same selected aircraft. Use
+`--aircraft` on both commands when comparing a fleet subset across revisions.
+
 Reports include the measured checkout's commit and dirty status, a SHA-256 of
 tracked `src/`, `native/`, package and lockfile contents, the executing harness's
 hash, the WASM binary hash, Node, OS, CPU, architecture and dependency-lock hash.
@@ -193,3 +207,24 @@ These workloads set the four axes uniformly. Asymmetric response settings and
 intermediate values are not exhaustively measured; the existing short-airborne
 coverage limitations still apply. Changing response intentionally changes early
 control motion, so only reports with the same response are comparable.
+
+## Wind-seed workload coverage
+
+[Wind-seed evidence](handling-wind-benchmark-evidence.json) measures seed 1 against
+baseline `6dce7e5` with the same executing harness on both checkouts. All 22
+current aircraft, including the Sova U1 ultralight, cover six recordings, both
+engines, three cadences and three exact repeats: 792 cases and 2,376 trials per
+report. All numerical checks passed, all repeats matched exactly, and the
+baseline comparison found no changed saved samples or peaks. The tracked flight
+source, dependency lockfile and WASM binary match between the measured checkouts.
+
+The focused benchmark and wind suites passed all 28 tests. These exercise another
+seed's effect on fixed-wing and rotorcraft flight, unchanged calm recordings,
+matching/mismatched seed baselines, default and boundary seeds, invalid arguments
+and CLI output. Full exact initial states and per-slice repeat digests remain in
+the raw reports at the evidence JSON's session-local path.
+
+Only seed 1 receives full-fleet measurement here; the integer range is not
+exhaustively tested. Default seed 42 is retained and covered by the focused
+suite. These short airborne recordings retain the numerical and scope limits
+above; they do not establish weather realism or preferred aircraft handling.
