@@ -91,7 +91,7 @@ for (const id of EXPANDED_AIRCRAFT) {
     let meshes = 0, triangles = 0; const rotors = [], tyres = [];
     a.group.traverse(o => { if (o.isMesh) { meshes++; triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }
       if (o.name === 'propeller' || o.name === 'turbofan fan') rotors.push(o); if (o.name === 'tyre') tyres.push(o); });
-    assert.equal(rotors.length, ['commuter', 'regional', 'widebody'].includes(id) ? 2 : 1);
+    assert.equal(rotors.length, ['commuter', 'regional', 'widebody', 'twin'].includes(id) ? 2 : 1);
     assert.equal(tyres.length, id === 'widebody' ? 9 : 3); assert.ok(meshes < 85 && triangles < 45000, `${meshes} meshes / ${triangles} triangles`);
     const before = rotors[0].rotation.z; a.update(0.1, 1, s); assert.notEqual(rotors[0].rotation.z, before);
     Object.assign(s, { gearDown: false, grounded: false, flightTime: 10, flaps: type.noFlaps ? 0 : 2 });
