@@ -17,8 +17,8 @@ export function createLandingGuidance(scene, field, signal) {
     [halfWidth, 1.5, field.runwayLength / 2 - to], [-halfWidth, 1.5, field.runwayLength / 2 - to],
     [-halfWidth, 1.5, field.runwayLength / 2 - from],
   ]);
-  // Outlines stay inside narrower runways: the skid box is never wider than the area the mission scores.
-  const runwayZone = zone(TOUCHDOWN_ZONE.start, TOUCHDOWN_ZONE.end, Math.min(18, field.runwayWidth / 2 - 1));
+  // Both outlines stay within the runway area the mission accepts, 3 m inside each edge.
+  const runwayZone = zone(TOUCHDOWN_ZONE.start, TOUCHDOWN_ZONE.end, Math.min(18, field.runwayWidth / 2 - 3));
   const skidZone = zone(TOUCHDOWN_ZONE.aim - 18, TOUCHDOWN_ZONE.aim + 18, Math.min(10, field.runwayWidth / 2 - 3));
   group.add(runwayZone, skidZone);
   const gates = new THREE.Group();

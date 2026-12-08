@@ -189,6 +189,31 @@ test('guidance cues sit on the selected runway and are freed when replaced', () 
   assert.equal(scene.children.length, 0);
 });
 
+test('touchdowns just inside each guidance outline are accepted by the mission scorer', () => {
+  const scene = new THREE.Scene();
+  for (const airport of AIRPORTS) for (const runway of [airport.runway, airport.reciprocal]) {
+    const f = runwayDirection(airport, runway), cues = createLandingGuidance(scene, f, '#cdf56b');
+    cues.group.updateMatrixWorld(true);
+    try {
+      for (const type of Object.values(FLEET)) {
+        if (!missionAvailability(airport, type.id).available) continue;
+        const outline = cues.group.children[type.flight.rotorcraft ? 1 : 0], vertices = outline.geometry.attributes.position;
+        const halfWidth = Math.max(...Array.from({ length: vertices.count }, (_, i) => Math.abs(vertices.getX(i))));
+        const flight = new FlightController(groundHeight, type.id), mission = new LandingMission(f);
+        for (const cross of [-halfWidth + 0.001, 0, halfWidth - 0.001]) {
+          // Sample actual outline geometry in world space, including reciprocal and rotated runways.
+          const sample = new THREE.Vector3(cross, 0, f.runwayLength / 2 - TOUCHDOWN_ZONE.aim).applyMatrix4(outline.matrixWorld);
+          mission.start(flight, f);
+          touchdown(flight, mission, { position: { x: sample.x, y: f.elevation + mission.profile.clearance, z: sample.z }, speed: 0, sink: 1 });
+          assert.equal(mission.phase, 'rollout', `${type.id} at ${f.id} ${runway}, cross ${cross}: ${mission.reason}`);
+          assert.notEqual(mission.status, 'failed', `${type.id} at ${f.id} ${runway}: ${mission.reason}`);
+        }
+      }
+    } finally { cues.dispose(); }
+  }
+  assert.equal(scene.children.length, 0);
+});
+
 test('full missions at non-default fields with normal controls: a jet on rotated Orvane 32, a helicopter on the col', () => {
   for (const [id, f] of [['jet', field('orvane-regional', '32')], ['transport', field('brume-col', '29')], ['utility', field('verdance-meadow', '17')]]) {
     const flight = new FlightController(groundHeight, id), mission = new LandingMission();
