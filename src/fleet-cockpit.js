@@ -3,7 +3,7 @@ import { aircraftType } from './fleet.js';
 
 /** Camera-local decks: analogue singles, twin-prop engine monitor, and glass passenger flight decks. */
 export function createFleetCockpit(id) {
-  const type = aircraftType(id), single = type.fixedGear, bubble = id === 'aerobatic', twinProp = id === 'commuter';
+  const type = aircraftType(id), single = type.fixedGear || id === 'warbird', bubble = id === 'aerobatic' || id === 'warbird', twinProp = id === 'commuter';
   const root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   const panel = new THREE.Group(); panel.position.set(0, 0.25, -0.45); root.add(panel);
   const dark = new THREE.MeshStandardMaterial({ color: 'hsl(205, 20%, 13%)', roughness: 0.8 });
