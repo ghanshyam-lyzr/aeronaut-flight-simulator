@@ -102,7 +102,7 @@ Across each footprint the natural ground is within 15 m of the field elevation, 
 - **Sorre Meadow**: farmland of the Plaine de Sorre, open tableland both ways. Puy de Sorre (210 m high) is 10 km north-north-east. Grass: light aircraft and turboprops.
 - **Plan de Vauclair**: on the outwash floor of Val Vauclair. The walls rise about 350 m within 2 km either side and over 1,400 m within 3.5 km, so approaches are along the trough only. Runway 10 comes in over the trough floor rising to the glacier; runway 28 comes up the valley from Vauclair. The Col de Vauclair opens 4 km north-east. Short-field and light aircraft.
 
-To build one, add an `AIRPORTS` entry with these numbers. `GRADED_AIRPORTS` then grades it in both the CPU function and the GLSL twin.
+Calmeterre International and Sorre Meadow are now built with these numbers (docs/airport-network.md); the site test skips a field built on its own site when it checks separation. To build one, add an `AIRPORTS` entry with these numbers. `GRADED_AIRPORTS` then grades it in both the CPU function and the GLSL twin.
 
 ## Validation
 

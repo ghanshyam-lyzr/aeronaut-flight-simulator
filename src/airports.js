@@ -81,6 +81,35 @@ export const AIRPORTS = Object.freeze([
     summary: 'A short altiport on the 1,140 m saddle of the Col de Brume, approached up either valley.',
     caution: 'Short and narrow at 1,142 m, with high ground beside the strip: light and short-field aircraft only.',
   }),
+  // The outer regions, beyond the Divide.
+  field({
+    id: 'calmeterre-international', ident: 'QACI', name: 'Calmeterre International', kind: 'international', region: 'eastern-lowlands',
+    x: 58000, z: 4500, elevation: 110, headingDegrees: 5, runwayLength: 3200, runwayWidth: 45, surface: 'asphalt', lit: true,
+    apron: { along: [900, 2300], cross: [90, 480] },
+    summary: 'The long international runway on the Calmeterre floodplain, with a terminal and cargo sheds for the widebodies.',
+    caution: '',
+  }),
+  field({
+    id: 'aurin-estuary', ident: 'QAAE', name: 'Aurin Estuary', kind: 'coastal', region: 'southern-coast',
+    x: 34000, z: 55750, elevation: 38, headingDegrees: 90, runwayLength: 1800, runwayWidth: 30, surface: 'asphalt', lit: true,
+    apron: { along: [600, 1150], cross: [-260, -60] },
+    summary: "A raised runway on the Calme delta at the east end of the Mer d'Aurin: runway 09's final crosses 3 km of open sea.",
+    caution: 'Runway 09 has no visual references over the water until the shore.',
+  }),
+  field({
+    id: 'sorre-meadow', ident: 'QASM', name: 'Sorre Meadow', kind: 'farm', region: 'western-highlands',
+    x: -49000, z: 23000, elevation: 703, headingDegrees: 20, runwayLength: 900, runwayWidth: 30, surface: 'grass', lit: false,
+    apron: { along: [320, 520], cross: [40, 110] },
+    summary: 'A farm strip in the fields of the Plaine de Sorre, on the Cendre lava tableland.',
+    caution: 'Grass at 703 m: light aircraft and turboprops only.',
+  }),
+  field({
+    id: 'pic-blanc', ident: 'QAPB', name: 'Altiport du Pic Blanc', kind: 'altiport', region: 'northern-glaciers',
+    x: -19500, z: -51750, elevation: 1718, headingDegrees: 100, runwayLength: 750, runwayWidth: 20, surface: 'asphalt', lit: false,
+    apron: { along: [250, 420], cross: [30, 100] },
+    summary: 'The highest field: a short strip on the Vauclair trough floor below the glacier, walled in on both sides.',
+    caution: 'Short and narrow at 1,718 m in a glacial trough: approaches along the valley only, light and short-field aircraft.',
+  }),
 ]);
 
 /** A field by id, or undefined. */

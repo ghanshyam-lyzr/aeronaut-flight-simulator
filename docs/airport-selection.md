@@ -1,10 +1,10 @@
 # Airport selection
 
-Makes the five-field network usable: pick a field and runway in Explore, depart there, or fly a scored landing mission there. Builds on `src/airports.js` (registry, `runwayDirection`, `suitability`) from the airport-network change. No new dependencies; the map is unchanged. Map bounds, labels, airport markers and route guidance belong to the navigation-map thread.
+Makes the airport network (nine fields since the outer-region airports) usable: pick a field and runway in Explore, depart there, or fly a scored landing mission there. Builds on `src/airports.js` (registry, `runwayDirection`, `suitability`) from the airport-network change. No new dependencies; the map is unchanged. Map bounds, labels, airport markers and route guidance belong to the navigation-map thread.
 
 ## UI flows
 
-- **Explore → Airfield**: a radio list of the five fields (name, ident, region, runway length and surface, elevation, and a fit line for the current aircraft: good fit, tight fit, or "Not suited · needs …"). Under it, the selected field's two runways (e.g. Runway 14 138° / Runway 32 318°), its summary, size and caution. Arrow keys, Home and End move within each radio group; Tab moves between groups. The aircraft roster keeps its scroll position and focus when you change aircraft or field.
+- **Explore → Airfield**: a radio list of every field (nine) (name, ident, region, runway length and surface, elevation, and a fit line for the current aircraft: good fit, tight fit, or "Not suited · needs …"). Under it, the selected field's two runways (e.g. Runway 14 138° / Runway 32 318°), its summary, size and caution. Arrow keys, Home and End move within each radio group; Tab moves between groups. The aircraft roster keeps its scroll position and focus when you change aircraft or field.
 - **Choosing a field or runway moves nothing.** It only changes where the next departure or new mission starts. If a mission is underway, the dialog says it continues.
 - **Explicit actions** (in Explore):
   - *Land at {field} · {runway}* opens the landing brief for the selected field.
