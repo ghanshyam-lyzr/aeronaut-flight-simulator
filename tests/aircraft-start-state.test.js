@@ -80,6 +80,8 @@ test('immediate wind setup keeps wheel speed and adds only the headwind componen
     for (let step = 0; step < 4 * 120; step++) f.update(1 / 120, { throttle: 1 });
     assert.equal(s.grounded, true, `${id}: rolling with the stick released`);
     assert.ok(s.speed > 0, `${id}: accelerated with normal controls`);
+    // Prop torque swings a hands-off roll a little; square the heading up so the wind is exactly abeam again.
+    s.heading = Math.PI / 2;
     const wheelSpeed = s.speed, position = s.position.toArray(), time = s.flightTime, distance = s.distance;
     for (const [direction, airspeed] of [[Math.PI / 2, wheelSpeed + 8], [Math.PI * 1.5, Math.max(0, wheelSpeed - 8)], [0, wheelSpeed]]) {
       f.setWind(wind(direction, 8), { immediate: true });

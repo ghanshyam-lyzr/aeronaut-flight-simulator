@@ -179,8 +179,9 @@ class Flight {
     s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
     s.brake=c.brake; if(s.brake>0) s.speed=max(0.,s.speed-s.brake*f.brakeDeceleration*dt);
     double wheelSpeed=(s.speed+speedBefore)/2;
-    // Weathervaning, matching src/handling.js weathervaneRate: builds to 3 m/s, tapers above 12 m/s.
-    double vaneSpeed=max(0.,wheelSpeed), vane=vaneSpeed>0 ? -f.weathervane*(w.x*cos(s.heading)+w.z*sin(s.heading))*min(min(1.,vaneSpeed/3.),12./vaneSpeed) : 0;
+    // Weathervaning and prop torque, matching src/handling.js: both build to 3 m/s and taper above 12 m/s.
+    double vaneSpeed=max(0.,wheelSpeed), shape=vaneSpeed>0 ? min(min(1.,vaneSpeed/3.),12./vaneSpeed) : 0;
+    double vane=-f.weathervane*(w.x*cos(s.heading)+w.z*sin(s.heading))*shape-f.propTorque*max(0.,s.spool)*shape;
     s.heading=wrap(s.heading+(groundSteerRate(clamp(c.yaw+c.roll*0.6,-1,1),wheelSpeed,f.groundTurnRate)+vane)*dt);
     s.bank=damp(s.bank,0,5,dt); s.pitch=damp(s.pitch,max(0.,c.pitch)*0.12,3,dt);
     double distance=s.speed*dt; pos.x+=sin(s.heading)*distance; pos.z-=cos(s.heading)*distance;

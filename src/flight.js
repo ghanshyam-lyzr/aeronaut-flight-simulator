@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -565,7 +565,9 @@ export class FlightController {
     const steerRate = groundSteerRate(steer, wheelSpeed, groundTurnRate(this.type));
     // A crosswind on the fin swings the nose into the wind; the pilot holds rudder against it.
     const vaneRate = weathervaneRate(w.x * Math.cos(s.heading) + w.z * Math.sin(s.heading), wheelSpeed, weathervane(this.type));
-    s.heading = ((s.heading + (steerRate + vaneRate) * dt) % TAU + TAU) % TAU;
+    // A single propeller at power swings the nose left; right rudder holds the centreline.
+    const torqueRate = propTorqueRate(s.spool, wheelSpeed, propTorque(this.type));
+    s.heading = ((s.heading + (steerRate + vaneRate + torqueRate) * dt) % TAU + TAU) % TAU;
     s.bank = mix(s.bank, 0, 5, dt);
     s.pitch = mix(s.pitch, Math.max(0, controls.pitch) * 0.12, 3, dt);
     const distance = s.speed * dt;

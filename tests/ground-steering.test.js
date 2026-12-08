@@ -12,6 +12,8 @@ const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 // A grounded aircraft rolling steadily at `speed`: the spool's ground-thrust target equals that speed.
 function rolling(id, speed) {
   const f = FLEET[id].flight, flight = new FlightController(() => 78, id);
+  // Prop torque is measured on its own (tests/prop-torque.test.js).
+  flight.type = { ...flight.type, flight: { ...flight.type.flight, propTorque: 0 } };
   const s = flight.runwayStart(0, 78 + (FLEET[id].groundClearance ?? 2.8), 0);
   const spool = speed ? 0.2 + speed / f.groundThrust : 0;
   Object.assign(s, { speed, throttle: spool, spool });
