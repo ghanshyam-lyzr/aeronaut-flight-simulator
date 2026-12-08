@@ -81,3 +81,15 @@ test('a real steep impact in the flight model debriefs as terrain', () => {
   assert.equal(d.kind, 'terrain');
   assert.ok(d.metrics[0].value > 2000);
 });
+
+test('on touch screens the tips name the on-screen buttons instead of keys', () => {
+  const keys = crashDebrief(impact({ gearDown: false, speed: f.maxTouchdownSpeed * 1.1 }), jet);
+  const touch = crashDebrief(impact({ gearDown: false, speed: f.maxTouchdownSpeed * 1.1 }), jet, { touch: true });
+  assert.match(keys.advice, /\(G\)/);
+  assert.match(keys.advice, /\(F\)/);
+  assert.match(touch.advice, /the Gear button/);
+  assert.match(touch.advice, /the Flaps button/);
+  assert.doesNotMatch(touch.advice, /\(G\)|\(F\)|with [ASDW]\b/);
+  const level = crashDebrief(impact({ bank: 0.4, sink: f.maxTouchdownSink * 1.2 }), jet, { touch: true });
+  assert.doesNotMatch(level.advice, /with [ASDW]\b|A \/ D/);
+});

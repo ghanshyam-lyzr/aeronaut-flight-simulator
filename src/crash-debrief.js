@@ -8,13 +8,13 @@ const SEVERE_SINK = 2.5, SEVERE_SPEED = 1.6, SEVERE_BANK = 60 / DEG, SEVERE_DIVE
 
 const TERRAIN_TIP = 'Keep an eye on the ft AGL readout under Altitude and pull up or turn as soon as the terrain caution shows.';
 const TIPS = {
-  gear: () => 'Lower the gear (G) on final and check it reads DOWN before you touch down.',
-  sink: rotor => rotor ? 'Near the ground, lower collective in short taps so the descent slows before contact.'
-    : 'Around 25 ft, raise the nose gently with S and ease the power off to flare.',
-  speed: (rotor, type) => rotor ? 'Come to a near hover before you set down; tilt back with S to slow.'
-    : `Slow to approach speed before the flare${type.noFlaps ? '' : '; full flaps (F) let you touch down slower'}.`,
-  attitude: rotor => rotor ? 'Centre the cyclic so the cabin sits level as the skids meet the ground.'
-    : 'Level the wings with A / D before touchdown; a dipped wing catches the ground.',
+  gear: (rotor, type, touch) => `Lower the gear (${touch ? 'the Gear button' : 'G'}) on final and check it reads DOWN before you touch down.`,
+  sink: (rotor, type, touch) => rotor ? 'Near the ground, lower collective in short taps so the descent slows before contact.'
+    : `Around 25 ft, raise the nose gently${touch ? '' : ' with S'} and ease the power off to flare.`,
+  speed: (rotor, type, touch) => rotor ? `Come to a near hover before you set down; tilt back${touch ? '' : ' with S'} to slow.`
+    : `Slow to approach speed before the flare${type.noFlaps ? '' : `; full flaps (${touch ? 'the Flaps button' : 'F'}) let you touch down slower`}.`,
+  attitude: (rotor, type, touch) => rotor ? 'Centre the cyclic so the cabin sits level as the skids meet the ground.'
+    : `Level the wings ${touch ? 'with the yoke' : 'with A / D'} before touchdown; a dipped wing catches the ground.`,
 };
 
 /**
@@ -23,7 +23,7 @@ const TIPS = {
  * @param water whether the impact point is lake or sea
  * @returns {{kind:string,title:string,advice:string,metrics:{id:string,label:string,value:number,unit:string,limit:number,over:boolean}[]}}
  */
-export function crashDebrief(touchdown, type, { water = false } = {}) {
+export function crashDebrief(touchdown, type, { water = false, touch = false } = {}) {
   const f = type.flight, rotor = !!f.rotorcraft;
   if (!touchdown) return { kind: 'unknown', title: 'Flight ended', advice: 'Restart to fly again.', metrics: [] };
   const t = touchdown, attitudeLimit = rotor ? ROTOR_ATTITUDE_LIMIT : FIXED_BANK_LIMIT;
@@ -52,5 +52,5 @@ export function crashDebrief(touchdown, type, { water = false } = {}) {
     : { kind: 'terrain', title: 'Flew into terrain', metrics, advice: TERRAIN_TIP };
   const titles = { gear: 'Landed with the gear up', sink: 'Hard landing', speed: 'Too fast to land', attitude: rotor ? 'Not level at touchdown' : 'Wingtip caught the ground' };
   return { kind: 'landing', title: titles[faults[0]], metrics,
-    advice: faults.slice(0, 2).map(k => TIPS[k](rotor, type)).join(' ') };
+    advice: faults.slice(0, 2).map(k => TIPS[k](rotor, type, touch)).join(' ') };
 }
