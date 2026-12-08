@@ -687,7 +687,8 @@ export function* plantHedgerows(i, j) {
   for (const spots of hedgerowSpots(WORLD.minX + i * HEDGE_CELL, WORLD.minZ + j * HEDGE_CELL, HEDGE_CELL)) {
     for (const [x, z] of spots) {
       const h = groundHeight(x, z);
-      if (h < 24 || nearRoad(x, z)) continue;
+      // Flat ground is the most farmable there is, so ground too high or low to farm even flat needs no slope (two more heights).
+      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z)) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
       const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);

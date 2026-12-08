@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { hedgerowSpots, fieldAt } from '../src/farmland.js';
+import { hedgerowSpots, fieldAt, farmable } from '../src/farmland.js';
 import { buildVillages, hedgerowTrees, nearRoad, HEDGE_CELL } from '../src/world.js';
 import { AIRPORTS, inProtectedArea } from '../src/airports.js';
 import { WORLD } from '../src/regions.js';
@@ -40,4 +40,12 @@ test('hedgerow trees keep off the water, the airfields and the roads', () => {
     }
   }
   assert.ok(n > 500, `${n} trees`);
+});
+
+test('slope only ever makes ground less farmable, so planting may judge flat ground first', () => {
+  // plantHedgerows skips the slope (two more ground heights) where farmable(0, h) already rules a spot out.
+  for (let h = -40; h < 1400; h += .73) {
+    const flat = farmable(0, h);
+    for (let slope = 0; slope <= 1; slope += .0125) assert.ok(farmable(slope, h) <= flat, `${slope} at ${h}`);
+  }
 });

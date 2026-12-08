@@ -93,10 +93,11 @@ export function* hedgerowSpots(x0, z0, size) {
       const spots = [], turn = (hash(bi, bj) - .5) * FIELD.turn, ct = Math.cos(turn), st = Math.sin(turn);
       const width = FIELD.strip[0] + hash(bi + 13, bj + 29) * FIELD.strip[1], ac = (bi + .5 - shift) * B, bc = (bj + .5) * B, edge = B / 2 - HEDGEROW.inset;
       const world = (lx, lz) => { const a = ac + lx, b = bc + lz; return [COS * a - SIN * b, SIN * a + COS * b]; };
+      // A lane tree on farmed ground, checked last as the dearest test.
       const plant = (lx, lz, salt) => {
         if (Math.abs(lx) > edge || Math.abs(lz) > edge) return;
         const [x, z] = world(lx, lz);
-        if (keepIn(x, z) && hash(Math.floor(x * 4) + salt, Math.floor(z * 4)) < HEDGEROW.keep) spots.push([x, z]);
+        if (keepIn(x, z) && hash(Math.floor(x * 4) + salt, Math.floor(z * 4)) < HEDGEROW.keep && fieldAt(x, z).farmed) spots.push([x, z]);
       };
       // Along the strips: a tree on a border where the shader draws a hedge on either side.
       // The across-strip direction in world metres, to look a step into each strip.
@@ -110,8 +111,10 @@ export function* hedgerowSpots(x0, z0, size) {
           if (Math.abs(lx) > edge || Math.abs(lz) > edge) continue;
           const [x, z] = world(lx, lz);
           if (!keepIn(x, z)) continue;
+          // The cheap draw first: fieldAt is most of the planting's cost.
+          if (hash(Math.floor(x * 4), Math.floor(z * 4)) >= HEDGEROW.keep) continue;
           const hedged = side => { const f = fieldAt(x + nx * side, z + nz * side); return f.farmed && f.sideHedge && f.side < 2.6; };
-          if ((hedged(1.5) || hedged(-1.5)) && hash(Math.floor(x * 4), Math.floor(z * 4)) < HEDGEROW.keep) spots.push([x, z]);
+          if (hedged(1.5) || hedged(-1.5)) spots.push([x, z]);
         }
       }
       // Lanes: some of a block's four sides are lined, just inside the lane.
@@ -120,8 +123,7 @@ export function* hedgerowSpots(x0, z0, size) {
         for (let t = -edge; t < edge; t += HEDGEROW.spacing) {
           const along = t + (hash(bi * 5 + side, Math.floor(t) + 977) - .5) * HEDGEROW.spacing * .5;
           const [lx, lz] = side === 0 ? [along, -edge] : side === 1 ? [along, edge] : side === 2 ? [-edge, along] : [edge, along];
-          const [x, z] = world(lx, lz);
-          if (fieldAt(x, z).farmed) plant(lx, lz, 5);
+          plant(lx, lz, 5);
         }
       }
       yield spots;
