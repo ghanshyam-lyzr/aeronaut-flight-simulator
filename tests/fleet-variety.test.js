@@ -56,9 +56,9 @@ function landingPilot(flight, mission) {
 }
 
 test('four new aircraft complete the fleet with unique identities, complete data and truthful text', () => {
-  assert.equal(Object.keys(FLEET).length, 22);
+  assert.equal(Object.keys(FLEET).length, 23);
   for (const id of NEW) assert.equal(aircraftType(id).id, id);
-  for (const key of ['id', 'name', 'registration', 'badge']) assert.equal(new Set(Object.values(FLEET).map(t => t[key])).size, 22, key);
+  for (const key of ['id', 'name', 'registration', 'badge']) assert.equal(new Set(Object.values(FLEET).map(t => t[key])).size, 23, key);
   const jetKeys = Object.keys(FLEET.jet.flight).sort().join();
   for (const id of FIXED_WING) {
     const t = FLEET[id], f = t.flight;
