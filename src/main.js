@@ -82,7 +82,7 @@ scene.add(camera);
 const world = createWorld(scene,renderer);
 let aircraft = createAircraft(settings.aircraft);
 aircraft.paint.apply(loadAircraftTheme(settings.aircraft));
-scene.add(aircraft.group);world.reflectSky(aircraft.group);
+scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);
 const flight = new FlightController(world.heightAt, settings.aircraft);
 const altitudeReminder = new AltitudeReminder();
 let altitudeControls = null;
@@ -200,7 +200,7 @@ function updateAircraftLabels(){
 function setAircraft(id){
  const type=aircraftType(id);if(type.id===flight.type.id)return false;
  const was=activities.kind;cancelLanding(false);saveFlight();flight.setAircraft(type.id);settings.aircraft=type.id;saveSettings();
- scene.remove(aircraft.group);aircraft.dispose?.();aircraft=createAircraft(type.id);aircraft.paint.apply(loadAircraftTheme(type.id));scene.add(aircraft.group);world.reflectSky(aircraft.group);aircraft.setCockpit(view==='cockpit');
+ scene.remove(aircraft.group);aircraft.dispose?.();aircraft=createAircraft(type.id);aircraft.paint.apply(loadAircraftTheme(type.id));scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);aircraft.setCockpit(view==='cockpit');
  camera.remove(cockpit);disposeObject(cockpit);cockpit=createCockpit(type.id);camera.add(cockpit);cockpit.visible=view==='cockpit';
  restart(false);updateAircraftLabels();toast(`${type.name} ready · ${was==='course'?'course cancelled · ':was==='crosswind'?'crosswind practice ended · ':was==='recovery'?'stall recovery ended · ':''}a fresh start in the air`);return true;
 }

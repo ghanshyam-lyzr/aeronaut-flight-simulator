@@ -218,6 +218,10 @@ function terrain(scene) {
 // a vertex at or below the water. A full tile's vertices include its coarse ones,
 // so sharpening only adds wet cells, and a tile keeps them once it has them.
 export const CELLS = SEGMENTS / COARSE_STEP;
+// The sun's shadow map: texels a side, the room left around the aircraft's
+// reach for moving parts, and the normal offset per metre of texel (1.5 m for
+// the old 0.88 m texels: 1,800 m over 2,048).
+export const SHADOW_MAP = 1024, SHADOW_ROOM = 1.15, SHADOW_NORMAL_BIAS = 1.5 / (1800 / 2048);
 export function markWet(wet, geometry, step) {
   const segments = SEGMENTS / step, row = segments + 1, span = COARSE_STEP / step, y = geometry.attributes.position.array;
   for (let j = 0; j < row; j++) for (let i = 0; i < row; i++) {
@@ -887,8 +891,28 @@ export function createWorld(scene, renderer) {
   });
   function reflectSky(root) { reflective = root; applyEnvironment(root); }
   const sun = new THREE.DirectionalLight(0xfff0da, 3.25); sun.position.copy(sunDirection).multiplyScalar(7000); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -900; sun.shadow.camera.right = 900; sun.shadow.camera.top = 900; sun.shadow.camera.bottom = -900; sun.shadow.camera.near = 10; sun.shadow.camera.far = 17000; sun.shadow.normalBias = 1.5; sun.shadow.bias = -.00015;
+  sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP); sun.shadow.camera.near = 10; sun.shadow.camera.far = 17000; sun.shadow.bias = -.00015;
   scene.add(sun, sun.target);
+  // The aircraft is the only thing that casts a shadow, and the sun's target
+  // follows it, so the shadow camera frames just the aircraft (with room for its
+  // moving parts) rather than 1.8 km of terrain. Far fewer texels to render and
+  // to filter, and the shadow they hold is many times sharper. Its depth
+  // still reaches the ground the shadow falls on, however high the aircraft is.
+  function fitShadow(root) {
+    const camera = sun.shadow.camera, centre = new THREE.Vector3(), corner = new THREE.Vector3();
+    root.updateMatrixWorld(true); root.getWorldPosition(centre);
+    let radius = 0;
+    root.traverse(object => {
+      if (!object.isMesh || !object.castShadow) return;
+      const { min, max } = object.geometry.boundingBox ?? (object.geometry.computeBoundingBox(), object.geometry.boundingBox);
+      for (let k = 0; k < 8; k++) radius = Math.max(radius, corner.set(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z).applyMatrix4(object.matrixWorld).distanceTo(centre));
+    });
+    const half = Math.ceil(radius * SHADOW_ROOM + 2);
+    camera.left = camera.bottom = -half; camera.right = camera.top = half; camera.updateProjectionMatrix();
+    // The same normal offset, in texels, as the old 1,800 m frame had.
+    sun.shadow.normalBias = SHADOW_NORMAL_BIAS * 2 * half / SHADOW_MAP;
+    return half;
+  }
   const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene);
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData))); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
@@ -1026,6 +1050,6 @@ export function createWorld(scene, renderer) {
   setQuality('high');
   updateDetail(new THREE.Vector3(0, 0, 1900));
   grow(Infinity);
-  return { heightAt: surfaceHeight, update, setWeather, setQuality, reflectSky, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt };
 }
