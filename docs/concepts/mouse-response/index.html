@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mouse response — Aeronaut concept</title>
+  <meta name="description" content="An isolated comparison of mouse position and roll target in Aeronaut.">
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review" aria-label="Proposal review tools"><p><strong>Interactive design proposal</strong><span>Roll example · No flight controls · Nothing saved</span></p><a href="/">Open simulator ↗</a></aside>
+  <header><a class="brand" href="/">Aeronaut</a><p>Flight controls / Exploration</p></header>
+  <main>
+    <div class="intro"><p class="eyebrow">Mouse steering</p><h1>Find your feel.</h1><p>Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.</p></div>
+    <div class="workspace">
+      <section class="settings panel" aria-labelledby="response-title">
+        <fieldset aria-describedby="response-help"><legend id="response-title">Position response</legend><p id="response-help">Choose how much target you get from the same mouse position.</p>
+          <label class="choice"><input id="response-default" type="radio" name="response" value="default" checked><span><strong>Default</strong><span>Even travel, even target.</span></span></label>
+          <label class="choice"><input id="response-fine" type="radio" name="response" value="fine"><span><strong>Fine centre</strong><span>Smaller targets near the centre. More travel for the same turn.</span></span></label>
+        </fieldset>
+        <p class="endpoints">Both reach the full target at either limit.</p>
+        <div class="timing"><h2>Control response</h2><p>The existing setting changes how quickly controls reach their target. This comparison shows position only.</p></div>
+        <button id="reset" type="button">Reset comparison</button>
+      </section>
+      <section class="preview panel" aria-labelledby="preview-title">
+        <div class="preview-heading"><h2 id="preview-title">Try the travel</h2><span id="mode-label">Default</span></div>
+        <p id="drag-help">Drag left or right with a mouse or pen. Release to centre.</p>
+        <div id="rail" aria-label="Mouse drag preview" aria-describedby="drag-help">
+          <div class="scale" aria-hidden="true"><span>Left limit</span><span>Centre</span><span>Right limit</span></div>
+          <div class="travel-line" aria-hidden="true"><i class="limit left"></i><i class="centre"></i><i class="limit right"></i><i id="position-marker" class="diamond"></i><i id="target-marker" class="dot"></i></div>
+          <p id="drag-state">Ready to compare</p>
+        </div>
+        <div class="readouts"><div><span id="position-label"><i class="diamond key"></i> Mouse position</span><output id="position-value" for="position" aria-labelledby="position-label" aria-live="off">0%</output></div><div><span id="target-label"><i class="dot key"></i> Stick target</span><output id="target-value" for="position response-default response-fine" aria-labelledby="target-label" aria-live="off">0%</output></div></div>
+        <div class="slider-control"><label for="position">Or set a position</label><input id="position" type="range" min="-100" max="100" value="0" step="1" aria-describedby="slider-help"><p id="slider-help">Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.</p></div>
+        <div class="curve-section"><div><h3>Same limits.<br>Different middle.</h3><p id="curve-note">Default follows mouse travel evenly.</p><p class="graph-key"><span class="line-key"></span> Default <span class="line-key fine"></span> Fine centre</p></div><svg viewBox="0 0 224 144" aria-hidden="true"><path class="grid" d="M12 12V132H212 M12 72H212 M112 12V132"/><path class="linear" d="M12 132L212 12"/><path class="quadratic" d="M12 132Q62 72 112 72Q162 72 212 12"/><circle id="curve-point" cx="112" cy="72" r="5"/></svg></div>
+      </section>
+    </div>
+    <footer><p>A position comparison, not a flight test.</p><a href="./DESIGN.md">Read the proposal and tradeoffs ↗</a></footer>
+  </main>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>

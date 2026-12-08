@@ -1,0 +1,17 @@
+{
+  "captured_at_utc": "2026-12-08T13:36:34.483167+00:00",
+  "source_base_sha": "0653a8b19f4cb7fc6bfad9af9ded13f8a966f150",
+  "url": "http://localhost:5173/",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "method": "Actual application paused through window.aeronaut.setPaused(true); opened Flight settings by its named button. Browser-response-only replacement of renderer.render(scene,camera) suppressed world drawing; no tracked product files or preferences changed. Screenshot of native dialog#main-dialog at its initial scroll position.",
+  "screenshot": "screenshots/settings-baseline.png",
+  "observed": {
+    "mouse_steering": "Drag across the world to pitch and bank.",
+    "control_response": "How quickly keys, mouse and touch reach full deflection. Holding always gives full travel; 100% is the gentle default.",
+    "roll_response": "100%"
+  },
+  "scope": "Interface text/layout only. No flight, rendering-performance or input-feel proof."
+}
