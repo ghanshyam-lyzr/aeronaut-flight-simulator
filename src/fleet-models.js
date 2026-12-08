@@ -28,6 +28,8 @@ const designs = {
     engineX: 2.05, engineY: -0.25, engineZ: -1.6, nacelle: [0.4, 0.42, 1.6], wheel: 0.3, gearX: 2.05, gearZ: -0.6, noseZ: -3.3 },
 };
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
+/** Full ground-spoiler deflection, radians. */
+export const SPOILER_ANGLE = 0.9;
 
 // One soft radial halo shared by every light sprite: generated pixels, so it also exists outside a browser.
 function haloTexture() {
@@ -157,6 +159,17 @@ export function createFleetAircraft(id) {
       new THREE.MeshBasicMaterial({ color: side < 0 ? 'hsl(0, 80%, 58%)' : 'hsl(130, 70%, 52%)' }));
     lights.push(nav);
   }
+  // Jet ground spoilers: thin panels on the upper skin ahead of the flaps, hinged at their leading edge.
+  const spoilers = [];
+  if (d.engines) for (const side of [-1, 1]) {
+    const [from, to, c0, c1] = [0.12, 0.55, 0.5, 0.7], upper = (sec, c) => sec.chord * 0.11 * Math.sqrt(c * (1 - c)) + 0.012;
+    const point = (t, c) => { const sec = wingSection(t, side); return new THREE.Vector3(sec.x, sec.y + upper(sec, c), sec.z + c * sec.chord); };
+    const hinge = point(from, c0), axis = point(to, c0).sub(hinge).normalize();
+    if (axis.x < 0) axis.negate();
+    const pivot = new THREE.Group(); pivot.name = 'ground spoiler'; pivot.position.copy(hinge); group.add(pivot);
+    const geometry = grid(6, 3, (u, v) => point(mix(from, to, u), mix(c0, c1, v)).sub(hinge).toArray(), side < 0);
+    part(geometry, materials.paint, pivot); spoilers.push({ pivot, axis });
+  }
   const fin = t => ({ x: 0, y: d.height * 0.35 + d.fin * t, z: d.tailZ - d.chord * 0.38 + d.chord * 0.45 * t, chord: mix(d.chord * 0.95, d.tip * 0.7, t) });
   surface(fin, 0, 1, 0, 0.7, materials.accent, 1, true);
   surface(fin, 0, 1, 0.7, 1, materials.stripe, 1, true, 'rudder');
@@ -267,12 +280,18 @@ export function createFleetAircraft(id) {
   for (const [material, geometries] of batches) {
     part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose());
   }
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0, spoilerPosition = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
+      // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
+      if (spoilers.length) {
+        const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 3 ? 1 : 0;
+        spoilerPosition += clamp(target - spoilerPosition, -dt / 2, dt / 0.6);
+        for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
+      }
       lightTime += dt;
       for (const { kind, sprite } of beacons) sprite.material.opacity = state.crashed ? 0 : kind === 'nav' ? 0.85 : lightPulse(kind, lightTime);
       rotors.forEach((rotor, i) => { rotor.rotation.z += dt * (d.props ? 8 + spool * 155 : 12 + spool * 95) * (i % 2 ? -1 : 1); });
@@ -297,6 +316,7 @@ export function createFleetAircraft(id) {
       }
     },
     get gearPosition() { return gearPosition; },
+    get spoilers() { return spoilers.length ? spoilerPosition : null; },
     get lights() { return beacons.map(({ kind, sprite }) => ({ kind, opacity: sprite.material.opacity })); },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },
