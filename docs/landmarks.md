@@ -23,8 +23,27 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
 - **WebAssembly**: nothing here changes the ground, and these files are not among the engine's inputs. No rebuild is needed.
 - **Cost**: static parts are merged by material and churches are instanced, so the whole set is about a dozen draws.
 
+## Bridges
+
+Where a road meets water, a bridge carries it from bank to bank (`roadBridges` and `buildBridges` in `src/world.js`).
+
+- **Where a bridge goes**: wherever a road runs over ground at or below 14 m, dips into water somewhere along the way, and reaches dry ground again on the far side.
+- **Deck**: 10 m wide with parapets and a road surface. It starts at the road's height on each bank and arches gently. Its middle clears the water by 6 m, rising to 24 m on the longest span.
+- **Piers**: concrete, every 45 m, or every 70 m on spans over 1 km. They stand only where the ground is well below the deck.
+- **Bridges today**:
+  - the west road along Lake Azure, 0.8 km
+  - the Serein south shore across the Gorges d'Aurin entrance, 1.9 km
+  - the Aurin coast road across the gorge mouth, 3.6 km
+- **Road ribbons**: they stop at each bank, so no road lies flat on the water any more. The road vertices are unchanged; only the segments a bridge replaces are no longer drawn. `scripts/audit-road-terrain.js` reads the mesh named `roads`.
+- **Cost**: the decks are two merged draws and the piers one instanced draw.
+
+![Viaduct across the Gorges d'Aurin mouth](landmarks/gorges-d-aurin-viaduct.png)
+![The viaduct up close](landmarks/viaduc-d-aurin.png)
+
+## Pictures
+
 ![Château de Brisa](landmarks/chateau-de-brisa.png)
 ![Phare d'Aurin](landmarks/phare-d-aurin.png)
 ![A village church above Lake Azure](landmarks/village-church.png)
 
-Tests: `tests/landmarks.test.js`.
+Tests: `tests/landmarks.test.js`, `tests/bridges.test.js`.
