@@ -1,6 +1,6 @@
 # Built landmarks
 
-Lighthouses, a castle and village churches give pilots things to find and fly to by sight.
+Lighthouses, a harbour, a castle and village churches give pilots things to find and fly to by sight.
 They are defined in `src/landmarks.js` (pure data, no three.js) and built by `src/landmark-scenery.js`.
 
 | Name | Kind | Where |
@@ -8,11 +8,18 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
 | Château de Brisa | castle | Summit of Isle Brisa, 200 m above Lac Serein |
 | Phare de Brisa | lighthouse | Isle Brisa's north point, facing the Narrows and Serein Lakeside |
 | Phare d'Aurin | lighthouse | The shore below Aurin, near the mouth of the Gorges d'Aurin |
+| Vieux-Port d'Aurin | harbour | The shore below Aurin, 800 m east of its lighthouse |
 | Phare des Écueils | lighthouse | The southern cliff of Les Écueils, in the Mer d'Aurin |
 | Phare de Lisse | lighthouse | The shore below Lisse, where the way into the Fjord de Lisse starts |
 
 - **Lighthouses** have red and white bands, a gallery, a see-through lantern and a keeper's cottage on the landward side.
   Each lamp flashes twice every 6 s (`LIGHT`, `lampLevel`). Neighbouring lighthouses flash out of step with each other.
+- **Vieux-Port d'Aurin**: Aurin's harbour (`harbour` and `HARBOUR` in `landmark-scenery.js`).
+  - **Breakwaters**: two of them, armoured with tumbled concrete blocks, turning in to leave a staggered mouth. Their heads are lit green (west) and red (east).
+  - **The basin**: five timber pontoons with about a hundred moored sailing yachts and motor launches.
+  - **The quay**: three warehouses, a harbour master's office under a clock tower, and a yellow gantry crane with its jib out over the water.
+  - **Where it stands**: the beach here shelves gently, so the moorings start 140 m out, where the seabed lies at least half a metre under every hull. The tests check every boat.
+  - **Cost**: its many colours ride on one vertex-coloured material (`PAINT`), so the whole harbour adds a single draw.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -41,6 +48,9 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![Vieux-Port d'Aurin](landmarks/vieux-port-d-aurin.png)
+![Moorings in the Vieux-Port](landmarks/vieux-port-moorings.png)
 
 ![Château de Brisa](landmarks/chateau-de-brisa.png)
 ![Phare d'Aurin](landmarks/phare-d-aurin.png)

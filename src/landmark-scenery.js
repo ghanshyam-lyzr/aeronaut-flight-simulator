@@ -1,11 +1,12 @@
 // The built landmarks of landmarks.js as scenery: lighthouses with flashing lamps,
-// the Château de Brisa and a church with its spire in every village. Static parts
+// Aurin's harbour, the Château de Brisa and a church with its spire in every village. Static parts
 // are merged by material, and churches are instanced, so the lot costs a dozen
 // draws; only the lamps change, one uniform colour per lighthouse each frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
 import { STRUCTURES, CHURCHES, lampLevel } from './landmarks.js';
+import { WATER_LEVEL } from './regions.js';
 
 // Foundations run this far below the lowest ground under a part, so nothing
 // floats on a slope.
@@ -20,6 +21,8 @@ function materials() {
     stone: new THREE.MeshStandardMaterial({ color: 0xa49d8c, roughness: .95 }),
     slate: new THREE.MeshStandardMaterial({ color: 0x3f4a50, roughness: .75 }),
     tile: new THREE.MeshStandardMaterial({ color: 0x8a4a35, roughness: .85 }),
+    // One draw for every part painted its own colour (see paint).
+    painted: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, vertexColors: true }),
   };
 }
 
@@ -106,6 +109,81 @@ function castle(parts, m, s) {
   add(new THREE.CylinderGeometry(1, 1, 34.4, 3).rotateX(-Math.PI / 2).scale(13 / Math.sqrt(3), 4, 1).translate(0, 2, 0), m.slate, -half + 9, 10, 4);
 }
 
+// The harbour's colours, carried by the geometry so they share m.painted.
+const PAINT = Object.freeze({ paving: 0x8f8a7e, block: 0xc2bdb0, timber: 0x7a5a3c, navy: 0x24405e, hull: 0xeeece4, scarlet: 0xa8392b,
+  green: 0x2f8a4a, crane: 0xd9a32b, ochre: 0xb5654a, sage: 0x8d9a8c, sand: 0xc9b38a });
+function paint(geometry, hex) {
+  const color = new THREE.Color(hex), count = geometry.attributes.position.count, colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+// Harbour layout in metres from the structure's point: `out` toward the sea
+// (along its heading), `across` to the side. The quay stands at the shore; the
+// pontoons and moorings lie where the beach has shelved to a boat's depth.
+export const HARBOUR = Object.freeze({ quay: [-36, 80], half: 230, pontoons: [-150, -75, 0, 75, 150], moorings: [136, 296], reach: [420, 380], deck: 3 });
+
+// Vieux-Port d'Aurin: a quay with warehouses, a harbour master's office under a
+// clock tower and a gantry crane; two breakwaters armoured with blocks, their
+// heads lit green and red; three pontoons with boats moored along both sides.
+function harbour(parts, m, s) {
+  const origin = { x: s.x, y: WATER_LEVEL, z: s.z }, { quay, half, deck } = HARBOUR;
+  // Local -z points out to sea, so `out` metres seaward is z = -out.
+  const add = (g, mat, x, y, out, r) => typeof mat === 'number' ? parts.add(paint(g, mat), m.painted, origin, s.heading, x, y, -out, r)
+    : parts.add(g, mat, origin, s.heading, x, y, -out, r);
+  const bed = -14;
+  add(new THREE.BoxGeometry(half * 2, deck - bed, quay[1] - quay[0]), m.stone, 0, (deck + bed) / 2, (quay[0] + quay[1]) / 2);
+  add(new THREE.BoxGeometry(half * 2 - 4, .3, quay[1] - quay[0] - 4), PAINT.paving, 0, deck + .15, (quay[0] + quay[1]) / 2);
+  // Breakwaters: out from each end of the quay, then turning in to leave a staggered mouth.
+  const [west, east] = HARBOUR.reach, arm = 16;
+  const mole = (x0, o0, x1, o1) => {
+    const length = Math.hypot(x1 - x0, o1 - o0), along = x1 === x0;
+    add(new THREE.BoxGeometry(along ? arm : length + arm, deck + .5 - bed, along ? length : arm), m.stone, (x0 + x1) / 2, (deck + .5 + bed) / 2, (o0 + o1) / 2);
+    // Armour blocks along both faces, tipped this way and that.
+    for (let d = 4; d < length; d += 7) for (const side of [-1, 1]) {
+      const t = d / length, x = x0 + (x1 - x0) * t + (along ? side * (arm / 2 + 1.5) : 0), o = o0 + (o1 - o0) * t + (along ? 0 : side * (arm / 2 + 1.5));
+      add(new THREE.BoxGeometry(3.4, 3.4, 3.4), PAINT.block, x, 1 + (d * 7 % 3) * .3, o, new THREE.Euler(d * .37, d * .71, d * .53));
+    }
+  };
+  mole(-half, quay[1], -half, west); mole(-half, west, -60, west);
+  mole(half, quay[1], half, east); mole(half, east, 20, east);
+  // Entrance lights on the breakwater heads: green to port coming in, red to starboard.
+  for (const [x, o, mat] of [[-68, west, PAINT.green], [28, east, m.red]]) {
+    add(new THREE.CylinderGeometry(1.6, 2, 6, 10), m.white, x, deck + 3.5, o);
+    add(new THREE.CylinderGeometry(1.7, 1.7, 2.2, 10), mat, x, deck + 7.6, o);
+    add(new THREE.ConeGeometry(1.9, 1.4, 10), m.iron, x, deck + 9.4, o);
+  }
+  // Pontoons and their boats: sailing yachts and motor launches, bows to the pontoon.
+  const hull = new THREE.SphereGeometry(1, 10, 6).scale(2.2, .9, 6), cabin = new THREE.BoxGeometry(2.6, 1.6, 4), mast = new THREE.CylinderGeometry(.12, .12, 13, 4);
+  let n = 0;
+  for (const x of HARBOUR.pontoons) {
+    add(new THREE.BoxGeometry(3, .6, HARBOUR.moorings[1] - quay[1] + 8), PAINT.timber, x, 1.1, (quay[1] + HARBOUR.moorings[1] + 8) / 2);
+    for (let o = HARBOUR.moorings[0]; o <= HARBOUR.moorings[1]; o += 16) for (const side of [-1, 1]) {
+      const bx = x + side * 9, sail = n % 3 !== 1, paint = [PAINT.hull, PAINT.hull, PAINT.navy, PAINT.hull, PAINT.scarlet][n % 5], yaw = new THREE.Euler(0, Math.PI / 2 + (n % 4 - 1.5) * .04, 0);
+      add(hull.clone(), paint, bx, .8, o, yaw);
+      add(cabin.clone(), PAINT.hull, bx + side * (sail ? 1.2 : .6), 2.1, o, yaw);
+      if (sail) add(mast.clone(), m.iron, bx - side * .6, 7.8, o);
+      n++;
+    }
+  }
+  [hull, cabin, mast].forEach(g => g.dispose());
+  // Warehouses along the back of the quay, the harbour master's office with its clock tower between.
+  for (const [x, wall] of [[-170, PAINT.ochre], [-80, PAINT.sage], [110, PAINT.sand]]) {
+    add(new THREE.BoxGeometry(44, 11, 30), wall, x, deck + 5.5, -18);
+    add(new THREE.CylinderGeometry(1, 1, 45, 3).rotateX(-Math.PI / 2).scale(32 / Math.sqrt(3), 3, 1).translate(0, 1.5, 0).rotateY(Math.PI / 2), m.tile, x, deck + 11, -18);
+  }
+  add(new THREE.BoxGeometry(26, 9, 16), m.white, 0, deck + 4.5, -14);
+  add(new THREE.BoxGeometry(27, 1, 17), m.slate, 0, deck + 9.5, -14);
+  add(new THREE.BoxGeometry(6, 21, 6), m.white, 0, deck + 10.5, -26);
+  add(new THREE.ConeGeometry(4.6, 6, 4).rotateY(Math.PI / 4), m.slate, 0, deck + 24, -26);
+  // The gantry crane at the quay's edge, its jib out over the water.
+  for (const x of [192, 208]) for (const o of [50, 70]) add(new THREE.BoxGeometry(1.2, 20, 1.2), PAINT.crane, x, deck + 10, o);
+  add(new THREE.BoxGeometry(20, 3, 24), PAINT.crane, 200, deck + 21.5, 60);
+  add(new THREE.BoxGeometry(2.4, 1.6, 34), PAINT.crane, 200, deck + 21, 88);
+  add(new THREE.BoxGeometry(4, 3, 4), m.iron, 200, deck + 18.5, 98);
+}
+
 // Churches as five instanced parts: nave, its roof, tower, belfry and spire, in
 // each church's own frame (the tower at its west end, -z).
 function churches(m) {
@@ -156,6 +234,7 @@ export function buildLandmarks(scene) {
   for (const s of STRUCTURES) {
     if (s.type === 'lighthouse') lamps.push(lighthouse(parts, m, s));
     else if (s.type === 'castle') castle(parts, m, s);
+    else if (s.type === 'harbour') harbour(parts, m, s);
   }
   const group = new THREE.Group(); group.name = 'landmarks';
   group.add(...parts.meshes(), ...churches(m));
