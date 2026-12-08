@@ -4,6 +4,7 @@ import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } 
 import { groundHeight, surfaceHeight, heightGrid, fbm, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { createSunFlare } from './sun-flare.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
@@ -1106,6 +1107,7 @@ export function createWorld(scene, renderer) {
   const sun = new THREE.DirectionalLight(0xfff0da, 3.25); sun.position.copy(sunDirection).multiplyScalar(7000); sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP); sun.shadow.camera.near = 10; sun.shadow.camera.far = 17000; sun.shadow.bias = -.00015;
   scene.add(sun, sun.target);
+  const sunFlare = createSunFlare(scene), viewSize = new THREE.Vector2();
   // The aircraft is the only thing that casts a shadow, and the sun's target
   // follows it, so the shadow camera frames just the aircraft (with room for its
   // moving parts) rather than 1.8 km of terrain. Far fewer texels to render and
@@ -1171,6 +1173,7 @@ export function createWorld(scene, renderer) {
     refreshEnvironment();
     scene.fog.color.set(golden ? 0xd5b3a1 : overcast ? 0xb5c4c8 : 0xb8d3dd); scene.fog.density = overcast ? .000077 : golden ? .000053 : .000043;
     lake.material.uniforms.sunDirection.value.copy(sunDirection); lake.material.uniforms.sunColor.value.copy(sun.color);
+    sunFlare.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear', sun.color);
     lake.material.uniforms.waterColor.value.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
     lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
     for (const cloud of clouds) { cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86; }
@@ -1192,6 +1195,7 @@ export function createWorld(scene, renderer) {
       material.needsUpdate = true;
     }
     sun.castShadow = value === 'high';
+    sunFlare.setEnabled(value !== 'low');
     // The shoreline depth costs a few dozen ALU ops per water pixel; low quality keeps a flat depth.
     const shore = value !== 'low';
     if (Boolean(lake.material.defines.ALPINE_SHORE) !== shore) { if (shore) lake.material.defines.ALPINE_SHORE = 1; else delete lake.material.defines.ALPINE_SHORE; lake.material.needsUpdate = true; }
@@ -1283,6 +1287,7 @@ export function createWorld(scene, renderer) {
     lake.material.uniforms.time.value = time * .48;
     if (position) {
       sun.target.position.copy(position); sun.position.copy(position).addScaledVector(sunDirection, 7000);
+      sunFlare.update(position, sunDirection, renderer.getDrawingBufferSize(viewSize).y);
       if (Math.hypot(position.x - lastLodX, position.z - lastLodZ) > 500) updateDetail(position);
       if (pendingTiles.length || pendingStands.length) grow();
     }
