@@ -101,6 +101,21 @@ test('comparison rejects incomplete or inconsistent evidence in either report', 
   }
 });
 
+test('comparison independently requires complete finite per-slice summaries', () => {
+  for (const mutate of [
+    r => { r.runs[0].peaks = {}; },
+    ...Object.keys(report.runs[0].peaks).flatMap(key => [
+      r => { delete r.runs[0].peaks[key]; },
+      r => { r.runs[0].peaks[key] = null; },
+    ]),
+  ]) {
+    const changed = clone(); mutate(changed);
+    assert.throws(() => comparePoweredSinkReports(changed, structuredClone(changed)), /powered-sink.*peaks/);
+    assert.throws(() => comparePoweredSinkReports(changed, report), /powered-sink.*peaks/);
+    assert.throws(() => comparePoweredSinkReports(report, changed), /powered-sink.*peaks/);
+  }
+});
+
 test('CLI saves compatible evidence and reports changed replay or invalid configuration', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'aeronaut-powered-sink-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
