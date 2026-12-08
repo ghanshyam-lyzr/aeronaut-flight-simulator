@@ -82,7 +82,7 @@
       <button class="secondary-btn" id="landing-result-exit">Return to free flight</button>
     </section>
     <div class="pause-overlay" id="pause-overlay" hidden><span class="pause-symbol"><i data-lucide="pause"></i></span><h2>Enjoy the view.</h2><p>Your flight is paused.</p><button id="resume-btn">Resume flight <i data-lucide="play"></i></button></div>
-    <div class="crash-overlay" id="crash-overlay" hidden><i data-lucide="triangle-alert"></i><h2>Let's try that again.</h2><p>Watch your altitude and keep an eye on the terrain.</p><button id="crash-reset">Restart flight <i data-lucide="rotate-ccw"></i></button></div>
+    <section class="crash-overlay" id="crash-overlay" role="alertdialog" aria-labelledby="crash-title" aria-describedby="crash-advice" hidden><span class="crash-eyebrow"><i data-lucide="triangle-alert"></i><span id="crash-eyebrow">Flight ended</span></span><h2 id="crash-title">Let's try that again.</h2><p id="crash-advice">Watch your altitude and keep an eye on the terrain.</p><dl class="crash-metrics" id="crash-metrics"></dl><p class="crash-summary" id="crash-summary"></p><button id="crash-reset">Restart flight <kbd>R</kbd></button><button class="crash-practice" id="crash-practice" hidden>Practise a landing mission <i data-lucide="arrow-up-right"></i></button></section>
   </main>
   <dialog id="main-dialog"><div id="dialog-content"></div></dialog>
   <div class="toast" id="toast" role="status"></div>
