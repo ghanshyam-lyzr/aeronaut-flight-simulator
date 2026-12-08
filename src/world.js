@@ -627,6 +627,34 @@ function buildClouds(scene) {
   return clouds;
 }
 
+// Sunlit clouds: the flat sprites take grey bellies, a brighter side towards
+// the sun and, when you look towards the sun, a bright lining where they thin.
+// Positions on a sprite are its screen axes, so the sun's direction in view
+// space says which side faces it. Performance quality keeps them flat.
+export const CLOUD_LIGHT = {
+  clear: { under: .74, side: .14, rim: .55 },
+  golden: { under: .62, side: .22, rim: .85 },
+  overcast: { under: .82, side: .04, rim: 0 },
+};
+function lightClouds(clouds, uniforms) {
+  const compile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = 'uniform vec3 cloudSun;\nvarying vec3 vCloudSun;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvCloudSun = normalize((viewMatrix * vec4(cloudSun, 0.)).xyz);');
+    shader.fragmentShader = 'uniform vec3 cloudSunColor;\nuniform vec3 cloudLight;\nvarying vec3 vCloudSun;\n' + shader.fragmentShader.replace('outgoingLight = diffuseColor.rgb;', /* glsl */`outgoingLight = diffuseColor.rgb;
+      #if defined(CLOUD_LIGHT) && defined(USE_MAP)
+        // Across and up the puffs (cloudTexture), about -1 to 1.
+        vec2 cloudP = vec2((vMapUv.x - .5) / .32, (vMapUv.y - .6) / .3);
+        float sunAcross = length(vCloudSun.xy);
+        float toward = sunAcross > 1e-3 ? clamp(dot(cloudP, vCloudSun.xy / sunAcross), -1., 1.) : 0.;
+        float belly = mix(cloudLight.x, 1., smoothstep(-1., .7, cloudP.y));
+        float behind = smoothstep(.2, .9, -vCloudSun.z);
+        float lining = smoothstep(.02, .15, diffuseColor.a) * (1. - smoothstep(.2, .55, diffuseColor.a));
+        outgoingLight = outgoingLight * belly * (1. + cloudLight.y * toward * sunAcross) + cloudSunColor * lining * behind * cloudLight.z;
+      #endif`);
+  };
+  for (const cloud of clouds) cloud.material.onBeforeCompile = compile;
+}
+
 // Cloud shadows: each drawn cloud darkens the sunlit ground beneath it. The
 // clouds' footprints are painted once into a world-sized coverage map (redrawn
 // only when the quality changes which clouds are drawn); a lit pixel looks up
@@ -1189,6 +1217,8 @@ export function createWorld(scene, renderer) {
     cloudShadowSun: { value: sunDirection },
     cloudShadowStrength: { value: CLOUD_SHADOW.strength.clear },
   };
+  const cloudLighting = { cloudSun: { value: sunDirection }, cloudSunColor: { value: sun.color }, cloudLight: { value: new THREE.Vector3() } };
+  lightClouds(clouds, cloudLighting);
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
   // Trees are instanced, so their world position includes the instance matrix.
@@ -1226,6 +1256,7 @@ export function createWorld(scene, renderer) {
     lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
     for (const cloud of clouds) { cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86; }
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
+    const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   function setQuality(value = 'high') {
@@ -1237,6 +1268,11 @@ export function createWorld(scene, renderer) {
     // Shadows only under the clouds this quality draws; Performance has none.
     const shaded = value !== 'low';
     if (shaded) shadowMap.draw(clouds);
+    for (const { material } of clouds) if (Boolean(material.defines?.CLOUD_LIGHT) !== shaded) {
+      material.defines ??= {};
+      if (shaded) material.defines.CLOUD_LIGHT = 1; else delete material.defines.CLOUD_LIGHT;
+      material.needsUpdate = true;
+    }
     for (const material of shadedByClouds) if (Boolean(material.defines?.CLOUD_SHADOWS) !== shaded) {
       material.defines ??= {};
       if (shaded) material.defines.CLOUD_SHADOWS = 1; else delete material.defines.CLOUD_SHADOWS;
