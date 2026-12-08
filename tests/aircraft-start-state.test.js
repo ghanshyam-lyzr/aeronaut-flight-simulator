@@ -91,3 +91,67 @@ test('immediate wind setup keeps wheel speed and adds only the headwind componen
     }
   }
 });
+
+test('rotorcraft resets and selections report wind-relative airspeed in a stationary airborne hover', () => {
+  for (const [id, type] of Object.entries(FLEET)) {
+    if (!type.flight.rotorcraft) continue;
+    const f = new FlightController(flat, 'trainer');
+    for (const config of [wind(0, 0), wind(0, 8), wind(1.1, 12), 'gusts']) {
+      f.setWind(config, { immediate: true });
+      f.setAircraft(id);
+      const s = f.state;
+      const check = label => {
+        const expected = Math.hypot(s.windVelocity.x, s.windVelocity.z);
+        assert.equal(s.grounded, false, label);
+        assert.deepEqual(s.velocity.toArray(), [0, 0, 0], label);
+        close(s.speed, expected, `${id}: ${label} true airspeed`);
+        close(s.airspeed, expected, `${id}: ${label} displayed airspeed`);
+        assert.equal(s.flightTime, 0, label);
+        assert.equal(f.windSnapshot().time, 0, label);
+        assert.equal(s.distance, 0, label);
+      };
+      check('aircraft selection');
+      for (let i = 0; i < 120; i++) f.update(1 / 120, { pitch: -0.3, throttle: 0.1 });
+      f.reset(); check('airborne reset');
+    }
+  }
+});
+
+test('immediate airborne rotorcraft wind changes refresh both airspeeds without moving or stepping the aircraft', () => {
+  const motion = s => ({ position: s.position.toArray(), velocity: s.velocity.toArray(), quaternion: s.quaternion.toArray(),
+    flightTime: s.flightTime, distance: s.distance, throttle: s.throttle, spool: s.spool, rotorSpeed: s.rotorSpeed,
+    verticalSpeed: s.verticalSpeed, gForce: s.gForce, autopilot: s.autopilot });
+  for (const [id, type] of Object.entries(FLEET)) {
+    if (!type.flight.rotorcraft) continue;
+    const f = new FlightController(flat, id), s = f.state;
+    for (let i = 0; i < 3 * 120; i++) f.update(1 / 120, { pitch: -0.4, roll: 0.2, throttle: 0.1 });
+    assert.ok(s.velocity.length() > 1 && s.velocity.y > 0, `${id}: translating and climbing with ordinary controls`);
+    const before = motion(s), windTime = f.windSnapshot().time;
+    for (const config of [wind(0, 8), wind(Math.PI, 12), wind(Math.PI / 2, 6), wind(0, 0)]) {
+      f.setWind(config, { immediate: true });
+      const expected = Math.hypot(s.velocity.x - s.windVelocity.x, s.velocity.y, s.velocity.z - s.windVelocity.z);
+      close(s.speed, expected, `${id}: refreshed true airspeed includes vertical and lateral motion`);
+      close(s.airspeed, expected, `${id}: refreshed display`);
+      assert.deepEqual(motion(s), before, id);
+      assert.equal(f.windSnapshot().time, windTime, id);
+      f.update(0); assert.deepEqual(motion(s), before, `${id}: a paused update remains frozen`);
+    }
+    f.update(1 / 120);
+    close(s.speed, Math.hypot(s.velocity.x - s.windVelocity.x, s.velocity.y, s.velocity.z - s.windVelocity.z), `${id}: normal physics continues consistently`);
+  }
+});
+
+test('immediate wind changes preserve a crashed rotorcraft zero-speed state', () => {
+  for (const [id, type] of Object.entries(FLEET)) {
+    if (!type.flight.rotorcraft) continue;
+    const f = new FlightController(flat, id), s = f.state;
+    // Cut collective from the ordinary airborne reset until the real collision model records a crash.
+    for (let i = 0; i < 90 * 120 && !s.crashed; i++) f.update(1 / 120, { throttle: -1 });
+    assert.equal(s.crashed, true, id);
+    const position = s.position.toArray(), time = s.flightTime, windTime = f.windSnapshot().time;
+    f.setWind(wind(0, 8), { immediate: true });
+    assert.equal(s.speed, 0, id); assert.equal(s.airspeed, 0, id);
+    assert.deepEqual(s.position.toArray(), position, id);
+    assert.equal(s.flightTime, time, id); assert.equal(f.windSnapshot().time, windTime, id);
+  }
+});

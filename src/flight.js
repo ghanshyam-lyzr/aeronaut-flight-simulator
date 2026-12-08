@@ -153,8 +153,8 @@ export class FlightController {
     // A fresh start replays the wind from time zero (the configuration is kept).
     this.wind.reset();
     this.sampleWindNow();
-    s.airspeed = s.speed;
     s.velocity.set(0, 0, f.rotorcraft ? 0 : -s.speed);
+    this.syncAirspeed();
     this.holdPosition.copy(s.position);
     this.holdAltitude = s.position.y;
     this.holdHeading = 0;
@@ -344,11 +344,13 @@ export class FlightController {
     this.syncAirspeed();
   }
 
-  /** Refresh derived airspeed after a step or a ground/wind setup, without advancing either clock. */
+  /** Refresh airspeed (including rotorcraft speed derived from ground velocity) without advancing either clock. */
   syncAirspeed() {
     const s = this.state, w = s.windVelocity;
-    if (this.type.flight.rotorcraft) s.airspeed = s.grounded ? Math.hypot(w.x, w.z) : s.speed;
-    else s.airspeed = s.grounded ? Math.max(0, s.speed - this.alongWind(w)) : s.speed;
+    if (this.type.flight.rotorcraft) {
+      if (!s.grounded && !s.crashed) s.speed = s.velocity.distanceTo(w);
+      s.airspeed = s.grounded ? Math.hypot(w.x, w.z) : s.speed;
+    } else s.airspeed = s.grounded ? Math.max(0, s.speed - this.alongWind(w)) : s.speed;
   }
 
   /** The wind's component (m/s) along the horizontal heading: positive is a tailwind. */

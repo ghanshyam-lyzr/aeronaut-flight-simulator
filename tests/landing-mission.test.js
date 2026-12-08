@@ -72,12 +72,13 @@ for (const id of Object.keys(FLEET)) {
 test('approach setup and free-flight handoff keep current airspeed for every field, direction and wind', () => {
   for (const [id, type] of Object.entries(FLEET)) {
     const flight = new FlightController(groundHeight, id);
-    const expected = type.flight.rotorcraft ? 0 : type.landing.speed;
     for (const airport of AIRPORTS) for (const runway of [airport.runway, airport.reciprocal]) {
       const field = runwayDirection(airport, runway), mission = new LandingMission(field);
       for (const wind of ['calm', 'breeze', 'gusts']) {
         flight.setWind(wind, { immediate: true });
         const s = mission.start(flight), label = `${id} / ${airport.id} / ${runway} / ${wind}`;
+        const expected = type.flight.rotorcraft ? s.windVelocity.length() : type.landing.speed;
+        if (type.flight.rotorcraft) assert.equal(s.velocity.length(), 0, `${label}: hover is stationary over the ground`);
         assert.equal(s.airspeed, expected, label);
         assert.equal(s.speed, expected, label);
         assert.equal(s.grounded, false, label);
