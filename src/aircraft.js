@@ -125,8 +125,13 @@ function createVela() {
   // Elliptical station loft: smooth longitudinal curvature, no faceted primitives.
   function loft(stations, material, xOffset = 0, yOffset = 0, rings = 64, sides = 48) {
     const z0 = stations[0][0], z1 = stations[stations.length - 1][0];
+    let previousS = NaN, z, rx, ry, cy;
     return mesh(grid(rings, sides, (s, v) => {
-      const z = THREE.MathUtils.lerp(z0, z1, s), [rx, ry, cy] = interpolate(stations, z), angle = v * Math.PI * 2;
+      // grid emits each ring contiguously; its station is shared by all sides.
+      if (s !== previousS) {
+        z = THREE.MathUtils.lerp(z0, z1, s); [rx, ry, cy] = interpolate(stations, z); previousS = s;
+      }
+      const angle = v * Math.PI * 2;
       return [xOffset + Math.max(0.002, rx) * Math.cos(angle), yOffset + cy + Math.max(0.002, ry) * Math.sin(angle), z];
     }), material);
   }
