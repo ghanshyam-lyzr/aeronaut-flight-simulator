@@ -231,6 +231,7 @@ export function compareReports(current, baseline) {
   if (!Array.isArray(baseline.runs) || current.runs.length !== baseline.runs.length) throw new Error('Incomplete baseline runs');
   const previous = new Map(baseline.runs.map(run => [run.id, run]));
   if (previous.size !== current.runs.length) throw new Error('Duplicate baseline runs');
+  if (new Set(current.runs.map(run => run.id)).size !== current.runs.length) throw new Error('Duplicate candidate runs');
   const changes = [];
   let worst = { absolute: 0, field: null };
   for (const run of current.runs) {
