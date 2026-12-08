@@ -11,6 +11,27 @@ const angleError = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const dragRate = (x, z) => 0.08 + Math.hypot(x, z) * 0.0012;
 
 /**
+ * Autorotation. Air flowing up through a descending disc drives the rotor: it reaches flight RPM from this descent
+ * rate (m/s), so a rotor with the collective at idle keeps turning in a descent instead of running down.
+ */
+export const AUTOROTATION_INFLOW = 6;
+/**
+ * Below half the hover collective, a windmilling disc brakes the descent like a parachute (per second, scaled by
+ * RPM²): a steady autorotation settles near 8.5 m/s (about 1,700 fpm) instead of falling freely.
+ */
+export const AUTOROTATION_DRAG = 0.354;
+
+/** The rotor RPM (0–1) a descent at verticalSpeed m/s drives in the air; none on the ground or climbing. */
+export function windmillSpeed(verticalSpeed, grounded) {
+  return grounded ? 0 : clamp(-verticalSpeed / AUTOROTATION_INFLOW, 0, 1);
+}
+
+/** How much of the parachute braking acts at a collective (spool): all at idle, none from half the hover setting. */
+export function autorotationShare(spool, hoverCollective) {
+  return clamp(1 - spool / (0.5 * hoverCollective), 0, 1);
+}
+
+/**
  * Rotor lift and world-space momentum: no minimum airspeed or fixed-wing turn/lift terms. state.velocity is the
  * ground velocity; drag acts on the velocity through the air (ground velocity minus the wind), so a level disc
  * drifts downwind, and state.speed is the airspeed. Hover hold keeps its ground-fixed point by leaning into the wind.
@@ -65,8 +86,10 @@ export function stepHelicopter(flight, dt, controls) {
   flight.setQuaternion();
   Object.assign(s.bodyRates, { pitch: flight.pitchRate, roll: flight.rollRate, yaw: flight.yawRate });
   s.spool = mix(s.spool, s.throttle, f.collectiveResponse, dt);
-  // A governed rotor stays at flight RPM above idle. Collective changes blade pitch, not RPM.
-  s.rotorSpeed = mix(s.rotorSpeed, s.throttle > 0.02 ? 1 : 0, s.throttle > 0.02 ? f.rotorSpinUp : f.rotorSpinDown, dt);
+  // A governed rotor stays at flight RPM above idle. Collective changes blade pitch, not RPM. At idle, a descent
+  // still drives the rotor (autorotation), so lowering the collective in flight never strands it without RPM.
+  const rotorTarget = Math.max(s.throttle > 0.02 ? 1 : 0, windmillSpeed(v.y, s.grounded));
+  s.rotorSpeed = mix(s.rotorSpeed, rotorTarget, rotorTarget >= s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown, dt);
   up.set(0, 1, 0).applyQuaternion(s.quaternion);
   // Modest tilt compensation keeps every helicopter accessible while translating.
   const lift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 / Math.max(0.6, up.y);
@@ -90,7 +113,8 @@ export function stepHelicopter(flight, dt, controls) {
   const airX = v.x - w.x, airZ = v.z - w.z, drag = dragRate(airX, airZ);
   v.x += (up.x * lift - airX * drag) * dt;
   v.z += (up.z * lift - airZ * drag) * dt;
-  v.y += (up.y * lift - g - v.y * 0.8) * dt;
+  const parachute = AUTOROTATION_DRAG * s.rotorSpeed ** 2 * autorotationShare(s.spool, f.hoverCollective) * Math.max(0, -v.y);
+  v.y += (up.y * lift - g - v.y * 0.8 + parachute) * dt;
   s.position.addScaledVector(v, dt);
   s.distance += Math.hypot(v.x, v.z) * dt;
   s.speed = air.copy(v).sub(w).length(); // true airspeed, including sideways/backwards/vertical flight

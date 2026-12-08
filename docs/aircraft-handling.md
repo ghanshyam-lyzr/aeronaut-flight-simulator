@@ -104,3 +104,21 @@ Big radials and racing engines swing hardest (`PROP_TORQUE`). Twins, the push-pu
 | Neris P2 | −2.7° |
 
 Rudder out-steers full-power torque at every speed up to rotation, for every type. In the browser, a hands-off W4 swung 10.5° left by 31.7 m/s; tapping E kept it from drifting more than 0.3° left. `tests/prop-torque.test.js` covers the tuning, the law, stopped wheels, the hands-off swing and a rudder-held roll, on both engines. The ground-steering and weathervane tests switch torque off to measure their own effect.
+
+## Helicopter autorotation
+
+With the collective at idle in flight, the air flowing up through a descending disc now drives the rotor (`windmillSpeed` in `src/helicopter-flight.js`, mirrored in `native/engine.cpp`). The rotor reaches flight RPM from 6 m/s of descent and stays there, instead of running down as if the engine had stopped. Below half the hover collective, the windmilling disc also brakes the fall like a parachute (`AUTOROTATION_DRAG`), so a steady autorotation settles at about 8.5 m/s (≈1,700 fpm) instead of the old 12 m/s near free fall. Raising the collective out of it gets full lift at once.
+
+On the ground, idle collective still runs the rotor down at each type's existing rate, and collective at or above half the hover setting flies exactly as before.
+
+Measured from a hover: collective down for 6 s, then raised to 1.25× hover until the descent stops.
+
+| Helicopter | RPM when the collective comes up | Peak sink | Height lost |
+| --- | --- | --- | --- |
+| Laret H4 | 0.32 → 1.00 | 11.9 → 8.4 m/s | 73 → 55 m |
+| Sorna H8 | 0.58 → 1.00 | 11.7 → 8.4 m/s | 75 → 57 m |
+| Lodra H20 | 0.72 → 1.00 | 11.5 → 8.3 m/s | 75 → 58 m |
+
+From an idle-collective descent at 150 m, the lowest height at which raising the collective still avoids a crash falls from 40 to 30 m for the H4, and from 60 to 40 m for the H8 and H20.
+
+In the browser (WebAssembly engine, H4, real keyboard input), holding Ctrl from a hover settled at −8.5 m/s with the rotor at 1.00 throughout. Shift then stopped the descent in 4.8 s after a further 28 m. `tests/autorotation.test.js` covers the laws, the steady descent, the recovery, timely and too-late pulls, and the unchanged ground spin-down, on both engines.
