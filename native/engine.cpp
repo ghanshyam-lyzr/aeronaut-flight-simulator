@@ -183,12 +183,14 @@ class Flight {
     double vaneSpeed=max(0.,wheelSpeed), shape=vaneSpeed>0 ? min(min(1.,vaneSpeed/3.),12./vaneSpeed) : 0;
     double vane=-f.weathervane*(w.x*cos(s.heading)+w.z*sin(s.heading))*shape-f.propTorque*max(0.,s.spool)*shape;
     s.heading=wrap(s.heading+(groundSteerRate(clamp(c.yaw+c.roll*0.6,-1,1),wheelSpeed,f.groundTurnRate)+vane)*dt);
-    s.bank=damp(s.bank,0,5,dt); s.pitch=damp(s.pitch,max(0.,c.pitch)*0.12,3,dt);
+    s.bank=damp(s.bank,0,5,dt); double rotateAt=f.rotateSpeed-s.flaps*f.flapStallGain, tailAir=max(0.,s.speed-along(w))/rotateAt;
+    // Elevator authority on the wheels, matching src/handling.js rotationAuthority: (airspeed / rotate speed)².
+    s.pitch=damp(s.pitch,max(0.,c.pitch)*0.12*(rotateAt>0 ? min(1.,tailAir*tailAir) : 1.),3,dt);
     double distance=s.speed*dt; pos.x+=sin(s.heading)*distance; pos.z-=cos(s.heading)*distance;
     pos.y=ground(pos.x,pos.z)+f.groundClearance; s.distance+=distance;
     double airspeed=s.speed-along(w);
     if(airspeed>f.rotateSpeed-s.flaps*f.flapStallGain && c.pitch>0.15) {
-      s.grounded=0; s.speed=max(0.,airspeed); s.pitch=f.aerobatic ? max(s.pitch,0.10) : 0.10;
+      s.grounded=0; s.speed=max(0.,airspeed); s.pitch=max(s.pitch,0.10);
       s.verticalSpeed=2.5; pos.y+=0.5;
     }
     s.verticalTravelSpeed=s.verticalSpeed;
@@ -214,7 +216,7 @@ class Flight {
       s.pitch=damp(s.pitch,desired,0.85,dt); s.bank=damp(s.bank,clamp(angleError(s.holdHeading,s.heading)*1.6,-0.4,0.4),1.1,dt);
       s.pitchRate=damp(s.pitchRate,0,5,dt); s.rollRate=damp(s.rollRate,0,5,dt);
     } else {
-      s.pitch+=pitch.angle; s.bank+=roll.angle;
+      if(!s.grounded) s.pitch+=pitch.angle; s.bank+=roll.angle;
       s.bank=damp(s.bank,0,0.17*clamp((0.1-abs(c.roll))/0.05,0,1),dt);
       double stick=clamp((0.1-abs(c.pitch))/0.05,0,1);
       double trim=(f.glidePitch ? -f.glidePitch*clamp(1-s.spool/0.32,0,1) : 0)+(s.grounded ? 0 : s.pitchTrim);

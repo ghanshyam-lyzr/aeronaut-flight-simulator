@@ -143,3 +143,18 @@ export function groundEffectFactor(height, span) {
   const near = Math.min(1, Math.max(0, 1 - height / (span * 0.25)));
   return 1 - GROUND_EFFECT_CUSHION * near * near;
 }
+
+/** Nose-up attitude (rad) that full back stick holds on the wheels once the elevator has full authority. */
+export const ROTATION_PITCH = 0.12;
+/** Lowest nose attitude (rad) a conventional aircraft leaves the runway with; a higher rotation is kept. */
+export const LIFTOFF_PITCH = 0.10;
+
+/**
+ * Elevator authority on the wheels (0–1): the tail needs airflow to lift the nose, so it grows with dynamic
+ * pressure, (airspeed / rotate speed)², reaching full authority at the speed the aircraft can rotate.
+ */
+export function rotationAuthority(airspeed, rotateSpeed) {
+  if (!(rotateSpeed > 0)) return 1;
+  const ratio = Math.max(0, airspeed) / rotateSpeed;
+  return Math.min(1, ratio * ratio);
+}

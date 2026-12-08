@@ -122,3 +122,19 @@ Measured from a hover: collective down for 6 s, then raised to 1.25× hover unti
 From an idle-collective descent at 150 m, the lowest height at which raising the collective still avoids a crash falls from 40 to 30 m for the H4, and from 60 to 40 m for the H8 and H20.
 
 In the browser (WebAssembly engine, H4, real keyboard input), holding Ctrl from a hover settled at −8.5 m/s with the rotor at 1.00 throughout. Shift then stopped the descent in 4.8 s after a further 28 m. `tests/autorotation.test.js` covers the laws, the steady descent, the recovery, timely and too-late pulls, and the unchanged ground spin-down, on both engines.
+
+## Progressive rotation
+
+On the wheels, the elevator lifts the nose only as airflow over the tail builds (`rotationAuthority` in `src/handling.js`, mirrored in `native/engine.cpp`). Its authority is (airspeed ÷ rotate speed)², so full back stick lifts the nose gradually through the takeoff roll and reaches the full 6.9° rotation attitude at the rotate speed. The airborne pitch-rate integrator no longer runs while the wheels are down. It used to pile the type's pitch rate on top of the ground attitude, so back stick tilted even a parked aircraft 10–21° nose up.
+
+At liftoff the nose keeps the attitude the rotation gave it, raised to at least 5.7° (`LIFTOFF_PITCH`), instead of snapping every non-aerobatic type to exactly 5.7°.
+
+Full back stick held from a standstill, nose attitude before → after:
+
+| Aircraft | At 25% of Vr | At 50% | At 75% | Liftoff, last wheel → first air |
+| --- | --- | --- | --- | --- |
+| Mira T2 | 11.3° → 0.3° | 11.4° → 1.4° | 11.4° → 3.4° | was 11.4° → 5.7°, now 6.3° → 6.3° |
+| 737 | 10.3° → 0.4° | 10.3° → 1.6° | 10.3° → 3.6° | was 10.3° → 5.7°, now 6.7° → 6.7° |
+| Strale W4 | 20.9° → 0.3° | 21° → 1.4° | 21° → 3.4° | was 21° → 21°, now 6.3° → 6.3° |
+
+In the browser (WebAssembly engine, Mira T2, S held for the whole roll), the nose read 0.6° at 10 m/s, 3.3° at 22 m/s and 5.5° at 28 m/s before liftoff. `tests/rotation.test.js` covers the law, parked and taxiing aircraft, and a progressive, jump-free rotation for every fixed-wing type, on both engines.
