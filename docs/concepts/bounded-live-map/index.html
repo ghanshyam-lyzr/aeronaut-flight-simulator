@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An isolated Aeronaut layout proposal for a bounded larger map area, separate from the paused chart.">
+  <title>Navigation map area — Aeronaut concept</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review-tools" aria-label="Proposal review tools"><div><strong>Interactive design proposal</strong><span>Frozen flight sample · Scenery omitted · No changes saved</span><span id="size-note"></span></div><label><input id="warning-toggle" type="checkbox"> Show sample terrain warning</label><a href="/">Open simulator ↗</a></aside>
+  <header class="deck-head"><h1>Aeronaut <span>Navigation map area</span></h1><p id="flight-status">Sample · Flying</p></header>
+  <main class="stage" aria-label="Frozen flight layout sample">
+    <section class="mission panel" aria-label="Sample exploration context"><p class="eyebrow">Free exploration</p><h2>Alpine Field</h2><p>Destination · QAAF</p></section>
+    <aside class="environment panel" aria-label="Sample conditions"><strong>Clear skies</strong><span>Wind calm</span></aside>
+    <p class="warning" id="warning" role="status" hidden>TERRAIN</p>
+    <section class="map panel" id="map" aria-labelledby="map-heading">
+      <div class="map-title"><h2 id="map-heading">Navigation</h2><button id="size" aria-label="Enlarge map" aria-pressed="false" aria-describedby="size-note">Enlarge</button></div>
+      <div class="map-tools"><label class="sr-only" for="framing">Map framing</label><select id="framing"><option value="route">Route</option><option value="follow">Aircraft</option><option value="world">World</option></select><button id="zoom-out" aria-label="Zoom map out">−</button><button id="zoom-in" aria-label="Zoom map in">+</button></div>
+      <div class="map-area"><canvas id="canvas" role="img" aria-describedby="map-reading"></canvas><span class="north" aria-hidden="true">N ↑</span></div>
+      <p class="map-reading" id="map-reading"></p>
+      <button id="chart-open" class="chart-open">Open chart · pauses flight ↗</button>
+    </section>
+    <section class="instruments panel" aria-label="Frozen sample instruments"><dl><div><dt>Airspeed</dt><dd>126 <small>KT</small></dd></div><div><dt>Altitude</dt><dd>5,500 <small>FT</small></dd></div><div><dt>Heading</dt><dd>360°</dd></div><div><dt>Pitch</dt><dd>0°</dd></div><div><dt>Power</dt><dd>62<small>%</small></dd></div></dl></section>
+  </main>
+  <dialog id="chart" aria-labelledby="chart-title"><header><div><p class="eyebrow">Flight paused · Sample chart</p><h2 id="chart-title">Navigation chart</h2></div><button id="chart-close">Return to flight</button></header><div class="chart-map"><canvas id="chart-canvas" role="img" aria-label="Sample navigation chart to Alpine Field"></canvas></div><p>Alpine Field · QAAF. North up. A position view, not terrain-clearance guidance.</p></dialog>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>
