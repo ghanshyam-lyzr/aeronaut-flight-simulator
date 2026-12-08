@@ -330,6 +330,7 @@ function makeLake(sunDirection, geometry) {
       varying vec3 vLakePosition;
       #include <common>
       #include <fog_pars_fragment>
+      ${cloudShadowGlsl}
       ${groundShader}
       // A Gaussian pixel footprint suppresses wave bands once their phase
       // changes too much across a pixel (especially at grazing angles).
@@ -375,13 +376,18 @@ function makeLake(sunDirection, geometry) {
         vec3 body = mix(deep,shallow,shelf);
         body = mix(body,bed,(1.-smoothstep(0.,3.5,depth))*.5);
         body *= .82+.18*max(sunDirection.y,0.);
+        float cloudLight = 1.;
+        #ifdef CLOUD_SHADOWS
+          cloudLight = cloudShade(vLakePosition);
+          body *= mix(1.,cloudLight,.55);
+        #endif
         vec3 reflected = reflect(-eye,n);
         vec3 sky = mix(skyColor*1.02,skyColor*vec3(.74,.86,.99),clamp(reflected.y,0.,1.));
         float fresnel = .02+.98*pow(1.-max(dot(eye,n),0.),5.);
         vec3 color = mix(body,sky,clamp(fresnel*.9+.04,0.,1.));
         vec3 h = normalize(eye+sunDirection);
         float glint = pow(max(dot(n,h),0.),220.)*.75+pow(max(dot(n,h),0.),32.)*.05;
-        color += sunColor*glint*(.35+.65*near);
+        color += sunColor*glint*(.35+.65*near)*cloudLight*cloudLight;
         // A soft lap of foam where the water meets the stones.
         float lap = depth+sin(time*1.4+p.x*.045+p.y*.037)*.12;
         float foam = (1.-smoothstep(.0,.45,lap))*smoothstep(-.3,.05,depth);
@@ -545,10 +551,76 @@ function buildClouds(scene) {
     else if (i < 70) { do { x = (regionRandom() - .5) * CORE.size; z = (regionRandom() - .5) * CORE.size; } while (Math.abs(x) < 18500 && Math.abs(z) < 21500); y = 3000 + regionRandom() * 1100; size = 3200 + regionRandom() * 3000; tier = 1; }
     else { do { x = (outerRandom() - .5) * WORLD.size; z = (outerRandom() - .5) * WORLD.size; } while (Math.abs(x) < CORE.maxX && Math.abs(z) < CORE.maxZ); y = 3100 + outerRandom() * 1300; size = 3400 + outerRandom() * 3400; tier = 2; }
     sprite.position.set(x, y, z); sprite.scale.set(size, size * .40, 1);
-    sprite.userData.baseX = x; sprite.userData.tier = tier; sprite.userData.rank = i - [0, 46, 70][tier];
+    sprite.userData.baseX = x; sprite.userData.index = i; sprite.userData.tier = tier; sprite.userData.rank = i - [0, 46, 70][tier];
     scene.add(sprite); clouds.push(sprite);
   }
   return clouds;
+}
+
+// Cloud shadows: each drawn cloud darkens the sunlit ground beneath it. The
+// clouds' footprints are painted once into a world-sized coverage map (redrawn
+// only when the quality changes which clouds are drawn); a lit pixel looks up
+// the map where its ray towards the sun crosses the cloud layer, so the shadows
+// lie where the sun puts them, long and offset at golden hour. Only direct
+// sunlight is dimmed: sky light still fills them. Performance quality skips it.
+export const CLOUD_SHADOW = { resolution: 1024, layer: 3300, strength: { clear: .62, golden: .5, overcast: .3 } };
+const CLOUD_SHADOW_PUFFS = 7;
+/** A cloud's soft footprint in map pixels: [x, y, radius, opacity] per puff, the same every time. */
+export function cloudShadowPuffs(x, z, size, index, resolution = CLOUD_SHADOW.resolution) {
+  let seed = (index + 1) * 2654435761 >>> 0;
+  const next = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const scale = resolution / WORLD.size, cx = (x - WORLD.minX) * scale, cy = (z - WORLD.minZ) * scale, puffs = [];
+  for (let k = 0; k < CLOUD_SHADOW_PUFFS; k++) {
+    // The sprite's puffs span about 64% of its width; a cloud is a little less deep than wide.
+    const r = size * (.13 + next() * .08) * scale;
+    puffs.push([cx + (next() - .5) * .42 * size * scale, cy + (next() - .5) * .3 * size * scale, r, .45 + next() * .3]);
+  }
+  return puffs;
+}
+function cloudShadowMap() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = CLOUD_SHADOW.resolution;
+  const c = canvas.getContext('2d'), texture = new THREE.CanvasTexture(canvas);
+  // Row 0 is the world's minimum z, matching the shader's lookup.
+  texture.flipY = false; texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter;
+  function draw(clouds) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, canvas.height);
+    for (const cloud of clouds) {
+      if (!cloud.userData.enabled) continue;
+      for (const [x, y, r, a] of cloudShadowPuffs(cloud.userData.baseX, cloud.position.z, cloud.scale.x, cloud.userData.index)) {
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.6, `rgba(255,255,255,${a * .85})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+    texture.needsUpdate = true;
+  }
+  return { texture, draw };
+}
+const cloudShadowGlsl = /* glsl */`
+#ifdef CLOUD_SHADOWS
+uniform sampler2D cloudShadowMap;
+uniform vec4 cloudShadowFrame;
+uniform vec3 cloudShadowSun;
+uniform float cloudShadowStrength;
+float cloudShade(vec3 p) {
+  vec2 c = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudShadowFrame.w - p.y);
+  return 1. - cloudShadowStrength * texture2D(cloudShadowMap, (c - cloudShadowFrame.xy) * cloudShadowFrame.z).r;
+}
+#endif
+`;
+/** Lets a standard material's sunlight be shaded by the clouds; `position` is a fragment world-position expression. */
+function shadeByClouds(material, uniforms, position) {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous?.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = cloudShadowGlsl + shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #ifdef CLOUD_SHADOWS
+        float cloudLight = cloudShade(${position});
+        reflectedLight.directDiffuse *= cloudLight; reflectedLight.directSpecular *= cloudLight;
+      #endif`);
+  };
+  material.customProgramCacheKey = () => 'cloud-shadow:' + position;
 }
 
 // Every field shares one set of materials, sized and placed in runway-local
@@ -919,6 +991,27 @@ export function createWorld(scene, renderer) {
   const fields = airports(scene), airfield = fields[0];
   buildVillages(scene);
   const clouds = buildClouds(scene), boats = buildBoats(scene), built = buildLandmarks(scene);
+  const shadowMap = cloudShadowMap(), cloudShadows = {
+    cloudShadowMap: { value: shadowMap.texture },
+    cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
+    cloudShadowSun: { value: sunDirection },
+    cloudShadowStrength: { value: CLOUD_SHADOW.strength.clear },
+  };
+  const terrainMaterial = terrainMeshes[0].material;
+  shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
+  // Trees are instanced, so their world position includes the instance matrix.
+  forest.material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vCloudWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 cloudWorld = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        cloudWorld = instanceMatrix * cloudWorld;
+      #endif
+      vCloudWorld = (modelMatrix * cloudWorld).xyz;`);
+    shader.fragmentShader = 'varying vec3 vCloudWorld;\n' + shader.fragmentShader;
+  };
+  shadeByClouds(forest.material, cloudShadows, 'vCloudWorld');
+  Object.assign(lake.material.uniforms, cloudShadows);
+  const shadedByClouds = [terrainMaterial, forest.material, lake.material];
   const landmarks = LANDMARKS.map(({ name, type, region, x, z, y }) => ({ name, type, region, position: new THREE.Vector3(x, y ?? Math.max(WATER_LEVEL, groundHeight(x, z)), z) }));
   let weather = 'clear', quality = 'high';
   let lastLodX = Infinity, lastLodZ = Infinity;
@@ -939,6 +1032,7 @@ export function createWorld(scene, renderer) {
     lake.material.uniforms.waterColor.value.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
     lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
     for (const cloud of clouds) { cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86; }
+    cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   function setQuality(value = 'high') {
@@ -947,6 +1041,14 @@ export function createWorld(scene, renderer) {
     outerStands.forEach(mesh => { if (mesh) mesh.count = Math.max(1, Math.floor(mesh.userData.fullCount * density())); });
     const counts = CLOUD_COUNT[value] ?? CLOUD_COUNT.high;
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
+    // Shadows only under the clouds this quality draws; Performance has none.
+    const shaded = value !== 'low';
+    if (shaded) shadowMap.draw(clouds);
+    for (const material of shadedByClouds) if (Boolean(material.defines?.CLOUD_SHADOWS) !== shaded) {
+      material.defines ??= {};
+      if (shaded) material.defines.CLOUD_SHADOWS = 1; else delete material.defines.CLOUD_SHADOWS;
+      material.needsUpdate = true;
+    }
     sun.castShadow = value === 'high';
     // The shoreline depth costs a few dozen ALU ops per water pixel; low quality keeps a flat depth.
     const shore = value !== 'low';
