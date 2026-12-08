@@ -43,6 +43,11 @@ export class NavigationMap {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.compact = compact; this.view = null; this.pending = 0;
     this.places = mapPlaces();
     this.colors = { accent: token('--accent'), ink: token('--background'), ivory: token('--foreground'), muted: token('--muted') };
+    // The canvas's CSS size as the browser reports it after each layout. The HUD
+    // has just rewritten its readouts when the map draws, so reading clientWidth
+    // there forced a whole-page layout in the middle of every UI update.
+    this.laidOut = null;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(([entry]) => { this.laidOut = entry.contentRect; }).observe(canvas);
     this.setQuality(quality);
   }
 
@@ -50,7 +55,9 @@ export class NavigationMap {
 
   // Matches the backing store to the canvas's CSS size; true when it is laid out.
   fit() {
-    const w = Math.round(this.canvas.clientWidth), h = Math.round(this.canvas.clientHeight);
+    // Until the first report, or while the map is hidden (just shown again), ask the canvas itself.
+    const box = this.laidOut?.width && this.laidOut.height ? this.laidOut : { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
+    const w = Math.round(box.width), h = Math.round(box.height);
     if (!w || !h) return false;
     const dpr = Math.min(devicePixelRatio || 1, this.quality === 'low' ? 1 : 2);
     if (w !== this.width || h !== this.height || dpr !== this.dpr) {
