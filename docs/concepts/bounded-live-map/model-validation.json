@@ -1,0 +1,30 @@
+{
+  "command": "node docs/concepts/bounded-live-map/verify-model.mjs",
+  "checks": [
+    {
+      "name": "Both viewport dimensions gate enlargement, including exact boundaries",
+      "passed": true
+    },
+    {
+      "name": "Size toggle is reversible and does not pause the sample",
+      "passed": true
+    },
+    {
+      "name": "Unavailable enlargement does not modify state",
+      "passed": true
+    },
+    {
+      "name": "Viewport fallback compacts without reopening on growth",
+      "passed": true
+    },
+    {
+      "name": "Chart pause and return preserve map size",
+      "passed": true
+    },
+    {
+      "name": "Viewport fallback while chart is open retains paused state",
+      "passed": true
+    }
+  ],
+  "passed": true
+}

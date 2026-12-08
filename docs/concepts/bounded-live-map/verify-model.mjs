@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { canEnlarge, createState, toggleSize, resize, chart } from './model.js';
+const checks = [], large = { width: 1280, height: 800 }, phone = { width: 390, height: 844 };
+const check = (name, run) => { run(); checks.push({ name, passed: true }); };
+check('Both viewport dimensions gate enlargement, including exact boundaries', () => { assert.equal(canEnlarge({width:1200,height:768}),true); for(const v of [phone,{width:1600,height:767},{width:1199,height:900}]) assert.equal(canEnlarge(v),false); });
+check('Size toggle is reversible and does not pause the sample', () => { let s=createState(); s=toggleSize(s,large); assert.deepEqual(s,{enlarged:true,chartOpen:false}); assert.deepEqual(toggleSize(s,large),createState()); });
+check('Unavailable enlargement does not modify state', () => { const s=createState(); assert.equal(toggleSize(s,phone),s); });
+check('Viewport fallback compacts without reopening on growth', () => { const s=resize(toggleSize(createState(),large),phone); assert.deepEqual(resize(s,large),createState()); });
+check('Chart pause and return preserve map size', () => { const s=toggleSize(createState(),large), opened=chart(s,true); assert.deepEqual(opened,{enlarged:true,chartOpen:true}); assert.deepEqual(chart(opened,false),s); });
+check('Viewport fallback while chart is open retains paused state', () => assert.deepEqual(resize(chart(toggleSize(createState(),large),true),phone),{enlarged:false,chartOpen:true}));
+console.log(JSON.stringify({ command:'node docs/concepts/bounded-live-map/verify-model.mjs',checks,passed:true },null,2));

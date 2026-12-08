@@ -1,0 +1,540 @@
+{
+  "date": "2026-12-08T00:40:04.522Z",
+  "checks": [
+    {
+      "name": "Starts compact and outside the chart",
+      "passed": true
+    },
+    {
+      "name": "Map provides destination and ground-motion text alternative",
+      "passed": true
+    },
+    {
+      "name": "Keyboard enlargement changes area without changing sample pause state",
+      "passed": true
+    },
+    {
+      "name": "Size retains aircraft, destination, trail and selected framing",
+      "passed": true
+    },
+    {
+      "name": "Size action remains focused and names its return effect",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches native framing select after size",
+      "passed": true
+    },
+    {
+      "name": "desktop: map clears sample warning, mission, weather and instruments",
+      "passed": true
+    },
+    {
+      "name": "desktop: no horizontal overflow and all control hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "desktop: canvas backing store follows CSS dimensions",
+      "passed": true
+    },
+    {
+      "name": "laptop: map clears sample warning, mission, weather and instruments",
+      "passed": true
+    },
+    {
+      "name": "laptop: no horizontal overflow and all control hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "laptop: canvas backing store follows CSS dimensions",
+      "passed": true
+    },
+    {
+      "name": "boundary: map clears sample warning, mission, weather and instruments",
+      "passed": true
+    },
+    {
+      "name": "boundary: no horizontal overflow and all control hit areas reach 44px",
+      "passed": true
+    },
+    {
+      "name": "boundary: canvas backing store follows CSS dimensions",
+      "passed": true
+    },
+    {
+      "name": "route: repeated size changes retain the framing and destination",
+      "passed": true
+    },
+    {
+      "name": "follow: repeated size changes retain the framing and destination",
+      "passed": true
+    },
+    {
+      "name": "Aircraft framing retains requested zoom through size changes",
+      "passed": true
+    },
+    {
+      "name": "world: repeated size changes retain the framing and destination",
+      "passed": true
+    },
+    {
+      "name": "Existing zoom behavior switches to aircraft framing explicitly",
+      "passed": true
+    },
+    {
+      "name": "Separate chart action opens a paused modal with focus inside",
+      "passed": true
+    },
+    {
+      "name": "Escape returns focus and restores the previous enlarged area",
+      "passed": true
+    },
+    {
+      "name": "Short-height fallback compacts and preserves size-control focus",
+      "passed": true
+    },
+    {
+      "name": "Growing the viewport never automatically re-enlarges",
+      "passed": true
+    },
+    {
+      "name": "phone: enlargement stays unavailable with an explanation",
+      "passed": true
+    },
+    {
+      "name": "phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "phone: chart action remains reachable by document scrolling",
+      "passed": true
+    },
+    {
+      "name": "small-phone: enlargement stays unavailable with an explanation",
+      "passed": true
+    },
+    {
+      "name": "small-phone: no horizontal overflow",
+      "passed": true
+    },
+    {
+      "name": "small-phone: chart action remains reachable by document scrolling",
+      "passed": true
+    },
+    {
+      "name": "Accessibility tree exposes size, scope, warning and readings",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion retains controls without animations",
+      "passed": true
+    },
+    {
+      "name": "Sampled text and focus tokens meet 4.5:1 contrast",
+      "passed": true
+    },
+    {
+      "name": "No storage changes, audio context, simulator or WASM load",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "width": 1600,
+      "scrollWidth": 1600,
+      "map": {
+        "x": 1156,
+        "y": 349,
+        "right": 1576,
+        "bottom": 780,
+        "width": 420,
+        "height": 431
+      },
+      "instruments": {
+        "x": 24,
+        "y": 796,
+        "right": 1576,
+        "bottom": 884,
+        "width": 1552,
+        "height": 88
+      },
+      "warning": {
+        "x": 746,
+        "y": 141,
+        "right": 854,
+        "bottom": 182.5,
+        "width": 108,
+        "height": 41.5
+      },
+      "environment": {
+        "x": 1366,
+        "y": 141,
+        "right": 1576,
+        "bottom": 199,
+        "width": 210,
+        "height": 58
+      },
+      "mission": {
+        "x": 24,
+        "y": 141,
+        "right": 264,
+        "bottom": 249,
+        "width": 240,
+        "height": 108
+      },
+      "targets": [
+        {
+          "label": "Show sample terrain warning",
+          "height": 44
+        },
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "size",
+          "height": 44
+        },
+        {
+          "label": "framing",
+          "height": 44
+        },
+        {
+          "label": "zoom-out",
+          "height": 44
+        },
+        {
+          "label": "zoom-in",
+          "height": 44
+        },
+        {
+          "label": "chart-open",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "map": {
+        "x": 836,
+        "y": 249,
+        "right": 1256,
+        "bottom": 680,
+        "width": 420,
+        "height": 431
+      },
+      "instruments": {
+        "x": 24,
+        "y": 696,
+        "right": 1256,
+        "bottom": 784,
+        "width": 1232,
+        "height": 88
+      },
+      "warning": {
+        "x": 586,
+        "y": 141,
+        "right": 694,
+        "bottom": 182.5,
+        "width": 108,
+        "height": 41.5
+      },
+      "environment": {
+        "x": 1046,
+        "y": 141,
+        "right": 1256,
+        "bottom": 199,
+        "width": 210,
+        "height": 58
+      },
+      "mission": {
+        "x": 24,
+        "y": 141,
+        "right": 264,
+        "bottom": 249,
+        "width": 240,
+        "height": 108
+      },
+      "targets": [
+        {
+          "label": "Show sample terrain warning",
+          "height": 44
+        },
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "size",
+          "height": 44
+        },
+        {
+          "label": "framing",
+          "height": 44
+        },
+        {
+          "label": "zoom-out",
+          "height": 44
+        },
+        {
+          "label": "zoom-in",
+          "height": 44
+        },
+        {
+          "label": "chart-open",
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "boundary",
+      "width": 1200,
+      "scrollWidth": 1200,
+      "map": {
+        "x": 756,
+        "y": 217,
+        "right": 1176,
+        "bottom": 648,
+        "width": 420,
+        "height": 431
+      },
+      "instruments": {
+        "x": 24,
+        "y": 664,
+        "right": 1176,
+        "bottom": 752,
+        "width": 1152,
+        "height": 88
+      },
+      "warning": {
+        "x": 546,
+        "y": 141,
+        "right": 654,
+        "bottom": 182.5,
+        "width": 108,
+        "height": 41.5
+      },
+      "environment": {
+        "x": 966,
+        "y": 141,
+        "right": 1176,
+        "bottom": 199,
+        "width": 210,
+        "height": 58
+      },
+      "mission": {
+        "x": 24,
+        "y": 141,
+        "right": 264,
+        "bottom": 249,
+        "width": 240,
+        "height": 108
+      },
+      "targets": [
+        {
+          "label": "Show sample terrain warning",
+          "height": 44
+        },
+        {
+          "label": "Open simulator ↗",
+          "height": 44
+        },
+        {
+          "label": "size",
+          "height": 44
+        },
+        {
+          "label": "framing",
+          "height": 44
+        },
+        {
+          "label": "zoom-out",
+          "height": 44
+        },
+        {
+          "label": "zoom-in",
+          "height": 44
+        },
+        {
+          "label": "chart-open",
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "name": "initial-compact",
+      "enlarged": false,
+      "chartOpen": false,
+      "framing": {
+        "framing": "route",
+        "zoom": 4
+      },
+      "aircraft": {
+        "x": -100,
+        "z": 6000,
+        "heading": 0
+      },
+      "destination": "alpine-field",
+      "trail": [
+        {
+          "x": -100,
+          "z": 7800
+        },
+        {
+          "x": -100,
+          "z": 6900
+        },
+        {
+          "x": -100,
+          "z": 6000
+        }
+      ],
+      "width": 238,
+      "height": 155,
+      "backingWidth": 238,
+      "backingHeight": 155,
+      "dpr": 1,
+      "pendingTiles": 0,
+      "chartPendingTiles": 0,
+      "refining": false,
+      "refinementDraws": 10,
+      "scale": {
+        "metres": 2000,
+        "px": 23.846153846153847,
+        "label": "2 km"
+      }
+    },
+    {
+      "name": "enlarged-laptop",
+      "enlarged": true,
+      "chartOpen": false,
+      "framing": {
+        "framing": "route",
+        "zoom": 4
+      },
+      "aircraft": {
+        "x": -100,
+        "z": 6000,
+        "heading": 0
+      },
+      "destination": "alpine-field",
+      "trail": [
+        {
+          "x": -100,
+          "z": 7800
+        },
+        {
+          "x": -100,
+          "z": 6900
+        },
+        {
+          "x": -100,
+          "z": 6000
+        }
+      ],
+      "width": 418,
+      "height": 224,
+      "backingWidth": 418,
+      "backingHeight": 224,
+      "dpr": 1,
+      "pendingTiles": 0,
+      "chartPendingTiles": 0,
+      "refining": false,
+      "refinementDraws": 35,
+      "scale": {
+        "metres": 2000,
+        "px": 34.46153846153846,
+        "label": "2 km"
+      }
+    },
+    {
+      "name": "sample-chart",
+      "enlarged": true,
+      "chartOpen": true,
+      "framing": {
+        "framing": "route",
+        "zoom": 4
+      },
+      "aircraft": {
+        "x": -100,
+        "z": 6000,
+        "heading": 0
+      },
+      "destination": "alpine-field",
+      "trail": [
+        {
+          "x": -100,
+          "z": 7800
+        },
+        {
+          "x": -100,
+          "z": 6900
+        },
+        {
+          "x": -100,
+          "z": 6000
+        }
+      ],
+      "width": 418,
+      "height": 224,
+      "backingWidth": 418,
+      "backingHeight": 224,
+      "dpr": 1,
+      "pendingTiles": 0,
+      "chartPendingTiles": 0,
+      "refining": false,
+      "refinementDraws": 7,
+      "scale": {
+        "metres": 2000,
+        "px": 34.46153846153846,
+        "label": "2 km"
+      }
+    }
+  ],
+  "accessibility": "- complementary \"Proposal review tools\":\n  - strong: Interactive design proposal\n  - text: Frozen flight sample · Scenery omitted · No changes saved Compact view fits this screen · Enlargement needs a larger viewport\n  - checkbox \"Show sample terrain warning\" [checked]\n  - text: Show sample terrain warning\n  - link \"Open simulator ↗\":\n    - /url: /\n- banner:\n  - heading \"Aeronaut Navigation map area\" [level=1]\n  - paragraph: Sample · Flying\n- main \"Frozen flight layout sample\":\n  - region \"Sample exploration context\":\n    - paragraph: Free exploration\n    - heading \"Alpine Field\" [level=2]\n    - paragraph: Destination · QAAF\n  - status: TERRAIN\n  - region \"Navigation\":\n    - heading \"Navigation\" [level=2]\n    - button \"Enlarge map\" [disabled]: Enlarge\n    - text: Map framing\n    - combobox \"Map framing\":\n      - option \"Route\" [selected]\n      - option \"Aircraft\"\n      - option \"World\"\n    - button \"Zoom map out\": −\n    - button \"Zoom map in\": +\n    - img \"Navigation map to Alpine Field. Bearing 007 degrees, 4.2 nautical miles.\"\n    - paragraph: QAAF · 007° · 4.2 NM Track 360° · 126 kt\n    - button \"Open chart · pauses flight ↗\"\n  - region \"Frozen sample instruments\":\n    - term: Airspeed\n    - definition: 126 KT\n    - term: Altitude\n    - definition: 5,500 FT\n    - term: Heading\n    - definition: 360°\n    - term: Pitch\n    - definition: 0°\n    - term: Power\n    - definition: 62%\n- status: Compact view fits this screen. Enlarge the viewport to use a larger map.",
+  "contrast": [
+    {
+      "text": "--foreground",
+      "background": "--surface",
+      "ratio": 14.393246071910518
+    },
+    {
+      "text": "--muted",
+      "background": "--surface",
+      "ratio": 7.797966934883578
+    },
+    {
+      "text": "--muted",
+      "background": "--background",
+      "ratio": 8.998365996285584
+    },
+    {
+      "text": "--foreground",
+      "background": "--danger",
+      "ratio": 6.229510114860302
+    },
+    {
+      "text": "--accent",
+      "background": "--surface",
+      "ratio": 12.439513356867833
+    }
+  ],
+  "isolation": {
+    "storageWrites": 0,
+    "audioContexts": 0,
+    "simulatorLoaded": false,
+    "resources": []
+  },
+  "errors": [],
+  "method": "Frozen low-quality 2D canvas layout sample. Backing dimensions are observations, not hardware performance or live-flight proof.",
+  "passed": true
+}
