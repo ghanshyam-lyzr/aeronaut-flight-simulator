@@ -1,0 +1,1448 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T12:29:29.112019+00:00",
+  "purpose": "Integrate the existing fixed-wing vertical damping equation; no claim of physical flight accuracy or complete coupled convergence fix.",
+  "baselineReuse": {
+    "time": "2026-12-08T12:25:12.708632+00:00",
+    "baseCommit": "751011ee79a8edc4f427b5bd7a27e4154685128f",
+    "reusedReportProvenance": {
+      "commit": "6cf05b5cf3d861198fc17b129ebbdc8ef63741f5",
+      "dirtyStatus": "",
+      "sourceSha256": "f6c6ffb3806bb3c0edcbd73278e88ae162f0e5e9dd97f71c46ea5dacb62589c7",
+      "harnessSha256": "4163bfcebc0d13751f8dbdea86864d4cd8b8fb95e120814bcc9052ee1b28dce4",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "8ce97c7cdf687f59d27172e50ea6110f03333a9dfe16dd00f8695ba4f4feca0a"
+    },
+    "reusedRawSha256": "2795229cb1b1d3bdbf60e7c10cd5ac06559a2cc341765d9e1fb29824a845d898",
+    "verifiedBaseBlobs": {
+      "sourceSha256": "f6c6ffb3806bb3c0edcbd73278e88ae162f0e5e9dd97f71c46ea5dacb62589c7",
+      "harnessSha256": "4163bfcebc0d13751f8dbdea86864d4cd8b8fb95e120814bcc9052ee1b28dce4",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "8ce97c7cdf687f59d27172e50ea6110f03333a9dfe16dd00f8695ba4f4feca0a"
+    },
+    "allMatch": true,
+    "method": "Reconstructed exact tracked src/native/package/lock bytes from the clean current-base git objects, using the harness hash order. Also verified identical executing harness/comparator and WASM blobs. The same matches were checked in the clean worktree before edits. Only the braking-diagnostic guard/docs/tests changed between reused implementation and this base."
+  },
+  "candidate": {
+    "provenance": {
+      "commit": "761c591d2714af4c959d5eec5b05d878878228ca",
+      "dirtyStatus": "",
+      "sourceSha256": "6e209d2a71e307ec75724cda2d059924ea0daf4b18bda479cb958b64813010ac",
+      "harnessSha256": "4163bfcebc0d13751f8dbdea86864d4cd8b8fb95e120814bcc9052ee1b28dce4",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "22577b8c76395b132a8220a6bc320cdb4fbbb44b6a20376465c7af2ae894e809"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 1.368626045827881e-11,
+      "passed": true
+    },
+    "cases": 266,
+    "trials": 798
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "conditions": {
+    "workload": "stall-step-refinement",
+    "durationS": 4,
+    "sampleIntervalS": 0.25,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "referenceCadence": "1920hz",
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "wind": {
+      "id": "calm",
+      "direction": 0,
+      "speed": 0,
+      "gust": 0,
+      "veer": 0,
+      "seed": 0
+    },
+    "events": [
+      [
+        0.013,
+        {
+          "pitch": -0.2
+        }
+      ],
+      [
+        1.013,
+        {}
+      ]
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "240hz",
+        "stepsS": [
+          0.004166666666666667
+        ]
+      },
+      {
+        "id": "480hz",
+        "stepsS": [
+          0.0020833333333333333
+        ]
+      },
+      {
+        "id": "960hz",
+        "stepsS": [
+          0.0010416666666666667
+        ]
+      },
+      {
+        "id": "1920hz",
+        "stepsS": [
+          0.0005208333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "initials": [
+      {
+        "aircraft": "aerobatic",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -30.4
+        ],
+        "state": {
+          "speed": 30.4,
+          "airspeed": 30.4,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "airliner",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -62.699999999999996
+        ],
+        "state": {
+          "speed": 62.699999999999996,
+          "airspeed": 62.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "biplane",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -19
+        ],
+        "state": {
+          "speed": 19,
+          "airspeed": 19,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "bush",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -19
+        ],
+        "state": {
+          "speed": 19,
+          "airspeed": 19,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "canard",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "cargo",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -43.699999999999996
+        ],
+        "state": {
+          "speed": 43.699999999999996,
+          "airspeed": 43.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "cityliner",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -43.699999999999996
+        ],
+        "state": {
+          "speed": 43.699999999999996,
+          "airspeed": 43.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "commuter",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -39.9
+        ],
+        "state": {
+          "speed": 39.9,
+          "airspeed": 39.9,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "fighter",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -53.199999999999996
+        ],
+        "state": {
+          "speed": 53.199999999999996,
+          "airspeed": 53.199999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "interceptor",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -57
+        ],
+        "state": {
+          "speed": 57,
+          "airspeed": 57,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "jet",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -39.9
+        ],
+        "state": {
+          "speed": 39.9,
+          "airspeed": 39.9,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "motorglider",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -18.05
+        ],
+        "state": {
+          "speed": 18.05,
+          "airspeed": 18.05,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "pushpull",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "racer",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -36.1
+        ],
+        "state": {
+          "speed": 36.1,
+          "airspeed": 36.1,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "regional",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -52.25
+        ],
+        "state": {
+          "speed": 52.25,
+          "airspeed": 52.25,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "trainer",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -23.75
+        ],
+        "state": {
+          "speed": 23.75,
+          "airspeed": 23.75,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "ultralight",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -15.674999999999999
+        ],
+        "state": {
+          "speed": 15.674999999999999,
+          "airspeed": 15.674999999999999,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "utility",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "widebody",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -66.5
+        ],
+        "state": {
+          "speed": 66.5,
+          "airspeed": 66.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      }
+    ]
+  },
+  "units": {
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "dt": "s",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "slices": "count",
+    "firstStallS": "s",
+    "firstExitS": "s",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "position": "m",
+    "distance": "m",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchTrim": "rad",
+    "pitchRate": "rad/s",
+    "rollRate": "rad/s",
+    "yawRate": "rad/s",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "gForce": "g",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "positionM": "m",
+    "attitudeRad": "rad",
+    "speedMps": "m/s",
+    "verticalSpeedMps": "m/s",
+    "spoolDifference": "fraction",
+    "exitObservationS": "s"
+  },
+  "analytic": {
+    "conditions": {
+      "durationS": 2,
+      "terrainHeightM": 78,
+      "initialAltitudeM": 5000,
+      "initialVerticalSpeedMps": [
+        -8,
+        8
+      ],
+      "pitchBankTrim": 0,
+      "wind": "calm seed 0",
+      "power": "cruise throttle/spool, constant lever",
+      "controls": "neutral",
+      "repeats": 2
+    },
+    "cadences": [
+      "120hz",
+      "30hz",
+      "irregular"
+    ],
+    "aircraft": [
+      "trainer",
+      "aerobatic"
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "casesPerReport": 24,
+    "trialsPerReport": 48,
+    "baselineCommit": "751011ee79a8edc4f427b5bd7a27e4154685128f",
+    "candidateCommit": "761c591d2714af4c959d5eec5b05d878878228ca",
+    "baselineWorstPositionErrorM": 0.08004167951185082,
+    "candidateWorstPositionErrorM": 5.4569682106375694e-12,
+    "baselineWorstVerticalSpeedErrorMps": 3.3306690738754696e-16,
+    "candidateWorstVerticalSpeedErrorMps": 3.3306690738754696e-16,
+    "perCase": [
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.03273771694784955,
+        "candidatePositionErrorM": 4.547473508864641e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.06528391208576068,
+        "candidatePositionErrorM": 0
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.08004167951185082,
+        "candidatePositionErrorM": 3.637978807091713e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.03273771694784955,
+        "candidatePositionErrorM": 4.547473508864641e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.06528391208576068,
+        "candidatePositionErrorM": 0
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.08004167951185082,
+        "candidatePositionErrorM": 3.637978807091713e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.03273771694784955,
+        "candidatePositionErrorM": 4.547473508864641e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.06528391208576068,
+        "candidatePositionErrorM": 0
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.08004167951185082,
+        "candidatePositionErrorM": 3.637978807091713e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.03273771694784955,
+        "candidatePositionErrorM": 4.547473508864641e-12
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.06528391208576068,
+        "candidatePositionErrorM": 0
+      },
+      {
+        "aircraft": "trainer",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.08004167951185082,
+        "candidatePositionErrorM": 3.637978807091713e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.0329629866837422,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.0651856166214202,
+        "candidatePositionErrorM": 5.4569682106375694e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.07845505601108016,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.0329629866837422,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.0651856166214202,
+        "candidatePositionErrorM": 5.4569682106375694e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "javascript",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.07845505601108016,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.0329629866837422,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.0651856166214202,
+        "candidatePositionErrorM": 5.4569682106375694e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": -8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.07845505601108016,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "120hz",
+        "baselinePositionErrorM": 0.0329629866837422,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "30hz",
+        "baselinePositionErrorM": 0.0651856166214202,
+        "candidatePositionErrorM": 5.4569682106375694e-12
+      },
+      {
+        "aircraft": "aerobatic",
+        "backend": "webassembly",
+        "initialVerticalSpeedMps": 8,
+        "cadence": "irregular",
+        "baselinePositionErrorM": 0.07845505601108016,
+        "candidatePositionErrorM": 2.7284841053187847e-12
+      }
+    ],
+    "repeatsMatch": true
+  },
+  "validation": {
+    "focusedCommand": "node --test --test-concurrency=2 tests/vertical-displacement.test.js tests/flight.test.js tests/flight-path.test.js tests/handling.test.js tests/wasm.test.js tests/wind-stability.test.js tests/landing-mission.test.js tests/aerobatics.test.js tests/stall-crossing.test.js tests/stall-refinement.test.js",
+    "passed": 295,
+    "failed": 0,
+    "wasmManifest": "source and binary checksums match",
+    "refinementCliExit": 1,
+    "refinementCliExitReason": "Expected changed observations/replay hashes; checks.passed is true with no failures."
+  },
+  "nonAltitudeSavedNumbersFlagsAndPeaksExactlyUnchanged": true,
+  "changedAltitudeEndpoints": 266,
+  "largestEndpointShift": {
+    "id": "fighter/javascript/30hz",
+    "endpointShiftM": 0.09325065014945721
+  },
+  "curves": [
+    {
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/120hz",
+        "cadence": "120hz",
+        "baselinePositionDifferenceM": 0.38504141908094885,
+        "candidatePositionDifferenceM": 0.3994524396970488,
+        "baselineVerticalDifferenceM": 0.02112972736085794,
+        "candidateVerticalDifferenceM": 0.10840582341552363,
+        "endpointShiftM": 0.09322619258000486
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/120hz",
+        "cadence": "120hz",
+        "baselinePositionDifferenceM": 0.38504141908094885,
+        "candidatePositionDifferenceM": 0.3994524396970488,
+        "baselineVerticalDifferenceM": 0.02112972736085794,
+        "candidateVerticalDifferenceM": 0.10840582341552363,
+        "endpointShiftM": 0.09322619258000486
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/120hz",
+        "cadence": "120hz",
+        "baselinePositionDifferenceM": 0.24919859917684092,
+        "candidatePositionDifferenceM": 0.2620152688036473,
+        "baselineVerticalDifferenceM": 0.0950506375702389,
+        "candidateVerticalDifferenceM": 0.12484663774830551,
+        "endpointShiftM": 0.03181349343958573
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "aerobatic/javascript/120hz",
+        "cadence": "120hz",
+        "baselinePositionDifferenceM": 0.29934397981619276,
+        "candidatePositionDifferenceM": 0.3155388652598159,
+        "baselineVerticalDifferenceM": 0.07589137073409802,
+        "candidateVerticalDifferenceM": 0.12536928407371306,
+        "endpointShiftM": 0.05286442587021156
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    },
+    {
+      "cadence": "240hz",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/240hz",
+        "cadence": "240hz",
+        "baselinePositionDifferenceM": 0.1803658936816803,
+        "candidatePositionDifferenceM": 0.1870743992359427,
+        "baselineVerticalDifferenceM": 0.009206802225889987,
+        "candidateVerticalDifferenceM": 0.0504949547294018,
+        "endpointShiftM": 0.04723824902885099
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/240hz",
+        "cadence": "240hz",
+        "baselinePositionDifferenceM": 0.1803658936816803,
+        "candidatePositionDifferenceM": 0.1870743992359427,
+        "baselineVerticalDifferenceM": 0.009206802225889987,
+        "candidateVerticalDifferenceM": 0.0504949547294018,
+        "endpointShiftM": 0.04723824902885099
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/240hz",
+        "cadence": "240hz",
+        "baselinePositionDifferenceM": 0.12196324319103613,
+        "candidatePositionDifferenceM": 0.1281627088623371,
+        "baselineVerticalDifferenceM": 0.048221926652331604,
+        "candidateVerticalDifferenceM": 0.062257541417238826,
+        "endpointShiftM": 0.016053108026426344
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "racer/javascript/240hz",
+        "cadence": "240hz",
+        "baselinePositionDifferenceM": 0.12196324319103613,
+        "candidatePositionDifferenceM": 0.1281627088623371,
+        "baselineVerticalDifferenceM": 0.048221926652331604,
+        "candidateVerticalDifferenceM": 0.062257541417238826,
+        "endpointShiftM": 0.016053108026426344
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    },
+    {
+      "cadence": "480hz",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/480hz",
+        "cadence": "480hz",
+        "baselinePositionDifferenceM": 0.07730372284038363,
+        "candidatePositionDifferenceM": 0.08015571643407222,
+        "baselineVerticalDifferenceM": 0.0037683122309317696,
+        "candidateVerticalDifferenceM": 0.02152378891241824,
+        "endpointShiftM": 0.023705573206825648
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/480hz",
+        "cadence": "480hz",
+        "baselinePositionDifferenceM": 0.07730372284038363,
+        "candidatePositionDifferenceM": 0.08015571643407222,
+        "baselineVerticalDifferenceM": 0.0037683122309317696,
+        "candidateVerticalDifferenceM": 0.02152378891241824,
+        "endpointShiftM": 0.023705573206825648
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/480hz",
+        "cadence": "480hz",
+        "baselinePositionDifferenceM": 0.05222286196361172,
+        "candidatePositionDifferenceM": 0.05488160951519041,
+        "baselineVerticalDifferenceM": 0.020598958753907937,
+        "candidateVerticalDifferenceM": 0.02662857211817027,
+        "endpointShiftM": 0.008047106625781453
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "racer/javascript/480hz",
+        "cadence": "480hz",
+        "baselinePositionDifferenceM": 0.05222286196361172,
+        "candidatePositionDifferenceM": 0.05488160951519041,
+        "baselineVerticalDifferenceM": 0.020598958753907937,
+        "candidateVerticalDifferenceM": 0.02662857211817027,
+        "endpointShiftM": 0.008047106625781453
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    },
+    {
+      "cadence": "960hz",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/960hz",
+        "cadence": "960hz",
+        "baselinePositionDifferenceM": 0.025766729511536048,
+        "candidatePositionDifferenceM": 0.026719170283388383,
+        "baselineVerticalDifferenceM": 0.001251707595656626,
+        "candidateVerticalDifferenceM": 0.007180284313108132,
+        "endpointShiftM": 0.011878673242790683
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/960hz",
+        "cadence": "960hz",
+        "baselinePositionDifferenceM": 0.025766729511536048,
+        "candidatePositionDifferenceM": 0.026719170283388383,
+        "baselineVerticalDifferenceM": 0.001251707595656626,
+        "candidateVerticalDifferenceM": 0.007180284313108132,
+        "endpointShiftM": 0.011878673242790683
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/960hz",
+        "cadence": "960hz",
+        "baselinePositionDifferenceM": 0.01740007000790053,
+        "candidatePositionDifferenceM": 0.018286664395790703,
+        "baselineVerticalDifferenceM": 0.006855589292172226,
+        "candidateVerticalDifferenceM": 0.0088678499641901,
+        "endpointShiftM": 0.004029753933536995
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "aerobatic/javascript/960hz",
+        "cadence": "960hz",
+        "baselinePositionDifferenceM": 0.020971100932715234,
+        "candidatePositionDifferenceM": 0.022108539460218533,
+        "baselineVerticalDifferenceM": 0.005580568756158755,
+        "candidateVerticalDifferenceM": 0.008952272916758375,
+        "endpointShiftM": 0.0067582166911961394
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    },
+    {
+      "cadence": "1920hz",
+      "baselinePositionDifferenceM": {
+        "id": "aerobatic/javascript/1920hz",
+        "cadence": "1920hz",
+        "baselinePositionDifferenceM": 0.0,
+        "candidatePositionDifferenceM": 0.0,
+        "baselineVerticalDifferenceM": 0.0,
+        "candidateVerticalDifferenceM": 0.0,
+        "endpointShiftM": 0.0033865125305965194
+      },
+      "candidatePositionDifferenceM": {
+        "id": "aerobatic/javascript/1920hz",
+        "cadence": "1920hz",
+        "baselinePositionDifferenceM": 0.0,
+        "candidatePositionDifferenceM": 0.0,
+        "baselineVerticalDifferenceM": 0.0,
+        "candidateVerticalDifferenceM": 0.0,
+        "endpointShiftM": 0.0033865125305965194
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "aerobatic/javascript/1920hz",
+        "cadence": "1920hz",
+        "baselinePositionDifferenceM": 0.0,
+        "candidatePositionDifferenceM": 0.0,
+        "baselineVerticalDifferenceM": 0.0,
+        "candidateVerticalDifferenceM": 0.0,
+        "endpointShiftM": 0.0033865125305965194
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "aerobatic/javascript/1920hz",
+        "cadence": "1920hz",
+        "baselinePositionDifferenceM": 0.0,
+        "candidatePositionDifferenceM": 0.0,
+        "baselineVerticalDifferenceM": 0.0,
+        "candidateVerticalDifferenceM": 0.0,
+        "endpointShiftM": 0.0033865125305965194
+      },
+      "improvedVerticalCases": 0,
+      "worsenedVerticalCases": 0
+    },
+    {
+      "cadence": "30hz",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/30hz",
+        "cadence": "30hz",
+        "baselinePositionDifferenceM": 0.3850334873503118,
+        "candidatePositionDifferenceM": 0.3994382142407745,
+        "baselineVerticalDifferenceM": 0.02106924755298678,
+        "candidateVerticalDifferenceM": 0.10836980117710482,
+        "endpointShiftM": 0.09325065014945721
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/30hz",
+        "cadence": "30hz",
+        "baselinePositionDifferenceM": 0.3850334873503118,
+        "candidatePositionDifferenceM": 0.3994382142407745,
+        "baselineVerticalDifferenceM": 0.02106924755298678,
+        "candidateVerticalDifferenceM": 0.10836980117710482,
+        "endpointShiftM": 0.09325065014945721
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/30hz",
+        "cadence": "30hz",
+        "baselinePositionDifferenceM": 0.24945173463118164,
+        "candidatePositionDifferenceM": 0.2622784391597193,
+        "baselineVerticalDifferenceM": 0.0952292746569583,
+        "candidateVerticalDifferenceM": 0.12502970242803713,
+        "endpointShiftM": 0.03181792103259795
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "aerobatic/javascript/30hz",
+        "cadence": "30hz",
+        "baselinePositionDifferenceM": 0.29955869754423153,
+        "candidatePositionDifferenceM": 0.31577295780526476,
+        "baselineVerticalDifferenceM": 0.0759903351063258,
+        "candidateVerticalDifferenceM": 0.12550569164886838,
+        "endpointShiftM": 0.052901869073139096
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    },
+    {
+      "cadence": "irregular",
+      "baselinePositionDifferenceM": {
+        "id": "fighter/webassembly/irregular",
+        "cadence": "irregular",
+        "baselinePositionDifferenceM": 0.3748504965467601,
+        "candidatePositionDifferenceM": 0.38889865799682544,
+        "baselineVerticalDifferenceM": 0.020637575991713675,
+        "candidateVerticalDifferenceM": 0.10561809017963242,
+        "endpointShiftM": 0.09093061071325792
+      },
+      "candidatePositionDifferenceM": {
+        "id": "fighter/webassembly/irregular",
+        "cadence": "irregular",
+        "baselinePositionDifferenceM": 0.3748504965467601,
+        "candidatePositionDifferenceM": 0.38889865799682544,
+        "baselineVerticalDifferenceM": 0.020637575991713675,
+        "candidateVerticalDifferenceM": 0.10561809017963242,
+        "endpointShiftM": 0.09093061071325792
+      },
+      "baselineVerticalDifferenceM": {
+        "id": "racer/javascript/irregular",
+        "cadence": "irregular",
+        "baselinePositionDifferenceM": 0.2435961764637774,
+        "candidatePositionDifferenceM": 0.2561060413760298,
+        "baselineVerticalDifferenceM": 0.09346565659507178,
+        "candidateVerticalDifferenceM": 0.12242155122476106,
+        "endpointShiftM": 0.030973387891208404
+      },
+      "candidateVerticalDifferenceM": {
+        "id": "aerobatic/javascript/irregular",
+        "cadence": "irregular",
+        "baselinePositionDifferenceM": 0.29308989015952963,
+        "candidatePositionDifferenceM": 0.3089297774845593,
+        "baselineVerticalDifferenceM": 0.07497679219886777,
+        "candidateVerticalDifferenceM": 0.12311556794884382,
+        "endpointShiftM": 0.05152528828057257
+      },
+      "improvedVerticalCases": 12,
+      "worsenedVerticalCases": 26
+    }
+  ],
+  "javascript120hz": [
+    {
+      "id": "aerobatic/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.29934397981619276,
+      "candidatePositionDifferenceM": 0.3155388652598159,
+      "baselineVerticalDifferenceM": 0.07589137073409802,
+      "candidateVerticalDifferenceM": 0.12536928407371306,
+      "endpointShiftM": 0.05286442587021156
+    },
+    {
+      "id": "airliner/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.1318592011707135,
+      "candidatePositionDifferenceM": 0.1099941451417408,
+      "baselineVerticalDifferenceM": 0.0740147291789981,
+      "candidateVerticalDifferenceM": 0.013785614513835753,
+      "endpointShiftM": 0.06427846786482405
+    },
+    {
+      "id": "biplane/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.17968133151217763,
+      "candidatePositionDifferenceM": 0.18557749200089482,
+      "baselineVerticalDifferenceM": 0.06485867335595685,
+      "candidateVerticalDifferenceM": 0.07975131442708516,
+      "endpointShiftM": 0.01590444083649345
+    },
+    {
+      "id": "bush/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.18351358545521945,
+      "candidatePositionDifferenceM": 0.18910752383822024,
+      "baselineVerticalDifferenceM": 0.06085799860738916,
+      "candidateVerticalDifferenceM": 0.0760796656149978,
+      "endpointShiftM": 0.016255267979431665
+    },
+    {
+      "id": "canard/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.20407642379284086,
+      "candidatePositionDifferenceM": 0.21239216765350344,
+      "baselineVerticalDifferenceM": 0.07260672681877622,
+      "candidateVerticalDifferenceM": 0.09346113048650295,
+      "endpointShiftM": 0.02226802687619056
+    },
+    {
+      "id": "cargo/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.0729525887459213,
+      "candidatePositionDifferenceM": 0.06138685022997777,
+      "baselineVerticalDifferenceM": 0.0394174715202098,
+      "candidateVerticalDifferenceM": 4.730193177238107e-05,
+      "endpointShiftM": 0.042121065745050146
+    },
+    {
+      "id": "cityliner/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.12724791449054434,
+      "candidatePositionDifferenceM": 0.12417989898980535,
+      "baselineVerticalDifferenceM": 0.02998675892195024,
+      "candidateVerticalDifferenceM": 0.011305807426651882,
+      "endpointShiftM": 0.04407154644923139
+    },
+    {
+      "id": "commuter/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.17642779097256736,
+      "candidatePositionDifferenceM": 0.1833696282050752,
+      "baselineVerticalDifferenceM": 0.016707894056708028,
+      "candidateVerticalDifferenceM": 0.052695434758788906,
+      "endpointShiftM": 0.03841377687513159
+    },
+    {
+      "id": "fighter/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.385041419080622,
+      "candidatePositionDifferenceM": 0.3994524396963363,
+      "baselineVerticalDifferenceM": 0.021129727359038952,
+      "candidateVerticalDifferenceM": 0.10840582341370464,
+      "endpointShiftM": 0.09322619258000486
+    },
+    {
+      "id": "interceptor/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.32993020725495686,
+      "candidatePositionDifferenceM": 0.34570257079907263,
+      "baselineVerticalDifferenceM": 0.02311280255617021,
+      "candidateVerticalDifferenceM": 0.10578528933547204,
+      "endpointShiftM": 0.08831132958857779
+    },
+    {
+      "id": "jet/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.2561694731310532,
+      "candidatePositionDifferenceM": 0.25750767221921556,
+      "baselineVerticalDifferenceM": 0.01462841832653794,
+      "candidateVerticalDifferenceM": 0.030023206195437524,
+      "endpointShiftM": 0.04765590416991472
+    },
+    {
+      "id": "motorglider/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.030185604833462838,
+      "candidatePositionDifferenceM": 0.028058643262152204,
+      "baselineVerticalDifferenceM": 0.011141587816382525,
+      "candidateVerticalDifferenceM": 0.0005016987352064461,
+      "endpointShiftM": 0.01242785205704422
+    },
+    {
+      "id": "pushpull/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.18096851461238114,
+      "candidatePositionDifferenceM": 0.1896931387557162,
+      "baselineVerticalDifferenceM": 0.07067925164119515,
+      "candidateVerticalDifferenceM": 0.09071626217246376,
+      "endpointShiftM": 0.021395400317487656
+    },
+    {
+      "id": "racer/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.24919859917684092,
+      "candidatePositionDifferenceM": 0.2620152688036473,
+      "baselineVerticalDifferenceM": 0.0950506375702389,
+      "candidateVerticalDifferenceM": 0.12484663774830551,
+      "endpointShiftM": 0.03181349343958573
+    },
+    {
+      "id": "regional/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.149943245802622,
+      "candidatePositionDifferenceM": 0.14929631255998604,
+      "baselineVerticalDifferenceM": 0.026280118587237666,
+      "candidateVerticalDifferenceM": 0.02229476654156315,
+      "endpointShiftM": 0.05184457721134095
+    },
+    {
+      "id": "trainer/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.17364142683558553,
+      "candidatePositionDifferenceM": 0.18131793294369825,
+      "baselineVerticalDifferenceM": 0.07187092624008073,
+      "candidateVerticalDifferenceM": 0.088827235305871,
+      "endpointShiftM": 0.018107532908288704
+    },
+    {
+      "id": "ultralight/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.1171406985034176,
+      "candidatePositionDifferenceM": 0.12245822876390035,
+      "baselineVerticalDifferenceM": 0.04966246114599926,
+      "candidateVerticalDifferenceM": 0.06115909248183016,
+      "endpointShiftM": 0.012278558137040818
+    },
+    {
+      "id": "utility/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.15391137104901217,
+      "candidatePositionDifferenceM": 0.1601589127779529,
+      "baselineVerticalDifferenceM": 0.027651380847601104,
+      "candidateVerticalDifferenceM": 0.052218445656762924,
+      "endpointShiftM": 0.026225932693705545
+    },
+    {
+      "id": "widebody/javascript/120hz",
+      "cadence": "120hz",
+      "baselinePositionDifferenceM": 0.1324631888875763,
+      "candidatePositionDifferenceM": 0.10536833555184226,
+      "baselineVerticalDifferenceM": 0.08242827774938633,
+      "candidateVerticalDifferenceM": 0.018719260119723913,
+      "endpointShiftM": 0.06799202620004507
+    }
+  ],
+  "artifacts": {
+    "vertical-refinement-baseline.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-refinement-baseline.json.gz",
+      "rawSha256": "2795229cb1b1d3bdbf60e7c10cd5ac06559a2cc341765d9e1fb29824a845d898",
+      "gzipSha256": "c11b16b174f77d16f4350e2e8c7404f54b3fe2d5ecd8adf26fc9b02d3791d550"
+    },
+    "vertical-refinement-candidate.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-refinement-candidate.json.gz",
+      "rawSha256": "5eee482287a38ec46222d56fc61aee075840775e3c2811d0f058fcca82027e5c",
+      "gzipSha256": "ae8a32ac8f873961e14df6327fc4a84035152004cc35c4650b410d3575c6009d"
+    },
+    "vertical-analytic-baseline.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-analytic-baseline.json.gz",
+      "rawSha256": "74e7f9d896f1e386882427222a738fb886cf9ae8506679d04612b4afa75565d4",
+      "gzipSha256": "c1262782b17c7bc6ea77f1df05f65f4917b7c66e42ae19cb3871869a6cc365c0"
+    },
+    "vertical-analytic-candidate.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-analytic-candidate.json.gz",
+      "rawSha256": "8d27eadb6f4a4e039b464121d6906a2d9878e285fefea9573e55b02b56d143fe",
+      "gzipSha256": "580be3d3f272dc15d97c592273cc41492dd8ced520a562a9f2457af22e659327"
+    },
+    "probe-vertical-displacement.mjs": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/probe-vertical-displacement.mjs.gz",
+      "rawSha256": "39af30924627ce65461bd4fcfbb0a9867b8a42c1c2b1c6dc3f53644f3656d96a",
+      "gzipSha256": "6971dfe14ab85281dfe24906f6916b2f212e8c8267d781dac24b74d986fbf428"
+    },
+    "vertical-baseline-reuse.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-baseline-reuse.json.gz",
+      "rawSha256": "193ca4778a11ccfd16fcf32558c50b11dd72e7f6fcfa7292d61d343043fdf5a1",
+      "gzipSha256": "9f855ea3e5a3f272e926a39d10bec9437bba0bcb1051e2ec52bd56fcf6231c9d"
+    },
+    "vertical-final-focused.tap": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-final-focused.tap.gz",
+      "rawSha256": "4afc6a053da116cca2270795f118a6a0648ebaf0b47874b2f591df265a06c422",
+      "gzipSha256": "f105befbc6c630ecbcbfa2e4916ab145781f54bd3c98d277a75d67ba53c2fb6e"
+    },
+    "vertical-regression.tap": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/761c591d2714/vertical-regression.tap.gz",
+      "rawSha256": "bba271d2dd6e1d4bcd10703b25ca7b46b3fd1f2d2d7fedb192fe6e4bd8ff01b2",
+      "gzipSha256": "d8eed1c2bd89df823691069ada42a12cba6cce64ea25f3c0a02a8cd3ba9e69b6"
+    }
+  },
+  "limitations": [
+    "Analytic fixture has a fixed zero target and is an exact solution of this arcade damping equation only. The coupled model freezes a changing target per slice.",
+    "Refinement differences use each implementation/backend at finite 1920 Hz, not a limiting solution or physical error bound.",
+    "Only fixed-wing airborne vertical displacement changes. Existing speed/spool/attitude/endpoint velocity/load equations and input shaping remain. Ground rotation retains its existing lift-off jump.",
+    "Low-speed residual attitude, speed, spool and horizontal integration errors remain. No new fleet-wide error limit is introduced.",
+    "Raw reports keep sparse observations and full-slice hashes; dense temporary engine-parity traces are discarded.",
+    "Two cached travel scalars retain the last physics slice vertical displacement velocity for groundVelocity; direct verticalSpeed edits invalidate that cache."
+  ]
+}

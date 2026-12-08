@@ -9,6 +9,9 @@ constexpr double PI = 3.14159265358979323846, TAU = 2 * PI, G = 9.81;
 inline double clamp(double x, double a, double b) { return min(b, max(a, x)); }
 inline double mix(double a, double b, double t) { return a + (b - a) * t; }
 inline double damp(double a, double b, double rate, double dt) { return mix(a, b, 1 - exp(-rate * dt)); }
+inline double dampedDisplacement(double current, double target, double response, double dt) {
+  return response ? target*dt+(current-target)*-std::expm1(-response*dt)/response : current*dt;
+}
 inline double wrap(double a) { return std::fmod(std::fmod(a, TAU) + TAU, TAU); }
 inline double angleError(double a, double b) { return std::atan2(sin(a - b), cos(a - b)); }
 // Linear speed-minus-stall interpolation, matching src/stall.js.
@@ -170,6 +173,8 @@ class Flight {
       s.grounded=0; s.speed=max(0.,airspeed); s.pitch=f.aerobatic ? max(s.pitch,0.10) : 0.10;
       s.verticalSpeed=2.5; pos.y+=0.5;
     }
+    s.verticalTravelSpeed=s.verticalSpeed;
+    s.verticalTravelEndpoint=s.verticalSpeed;
   }
   void fixedWing(double dt) {
     double stallMarginBefore=s.speed-stallSpeed();
@@ -215,15 +220,23 @@ class Flight {
     double idleSink=max(0.,0.32-s.spool)*f.idleSink, lowSink=amount*amount*8, turnSink=abs(sin(s.bank))*0.9;
     if(free) {
       turnFree(dt); V forward=q.apply({0,0,-1});
-      s.verticalSpeed=damp(s.verticalSpeed,forward.y*s.speed-idleSink-lowSink-turnSink,8,dt);
+      double targetVerticalSpeed=forward.y*s.speed-idleSink-lowSink-turnSink;
+      double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,8,dt);
+      s.verticalTravelSpeed=verticalDistance/dt;
+      s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,8,dt);
+      s.verticalTravelEndpoint=s.verticalSpeed;
       double dx=forward.x*s.speed*dt+w.x*dt, dz=forward.z*s.speed*dt+w.z*dt;
-      pos=pos+V{dx,s.verticalSpeed*dt,dz};
+      pos=pos+V{dx,verticalDistance,dz};
       s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : std::hypot(forward.x,forward.z)*s.speed*dt;
     } else {
       s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yaw.angle);
-      s.verticalSpeed=damp(s.verticalSpeed,sin(s.pitch)*s.speed-idleSink-lowSink-turnSink,2.1,dt);
+      double targetVerticalSpeed=sin(s.pitch)*s.speed-idleSink-lowSink-turnSink;
+      double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
+      s.verticalTravelSpeed=verticalDistance/dt;
+      s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
+      s.verticalTravelEndpoint=s.verticalSpeed;
       double distance=cos(s.pitch)*s.speed*dt, dx=sin(s.heading)*distance+w.x*dt, dz=-cos(s.heading)*distance+w.z*dt;
-      pos=pos+V{dx,s.verticalSpeed*dt,dz}; s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : distance;
+      pos=pos+V{dx,verticalDistance,dz}; s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : distance;
       setQuaternion();
     }
     V acceleration=q.apply({0,0,-s.speed}); acceleration.y=s.verticalSpeed; acceleration.x+=endpoint.x; acceleration.z+=endpoint.z;

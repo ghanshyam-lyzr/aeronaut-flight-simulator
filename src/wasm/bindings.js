@@ -60,6 +60,8 @@ export function packState(f, b) {
   b[57] = f.seen[0] ?? 0;
   b[58] = f.seen[1] ?? 0;
   b[59] = f.seen[2] ?? 0;
+  b[60] = f.state.verticalTravelSpeed ?? 0;
+  b[61] = f.state.verticalTravelEndpoint ?? 0;
 }
 export function unpackState(f, b) {
   f.state.position.x = b[0];
@@ -121,6 +123,8 @@ export function unpackState(f, b) {
   f.seen[0] = b[57];
   f.seen[1] = b[58];
   f.seen[2] = b[59];
+  f.state.verticalTravelSpeed = b[60];
+  f.state.verticalTravelEndpoint = b[61];
 }
 export function packParams(flight, b, brakes) {
   const f = flight.type.flight;

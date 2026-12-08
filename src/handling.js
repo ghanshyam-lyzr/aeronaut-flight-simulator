@@ -21,3 +21,8 @@ export function angularResponse(current, target, response, dt) {
     angle: target * dt + (current - target) * change / rate,
   };
 }
+
+/** Displacement under dv/dt = response * (target - v), with a fixed target during this step. */
+export function dampedDisplacement(current, target, response, dt) {
+  return response ? target * dt + (current - target) * -Math.expm1(-response * dt) / response : current * dt;
+}
