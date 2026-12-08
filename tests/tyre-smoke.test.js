@@ -35,3 +35,28 @@ test('Performance quality releases fewer puffs, and a burst is the same every ti
   assert.deepEqual(smokeBurst(record, trainer), smokeBurst(record, trainer));
   assert.ok(smokeBurst(record, trainer, 'high').puffs.length <= SMOKE.pool);
 });
+
+test('the contact surface: pavement on paved runways and aprons, soft ground off them and on grass strips', async () => {
+  const { contactSurface } = await import('../src/tyre-smoke.js');
+  const { AIRPORTS, airportById } = await import('../src/airports.js');
+  const { runwayPoint } = await import('../src/airfield.js');
+  for (const field of AIRPORTS.filter(a => a.surface !== 'grass')) {
+    const on = runwayPoint(field.runwayLength / 2, 0, field), away = -Math.sign(field.apron.cross[0] + field.apron.cross[1]) || 1, off = runwayPoint(field.runwayLength / 2, away * (field.runwayWidth / 2 + 120), field);
+    assert.equal(contactSurface(on.x, on.z), 'paved', `${field.id} runway`);
+    assert.notEqual(contactSurface(off.x, off.z), 'paved', `${field.id} beside the runway, away from the apron`);
+    const apron = runwayPoint((field.apron.along[0] + field.apron.along[1]) / 2, (field.apron.cross[0] + field.apron.cross[1]) / 2, field);
+    assert.equal(contactSurface(apron.x, apron.z), 'paved', `${field.id} apron`);
+  }
+  const meadow = airportById('sorre-meadow'), strip = runwayPoint(meadow.runwayLength / 2, 0, meadow);
+  assert.equal(contactSurface(strip.x, strip.z), 'soft');
+});
+
+test('wheels throw low tan dust on soft ground, skids grey grit on pavement', () => {
+  const record = { sink: 1.5, speed: 30, time: 5 };
+  const paved = smokeBurst(record, trainer, 'high', 'paved'), soft = smokeBurst(record, trainer, 'high', 'soft');
+  assert.equal(paved.look, 'smoke'); assert.equal(soft.look, 'dust');
+  assert.equal(soft.puffs.length, paved.puffs.length);
+  soft.puffs.forEach((p, i) => { assert.ok(p.rise < paved.puffs[i].rise && p.carry < paved.puffs[i].carry && p.grow > paved.puffs[i].grow); });
+  assert.equal(smokeBurst(record, helicopter, 'high', 'paved').look, 'grit');
+  assert.equal(smokeBurst(record, helicopter, 'high', 'soft').look, 'dust');
+});

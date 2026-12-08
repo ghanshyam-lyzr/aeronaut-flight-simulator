@@ -1,5 +1,15 @@
 # Tyre smoke and skid dust
 
+**Surfaces (added later):** what comes off the wheels depends on what they meet. `contactSurface(x, z)` says 'paved' on a hard runway with its overrun and shoulders, or on a paved field's apron; 'water' below the lake level; otherwise 'soft'. Then:
+
+- **Pavement:** wheels make grey-white tyre smoke that rises and is carried along; skids raise light grey grit.
+- **Grass, dirt and grass strips such as Sorre Meadow:** tan dust that stays low, spreads wide and hangs back instead of rising.
+- **Water:** low white spray.
+
+`aeronaut.getTouchdown().smokeLook` reports the last burst's look.
+
+![Debug render 0.6 s after contact: tyre smoke on pavement, tan dust on grass, grey grit from skids on pavement](tyre-smoke/looks.png)
+
 Each touchdown now raises a burst of soft smoke from the main wheels as the tyres spin up, and a helicopter's skids kick up a little tan dust. A fast or firm arrival smokes more than a slow, gentle one. The puffs come off both main wheels, drift on a little, slow down, rise, grow and fade over 1.3–2.6 seconds. The aircraft rolls away and leaves them behind on the runway.
 
 ## How it works

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { touchdownClass } from './touchdown.js';
+import { AIRPORTS, localCoordinates } from './airports.js';
+import { groundHeight } from './terrain.js';
+import { WATER_LEVEL } from './regions.js';
 
 /**
  * Tyre smoke and skid dust at touchdown. Presentation only: it reads a touchdown record (src/touchdown.js) and the
@@ -22,6 +25,20 @@ export const SMOKE = Object.freeze({
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+/**
+ * What the wheels or skids meet at (x, z): 'paved' on a hard runway (with its overrun and shoulders) or a paved field's
+ * apron, 'water' below the lake level, otherwise 'soft' (grass, dirt and grass strips).
+ */
+export function contactSurface(x, z) {
+  for (const airport of AIRPORTS) {
+    if (airport.surface === 'grass' || Math.abs(x - airport.x) > airport.runwayLength || Math.abs(z - airport.z) > airport.runwayLength) continue;
+    const { along, cross } = localCoordinates(airport, x, z), a = airport.apron;
+    if (along > -60 && along < airport.runwayLength + 60 && Math.abs(cross) < airport.runwayWidth / 2 + 3) return 'paved';
+    if (along > a.along[0] && along < a.along[1] && cross > a.cross[0] && cross < a.cross[1]) return 'paved';
+  }
+  return groundHeight(x, z) < WATER_LEVEL ? 'water' : 'soft';
+}
+
 /** Deterministic 0–1 sequence from a seed. */
 function sequence(seed) {
   let s = (Math.floor(seed * 1e3) + 1) * 2654435761 >>> 0;
@@ -30,9 +47,11 @@ function sequence(seed) {
 
 /**
  * The burst for one touchdown: puffs in aircraft-local metres (x right, z aft) with their size, life, rise and the
- * share of ground speed they carry. Deterministic for the same record, type and quality.
+ * share of ground speed they carry. Deterministic for the same record, type, quality and surface. Tyres smoke on
+ * pavement; on grass and dirt the wheels throw up low, broad tan dust that hangs back; skids raise grey grit from
+ * pavement and dust elsewhere; water takes spray.
  */
-export function smokeBurst(touchdown, type, quality = 'high') {
+export function smokeBurst(touchdown, type, quality = 'high', surface = 'paved') {
   const kind = touchdownClass(type), skids = kind === 'skids';
   const maxSink = type.flight.maxTouchdownSink || 3;
   const severity = clamp((Number(touchdown?.sink) || 0) / maxSink, 0, 1);
@@ -58,7 +77,11 @@ export function smokeBurst(touchdown, type, quality = 'high') {
       seed: next(),
     });
   }
-  return { kind: skids ? 'dust' : 'smoke', strength, puffs };
+  const look = surface === 'water' ? 'spray' : surface === 'soft' ? 'dust' : skids ? 'grit' : 'smoke';
+  // Soft ground: the wheels throw dust low and wide rather than smoke rising off hot rubber, and it is not dragged along.
+  if (look === 'dust' && !skids) for (const p of puffs) { p.size *= 1.15; p.grow *= 1.35; p.rise *= .45; p.carry *= .4; p.spread *= 1.5; }
+  if (look === 'spray') for (const p of puffs) { p.rise *= .3; p.carry *= .6; }
+  return { kind: skids || look !== 'smoke' ? 'dust' : 'smoke', look, surface, strength, puffs };
 }
 
 const vertexShader = /* glsl */`
@@ -111,7 +134,14 @@ const fragmentShader = /* glsl */`
   }
 `;
 
-const SMOKE_COLOR = { smoke: new THREE.Color(0xd9d8d4), dust: new THREE.Color(0xb7a58a) };
+/** Puff colour and opacity by look: tyre smoke, tan dust, grey grit off pavement, white spray. */
+export const SMOKE_LOOK = Object.freeze({
+  smoke: Object.freeze({ color: 0xd9d8d4, opacity: .7 }),
+  dust: Object.freeze({ color: 0xb29d7c, opacity: .6 }),
+  grit: Object.freeze({ color: 0xbdbab3, opacity: .5 }),
+  spray: Object.freeze({ color: 0xf2f5f5, opacity: .6 }),
+});
+const SMOKE_COLOR = Object.fromEntries(Object.entries(SMOKE_LOOK).map(([look, { color }]) => [look, new THREE.Color(color)]));
 
 export function createTyreSmoke(scene) {
   const geometry = new THREE.InstancedBufferGeometry();
@@ -132,7 +162,7 @@ export function createTyreSmoke(scene) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
   scene.add(mesh);
-  let cursor = 0, until = -Infinity, last = 0;
+  let cursor = 0, until = -Infinity, last = 0, look = null;
   const right = new THREE.Vector3(), back = new THREE.Vector3(), point = new THREE.Vector3();
 
   /**
@@ -140,11 +170,12 @@ export function createTyreSmoke(scene) {
    * `velocity` the ground velocity (m/s) the puffs are carried along with.
    */
   function emit(touchdown, type, state, heightAt, velocity, quality) {
-    const burst = smokeBurst(touchdown, type, quality), now = state.flightTime;
+    const burst = smokeBurst(touchdown, type, quality, contactSurface(state.position.x, state.position.z)), now = state.flightTime;
+    look = burst.look;
     right.set(1, 0, 0).applyQuaternion(state.quaternion); right.y = 0; right.normalize();
     back.set(0, 0, 1).applyQuaternion(state.quaternion); back.y = 0; back.normalize();
-    material.uniforms.smokeColor.value.copy(SMOKE_COLOR[burst.kind]);
-    material.uniforms.opacity.value = burst.kind === 'dust' ? .55 : .7;
+    material.uniforms.smokeColor.value.copy(SMOKE_COLOR[burst.look]);
+    material.uniforms.opacity.value = SMOKE_LOOK[burst.look].opacity;
     for (const p of burst.puffs) {
       const i = cursor; cursor = (cursor + 1) % SMOKE.pool;
       point.copy(state.position).addScaledVector(right, p.x).addScaledVector(back, p.z);
@@ -171,5 +202,5 @@ export function createTyreSmoke(scene) {
     for (let i = 0; i < SMOKE.pool; i++) shape.setXYZW(i, -1e6, 1, 0, 0);
     shape.needsUpdate = true; until = -Infinity; mesh.visible = false;
   }
-  return { mesh, emit, update, clear, get active() { return mesh.visible; } };
+  return { mesh, emit, update, clear, get active() { return mesh.visible; }, get look() { return look; } };
 }
