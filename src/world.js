@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
+import { farmlandShader, inField } from './farmland.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -71,7 +72,7 @@ function makeTerrainMaterial() {
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + farmlandShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -85,6 +86,8 @@ function makeTerrainMaterial() {
       vec3 meadow=mix(vec3(.112,.19,.074),vec3(.25,.31,.125),broad);
       meadow=mix(meadow,vec3(.33,.33,.16),smoothstep(.55,.9,pasture)*.45);
       meadow*=.86+grain*.25+detail*.055;
+      // The open lowland is farmed: a patchwork of fields and hedgerows.
+      meadow=farmland(meadow,p.xz,slope,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
       float cliff=smoothstep(.15,.52,slope);
@@ -491,6 +494,11 @@ export function regionIdAt(x, z) {
   return undefined;
 }
 
+/** True for a tree at (x, z) on ground of height h that would stand in a farmed field. */
+function inFarmedField(x, z, h) {
+  return inField(x, z, () => 1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h);
+}
+
 function buildForest(scene) {
   const parts = [];
   for (const [radius, height, y] of [[5.4, 14, 10], [4.2, 12, 17], [2.8, 10, 23]]) {
@@ -532,8 +540,8 @@ function buildForest(scene) {
   }
   const forestMeshes = [];
   for (const planted of [...buckets, ...regional]) {
-    // Trees drawn where a church or castle now stands are left out after the draw, so every other tree keeps its place.
-    const trees = planted.filter(([x, , z]) => !onLandmark(x, z));
+    // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
+    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2));
     if (!trees.length) continue;
     const mesh = stand(geometry, mat, trees);
     forestMeshes.push(mesh);
@@ -586,7 +594,7 @@ function* plantCell(i, j) {
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32) continue;
+    if (slope > 1.32 || inFarmedField(x, z, h)) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
   }
   return trees;
@@ -1290,6 +1298,13 @@ export function createWorld(scene, renderer) {
       material.defines ??= {};
       if (shaded) material.defines.CLOUD_SHADOWS = 1; else delete material.defines.CLOUD_SHADOWS;
       material.needsUpdate = true;
+    }
+    // Performance paints the fields plain: no furrows, uneven growth or gaps in the hedges.
+    const farmDetail = value !== 'low';
+    if (Boolean(terrainMaterial.defines?.FARMLAND_DETAIL) !== farmDetail) {
+      terrainMaterial.defines ??= {};
+      if (farmDetail) terrainMaterial.defines.FARMLAND_DETAIL = 1; else delete terrainMaterial.defines.FARMLAND_DETAIL;
+      terrainMaterial.needsUpdate = true;
     }
     sun.castShadow = value === 'high';
     sunFlare.setEnabled(value !== 'low');
