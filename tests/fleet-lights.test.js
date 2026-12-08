@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EXPANDED_AIRCRAFT, lightPulse } from '../src/fleet-models.js';
+import { createAircraft } from '../src/aircraft.js';
+
+const sprites = (a, kind) => { const list = []; a.group.traverse(o => { if (o.isSprite && o.name === `${kind} light`) list.push(o); }); return list; };
+
+test('the anti-collision cycle double-flashes the strobes and blinks the beacon between them', () => {
+  const samples = Array.from({ length: 240 }, (_, i) => i * 0.01);
+  const strobe = samples.map(t => lightPulse('strobe', t)), beacon = samples.map(t => lightPulse('beacon', t));
+  let flashes = 0; for (let i = 1; i < 120; i++) if (strobe[i] && !strobe[i - 1]) flashes++;
+  assert.equal(flashes + (strobe[0] ? 1 : 0), 2, 'two strobe flashes per 1.2 s cycle');
+  assert.ok(beacon.some(Boolean) && beacon.some(v => !v));
+  assert.ok(samples.every((_, i) => !(strobe[i] && beacon[i])), 'strobe and beacon never fire together');
+  assert.equal(lightPulse('nav', 3.7), 1);
+});
+
+for (const id of EXPANDED_AIRCRAFT) test(`${id}: red left, green right and white tail lights; strobes and beacons flash and go dark after a crash`, () => {
+  const a = createAircraft(id), nav = sprites(a, 'nav'), strobes = sprites(a, 'strobe'), beacons = sprites(a, 'beacon');
+  assert.equal(nav.length, 3);
+  const [left, right] = nav.filter(s => s.position.x !== 0).sort((p, q) => p.position.x - q.position.x), tail = nav.find(s => s.position.x === 0);
+  const hue = s => s.material.color.getHSL({}).h;
+  assert.ok(hue(left) < 0.05 || hue(left) > 0.95, 'left wingtip red'); assert.ok(hue(right) > 0.3 && hue(right) < 0.45, 'right wingtip green');
+  assert.ok(tail.material.color.toArray().every(c => c > 0.7), 'white tail light');
+  assert.ok(tail.position.z > 0 && left.position.x < -3 && right.position.x > 3);
+  for (const s of [...nav, ...strobes, ...beacons]) { assert.equal(s.material.depthWrite, false); assert.ok(s.material.map); }
+  if (id === 'warbird') assert.equal(strobes.length + beacons.length, 0, 'period warbird: nav lights only');
+  else { assert.equal(strobes.length, 2); assert.ok(beacons.length >= 1); }
+  const state = { flightTime: 1, spool: 0.7, speed: 50, bank: 0, pitch: 0, heading: 0, gearDown: true, flaps: 0 };
+  const seen = new Map([...strobes, ...beacons].map(s => [s, new Set()]));
+  for (let i = 0; i < 150; i++) { a.update(0.01, 0.7, state); for (const [s, set] of seen) set.add(s.material.opacity); }
+  for (const [s, set] of seen) assert.deepEqual([...set].sort(), [0, 1], `${s.name} flashes`);
+  assert.ok(nav.every(s => s.material.opacity > 0.8));
+  a.update(0.01, 0.7, { ...state, crashed: true });
+  assert.ok([...nav, ...strobes, ...beacons].every(s => s.material.opacity === 0));
+  assert.ok(a.lights.every(l => l.opacity === 0));
+  // Shared halo and per-light materials are released with the airframe.
+  const released = new Set(), resources = new Set(); for (const s of [...nav, ...strobes, ...beacons]) { resources.add(s.material); resources.add(s.material.map); }
+  resources.forEach(r => r.addEventListener('dispose', () => released.add(r))); a.dispose(); assert.equal(released.size, resources.size);
+});

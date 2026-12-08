@@ -29,6 +29,23 @@ const designs = {
 };
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 
+// One soft radial halo shared by every light sprite: generated pixels, so it also exists outside a browser.
+function haloTexture() {
+  const size = 64, data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2), i = (y * size + x) * 4;
+    data[i] = data[i + 1] = data[i + 2] = 255;
+    data[i + 3] = Math.round(255 * clamp(1 - r, 0, 1) ** 2.2);
+  }
+  const texture = new THREE.DataTexture(data, size, size); texture.needsUpdate = true; return texture;
+}
+/** Anti-collision cycle: white wingtip strobes double-flash, the red beacons blink between them. Returns 0..1. */
+export function lightPulse(kind, time) {
+  if (kind === 'strobe') { const p = time % 1.2; return p < 0.06 || (p > 0.14 && p < 0.2) ? 1 : 0; }
+  if (kind === 'beacon') { const p = (time + 0.5) % 1; return p < 0.12 ? 1 : 0; }
+  return 1;
+}
+
 /** Reusable bounded lofts and lifting surfaces; no textures, assets or model downloads. */
 export function createFleetAircraft(id) {
   const d = designs[id], type = aircraftType(id), group = new THREE.Group();
@@ -144,6 +161,26 @@ export function createFleetAircraft(id) {
   surface(fin, 0, 1, 0, 0.7, materials.accent, 1, true);
   surface(fin, 0, 1, 0.7, 1, materials.stripe, 1, true, 'rudder');
 
+  // Position lights glow steadily; modern types add wingtip strobes and red beacons. The warbird keeps period nav lights only.
+  const halo = haloTexture(), glow = clamp(d.span * 0.035, 0.42, 1.8), beacons = [];
+  function light(kind, color, x, y, z, scale = 1) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, toneMapped: false, opacity: kind === 'nav' ? 0.85 : 0 }));
+    sprite.name = `${kind} light`; sprite.position.set(x, y, z); sprite.scale.setScalar(glow * scale); sprite.castShadow = false;
+    group.add(sprite); beacons.push({ kind, sprite });
+  }
+  for (const side of [-1, 1]) {
+    const tip = [side * d.span / 2 + side * 0.04, d.wingY + d.dihedral, d.wingZ + d.sweep + d.tip * 0.3];
+    light('nav', side < 0 ? '#ff4534' : '#56ff8a', ...tip);
+    if (!d.radial) light('strobe', '#f4fbff', tip[0], tip[1], tip[2] + d.tip * 0.4, 2.2);
+  }
+  light('nav', '#fff6df', 0, d.height * 0.3, d.length / 2 + 0.05, 0.8);
+  if (!d.radial) {
+    const z = d.length * 0.18;
+    light('beacon', '#ff3a2a', 0, d.height * 0.98 + 0.06, z, 1.5);
+    if (d.props !== 1) light('beacon', '#ff3a2a', 0, -d.height * 0.98 - 0.06, z, 1.5);
+  }
+
   function propeller(x, y, z, radius, blades) {
     const rotor = new THREE.Group(); rotor.name = 'propeller'; rotor.position.set(x, y, z); group.add(rotor); rotors.push(rotor);
     for (let i = 0; i < blades; i++) {
@@ -230,12 +267,14 @@ export function createFleetAircraft(id) {
   for (const [material, geometries] of batches) {
     part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose());
   }
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
+      lightTime += dt;
+      for (const { kind, sprite } of beacons) sprite.material.opacity = state.crashed ? 0 : kind === 'nav' ? 0.85 : lightPulse(kind, lightTime);
       rotors.forEach((rotor, i) => { rotor.rotation.z += dt * (d.props ? 8 + spool * 155 : 12 + spool * 95) * (i % 2 ? -1 : 1); });
       const target = type.fixedGear || state.gearDown ? 1 : 0;
       if (type.fixedGear || state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
@@ -258,6 +297,7 @@ export function createFleetAircraft(id) {
       }
     },
     get gearPosition() { return gearPosition; },
+    get lights() { return beacons.map(({ kind, sprite }) => ({ kind, opacity: sprite.material.opacity })); },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() { disposeObject(group); },
