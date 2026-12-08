@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { touchdownClass } from './touchdown.js';
+
+/**
+ * Tyre smoke and skid dust at touchdown. Presentation only: it reads a touchdown record (src/touchdown.js) and the
+ * aircraft's pose, and never changes the flight. Each touchdown releases a burst of soft puffs from the main gear,
+ * more and bigger the faster and firmer the contact; they are carried a little way along, slow, rise, grow and fade.
+ *
+ * All puffs share one instanced draw of camera-facing quads, moved entirely in the vertex shader on the flight clock,
+ * so a burst costs no per-frame JavaScript and freezes with the flight. The mesh is hidden whenever no puff is alive.
+ */
+
+export const SMOKE = Object.freeze({
+  pool: 64,
+  /** Puffs per touchdown, from a gentle slow contact to a firm fast one; Performance quality releases fewer. */
+  puffs: Object.freeze({ min: 6, max: 26, low: 0.4 }),
+  /** Seconds a puff lives, shortest to longest. */
+  life: Object.freeze({ min: 1.3, max: 2.6 }),
+  /** Ground speed (m/s) at which the tyre spin-up smoke is fullest. */
+  fullSpeed: 55,
+});
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/** Deterministic 0–1 sequence from a seed. */
+function sequence(seed) {
+  let s = (Math.floor(seed * 1e3) + 1) * 2654435761 >>> 0;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+/**
+ * The burst for one touchdown: puffs in aircraft-local metres (x right, z aft) with their size, life, rise and the
+ * share of ground speed they carry. Deterministic for the same record, type and quality.
+ */
+export function smokeBurst(touchdown, type, quality = 'high') {
+  const kind = touchdownClass(type), skids = kind === 'skids';
+  const maxSink = type.flight.maxTouchdownSink || 3;
+  const severity = clamp((Number(touchdown?.sink) || 0) / maxSink, 0, 1);
+  const speed = Math.max(0, Number(touchdown?.speed) || 0);
+  const scale = clamp(type.cameraScale ?? 1, 0.5, 3);
+  // Tyres smoke as they spin up, so speed matters most; skids raise dust from the impact alone.
+  const strength = skids ? 0.25 + 0.75 * severity : clamp(0.15 + 0.6 * speed / SMOKE.fullSpeed + 0.35 * severity, 0, 1);
+  let count = Math.round(SMOKE.puffs.min + (SMOKE.puffs.max - SMOKE.puffs.min) * strength);
+  if (quality === 'low') count = Math.max(3, Math.round(count * SMOKE.puffs.low));
+  const next = sequence((Number(touchdown?.time) || 0) + speed * 7 + severity * 13), track = 1.25 * scale, puffs = [];
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    puffs.push({
+      x: side * track * (0.8 + next() * 0.4) + (next() - 0.5) * 0.6 * scale,
+      z: (0.3 + next() * 0.6) * scale,
+      size: (1.2 + next() * 1.4) * scale * (0.7 + 0.5 * strength),
+      grow: (2.2 + next() * 2.2) * scale * (0.6 + 0.6 * strength),
+      life: SMOKE.life.min + (SMOKE.life.max - SMOKE.life.min) * (0.4 * next() + 0.6 * strength),
+      rise: (0.5 + next() * 0.9) * (skids ? 0.6 : 1),
+      carry: skids ? 0.05 : 0.3 + next() * 0.2,
+      spread: (next() - 0.5) * 2.4,
+      delay: next() * (skids ? 0.05 : 0.16),
+      seed: next(),
+    });
+  }
+  return { kind: skids ? 'dust' : 'smoke', strength, puffs };
+}
+
+const vertexShader = /* glsl */`
+  attribute vec3 origin;
+  attribute vec3 drift;
+  attribute vec4 shape; // born, life, size, grow
+  attribute vec2 extra; // rise, seed
+  uniform float now;
+  varying vec2 vUv;
+  varying float vAlpha;
+  varying float vSeed;
+  #include <common>
+  #include <fog_pars_vertex>
+  void main() {
+    float age = now - shape.x, t = age / shape.y;
+    // Outside its life a puff collapses to nothing and is clipped.
+    float alive = step(0., age) * step(t, 1.);
+    // Carried along, slowed by the air (1 - e^-3t over 3), rising and spreading.
+    vec3 centre = origin + drift * (1. - exp(-3. * age)) / 3. + vec3(0., extra.x * age, 0.);
+    float size = (shape.z + shape.w * sqrt(max(t, 0.))) * alive;
+    vec4 mvPosition = modelViewMatrix * vec4(centre, 1.);
+    mvPosition.xy += position.xy * size;
+    gl_Position = projectionMatrix * mvPosition;
+    vUv = position.xy;
+    vSeed = extra.y;
+    vAlpha = smoothstep(0., .03, t) * (1. - smoothstep(.25, 1., t)) * alive;
+    #include <fog_vertex>
+  }
+`;
+
+const fragmentShader = /* glsl */`
+  uniform vec3 smokeColor;
+  uniform float opacity;
+  varying vec2 vUv;
+  varying float vAlpha;
+  varying float vSeed;
+  #include <common>
+  #include <fog_pars_fragment>
+  void main() {
+    float r = length(vUv) * 2.;
+    if (r > 1.) discard;
+    // A lumpy edge, different for each puff, so the burst never looks like stamped discs.
+    float a = atan(vUv.y, vUv.x);
+    float edge = .78 + .14 * sin(a * 3. + vSeed * 40.) + .08 * sin(a * 7. - vSeed * 25.);
+    float body = 1. - smoothstep(.25 * edge, edge, r);
+    gl_FragColor = vec4(smokeColor * (.92 + .1 * vUv.y), body * vAlpha * opacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`;
+
+const SMOKE_COLOR = { smoke: new THREE.Color(0xd9d8d4), dust: new THREE.Color(0xb7a58a) };
+
+export function createTyreSmoke(scene) {
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const attribute = (name, size) => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(SMOKE.pool * size), size);
+    a.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, a); return a;
+  };
+  const origin = attribute('origin', 3), drift = attribute('drift', 3), shape = attribute('shape', 4), extra = attribute('extra', 2);
+  // Every puff starts long dead.
+  for (let i = 0; i < SMOKE.pool; i++) shape.setXYZW(i, -1e6, 1, 0, 0);
+  geometry.instanceCount = SMOKE.pool;
+  const material = new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { now: { value: 0 }, smokeColor: { value: SMOKE_COLOR.smoke.clone() }, opacity: { value: .7 } }]),
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
+  scene.add(mesh);
+  let cursor = 0, until = -Infinity, last = 0;
+  const right = new THREE.Vector3(), back = new THREE.Vector3(), point = new THREE.Vector3();
+
+  /**
+   * Releases the burst for one touchdown. `state` is the flight state at contact, `heightAt` the ground height and
+   * `velocity` the ground velocity (m/s) the puffs are carried along with.
+   */
+  function emit(touchdown, type, state, heightAt, velocity, quality) {
+    const burst = smokeBurst(touchdown, type, quality), now = state.flightTime;
+    right.set(1, 0, 0).applyQuaternion(state.quaternion); right.y = 0; right.normalize();
+    back.set(0, 0, 1).applyQuaternion(state.quaternion); back.y = 0; back.normalize();
+    material.uniforms.smokeColor.value.copy(SMOKE_COLOR[burst.kind]);
+    material.uniforms.opacity.value = burst.kind === 'dust' ? .55 : .7;
+    for (const p of burst.puffs) {
+      const i = cursor; cursor = (cursor + 1) % SMOKE.pool;
+      point.copy(state.position).addScaledVector(right, p.x).addScaledVector(back, p.z);
+      point.y = heightAt(point.x, point.z) + p.size * .35;
+      origin.setXYZ(i, point.x, point.y, point.z);
+      drift.setXYZ(i, velocity.x * p.carry + right.x * p.spread, 0, velocity.z * p.carry + right.z * p.spread);
+      shape.setXYZW(i, now + p.delay, p.life, p.size, p.grow);
+      extra.setXY(i, p.rise, p.seed);
+      until = Math.max(until, now + p.delay + p.life);
+    }
+    for (const a of [origin, drift, shape, extra]) a.needsUpdate = true;
+    mesh.visible = true;
+    return burst;
+  }
+  /** Advances the puffs to flight time `now`; hides the draw once the last one has gone. */
+  function update(now) {
+    // The flight clock only runs backwards when a new flight starts.
+    if (now < last) clear();
+    last = now; material.uniforms.now.value = now;
+    mesh.visible = now < until;
+  }
+  /** Clears every puff (a reset, a new aircraft or a runway start). */
+  function clear() {
+    for (let i = 0; i < SMOKE.pool; i++) shape.setXYZW(i, -1e6, 1, 0, 0);
+    shape.needsUpdate = true; until = -Infinity; mesh.visible = false;
+  }
+  return { mesh, emit, update, clear, get active() { return mesh.visible; } };
+}
