@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-const { spawnSync } = require('node:child_process');
-const lib = require('./lib');
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as lib from './lib.js';
 
 const USAGE = `Usage: npm run factory -- <command>
   status                          open/done counts of docs/factory/backlog.md
@@ -50,7 +51,7 @@ function main(argv, out = console.log) {
   }
 }
 
-if (require.main === module) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (err) {
@@ -59,4 +60,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { main };
+export { main };

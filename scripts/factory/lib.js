@@ -1,8 +1,9 @@
 'use strict';
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ITEM_RE = /^\s*-\s*\[( |x|X)\]\s*([^|\s]+)\s*\|\s*([^|]*?)\s*(?:\|\s*touches:\s*(.*?))?\s*$/;
 
 function readFile(file, what) {
@@ -85,4 +86,4 @@ function formatCommand(args) {
   return `forge ${head} -- <<'EOF'\n${args[i + 1]}EOF`;
 }
 
-module.exports = { parseBacklog, loadBacklog, findItem, status, nextItems, brief, dispatchPlan, formatCommand, slug };
+export { parseBacklog, loadBacklog, findItem, status, nextItems, brief, dispatchPlan, formatCommand, slug };
