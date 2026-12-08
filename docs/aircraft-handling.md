@@ -68,3 +68,9 @@ Wheel steering (rudder Q / E, plus 60% of the yoke's roll) now depends on wheel 
 - Rudder and yoke together are clamped to full steering (previously they summed to 160%).
 
 Previously every type turned at a fixed 0.35 rad/s (20°/s) at any wheel speed, including zero. Air handling, brakes, rotation and touchdown are unchanged; helicopters do not use wheel steering. `tests/ground-steering.test.js` covers the standstill, taxi, takeoff-roll and frame-rate cases on both engines.
+
+## Ground effect
+
+Within a quarter of its wingspan of the ground, a winged aircraft rides a cushion of air: the sink it would otherwise settle to is reduced smoothly, by up to 35% at the wheels (`groundEffect` in `src/handling.js`, mirrored in `native/engine.cpp`). Spans follow each type's real-world class (`WINGSPAN`: 8 m for the Rava R6 and Silex A3, 11 m for the Mira T2, 36 m for the 737, 60 m for the Aven W280), so a light single feels it in the last 2–3 m and a widebody from about 15 m. A climb is unchanged, and helicopters and the Ardea G2 autogyro have none.
+
+The same hands-off final now touches down noticeably softer and floats further: at a fixed 1° nose-down attitude and approach power, touchdown sink falls from 1.14 to 0.84 m/s in the Mira T2, from 0.97 to 0.69 m/s in the Vela J8 and from 0.49 to 0.34 m/s in the Rava R6, with 7–12% more float. Flare a little later and lower than before. The scripted touchdown pilot (`scripts/measure-touchdown.js`) now flares at 6 m instead of 8 m and pitches for its wanted sink allowing for the cushion. `tests/ground-effect.test.js` covers the law, the fleet comparison and an unchanged climb-out on both engines.

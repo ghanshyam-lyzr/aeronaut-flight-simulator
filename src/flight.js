@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -466,12 +466,15 @@ export class FlightController {
 
     const idleSink = Math.max(0, 0.32 - s.spool) * (f.idleSink ?? 6);
     const lowSpeedSink = stallAmount * stallAmount * 8;
+    // Height of the wheels above the ground, for ground effect in the flare.
+    const wheelHeight = s.position.y - this.groundAt(s.position.x, s.position.z) - (this.type.groundClearance ?? 2.8);
+    const span = wingspan(this.type);
     if (free) {
       this.turnFree(dt);
       // The flight path follows the nose; only the sink terms lag behind it.
       const forward = _forward.set(0, 0, -1).applyQuaternion(s.quaternion);
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      const targetVerticalSpeed = forward.y * s.speed - idleSink - lowSpeedSink - turnSink;
+      const targetVerticalSpeed = groundEffect(forward.y * s.speed - idleSink - lowSpeedSink - turnSink, wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 8, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 8, dt);
@@ -486,7 +489,7 @@ export class FlightController {
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
       s.heading = ((s.heading + turnRate * dt + yaw.angle) % TAU + TAU) % TAU;
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      const targetVerticalSpeed = Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink;
+      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink, wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
