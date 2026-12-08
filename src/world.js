@@ -10,7 +10,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
-import { farmlandShader, inField } from './farmland.js';
+import { farmlandShader, inField, farmable, hedgerowSpots } from './farmland.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -604,7 +604,7 @@ function buildForest(scene) {
  */
 function stand(geometries, material, trees) {
   const dummy = new THREE.Object3D(), color = new THREE.Color(), kinds = { conifer: [], broadleaf: [] };
-  for (const tree of trees) kinds[broadleaf(tree[0], tree[1] + 2, tree[2]) ? 'broadleaf' : 'conifer'].push(tree);
+  for (const tree of trees) kinds[(tree[5] ?? broadleaf(tree[0], tree[1] + 2, tree[2])) ? 'broadleaf' : 'conifer'].push(tree);
   const meshes = Object.entries(kinds).filter(([, list]) => list.length).map(([kind, list]) => {
     const mesh = new THREE.InstancedMesh(geometries[kind], material, list.length);
     list.forEach(([x, y, z, size, tone], i) => {
@@ -628,9 +628,9 @@ function stand(geometries, material, trees) {
   if (meshes[1]) meshes[0].add(meshes[1]);
   return meshes[0];
 }
-/** Draws a stand's trees in full, or simpler when its nearest edge is FOREST_FAR or more away. */
-function standDetail(mesh, distance) {
-  for (const m of [mesh, ...mesh.children]) m.geometry = m.userData.geometries[distance < FOREST_FAR ? m.userData.kind : `${m.userData.kind}Far`];
+/** Draws a stand's trees in full, or simpler when its nearest edge is `far` (FOREST_FAR) or more away. */
+function standDetail(mesh, distance, far = FOREST_FAR) {
+  for (const m of [mesh, ...mesh.children]) m.geometry = m.userData.geometries[distance < far ? m.userData.kind : `${m.userData.kind}Far`];
 }
 /** Draws a stand's first share of its trees, both kinds (Performance and Balanced draw fewer). */
 function thinStand(mesh, density) {
@@ -675,6 +675,52 @@ function* plantCell(i, j) {
   return trees;
 }
 
+// Treelines along the farms' hedgerows and lanes (see hedgerowSpots), planted a
+// quarter tile (HEDGE_CELL) at a time like the outer forest, but only within
+// HEDGE_RANGE and drawn simpler beyond HEDGE_FAR: they are smaller trees, and
+// many, so they keep closer to the camera.
+export const HEDGE_RANGE = { high: 6000, medium: 4500, low: 3000 }, HEDGE_FAR = 3000;
+export const HEDGE_CELL = WORLD.tileSize / 2, HEDGE_CELLS = WORLD.tiles * 2;
+/** One hedge cell's trees ([x, y, z, size, tone, broadleaf] each), the same every time. */
+export function* plantHedgerows(i, j) {
+  const trees = [];
+  for (const spots of hedgerowSpots(WORLD.minX + i * HEDGE_CELL, WORLD.minZ + j * HEDGE_CELL, HEDGE_CELL)) {
+    for (const [x, z] of spots) {
+      const h = groundHeight(x, z);
+      if (h < 24 || nearRoad(x, z)) continue;
+      if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
+      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
+      const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);
+      // Mostly oaks and limes, the odd poplar-like conifer; all a little smaller than the woods'.
+      trees.push([x, h - 2, z, .45 + hash(Math.floor(x * 4) + 41, Math.floor(z * 4) + 43) * .45, tone, h < 1000 && kind < .86]);
+    }
+    yield;
+  }
+  return trees;
+}
+/** All of one hedge cell's trees at once. */
+export function hedgerowTrees(i, j) {
+  const planting = plantHedgerows(i, j);
+  let step;
+  while (!(step = planting.next()).done);
+  return step.value;
+}
+
+// Road clearance for the treelines: buildVillages marks every ROAD_CELL-metre
+// cell a road passes through (and its neighbours), and hedgerow trees keep out.
+const ROAD_CELL = 20, roadCells = new Set();
+const roadCell = (x, z) => Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL);
+export const nearRoad = (x, z) => roadCells.has(roadCell(x, z));
+function markRoads(lines) {
+  for (const line of lines) for (let k = 0; k < line.length - 1; k++) {
+    const [ax, az] = line[k], [bx, bz] = line[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 8);
+    if (n > 60) continue;
+    for (let t = 0; t <= n; t++) {
+      const x = ax + (bx - ax) * t / n, z = az + (bz - az) * t / n;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) roadCells.add(roadCell(x + dx * ROAD_CELL, z + dz * ROAD_CELL));
+    }
+  }
+}
 
 function cloudTexture() {
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 512;
@@ -1140,6 +1186,7 @@ export function buildVillages(scene) {
   const bridges = roadBridges(roads), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), across = new Map(bridges.map(b => [b.path[0], b.path.at(-1)]));
   // The shore roads keep to ground above 14 m, those beyond the Divide above 12 m.
   roads.forEach((line, i) => { const dry = i === 3 || i === 9 ? 14 : i > 4 ? 12 : -Infinity; roads[i] = line.filter(([x, z]) => groundHeight(x, z) > dry); });
+  markRoads(roads);
   const positions = [], indices = [];
   for (const line of roads) for (let i = 0; i < line.length; i++) {
     const [x, z] = line[i], [nx, nz] = line[Math.min(i + 1, line.length - 1)], [px, pz] = line[Math.max(i - 1, 0)];
@@ -1441,16 +1488,20 @@ export function createWorld(scene, renderer) {
       standDetail(mesh, distance);
     }
     pendingStands.length = 0;
-    for (let j = 0; j < WORLD.tiles; j++) for (let i = 0; i < WORLD.tiles; i++) {
-      if (!outerCell(i, j)) continue;
-      const key = j * WORLD.tiles + i, mesh = outerStands.get(key);
-      const distance = edgeDistance(position, WORLD.minX + (i + .5) * WORLD.tileSize, WORLD.minZ + (j + .5) * WORLD.tileSize);
-      if (mesh !== undefined && distance > forestRange + FULL_LAG) {
+    // Each quarter tile has a stand of hedgerow trees too, keyed after the outer cells' stands.
+    const hedgeRange = HEDGE_RANGE[quality] ?? HEDGE_RANGE.high;
+    const cellDistance = (i, j, size) => Math.hypot(Math.max(0, Math.abs(position.x - WORLD.minX - (i + .5) * size) - size / 2), Math.max(0, Math.abs(position.z - WORLD.minZ - (j + .5) * size) - size / 2));
+    const visit = (i, j, hedge) => {
+      const key = hedge ? WORLD.tiles ** 2 + j * HEDGE_CELLS + i : j * WORLD.tiles + i, mesh = outerStands.get(key), range = hedge ? hedgeRange : forestRange;
+      const distance = cellDistance(i, j, hedge ? HEDGE_CELL : WORLD.tileSize), lag = hedge ? HEDGE_CELL : FULL_LAG, lead = hedge ? HEDGE_CELL / 4 : FULL_LEAD;
+      if (mesh !== undefined && distance > range + lag) {
         if (mesh) { scene.remove(mesh); mesh.dispose(); mesh.children.forEach(child => child.dispose()); }
         outerStands.delete(key);
-      } else if (mesh === undefined && distance < forestRange + FULL_LEAD) pendingStands.push({ i, j, key, distance, planting: plantings.get(key) });
-      else if (mesh) { mesh.visible = distance < forestRange; standDetail(mesh, distance); }
-    }
+      } else if (mesh === undefined && distance < range + lead) pendingStands.push({ i, j, key, distance, hedge, planting: plantings.get(key) });
+      else if (mesh) { mesh.visible = distance < range; standDetail(mesh, distance, hedge ? HEDGE_FAR : FOREST_FAR); }
+    };
+    for (let j = 0; j < WORLD.tiles; j++) for (let i = 0; i < WORLD.tiles; i++) if (outerCell(i, j)) visit(i, j, false);
+    for (let j = 0; j < HEDGE_CELLS; j++) for (let i = 0; i < HEDGE_CELLS; i++) visit(i, j, true);
     // A cell half planted and no longer wanted starts again next time.
     for (const key of plantings.keys()) if (!pendingStands.some(p => p.key === key)) plantings.delete(key);
     for (const cloud of clouds) cloud.visible = cloud.userData.enabled && Math.hypot(position.x - cloud.position.x, position.z - cloud.position.z) < CLOUD_RANGE;
@@ -1475,16 +1526,16 @@ export function createWorld(scene, renderer) {
     if (waterChanged) { waterChanged = false; lake.geometry.dispose(); lake.geometry = waterGeometry(terrainMeshes.map(m => m.userData)); }
     while (pendingStands.length && performance.now() - start < budget) {
       const next = pendingStands.at(-1);
-      if (!next.planting) plantings.set(next.key, next.planting = plantCell(next.i, next.j));
+      if (!next.planting) plantings.set(next.key, next.planting = (next.hedge ? plantHedgerows : plantCell)(next.i, next.j));
       let step;
       while (!(step = next.planting.next()).done && performance.now() - start < budget);
       if (!step.done) break;
       pendingStands.pop(); plantings.delete(next.key);
-      const { key, distance } = next, trees = step.value;
+      const { key, distance, hedge } = next, trees = step.value;
       const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
       if (mesh) {
-        thinStand(mesh, density()); standDetail(mesh, distance);
-        mesh.visible = distance < (FOREST_RANGE[quality] ?? FOREST_RANGE.high);
+        thinStand(mesh, density()); standDetail(mesh, distance, hedge ? HEDGE_FAR : FOREST_FAR);
+        mesh.visible = distance < (hedge ? HEDGE_RANGE[quality] ?? HEDGE_RANGE.high : FOREST_RANGE[quality] ?? FOREST_RANGE.high);
         scene.add(mesh);
       }
       outerStands.set(key, mesh);

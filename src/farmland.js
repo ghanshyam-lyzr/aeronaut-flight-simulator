@@ -72,6 +72,63 @@ export function inField(x, z, slope, height) {
   return f.farmed && f.lane > 7 && f.side > 6 && f.end > 6 && farmable(typeof slope === 'function' ? slope() : slope, height) > .25;
 }
 
+// Treelines: trees stand along the hedgerows the shader draws and line the farm
+// lanes, a tree every HEDGEROW.spacing metres or so with gaps between groups.
+export const HEDGEROW = Object.freeze({ spacing: 21, inset: 4.5, keep: .62, rows: .5, lanes: .35 });
+
+/**
+ * Where hedgerow and lane trees stand within the square [x0, x0 + size) ×
+ * [z0, z0 + size): [x, z] each, only beside farmed fields, the same every call.
+ * Yields one block's spots at a time, so a caller can spread the work over
+ * frames. Every point belongs to exactly one square, so neighbouring squares
+ * never plant the same tree twice.
+ */
+export function* hedgerowSpots(x0, z0, size) {
+  const B = FIELD.block, corners = [[x0, z0], [x0 + size, z0], [x0, z0 + size], [x0 + size, z0 + size]];
+  const as = corners.map(([x, z]) => COS * x + SIN * z), bs = corners.map(([x, z]) => -SIN * x + COS * z);
+  const keepIn = (x, z) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
+  for (let bj = Math.floor(Math.min(...bs) / B); bj <= Math.floor(Math.max(...bs) / B); bj++) {
+    const shift = hash(bj, 7);
+    for (let bi = Math.floor(Math.min(...as) / B + shift); bi <= Math.floor(Math.max(...as) / B + shift); bi++) {
+      const spots = [], turn = (hash(bi, bj) - .5) * FIELD.turn, ct = Math.cos(turn), st = Math.sin(turn);
+      const width = FIELD.strip[0] + hash(bi + 13, bj + 29) * FIELD.strip[1], ac = (bi + .5 - shift) * B, bc = (bj + .5) * B, edge = B / 2 - HEDGEROW.inset;
+      const world = (lx, lz) => { const a = ac + lx, b = bc + lz; return [COS * a - SIN * b, SIN * a + COS * b]; };
+      const plant = (lx, lz, salt) => {
+        if (Math.abs(lx) > edge || Math.abs(lz) > edge) return;
+        const [x, z] = world(lx, lz);
+        if (keepIn(x, z) && hash(Math.floor(x * 4) + salt, Math.floor(z * 4)) < HEDGEROW.keep) spots.push([x, z]);
+      };
+      // Along the strips: a tree on a border where the shader draws a hedge on either side.
+      // The across-strip direction in world metres, to look a step into each strip.
+      const nx = COS * -st - SIN * ct, nz = SIN * -st + COS * ct;
+      for (let k = Math.ceil(-edge * 1.42 / width); k * width < edge * 1.42; k++) {
+        const v = k * width;
+        if (hash(bi * 53 + k, bj * 59 + 3) >= HEDGEROW.rows) continue;
+        for (let u = -edge * 1.42; u < edge * 1.42; u += HEDGEROW.spacing) {
+          const jitter = (hash(bi * 31 + k, Math.floor(u)) - .5) * HEDGEROW.spacing * .6, uu = u + jitter;
+          const lx = ct * uu - st * v, lz = st * uu + ct * v;
+          if (Math.abs(lx) > edge || Math.abs(lz) > edge) continue;
+          const [x, z] = world(lx, lz);
+          if (!keepIn(x, z)) continue;
+          const hedged = side => { const f = fieldAt(x + nx * side, z + nz * side); return f.farmed && f.sideHedge && f.side < 2.6; };
+          if ((hedged(1.5) || hedged(-1.5)) && hash(Math.floor(x * 4), Math.floor(z * 4)) < HEDGEROW.keep) spots.push([x, z]);
+        }
+      }
+      // Lanes: some of a block's four sides are lined, just inside the lane.
+      for (let side = 0; side < 4; side++) {
+        if (hash(bi * 4 + side, bj + 211) >= HEDGEROW.lanes) continue;
+        for (let t = -edge; t < edge; t += HEDGEROW.spacing) {
+          const along = t + (hash(bi * 5 + side, Math.floor(t) + 977) - .5) * HEDGEROW.spacing * .5;
+          const [lx, lz] = side === 0 ? [along, -edge] : side === 1 ? [along, edge] : side === 2 ? [-edge, along] : [edge, along];
+          const [x, z] = world(lx, lz);
+          if (fieldAt(x, z).farmed) plant(lx, lz, 5);
+        }
+      }
+      yield spots;
+    }
+  }
+}
+
 const g = n => Number.isInteger(n) ? `${n}.` : String(n);
 
 // The GLSL twin of fieldAt and farmable; farmHash is terrain.js's hash, bit for
