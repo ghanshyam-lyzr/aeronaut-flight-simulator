@@ -276,7 +276,12 @@ class Flight {
     if(pos.y<=surface) {
       double penetration=surface-pos.y; pos.y=surface; record();
       double lo=1e300, hi=-1e300;
-      for(int x : {-1,1}) for(int z : {-1,1}) { double h=ground(pos.x+x*f.footprintX,pos.z+z*f.footprintZ); lo=min(lo,h); hi=max(hi,h); }
+      // Wheel/skid support corners rotate with the cabin's heading.
+      double cc=cos(s.heading), sh=sin(s.heading);
+      for(int x : {-1,1}) for(int z : {-1,1}) {
+        double h=ground(pos.x+x*f.footprintX*cc-z*f.footprintZ*sh,pos.z+x*f.footprintX*sh+z*f.footprintZ*cc);
+        lo=min(lo,h); hi=max(hi,h);
+      }
       bool water=raw(pos.x,pos.z)<=10.2;
       bool gentle=!water && hi-lo<0.8 && penetration<0.3 && abs(vel.y)<f.maxTouchdownSink && std::hypot(vel.x,vel.z)<f.maxTouchdownSpeed && abs(s.bank)<0.22 && abs(s.pitch)<0.22;
       s.grounded=gentle; s.crashed=!gentle; impact.reason=gentle ? 0 : water ? 3 : 1; s.autopilot=0;
