@@ -1,6 +1,7 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { groundSpoilerPosition, SPOILER_ANGLE } from './fleet-models.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -24,7 +25,7 @@ export function create737() {
   const rubber = new THREE.MeshStandardMaterial({ color: palette.rubber, roughness: 0.9 });
   const dark = new THREE.MeshStandardMaterial({ color: 'hsl(202, 20%, 13%)', roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide });
   const materials = { paint, teal, coral, glass, metal, seam, rubber, dark };
-  const engines = [], navigation = [], gearLegs = [], surfaces = {};
+  const engines = [], navigation = [], gearLegs = [], surfaces = {}, spoilers = [];
   function mesh(geometry, material, parent = group) {
     const object = new THREE.Mesh(geometry, material);
     object.castShadow = true;
@@ -211,9 +212,29 @@ export function create737() {
     return { x: THREE.MathUtils.lerp(1.2, 17.1, t), y: -1.2 + t * 1.2,
       z: -6.37 + t * 10.8, chord: t < 0.34 ? THREE.MathUtils.lerp(7.1, 3.2, t / 0.34) : THREE.MathUtils.lerp(3.2, 1.35, outer) };
   };
+  // Unpainted grey spoiler undersides show once the panels stand up.
+  const spoilerWell = new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide });
   for (const side of [-1, 1]) {
     const wing = { section: wingSection, thick: 0.105, camber: 0.016, side };
     liftingSurface(wing, [['flaps', 0.04, 0.3], ['flaps', 0.34, 0.64], ['ailerons', 0.69, 0.93, side]], paint, 0.72);
+    // Ground spoilers: one inboard and three outboard panels on the upper skin ahead of the flaps, hinged at their leading edge.
+    for (const [t0, t1] of [[0.06, 0.3], [0.36, 0.45], [0.455, 0.545], [0.55, 0.63]]) {
+      const top = (t, u) => sectionPoint(wing, t, u, true).add(new THREE.Vector3(0, 0.012, 0));
+      const hinge = top(t0, 0.55), axis = top(t1, 0.55).sub(hinge).normalize();
+      if (axis.x < 0) axis.negate();
+      const positions = [], indices = [], rows = 4, cols = 3;
+      for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+        positions.push(...top(THREE.MathUtils.lerp(t0, t1, i / rows), THREE.MathUtils.lerp(0.55, 0.715, j / cols)).sub(hinge).toArray());
+      }
+      for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+        const a = i * (cols + 1) + j, b = a + cols + 1;
+        indices.push(...(side < 0 ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1]));
+      }
+      const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices); geometry.computeVertexNormals();
+      const pivot = new THREE.Group(); pivot.name = 'ground spoiler'; pivot.position.copy(hinge); group.add(pivot);
+      mesh(geometry, paint, pivot); mesh(geometry.clone().translate(0, -0.02, 0), spoilerWell, pivot); spoilers.push({ pivot, axis });
+    }
     const tip = { vertical: true, thick: 0.07, side, section: t => ({ x: 17.1 + 0.795 * Math.sin(t * Math.PI / 2), y: t * 2.65,
       z: 4.43 + t * 1.8, chord: THREE.MathUtils.lerp(1.35, 0.48, t) }) };
     mesh(surfaceGeometry(tip, 0, 1, 0, 1, 20, 24), teal);
@@ -317,7 +338,7 @@ export function create737() {
   nav(-17.1, 0.05, 4.6, 'hsl(4, 100%, 60%)'); nav(17.1, 0.05, 4.6, 'hsl(158, 100%, 67%)');
   nav(0, 1.1, 19.6, 'hsl(48, 100%, 92%)'); nav(0, 2.0, -1, 'hsl(4, 100%, 60%)', true); nav(0, -2.2, -1, 'hsl(4, 100%, 60%)', true);
 
-  let gearPosition = 0, flapAngle = 0, clock = 0, last = null;
+  let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 }, turn = new THREE.Quaternion();
   return {
     group, materials, paint: createAircraftPaint({ body: [paint], accent: [teal], stripe: [coral] }),
@@ -325,6 +346,8 @@ export function create737() {
       clock = state.time ?? clock + dt;
       const spool = clamp(state.spool ?? throttle, 0, 1);
       for (const fan of engines) fan.rotation.z += dt * (8 + spool * 75);
+      spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
+      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
       else gearPosition += clamp(target - gearPosition, -dt / 5, dt / 5);
@@ -354,6 +377,7 @@ export function create737() {
       for (const { bulb, flash } of navigation) if (flash) bulb.visible = clock % 1.4 < 0.12;
     },
     get gearPosition() { return gearPosition; },
+    get spoilers() { return spoilerPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() {

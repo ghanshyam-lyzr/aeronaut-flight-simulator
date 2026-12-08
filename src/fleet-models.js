@@ -30,6 +30,11 @@ const designs = {
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 /** Full ground-spoiler deflection, radians. */
 export const SPOILER_ANGLE = 0.9;
+/** Ground spoilers rise on a rolling, idle touchdown (about 0.6 s) and fold as power comes up or the roll ends (about 2 s). */
+export function groundSpoilerPosition(position, state, spool, dt) {
+  const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 3 ? 1 : 0;
+  return position + clamp(target - position, -dt / 2, dt / 0.6);
+}
 
 // One soft radial halo shared by every light sprite: generated pixels, so it also exists outside a browser.
 function haloTexture() {
@@ -160,7 +165,7 @@ export function createFleetAircraft(id) {
     lights.push(nav);
   }
   // Jet ground spoilers: thin panels on the upper skin ahead of the flaps, hinged at their leading edge.
-  const spoilers = [];
+  const spoilers = [], spoilerWell = d.engines ? new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide }) : null;
   if (d.engines) for (const side of [-1, 1]) {
     const [from, to, c0, c1] = [0.12, 0.55, 0.5, 0.7], upper = (sec, c) => sec.chord * 0.11 * Math.sqrt(c * (1 - c)) + 0.012;
     const point = (t, c) => { const sec = wingSection(t, side); return new THREE.Vector3(sec.x, sec.y + upper(sec, c), sec.z + c * sec.chord); };
@@ -168,7 +173,7 @@ export function createFleetAircraft(id) {
     if (axis.x < 0) axis.negate();
     const pivot = new THREE.Group(); pivot.name = 'ground spoiler'; pivot.position.copy(hinge); group.add(pivot);
     const geometry = grid(6, 3, (u, v) => point(mix(from, to, u), mix(c0, c1, v)).sub(hinge).toArray(), side < 0);
-    part(geometry, materials.paint, pivot); spoilers.push({ pivot, axis });
+    part(geometry, materials.paint, pivot); part(geometry.clone().translate(0, -0.02, 0), spoilerWell, pivot); spoilers.push({ pivot, axis });
   }
   const fin = t => ({ x: 0, y: d.height * 0.35 + d.fin * t, z: d.tailZ - d.chord * 0.38 + d.chord * 0.45 * t, chord: mix(d.chord * 0.95, d.tip * 0.7, t) });
   surface(fin, 0, 1, 0, 0.7, materials.accent, 1, true);
@@ -288,8 +293,7 @@ export function createFleetAircraft(id) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
       if (spoilers.length) {
-        const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 3 ? 1 : 0;
-        spoilerPosition += clamp(target - spoilerPosition, -dt / 2, dt / 0.6);
+        spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
         for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
       }
       lightTime += dt;
