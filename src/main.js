@@ -13,7 +13,7 @@ import { createAircraftThemeEditor } from './aircraft-theme-editor.js';
 import { FlightController, FlightAudio, FollowFrame, hasPitchTrim, hasHeadingSelect } from './flight.js';
 import { FLEET, aircraftType } from './fleet.js';
 import { FlightInputs } from './controls.js';
-import { loadFlights, saveFlights as storeFlights, recordFlight, flightTotals, formatFlightDate } from './flight-log.js';
+import { loadFlights, saveFlights as storeFlights, recordFlight, flightTotals, formatFlightDate, flightOutcome, logHighlights } from './flight-log.js';
 import { loadSettings, saveSettings as storeSettings, resetSettings, CUSTOMIZATION_KEYS, anyDisplayHidden, toggleDisplay, flightPathShown, RESPONSE, CHASE_DISTANCE, VOLUME, percent } from './settings.js';
 import { disposeObject } from './helicopter.js';
 import { LandingMission, landingProfile } from './landing-mission.js';
@@ -115,7 +115,7 @@ let settle=null,lastTouchdown=null;const settleOffset=new THREE.Vector3();
 function resetTouchdown(){touchdown.sync(flight.state);settle=null;lastTouchdown=null;audio.stopTouchdown();tyreSmoke.clear();}
 function updateTouchdown(){
  if(activities.finished){touchdown.sync(flight.state);settle=null;audio.stopTouchdown();return;}
- const record=touchdown.update(flight.state);if(!record)return;
+ const record=touchdown.update(flight.state);if(!record)return;flightLandings++;
  const r=touchdownResponse(record,flight.type),out=touchdownOutputs({paused,dialogOpen:dialog.open,hidden:document.hidden,soundOn:audio.enabled,audioRunning:audio.context?.state==='running',reducedMotion:!!reducedMotion?.matches});
  const sound=out.sound&&audio.playTouchdown(r.sound);
  tyreSmoke.emit(record,flight.type,flight.state,world.heightAt,groundVelocity(flight.state,flight.type)??smokeStill,settings.quality);
@@ -190,9 +190,9 @@ function setPaused(value){
  $('pause-btn').setAttribute('aria-label',paused?'Resume flight':'Pause flight');iconButton('pause-btn',paused?'play':'pause');
  if(paused)clearControls();
 }
-function saveFlight(){const s=flight.state;if(s.flightTime<10)return;const entry={date:new Date().toISOString(),time:s.flightTime,distance:s.distance,maxAltitude:flightMaxAlt,aircraft:s.aircraft};savedFlights=recordFlight(savedFlights,entry);storeFlights(savedFlights);}
-let flightMaxAlt=flight.state.position.y;
-function restart(notify=true){resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
+function saveFlight(){const s=flight.state;if(s.flightTime<10)return;const entry={date:new Date().toISOString(),time:s.flightTime,distance:s.distance,maxAltitude:flightMaxAlt,aircraft:s.aircraft,outcome:s.crashed?'crashed':s.grounded?'ground':'air',landings:flightLandings};savedFlights=recordFlight(savedFlights,entry);storeFlights(savedFlights);}
+let flightMaxAlt=flight.state.position.y,flightLandings=0;flightLandings=0;
+function restart(notify=true){resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
 // Every label that names the aircraft reads from the active fleet type.
 // Rotorcraft land on fixed skids unless their type has fixed wheels; hover collective is per type.
 const wheeled=t=>t.landingGear==='wheels',hoverPercent=t=>Math.round(t.flight.hoverCollective*100),capital=w=>w[0].toUpperCase()+w.slice(1);
@@ -226,7 +226,7 @@ const query=new URLSearchParams(location.search);
 if(query.has('airport'))selection.select(query.get('airport'),query.get('runway')||undefined);
 const surfaceName=f=>f.surface==='grass'?'grass':'paved';
 // A free-flight start on a 3° final, placed as the landing mission places it; no mission runs.
-function approachStart(field=selection.field){cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
+function approachStart(field=selection.field){cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
 // A fresh departure: any aircraft may try any field in free flight; a poor fit is named, not refused.
 function runwayStart(field=selection.field){
  cancelLanding(false);restart(false);const p=runwayPoint(100,0,field);flight.runwayStart(p.x,world.heightAt(p.x,p.z)+(flight.type.groundClearance??2.8),p.z,field.heading);resetTouchdown();trailOrigin.copy(flight.state.position);updateAssist();initialCamera=true;sceneDirty=true;
@@ -236,7 +236,7 @@ function runwayStart(field=selection.field){
 // Starts a scored mission at a field (default: retry the current mission's field). Unsuited aircraft get the brief instead.
 function startLanding(field=landing.field){
  if(!missionAvailability(field,flight.type.id).available){cancelLanding(false);showDialog('landing');return false;}
- resetAltitudeReminder();saveFlight();activities.startLanding(flight,field);resetTouchdown();setMissionCues(field);flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
+ resetAltitudeReminder();saveFlight();activities.startLanding(flight,field);resetTouchdown();setMissionCues(field);flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();
  $('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;
  $('pause-btn').setAttribute('aria-label','Pause flight');iconButton('pause-btn','pause');
@@ -252,7 +252,7 @@ function cancelLanding(fresh=false){
 // Starts (or retries) the checkpoint course in the current aircraft; an aircraft the course is not built for gets the brief.
 function startCourse(){
  if(!courseAvailability(flight.type).available){cancelLanding(false);showDialog('course');return false;}
- resetAltitudeReminder();saveFlight();activities.startCourse(flight);flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
+ resetAltitudeReminder();saveFlight();activities.startCourse(flight);flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;lastCourseEvent=null;clearControls();
  $('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;
  $('pause-btn').setAttribute('aria-label','Pause flight');iconButton('pause-btn','pause');
@@ -264,7 +264,7 @@ function startCourse(){
 // The selected airport is untouched; an aircraft the practice is not built for gets the brief instead.
 function startCrosswind(){
  if(!practiceAvailability(flight.type).available){cancelLanding(false);showDialog('crosswind');return false;}
- resetAltitudeReminder();saveFlight();activities.startCrosswind(flight);resetTouchdown();setMissionCues(landing.field);flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
+ resetAltitudeReminder();saveFlight();activities.startCrosswind(flight);resetTouchdown();setMissionCues(landing.field);flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();
  $('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;
  $('pause-btn').setAttribute('aria-label','Pause flight');iconButton('pause-btn','pause');
@@ -276,7 +276,7 @@ function startCrosswind(){
 // The Mira T2's manual stall-recovery attempt; unsupported aircraft stay selected until an explicit switch.
 function startRecovery(){
  if(!recoveryAvailability(flight.type).available){showDialog('recovery');return false;}
- resetAltitudeReminder();saveFlight();activities.startRecovery(flight);resetTouchdown();flightMaxAlt=flight.state.position.y;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
+ resetAltitudeReminder();saveFlight();activities.startRecovery(flight);resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();closeHeadingSelect();
  $('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;
  $('pause-btn').setAttribute('aria-label','Pause flight');iconButton('pause-btn','pause');
@@ -659,7 +659,9 @@ function showDialog(type){
  content=dialogHead('Navigation chart')+`<div class="dialog-body chart-body"><div class="chart-map"><canvas id="chart-canvas" tabindex="0" role="img" aria-describedby="chart-help"></canvas><span class="map-north" aria-hidden="true">N <span>↑</span></span></div><div class="chart-side"><div class="chart-readout" id="chart-readout" aria-live="polite"></div><div class="chart-tools"><div class="chart-framing" role="radiogroup" aria-label="Chart framing">${FRAMINGS.map(f=>`<button role="radio" data-framing="${f}">${FRAMING_LABELS[f]}</button>`).join('')}</div><div class="chart-zoom"><button id="chart-zoom-out" aria-label="Zoom chart out"><i data-lucide="minus"></i></button><button id="chart-zoom-in" aria-label="Zoom chart in"><i data-lucide="plus"></i></button></div></div><h3 class="dialog-section-title">Destination</h3><div class="chart-airports" role="radiogroup" aria-label="Destination airfield">${AIRPORTS.map(chartAirport).join('')}</div><p class="dialog-note" id="chart-help">Choose the destination here or on the map; selection matches Explore. Track and groundspeed measure ground travel. The estimate projects present closing speed from the paused flight state; it does not predict landing time. Drag / arrows pan; + / − zoom.</p><button class="secondary-btn" data-next-dialog="explore">Departures and landing missions <i data-lucide="arrow-up-right"></i></button></div></div>`;
  }else if(type==='logbook'){
  const {time:totalTime,distance:totalDistance}=flightTotals(savedFlights,{time:flight.state.flightTime,distance:flight.state.distance});
- content=dialogHead('Every flight is a story')+`<div class="dialog-body"><p>Your time in the skies, saved on this browser.</p><div class="log-stats"><div class="log-stat"><span>Total flight time</span><strong>${formatTime(totalTime)}</strong></div><div class="log-stat"><span>Distance explored</span><strong>${(totalDistance/1852).toFixed(1)} <span>NM</span></strong></div></div><h3 class="dialog-section-title">Current flight</h3><div class="log-row"><span>The Swiss Alps · ${flight.type.name}</span><strong>${formatTime(flight.state.flightTime)}</strong></div><h3 class="dialog-section-title">Previous flights</h3>${savedFlights.length?savedFlights.slice(0,5).map(f=>`<div class="log-row"><span>${formatFlightDate(f.date)}${f.aircraft?` · ${aircraftType(f.aircraft).name}`:''} · ${(f.distance/1852).toFixed(1)} NM</span><strong>${formatTime(f.time)}</strong></div>`).join(''):'<div class="empty-log">Your adventure is just beginning. Flights are saved when you restart or leave the simulator.</div>'}</div>`;
+ const s=flight.state,h=logHighlights(savedFlights),feet=m=>Math.round(m*3.28084).toLocaleString('en'),now=s.crashed||flightLandings?flightOutcome({outcome:s.crashed?'crashed':'ground',landings:flightLandings}):{label:'In progress',tone:'muted'};
+ const logRow=(title,detail,time,o)=>`<div class="log-row"><div class="log-main"><strong>${title}</strong><span>${detail}</span></div><div class="log-end"><strong>${formatTime(time)}</strong>${o?`<span class="log-outcome ${o.tone}">${o.label}</span>`:''}</div></div>`;
+ content=dialogHead('Every flight is a story')+`<div class="dialog-body"><p>Your time in the skies, saved on this browser.</p><div class="log-stats"><div class="log-stat"><span>Total flight time</span><strong>${formatTime(totalTime)}</strong></div><div class="log-stat"><span>Distance explored</span><strong>${(totalDistance/1852).toFixed(1)} <span>NM</span></strong></div></div>${h.flights?`<p class="log-highlights">${h.flights} saved flight${h.flights===1?'':'s'} · ${h.landings} landing${h.landings===1?'':'s'} · highest ${feet(h.highest)} ft</p>`:''}<h3 class="dialog-section-title">Current flight</h3>${logRow(flight.type.name,`${$('mission-title').textContent} · ${(s.distance/1852).toFixed(1)} NM · highest ${feet(Math.max(flightMaxAlt,s.position.y))} ft`,s.flightTime,now)}<h3 class="dialog-section-title">Previous flights</h3>${savedFlights.length?savedFlights.slice(0,8).map(f=>logRow(f.aircraft?aircraftType(f.aircraft).name:'Earlier flight',`${formatFlightDate(f.date)} · ${(f.distance/1852).toFixed(1)} NM${f.maxAltitude?` · highest ${feet(f.maxAltitude)} ft`:''}`,f.time,flightOutcome(f))).join(''):'<div class="empty-log">Your adventure is just beginning. Flights are saved when you restart or leave the simulator.</div>'}</div>`;
  }
  $('dialog-content').innerHTML=content;dialog.classList.toggle('chart-dialog',type==='chart');dialog.classList.toggle('settings-dialog',type==='settings');dialog.classList.toggle('recovery-dialog',type==='recovery');dialog.classList.toggle('paint-dialog',type==='appearance');if(type==='appearance')dialog.setAttribute('aria-labelledby','paint-title');else dialog.removeAttribute('aria-labelledby');if(type!=='chart')chartMap=null;
  refreshIcons();if(!dialog.open)dialog.showModal();

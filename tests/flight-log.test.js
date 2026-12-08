@@ -147,3 +147,28 @@ test('even accessing the browser localStorage property may throw safely, as with
     else delete globalThis.localStorage;
   }
 });
+
+test('outcomes and landings round-trip, and unknown outcomes are dropped rather than guessed', async () => {
+  const { flightOutcome, logHighlights } = await import('../src/flight-log.js');
+  const storage = new MemoryStorage();
+  saveFlights([flight({ outcome: 'ground', landings: 2.7 }), flight({ outcome: 'crashed', landings: -3 }), flight({ outcome: 'exploded', landings: 4 }), flight({ outcome: 'air', landings: '5' })], storage);
+  const [landed, crashed, unknown, aloft] = loadFlights(storage);
+  assert.deepEqual([landed.outcome, landed.landings], ['ground', 2]);
+  assert.deepEqual([crashed.outcome, crashed.landings], ['crashed', 0]);
+  assert.equal(Object.hasOwn(unknown, 'outcome') || Object.hasOwn(unknown, 'landings'), false);
+  assert.deepEqual([aloft.outcome, aloft.landings], ['air', 0]);
+  assert.deepEqual(flightOutcome(landed), { label: '2 landings', tone: 'signal' });
+  assert.deepEqual(flightOutcome(crashed), { label: 'Crashed', tone: 'danger' });
+  assert.equal(flightOutcome({ outcome: 'crashed', landings: 1 }).label, 'Crashed after 1 landing');
+  assert.equal(flightOutcome({ outcome: 'ground', landings: 1 }).label, 'Landed');
+  assert.equal(flightOutcome({ outcome: 'ground', landings: 0 }).label, 'On the ground');
+  assert.equal(flightOutcome(aloft).label, 'Ended in the air');
+  assert.equal(flightOutcome(unknown), null);
+  assert.deepEqual(logHighlights([landed, crashed, unknown, flight({ maxAltitude: 4000, outcome: 'ground', landings: 1 })]), { flights: 4, landings: 3, highest: 4000 });
+});
+
+test('recordFlight keeps the outcome of a new flight', () => {
+  const [entry] = recordFlight([], flight({ outcome: 'ground', landings: 1 }));
+  assert.equal(entry.outcome, 'ground');
+  assert.equal(entry.landings, 1);
+});
