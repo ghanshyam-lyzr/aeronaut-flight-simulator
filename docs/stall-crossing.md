@@ -63,6 +63,12 @@ The existing cruise limits are recorded for context; no low-speed limits were
 invented or widened. The trainer regression separately requires the existing
 1 cm / 0.0001 rad endpoint bounds. Other types may still exceed them.
 
+The separate [timestep-refinement diagnostic](stall-refinement.md) compares
+120 through 1920 Hz trajectories with the same implementation's finest
+recorded step. It also records 30 Hz and irregular frames. This distinguishes
+render-cadence agreement from convergence without changing the experiment or
+claiming that a finite-step reference is an exact physical solution.
+
 `tests/stall-crossing.test.js` checks the exact exposure integral for a linear
 margin across several partitions and scales, threshold equality, a real exiting
 slice on both engines for every fixed wing, and repeated trainer flight through
