@@ -753,6 +753,14 @@ function airportMaterials() {
   };
 }
 
+/**
+ * A vaulted hangar roof: half a cylinder lying along z, `w` wide across x and `d`
+ * long, rising `rise` above its springing line (y = 0).
+ */
+export function vaultGeometry(w, d, rise = w / 2 * .3, segments = 14) {
+  return new THREE.CylinderGeometry(w / 2, w / 2, d, segments, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, rise / (w / 2), 1);
+}
+
 // Batch a field's static parts by material: paint marks and runway lights cost
 // one draw each instead of a draw for every small stripe and lamp.
 function batchStatic(group) {
@@ -818,7 +826,7 @@ function alpineField(scene, materials) {
   }
   for (let i = 0; i < 3; i++) {
     box(48, 16, 43, 142, 8, -310 + i * 58, materials.wall);
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(25, 25, 45, 16, 1, false, 0, Math.PI), materials.roof); roof.rotation.x = Math.PI / 2; roof.rotation.z = Math.PI / 2; roof.scale.set(1, .30, 1); roof.position.set(142, 16, -310 + i * 58); group.add(roof);
+    const roof = new THREE.Mesh(vaultGeometry(50, 45, 7.5, 16), materials.roof); roof.position.set(142, 16, -310 + i * 58); group.add(roof);
     box(34, 12, .4, 142, 6.5, -288 + i * 58, materials.roof);
   }
   box(30, 13, 54, 110, 6.5, -65, materials.wall);
@@ -848,8 +856,7 @@ function networkField(scene, airport, materials) {
     m.scale.set(w / Math.sqrt(3), rise / 1.5, 1); m.position.set(x, y, z); group.add(m); return m;
   }
   function arch(w, d, x, y, z) {
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, d, 14, 1, false, 0, Math.PI), materials.roof);
-    roof.rotation.x = Math.PI / 2; roof.rotation.z = Math.PI / 2; roof.scale.set(1, .3, 1); roof.position.set(x, y, z); group.add(roof);
+    const roof = new THREE.Mesh(vaultGeometry(w, d), materials.roof); roof.position.set(x, y, z); group.add(roof);
   }
   const paved = surface === 'asphalt';
   box(W, .45, L, 0, 0, 0, paved ? materials.runway : materials.grass);
