@@ -125,7 +125,7 @@ export const FULL_RANGE = Object.fromEntries(Object.entries(TERRAIN_LOD).map(([q
 export const FULL_LEAD = 2500, FULL_LAG = 8000;
 const URGENT = 4000;
 
-function tileIndices(segments, step) {
+export function tileIndices(segments, step) {
   const row = segments + 1, indices = [];
   for (let z = 0; z < segments; z += step) for (let x = 0; x < segments; x += step) {
     const a = z * row + x, b = a + step, c = a + step * row, d = c + step;
@@ -690,7 +690,7 @@ function airports(scene) {
   return AIRPORTS.map(a => a === ALPINE_FIELD ? alpineField(scene, materials) : networkField(scene, a, materials));
 }
 
-function buildVillages(scene) {
+export function buildVillages(scene) {
   const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
   const roofGeo = new THREE.BufferGeometry();
   const roofVertices = new Float32Array([
