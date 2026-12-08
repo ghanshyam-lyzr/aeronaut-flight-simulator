@@ -197,7 +197,7 @@ function terrain(scene) {
   for (let tz = 0; tz < tiles; tz++) for (let tx = 0; tx < tiles; tx++) {
     const coarse = tileGeometry(tx, tz, COARSE_STEP), mesh = new THREE.Mesh(coarse, material);
     mesh.receiveShadow = true; mesh.visible = false;
-    mesh.userData = { tx, tz, coarse, full: null, center: new THREE.Vector2(WORLD.minX + (tx + .5) * size, WORLD.minZ + (tz + .5) * size) };
+    mesh.userData = { tx, tz, coarse, full: null, wet: markWet(new Uint8Array(CELLS * CELLS), coarse, COARSE_STEP), center: new THREE.Vector2(WORLD.minX + (tx + .5) * size, WORLD.minZ + (tz + .5) * size) };
     meshes.push(mesh);
     scene.add(mesh);
   }
@@ -211,6 +211,49 @@ function terrain(scene) {
   return { meshes, blocks };
 }
 
+// Water is drawn only over the cells (one coarse quad, 338 m) where the terrain
+// drawn there can dip below it, not as one plane across the whole world that the
+// terrain mostly hides: that plane cost the GPU its full water shading, shore
+// height included, for every hidden pixel. A cell is wet when any quad in it has
+// a vertex at or below the water. A full tile's vertices include its coarse ones,
+// so sharpening only adds wet cells, and a tile keeps them once it has them.
+export const CELLS = SEGMENTS / COARSE_STEP;
+export function markWet(wet, geometry, step) {
+  const segments = SEGMENTS / step, row = segments + 1, span = COARSE_STEP / step, y = geometry.attributes.position.array;
+  for (let j = 0; j < row; j++) for (let i = 0; i < row; i++) {
+    if (y[(j * row + i) * 3 + 1] > WATER_LEVEL) continue;
+    // The (up to) four quads that share this vertex.
+    for (let q = Math.max(0, j - 1); q <= Math.min(segments - 1, j); q++)
+      for (let p = Math.max(0, i - 1); p <= Math.min(segments - 1, i); p++) wet[Math.floor(q / span) * CELLS + Math.floor(p / span)] = 1;
+  }
+  return wet;
+}
+/** One quad per wet cell on a shared world grid (no T-junctions to crack), at the water level. */
+const WATER_STRIDE = WORLD.tiles * CELLS + 1, waterIds = new Int32Array(WATER_STRIDE * WATER_STRIDE);
+export function waterGeometry(tiles) {
+  const size = WORLD.tileSize / CELLS;
+  let cells = 0, vertices = 0;
+  for (const { wet } of tiles) for (let k = 0; k < wet.length; k++) cells += wet[k];
+  const position = new Float32Array(cells * 12), index = new Uint32Array(cells * 6);
+  waterIds.fill(-1);
+  const vertex = (gi, gj) => {
+    const key = gj * WATER_STRIDE + gi;
+    if (waterIds[key] < 0) { position[vertices * 3] = WORLD.minX + gi * size; position[vertices * 3 + 1] = WATER_LEVEL; position[vertices * 3 + 2] = WORLD.minZ + gj * size; waterIds[key] = vertices++; }
+    return waterIds[key];
+  };
+  let n = 0;
+  for (const { tx, tz, wet } of tiles) for (let r = 0; r < CELLS; r++) for (let c = 0; c < CELLS; c++) {
+    if (!wet[r * CELLS + c]) continue;
+    const gi = tx * CELLS + c, gj = tz * CELLS + r, a = vertex(gi, gj), b = vertex(gi + 1, gj), d = vertex(gi, gj + 1), e = vertex(gi + 1, gj + 1);
+    index[n++] = a; index[n++] = d; index[n++] = b; index[n++] = b; index[n++] = d; index[n++] = e;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position.slice(0, vertices * 3), 3));
+  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 /** Build a tile's full mesh until done (true) or out of time (false). */
 function sharpenTile(mesh, until = Infinity) {
   if (mesh.userData.full) return true;
@@ -220,6 +263,8 @@ function sharpenTile(mesh, until = Infinity) {
   while (!(next = data.building.next()).done) if (performance.now() > until) return false;
   data.full = next.value; data.building = null;
   mesh.geometry = data.full;
+  const wet = markWet(data.wet.slice(), data.full, 1);
+  if (wet.some((w, k) => w !== data.wet[k])) { data.wet = wet; data.wetChanged = true; }
   return true;
 }
 function softenTile(mesh) {
@@ -253,7 +298,7 @@ function deepSeaGlsl(p) {
     ...sea.islands.map(([ix, iz, r]) => `length(${p}-vec2(${n(ix)},${n(iz)})) > ${n(r * 1.3)}`)].join(' && ');
 }
 
-function makeLake(sunDirection) {
+function makeLake(sunDirection, geometry) {
   const material = new THREE.ShaderMaterial({
     fog: true,
     defines: { ALPINE_SHORE: 1 },
@@ -344,9 +389,7 @@ function makeLake(sunDirection) {
       }
     `,
   });
-  const lake = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.size,WORLD.size),material);
-  lake.rotation.x = -Math.PI/2; lake.position.set((WORLD.minX+WORLD.maxX)/2, WATER_LEVEL, (WORLD.minZ+WORLD.maxZ)/2);
-  return lake;
+  return new THREE.Mesh(geometry, material);
 }
 
 // The network's fields (Alpine Field keeps its own original clearances). The
@@ -847,7 +890,7 @@ export function createWorld(scene, renderer) {
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -900; sun.shadow.camera.right = 900; sun.shadow.camera.top = 900; sun.shadow.camera.bottom = -900; sun.shadow.camera.near = 10; sun.shadow.camera.far = 17000; sun.shadow.normalBias = 1.5; sun.shadow.bias = -.00015;
   scene.add(sun, sun.target);
   const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene);
-  const lake = makeLake(sunDirection); scene.add(lake);
+  const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData))); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   const fields = airports(scene), airfield = fields[0];
   buildVillages(scene);
@@ -891,6 +934,7 @@ export function createWorld(scene, renderer) {
   // Full terrain tiles and outer forest cells it newly needs are queued and built
   // a few milliseconds' worth per frame, nearest first (see grow).
   const pendingTiles = [], pendingStands = [], plantings = new Map(), half = WORLD.tileSize / 2;
+  let waterChanged = false;
   const edgeDistance = (position, x, z) => Math.hypot(Math.max(0, Math.abs(position.x - x) - half), Math.max(0, Math.abs(position.z - z) - half));
   function tileStep(mesh) {
     const lod = TERRAIN_LOD[quality] ?? TERRAIN_LOD.high, step = lod.find(([range]) => mesh.userData.distance < range)[1];
@@ -945,7 +989,10 @@ export function createWorld(scene, renderer) {
       if (!sharpenTile(mesh, mesh.userData.distance < URGENT ? Infinity : start + budget)) break;
       pendingTiles.pop(); tileStep(mesh);
       showBlocks();
+      if (mesh.userData.wetChanged) { mesh.userData.wetChanged = false; waterChanged = true; }
     }
+    // At most once per tile in a session: a tile softened and sharpened again finds no new cells.
+    if (waterChanged) { waterChanged = false; lake.geometry.dispose(); lake.geometry = waterGeometry(terrainMeshes.map(m => m.userData)); }
     while (pendingStands.length && performance.now() - start < budget) {
       const next = pendingStands.at(-1);
       if (!next.planting) plantings.set(next.key, next.planting = plantCell(next.i, next.j));
