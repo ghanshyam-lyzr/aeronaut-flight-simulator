@@ -17,8 +17,8 @@ const _forward = new THREE.Vector3(), _ground = new THREE.Vector3(), _inverse = 
  *   and backwards travel (zeroed on the ground).
  * - Fixed-wing ground rolls move along the heading at state.speed: the wheels never drift with the wind.
  * - Free-attitude (aerobatic) types move along the nose horizontally at airspeed, with the lagging
- *   state.verticalSpeed vertically, plus the wind.
- * - Other fixed-wing types move along the heading at cos(pitch) · airspeed, with state.verticalSpeed vertically,
+ *   state.verticalTravelSpeed (the step-average damped velocity) vertically, plus the wind.
+ * - Other fixed-wing types move along the heading at cos(pitch) · airspeed, with that same vertical travel speed,
  *   plus the wind.
  * The wind is state.windVelocity, the air velocity the last step used; a state without one (older saved or hand-made
  * test states) is still air, so their result is unchanged.
@@ -32,12 +32,15 @@ export function groundVelocity(state, type, target = new THREE.Vector3()) {
   } else if (state.grounded) {
     target.set(Math.sin(state.heading) * state.speed, 0, -Math.cos(state.heading) * state.speed);
   } else {
+    // A direct edit of verticalSpeed invalidates the last interval's cached average.
+    const vertical = state.verticalTravelEndpoint === state.verticalSpeed
+      ? state.verticalTravelSpeed ?? state.verticalSpeed : state.verticalSpeed;
     if (f.aerobatic) {
       const forward = _forward.set(0, 0, -1).applyQuaternion(state.quaternion);
-      target.set(forward.x * state.speed, state.verticalSpeed, forward.z * state.speed);
+      target.set(forward.x * state.speed, vertical, forward.z * state.speed);
     } else {
       const horizontal = Math.cos(state.pitch) * state.speed;
-      target.set(Math.sin(state.heading) * horizontal, state.verticalSpeed, -Math.cos(state.heading) * horizontal);
+      target.set(Math.sin(state.heading) * horizontal, vertical, -Math.cos(state.heading) * horizontal);
     }
     const w = state.windVelocity;
     if (w) { target.x += w.x; target.z += w.z; }

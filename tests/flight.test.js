@@ -62,7 +62,7 @@ test('fighter G-force stays finite at and across vertical, knife-edge and invert
   }
 });
 
-test('fighter G-force follows measured motion continuously through loops and rolls', () => {
+test('fighter G-force follows endpoint velocity continuously through loops and rolls', () => {
   const dt = 1 / 60;
   const manoeuvres = [
     { pitch: 1, throttle: 1 }, { pitch: -1, throttle: 1 },
@@ -76,11 +76,14 @@ test('fighter G-force follows measured motion continuously through loops and rol
       const before = flight.state.position.clone();
       const s = flight.update(dt, controls);
       const velocity = s.position.clone().sub(before).divideScalar(dt);
+      // Horizontal displacement uses endpoint velocity; integrated vertical travel
+      // uses the interval average. The accelerometer measures endpoint changes.
+      velocity.y = s.verticalSpeed;
       assert.equal(s.crashed, false);
       assert.ok(Number.isFinite(s.gForce));
       assert.ok(Math.abs(s.gForce - previousLoad) < 1, `load jumped from ${previousLoad} to ${s.gForce}`);
       if (previousVelocity) {
-        // An independent accelerometer reading from successive position deltas.
+        // An independent accelerometer reading from successive endpoint velocities.
         const force = velocity.clone().sub(previousVelocity).divideScalar(dt).add(new Vector3(0, 9.81, 0));
         const aircraftUp = new Vector3(0, 1, 0).applyQuaternion(s.quaternion);
         const measuredLoad = force.dot(aircraftUp) / 9.81;

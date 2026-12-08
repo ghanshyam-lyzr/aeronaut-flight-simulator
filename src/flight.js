@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse } from './handling.js';
+import { angularResponse, dampedDisplacement } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -129,6 +129,8 @@ export class FlightController {
       pitch: 0,
       bank: 0,
       verticalSpeed: 0,
+      verticalTravelSpeed: null,
+      verticalTravelEndpoint: null,
       gForce: 1,
       gearDown: !!f.rotorcraft || !!this.type.fixedGear,
       rotorSpeed: f.rotorcraft ? 1 : 0,
@@ -469,11 +471,15 @@ export class FlightController {
       // The flight path follows the nose; only the sink terms lag behind it.
       const forward = _forward.set(0, 0, -1).applyQuaternion(s.quaternion);
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      s.verticalSpeed = mix(s.verticalSpeed, forward.y * s.speed - idleSink - lowSpeedSink - turnSink, 8, dt);
+      const targetVerticalSpeed = forward.y * s.speed - idleSink - lowSpeedSink - turnSink;
+      const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 8, dt);
+      s.verticalTravelSpeed = verticalDistance / dt;
+      s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 8, dt);
+      s.verticalTravelEndpoint = s.verticalSpeed;
       const dx = forward.x * s.speed * dt + wind.x * dt, dz = forward.z * s.speed * dt + wind.z * dt;
       s.position.x += dx;
       s.position.z += dz;
-      s.position.y += s.verticalSpeed * dt;
+      s.position.y += verticalDistance;
       s.distance += wind.x || wind.z ? Math.hypot(dx, dz) : Math.hypot(forward.x, forward.z) * s.speed * dt;
     } else {
       // Banking produces a coordinated turn; yaw adds a small rudder correction.
@@ -481,13 +487,16 @@ export class FlightController {
       s.heading = ((s.heading + turnRate * dt + yaw.angle) % TAU + TAU) % TAU;
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
       const targetVerticalSpeed = Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink;
+      const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
+      s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
+      s.verticalTravelEndpoint = s.verticalSpeed;
 
       const distance = Math.cos(s.pitch) * s.speed * dt;
       const dx = Math.sin(s.heading) * distance + wind.x * dt, dz = -Math.cos(s.heading) * distance + wind.z * dt;
       s.position.x += dx;
       s.position.z += dz;
-      s.position.y += s.verticalSpeed * dt;
+      s.position.y += verticalDistance;
       s.distance += wind.x || wind.z ? Math.hypot(dx, dz) : distance;
     }
 
@@ -563,6 +572,8 @@ export class FlightController {
       s.verticalSpeed = 2.5;
       s.position.y += 0.5;
     }
+    s.verticalTravelSpeed = s.verticalSpeed;
+    s.verticalTravelEndpoint = s.verticalSpeed;
   }
 
   setQuaternion() {

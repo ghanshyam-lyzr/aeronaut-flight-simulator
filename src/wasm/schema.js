@@ -15,6 +15,8 @@ export const STATE = [
   'loadPreviousVelocity.x', 'loadPreviousVelocity.y', 'loadPreviousVelocity.z',
   // A seen attitude is private to the integrator, so a directly edited attitude re-seeds its quaternion.
   'seen.0', 'seen.1', 'seen.2',
+  'state.verticalTravelSpeed',
+  'state.verticalTravelEndpoint',
 ];
 export const PARAMS = [
   'rotorcraft', 'aerobatic', 'throttleRate', 'spoolUp', 'spoolCruise', 'afterburnerFrom', 'afterburnerSpeed',
