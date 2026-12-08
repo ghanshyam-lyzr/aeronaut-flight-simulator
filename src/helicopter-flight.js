@@ -105,8 +105,12 @@ export function stepHelicopter(flight, dt, controls) {
     s.position.y = surface;
     flight.recordTouchdown();
     // Skids or wheels: sample the corners of the type's footprint (the Laret H4's skids by default).
+    // The footprint follows the cabin's heading, not the world's east/north axes.
     const [halfWidth, halfLength] = f.footprint ?? [1.2, 1.2];
-    const contacts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => flight.groundAt(s.position.x + x * halfWidth, s.position.z + z * halfLength));
+    const c = Math.cos(s.heading), h = Math.sin(s.heading);
+    const contacts = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => flight.groundAt(
+      s.position.x + x * halfWidth * c - z * halfLength * h,
+      s.position.z + x * halfWidth * h + z * halfLength * c));
     const levelGround = Math.max(...contacts) - Math.min(...contacts) < 0.8;
     const water = flight.heightAt(s.position.x, s.position.z) <= 10.2;
     const gentle = !water && levelGround && penetration < 0.3 && Math.abs(v.y) < f.maxTouchdownSink
