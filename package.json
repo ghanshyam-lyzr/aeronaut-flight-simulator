@@ -12,7 +12,8 @@
     "check:wasm": "node scripts/build-wasm.js --check",
     "test:wasm": "node --import ./tests/init-wasm.js --test tests/*.test.js",
     "benchmark:wasm": "node scripts/benchmark-wasm.js",
-    "benchmark:handling": "node scripts/benchmark-handling.js"
+    "benchmark:handling": "node scripts/benchmark-handling.js",
+    "factory": "node scripts/factory/cli.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
