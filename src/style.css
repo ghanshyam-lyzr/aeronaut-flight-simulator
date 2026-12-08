@@ -397,3 +397,10 @@ dialog.paint-dialog{width:min(980px,calc(100% - 32px));max-height:calc(100dvh - 
 @media(pointer:coarse){.roster-filters button{min-height:32px}}
 .coach{position:absolute;left:50%;top:22px;transform:translateX(-50%);width:380px;max-width:calc(100% - 28px);padding:13px 16px 14px;background:var(--overlay)}.coach-head{display:flex;align-items:center;gap:10px;margin-bottom:9px}.coach-eyebrow{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}.coach-pips{display:flex;gap:3px}.coach-pips i{width:14px;height:3px;border-radius:2px;background:var(--border)}.coach-pips i.now{background:var(--foreground)}.coach-pips i.done{background:var(--accent)}.coach-skip{margin-left:auto;font-size:11px;color:var(--muted);padding:4px 2px}.coach strong{display:block;font-size:14px;font-weight:500;margin-bottom:4px}.coach p{font-size:12px;line-height:1.5;color:var(--muted);margin:0}.coach-explore{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:0;font-size:12px;font-weight:500;color:var(--accent)}.coach-explore svg{width:13px;height:13px}
 @media(max-width:550px){.coach{top:306px;width:calc(100% - 28px);padding:8px 12px 10px}.coach-head{margin-bottom:3px}.coach-skip{min-height:26px;padding:0 2px}.coach strong{display:inline;font-size:12px;margin:0 4px 0 0}.coach p{font-size:11px;line-height:1.45}.coach-explore{display:none}}
+/* Phones in free flight: the map sits top right (74px), so notices and warnings share the coach's slot below it, GEAR
+   sits under the flight card and the map / HUD toggles join the camera chip's row. Missions keep their own layout. */
+@media(max-width:550px){
+ body:not(.landing-mode) .flight-notice,body:not(.landing-mode) .flight-notice.stall,body:not(.landing-mode) .flight-notice.warning,body:not(.landing-mode) .flight-notice.caution,body:not(.landing-mode) .flight-notice.overspeed,body:not(.landing-mode) .flight-notice.altitude-notice{top:306px;max-width:calc(100% - 28px)}
+ body:not(.landing-mode) .gear-warning{top:192px;left:14px;transform:none}
+ body:not(.landing-mode) .right-tools{top:auto;bottom:354px;flex-direction:row}
+}
