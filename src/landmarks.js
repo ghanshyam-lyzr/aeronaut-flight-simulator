@@ -86,6 +86,24 @@ export const CHURCHES = churchSites();
 /** True when (x, z) lies within CHURCH.clear of a church, where no house is built. */
 export const nearChurch = (x, z) => CHURCHES.some(c => Math.hypot(x - c.x, z - c.z) < CHURCH.clear);
 
-/** True when a tree at (x, z) would stand in a church or one of STRUCTURES. */
-export const onLandmark = (x, z) => CHURCHES.some(c => Math.abs(x - c.x) < 26 && Math.abs(z - c.z) < 26 && Math.hypot(x - c.x, z - c.z) < 26)
-  || STRUCTURES.some(s => Math.abs(x - s.x) < s.radius && Math.abs(z - s.z) < s.radius && Math.hypot(x - s.x, z - s.z) < s.radius);
+// The forest asks onLandmark for every tree it plants (some 80,000 at startup,
+// more as outer cells are planted in flight), so each church and structure is
+// listed under every 512 m cell its square of ground touches, and a tree checks
+// only those in its own cell.
+const LANDMARK_CELL = 512, landmarkCells = new Map();
+const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
+for (const [lx, lz, r] of [...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius])]) {
+  for (let i = Math.floor((lx - r) / LANDMARK_CELL); i <= Math.floor((lx + r) / LANDMARK_CELL); i++)
+    for (let j = Math.floor((lz - r) / LANDMARK_CELL); j <= Math.floor((lz + r) / LANDMARK_CELL); j++) {
+      const key = landmarkKey(i, j);
+      if (!landmarkCells.has(key)) landmarkCells.set(key, []);
+      landmarkCells.get(key).push([lx, lz, r]);
+    }
+}
+
+/** True when a tree at (x, z) would stand in a church (26 m) or one of STRUCTURES (its radius). */
+export function onLandmark(x, z) {
+  const near = landmarkCells.get(landmarkKey(Math.floor(x / LANDMARK_CELL), Math.floor(z / LANDMARK_CELL)));
+  if (near) for (const [lx, lz, r] of near) if (Math.abs(x - lx) < r && Math.abs(z - lz) < r && Math.hypot(x - lx, z - lz) < r) return true;
+  return false;
+}

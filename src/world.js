@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AIRFIELD } from './airfield.js';
 import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } from './airports.js';
 import { groundHeight, surfaceHeight, heightGrid, fbm, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
-import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt } from './regions.js';
+import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -481,6 +481,16 @@ function onAirfield(airport, x, z) {
   return along > f.along[0] - 40 && along < f.along[1] + 40 && cross > f.cross[0] - 40 && cross < f.cross[1] + 40;
 }
 
+// regionAt(x, z)?.id for the forest, which asks it of hundreds of thousands of
+// points: the same first match over REGIONS' bounds, without a callback for each
+// region. (regions.js feeds the WebAssembly build, so it is left as it is;
+// tests/landmark-lookup.test.js keeps the two equal.)
+export function regionIdAt(x, z) {
+  if (!inWorld(x, z)) return undefined;
+  for (const r of REGIONS) { const b = r.bounds; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return r.id; }
+  return undefined;
+}
+
 function buildForest(scene) {
   const parts = [];
   for (const [radius, height, y] of [[5.4, 14, 10], [4.2, 12, 17], [2.8, 10, 23]]) {
@@ -510,7 +520,7 @@ function buildForest(scene) {
     const x = CORE.minX + regionRandom() * CORE.size, z = CORE.minZ + regionRandom() * CORE.size, chance = regionRandom(), tone = regionRandom(), size = regionRandom();
     if (Math.abs(x) < 9800 && Math.abs(z) < 13100) continue;
     // Woods gather in stands with open meadow between; the plateau keeps to groves.
-    const open = regionAt(x, z)?.id === 'eastern-plateau' ? .6 : .5;
+    const open = regionIdAt(x, z) === 'eastern-plateau' ? .6 : .5;
     if (fbm(x * .0011 + 3, z * .0011 + 7) < open || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
@@ -571,7 +581,7 @@ function* plantCell(i, j) {
   for (let attempts = 0; attempts < OUTER_CELL.attempts && trees.length < OUTER_CELL.trees; attempts++) {
     if (attempts % 500 === 499) yield;
     const x = x0 + rand() * WORLD.tileSize, z = z0 + rand() * WORLD.tileSize, chance = rand(), tone = rand(), size = rand();
-    if (fbm(x * .0011 + 3, z * .0011 + 7) < (OUTER_OPEN[regionAt(x, z)?.id] ?? .55) || chance > .9) continue;
+    if (fbm(x * .0011 + 3, z * .0011 + 7) < (OUTER_OPEN[regionIdAt(x, z)] ?? .55) || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
