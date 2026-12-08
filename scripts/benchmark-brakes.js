@@ -188,7 +188,19 @@ export function compareBrakingReports(current, baseline) {
         || run.id !== `${run.aircraft}/${run.scenario}/${run.backend}/${run.cadence}`)) {
       throw new Error('Incomplete or mismatched braking runs');
     }
+    const { durationS, sampleIntervalS } = report.conditions;
+    const sampleCount = Math.ceil(durationS / sampleIntervalS) + 1;
+    if (!Number.isFinite(durationS) || durationS <= 0 || !Number.isFinite(sampleIntervalS)
+      || sampleIntervalS <= 0 || !Number.isSafeInteger(sampleCount)) throw new Error('Invalid braking samples schedule');
     for (const run of report.runs) {
+      // Supported frame steps are shorter than the sampling interval, so each
+      // scheduled observation occupies its own window, ending at durationS.
+      if (!Array.isArray(run.trace) || run.trace.length !== sampleCount
+        || run.trace.some((sample, i) => !Number.isFinite(sample.time)
+          || (i === 0 ? sample.time !== 0 : i === sampleCount - 1 ? sample.time !== durationS
+            : sample.time < i * sampleIntervalS || sample.time >= Math.min((i + 1) * sampleIntervalS, durationS)))) {
+        throw new Error('Incomplete or mismatched braking samples');
+      }
       if (!Array.isArray(run.repeatSha256) || run.repeatSha256.length !== report.conditions.repeats
         || run.repeatSha256.some(value => typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
         || new Set(run.repeatSha256).size !== 1) throw new Error('Incomplete or nonrepeatable braking evidence');
