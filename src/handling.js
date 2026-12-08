@@ -57,6 +57,37 @@ export function groundSteerRate(steer, speed, maxRate) {
   return steer * Math.min(maxRate * Math.min(1, v / TAXI_STEER_SPEED), GROUND_GRIP / v);
 }
 
+/**
+ * Weathervaning on the wheels, in rad/s of yaw per m/s of crosswind: the side force on the fin swings a rolling
+ * aircraft's nose into the wind. Tailwheel types (fin far behind the main wheels) feel it most; long-wheelbase
+ * tricycle jets least. Arcade tuning: a 15 kt crosswind yaws a biplane about 6°/s, a 737 about 1.3°/s.
+ */
+export const WEATHERVANE = Object.freeze({
+  biplane: 0.014, bush: 0.012, motorglider: 0.012, aerobatic: 0.011, racer: 0.01, warbird: 0.01, ultralight: 0.009,
+  trainer: 0.005, canard: 0.005, utility: 0.005, pushpull: 0.005, twin: 0.005, gyro: 0.005, jet: 0.004,
+  commuter: 0.004, fighter: 0.003, interceptor: 0.003, regional: 0.003, cityliner: 0.003, airliner: 0.003,
+  cargo: 0.003, widebody: 0.0025,
+});
+
+/** A type's weathervane gain; helicopters have none. */
+export function weathervane(type) {
+  if (type.flight.rotorcraft) return 0;
+  return type.flight.weathervane ?? WEATHERVANE[type.id] ?? 0.005;
+}
+
+// Above this wheel speed (m/s) the crosswind meets the fin at an ever smaller angle, so weathervaning tapers off.
+export const WEATHERVANE_TAPER_SPEED = 12;
+
+/**
+ * Heading rate (rad/s) from the wind on the wheels. `windRight` is the wind's velocity component towards the
+ * aircraft's right (m/s; positive when the wind blows from the left), so the nose turns into the wind. Like steering,
+ * it builds up with wheel speed (a parked aircraft is held by its tyres), strongest from 3 to 12 m/s, then tapers.
+ */
+export function weathervaneRate(windRight, speed, gain) {
+  const v = Math.max(0, speed);
+  return -gain * windRight * Math.min(1, v / TAXI_STEER_SPEED, WEATHERVANE_TAPER_SPEED / v);
+}
+
 /** Wingspan in metres, for ground effect. Close to each type's real-world class; arcade tuning, not certified data. */
 export const WINGSPAN = Object.freeze({
   ultralight: 10, gyro: 0, bush: 12, trainer: 11, aerobatic: 8, biplane: 9, canard: 8, utility: 16, pushpull: 12,

@@ -257,16 +257,24 @@ test('grounded aircraft never drift; rotation is by airspeed and touchdown keeps
     if (!f.type.flight.rotorcraft) close(s.airspeed, 0, 1e-9, `${id}: a pure crosswind gives no airspeed along the nose`);
   }
   // A headwind shortens the takeoff roll; the roll itself (wheel speed, brakes) is the existing model.
-  const roll = direction => {
+  // The pilot holds the runway heading with rudder against weathervaning (src/handling.js) unless hands-off.
+  const roll = (direction, rudder = true) => {
     const f = new FlightController(flat, 'trainer'); if (direction !== null) f.setWind(steady(direction, 8), { immediate: true });
     const s = f.runwayStart(0, 42.8, 0, 0); s.throttle = 1;
-    let t = 0; while (s.grounded && t < 90) { f.update(1 / 120, { pitch: 1 }); t += 1 / 120; }
-    return { distance: -s.position.z, x: s.position.x, speed: s.speed, airborne: !s.grounded };
+    let t = 0;
+    while (s.grounded && t < 90) {
+      const yaw = rudder ? Math.max(-1, Math.min(1, -Math.atan2(Math.sin(s.heading), Math.cos(s.heading)) * 40)) : 0;
+      f.update(1 / 120, { pitch: 1, yaw }); t += 1 / 120;
+    }
+    return { distance: -s.position.z, x: s.position.x, speed: s.speed, airborne: !s.grounded, heading: s.heading };
   };
-  const calm = roll(null), head = roll(360), cross = roll(90);
+  const calm = roll(null), head = roll(360), cross = roll(90), loose = roll(90, false);
   assert.ok(calm.airborne && head.airborne && cross.airborne);
   assert.ok(head.distance < 0.8 * calm.distance, `headwind roll ${head.distance.toFixed(0)} m vs calm ${calm.distance.toFixed(0)} m`);
-  close(cross.distance, calm.distance, 2, 'a pure crosswind does not change the roll'); assert.ok(Math.abs(cross.x) < 0.1, 'and does not push it sideways');
+  close(cross.distance, calm.distance, 2, 'a held crosswind roll matches the calm roll'); assert.ok(Math.abs(cross.x) < 1, 'and stays on the centreline');
+  // Hands-off, the fin swings the nose towards an east wind (heading 90°), never away from it.
+  const swing = Math.atan2(Math.sin(loose.heading), Math.cos(loose.heading));
+  assert.ok(swing > 0.05 && swing < Math.PI / 2, `hands-off the nose weathervanes into the wind: ${(swing * 180 / Math.PI).toFixed(1)}°`);
   // Brakes stop a rolling aircraft as before, whatever the wind.
   const stop = direction => { const f = new FlightController(flat, 'trainer'); if (direction !== null) f.setWind(steady(direction, 10), { immediate: true });
     const s = f.runwayStart(0, 42.8, 0, 0); s.speed = 25; fly(f, 15, { brake: 1 }); return { speed: s.speed, z: s.position.z }; };
