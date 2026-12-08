@@ -19,7 +19,10 @@ const designs = {
   widebody: { length: 57, radius: 2.85, height: 2.9, span: 60, wingY: -1.1, wingZ: -9, chord: 9.4, tip: 1.25, sweep: 13, dihedral: 2.6,
     tailSpan: 21, tailZ: 20.5, tailY: 1.45, fin: 11, accent: 'hsl(185, 47%, 25%)', stripe: 'hsl(34, 66%, 58%)', engines: 2, engineX: 9, engineY: -1.8, engineZ: -9.8, fanRadius: 1.8, engineLength: 6, raked: true, wheel: 0.65, gearX: 4.5, gearZ: 3, noseZ: -20.6, bogies: true },
   aerobatic: { length: 7.3, radius: 0.56, height: 0.61, span: 8.2, wingY: -0.4, wingZ: -1.1, chord: 1.9, tip: 0.65, sweep: 0.45, dihedral: 0.05,
-    tailSpan: 3.3, tailZ: 2.35, tailY: 0.2, fin: 1.55, accent: 'hsl(2, 72%, 49%)', stripe: 'hsl(48, 80%, 65%)', props: 1, blades: 3, propRadius: 1, wheel: 0.28, gearX: 1.05, gearZ: -0.65, tailwheel: true },
+    tailSpan: 3.3, tailZ: 2.35, tailY: 0.2, fin: 1.55, accent: 'hsl(2, 72%, 49%)', stripe: 'hsl(48, 80%, 65%)', props: 1, blades: 3, propRadius: 1, wheel: 0.28, gearX: 1.05, gearZ: -0.65, tailwheel: true, bubble: true },
+  warbird: { length: 9.8, radius: 0.74, height: 0.82, span: 11.3, wingY: -0.45, wingZ: -1.05, chord: 2.3, tip: 1.05, sweep: 0.35, dihedral: 0.32,
+    tailSpan: 4.2, tailZ: 3.35, tailY: 0.25, fin: 1.6, accent: 'hsl(84, 22%, 30%)', stripe: 'hsl(45, 72%, 58%)', props: 1, blades: 4, propRadius: 1.62, wheel: 0.36, gearX: 2, gearZ: -1.35,
+    tailwheel: true, bubble: true, radial: true },
 };
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 
@@ -88,6 +91,7 @@ export function createFleetAircraft(id) {
     }
   }
   if (id === 'aerobatic') ellipsoid(0, 0.68, -0.15, 0.5, 0.6, 1, materials.glass);
+  if (id === 'warbird') { ellipsoid(0, 0.74, 0.05, 0.46, 0.5, 1.05, materials.glass); ellipsoid(0, 0.62, 1.2, 0.22, 0.2, 1.5, materials.paint); }
 
   function wingSection(t, side, tail = false) {
     const half = (tail ? d.tailSpan : d.span) / 2;
@@ -148,7 +152,19 @@ export function createFleetAircraft(id) {
     }
     ellipsoid(0, 0, -0.12, radius * 0.18, radius * 0.18, radius * 0.26, materials.accent, rotor);
   }
-  if (d.props === 1) {
+  if (d.props === 1 && d.radial) {
+    // Short drum cowl around a nine-cylinder radial: dark engine face, metal cylinder heads, exhaust stubs along the flanks.
+    const front = -d.length / 2 + 0.35, cowlRadius = d.radius * 1.12, cowl = part(new THREE.CylinderGeometry(cowlRadius, d.radius * 1.02, 1.3, 32, 1, true), materials.accent);
+    cowl.rotation.x = -Math.PI / 2; cowl.position.set(0, 0, front + 0.65);
+    const lip = part(new THREE.TorusGeometry(cowlRadius, 0.05, 8, 32), materials.stripe); lip.position.set(0, 0, front);
+    const face = part(new THREE.CircleGeometry(cowlRadius * 0.98, 32), materials.dark); face.rotation.y = Math.PI; face.position.set(0, 0, front + 0.28);
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI * 2 / 9, head = part(new THREE.BoxGeometry(0.16, 0.34, 0.22), materials.metal);
+      head.position.set(Math.sin(a) * cowlRadius * 0.68, Math.cos(a) * cowlRadius * 0.68, front + 0.22); head.rotation.z = -a;
+    }
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) rod([side * cowlRadius * 0.92, -0.2 + i * 0.16, front + 1.35], [side * cowlRadius * 1.0, -0.24 + i * 0.16, front + 1.6], 0.045, materials.dark);
+    propeller(0, 0, front - 0.25, d.propRadius, d.blades);
+  } else if (d.props === 1) {
     ellipsoid(0, 0, -d.length * 0.36, d.radius * 0.85, d.height * 0.75, d.length * 0.14, materials.accent);
     propeller(0, 0, -d.length / 2 - 0.05, d.propRadius, d.blades);
     for (const side of [-1, 1]) rod([side * d.radius * 0.7, -0.4, -2.5], [side * d.radius * 0.8, -0.55, -2.15], 0.07, materials.dark);
@@ -193,7 +209,7 @@ export function createFleetAircraft(id) {
     if (id === 'trainer' || id === 'aerobatic') ellipsoid(x, y + 0.05, 0, d.wheel * 0.75, d.wheel * 0.65, d.wheel * 1.8, materials.accent, pivot);
   }
   const nose = new THREE.Group(); group.add(nose); nose.position.set(0, -d.height * 0.5, d.tailwheel ? d.length * 0.4 : d.noseZ); gears.push({ pivot: nose, side: 0 });
-  nose.name = d.tailwheel ? 'fixed tailwheel' : 'nose gear';
+  nose.name = d.tailwheel ? (type.fixedGear ? 'fixed tailwheel' : 'retractable tailwheel') : 'nose gear';
   const noseRadius = d.tailwheel ? 0.15 : d.wheel * 0.7, noseY = tyreDatum + noseRadius - nose.position.y;
   rod([0, 0, 0], [0, noseY, 0], d.tailwheel ? 0.045 : d.wheel * 0.12, materials.metal, nose);
   wheel(0, noseY, 0, noseRadius, nose);
