@@ -30,7 +30,14 @@ const designs = {
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 /** Full ground-spoiler deflection, radians. */
 export const SPOILER_ANGLE = 0.9;
+/** Where the fixed fan cowl ends and the translating reverser sleeve begins, as a fraction of nacelle length. */
+const REVERSER_SPLIT = 0.45;
 /** Ground spoilers rise on a rolling, idle touchdown (about 0.6 s) and fold as power comes up or the roll ends (about 2 s). */
+/** Thrust-reverser sleeves open on an idle landing roll above about 39 kt (1.2 s) and stow as it slows or power returns (2 s). */
+export function reverserPosition(position, state, spool, dt) {
+  const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 20 ? 1 : 0;
+  return position + clamp(target - position, -dt / 2, dt / 1.2);
+}
 export function groundSpoilerPosition(position, state, spool, dt) {
   const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 3 ? 1 : 0;
   return position + clamp(target - position, -dt / 2, dt / 0.6);
@@ -165,7 +172,7 @@ export function createFleetAircraft(id) {
     lights.push(nav);
   }
   // Jet ground spoilers: thin panels on the upper skin ahead of the flaps, hinged at their leading edge.
-  const spoilers = [], spoilerWell = d.engines ? new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide }) : null;
+  const reversers = [], spoilers = [], spoilerWell = d.engines ? new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide }) : null;
   if (d.engines) for (const side of [-1, 1]) {
     const [from, to, c0, c1] = [0.12, 0.55, 0.5, 0.7], upper = (sec, c) => sec.chord * 0.11 * Math.sqrt(c * (1 - c)) + 0.012;
     const point = (t, c) => { const sec = wingSection(t, side); return new THREE.Vector3(sec.x, sec.y + upper(sec, c), sec.z + c * sec.chord); };
@@ -236,7 +243,13 @@ export function createFleetAircraft(id) {
     const { engineX: x, engineY: y, engineZ: z, fanRadius: r, engineLength: length } = d;
     rod([side * (id === 'regional' ? d.radius : x), id === 'regional' ? y : d.wingY, z + length * 0.45], [side * x, y, z + length * 0.35], r * 0.25, materials.paint);
     // Open-ended nacelle skin and inlet tunnel leave the animated fan visible.
-    part(grid(24, 32, (t, v) => { const angle = v * Math.PI * 2, radius = r * (1.06 - 0.26 * t + 0.12 * Math.sin(t * Math.PI)); return [side * x + radius * Math.cos(angle), y + radius * Math.sin(angle), z + t * length]; }), materials.paint);
+    // The aft cowl is a translating sleeve over dark cascade vanes; both halves come from the same loft.
+    const skin = (from, to, rows) => grid(rows, 32, (u, v) => { const t = mix(from, to, u), angle = v * Math.PI * 2, radius = r * (1.06 - 0.26 * t + 0.12 * Math.sin(t * Math.PI)); return [side * x + radius * Math.cos(angle), y + radius * Math.sin(angle), z + t * length]; });
+    part(skin(0, REVERSER_SPLIT, 11), materials.paint);
+    const cascade = part(new THREE.CylinderGeometry(r * 0.9, r * 0.9, length * 0.2, 32, 1, true).rotateX(Math.PI / 2), materials.dark);
+    cascade.position.set(side * x, y, z + length * (REVERSER_SPLIT + 0.1)); cascade.name = 'reverser cascade';
+    const sleeve = new THREE.Group(); sleeve.name = 'thrust reverser'; group.add(sleeve);
+    part(skin(REVERSER_SPLIT, 1, 13), materials.paint, sleeve); reversers.push({ sleeve, travel: length * 0.18 });
     const lip = part(new THREE.TorusGeometry(r, r * 0.065, 8, 32), materials.metal); lip.position.set(side * x, y, z);
     const inlet = part(new THREE.CircleGeometry(r, 32), materials.dark); inlet.rotation.y = Math.PI; inlet.position.set(side * x, y, z + r * 0.45);
     const fan = new THREE.Group(); fan.name = 'turbofan fan'; fan.position.set(side * x, y, z + r * 0.23); group.add(fan); rotors.push(fan);
@@ -285,13 +298,17 @@ export function createFleetAircraft(id) {
   for (const [material, geometries] of batches) {
     part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose());
   }
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0, spoilerPosition = 0;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0, spoilerPosition = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
+      if (reversers.length) {
+        reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
+        for (const { sleeve, travel } of reversers) sleeve.position.z = reverserOpen * travel;
+      }
       if (spoilers.length) {
         spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
         for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
@@ -321,6 +338,7 @@ export function createFleetAircraft(id) {
     },
     get gearPosition() { return gearPosition; },
     get spoilers() { return spoilers.length ? spoilerPosition : null; },
+    get reversers() { return reversers.length ? reverserOpen : null; },
     get lights() { return beacons.map(({ kind, sprite }) => ({ kind, opacity: sprite.material.opacity })); },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },

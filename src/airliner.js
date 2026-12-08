@@ -1,7 +1,7 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundSpoilerPosition, SPOILER_ANGLE } from './fleet-models.js';
+import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE } from './fleet-models.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -25,7 +25,7 @@ export function create737() {
   const rubber = new THREE.MeshStandardMaterial({ color: palette.rubber, roughness: 0.9 });
   const dark = new THREE.MeshStandardMaterial({ color: 'hsl(202, 20%, 13%)', roughness: 0.5, metalness: 0.5, side: THREE.DoubleSide });
   const materials = { paint, teal, coral, glass, metal, seam, rubber, dark };
-  const engines = [], navigation = [], gearLegs = [], surfaces = {}, spoilers = [];
+  const engines = [], navigation = [], gearLegs = [], surfaces = {}, spoilers = [], reversers = [];
   function mesh(geometry, material, parent = group) {
     const object = new THREE.Mesh(geometry, material);
     object.castShadow = true;
@@ -75,8 +75,8 @@ export function create737() {
     return geometry;
   }
   // Elliptical station loft: smooth longitudinal curvature, no faceted primitives.
-  function loft(stations, material, xOffset = 0, yOffset = 0, rings = 64, sides = 48) {
-    const z0 = stations[0][0], z1 = stations[stations.length - 1][0];
+  function loft(stations, material, xOffset = 0, yOffset = 0, rings = 64, sides = 48, range = null) {
+    const z0 = range?.[0] ?? stations[0][0], z1 = range?.[1] ?? stations[stations.length - 1][0];
     return mesh(grid(rings, sides, (s, v) => {
       const z = THREE.MathUtils.lerp(z0, z1, s), [rx, ry, cy] = interpolate(stations, z), angle = v * Math.PI * 2;
       return [xOffset + Math.max(0.002, rx) * Math.cos(angle), yOffset + cy + Math.max(0.002, ry) * Math.sin(angle), z];
@@ -250,13 +250,20 @@ export function create737() {
   // CFM-style underwing nacelles: broad inlet, flattened lower lip, visible fans and core exhaust.
   for (const side of [-1, 1]) {
     const x = side * 4.85, y = -2.05;
-    const nacelle = loft([[-6.45, 0.93, 0.87, 0], [-6.2, 1.02, 0.94, 0], [-5.6, 1.08, 0.96, 0],
-      [-4.4, 0.99, 0.88, 0.02], [-3.3, 0.79, 0.69, 0.07], [-2.85, 0.62, 0.55, 0.08]], paint, x, y, 44, 40);
+    const stations = [[-6.45, 0.93, 0.87, 0], [-6.2, 1.02, 0.94, 0], [-5.6, 1.08, 0.96, 0],
+      [-4.4, 0.99, 0.88, 0.02], [-3.3, 0.79, 0.69, 0.07], [-2.85, 0.62, 0.55, 0.08]];
+    // The fixed fan cowl and the translating reverser sleeve are cut from one loft, so the stowed nacelle is unchanged.
+    const nacelle = loft(stations, paint, x, y, 22, 40, [-6.45, -4.25]), aft = loft(stations, paint, x, y, 22, 40, [-4.25, -2.85]);
     nacelle.name = 'underwing turbofan';
     // Flattening the underside gives the distinctive NG nacelle outline and ground clearance.
-    const positions = nacelle.geometry.attributes.position;
-    for (let i = 0; i < positions.count; i++) positions.setY(i, Math.max(y - 0.8, positions.getY(i)));
-    positions.needsUpdate = true; nacelle.geometry.computeVertexNormals();
+    for (const part of [nacelle, aft]) {
+      const positions = part.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) positions.setY(i, Math.max(y - 0.8, positions.getY(i)));
+      positions.needsUpdate = true; part.geometry.computeVertexNormals();
+    }
+    const sleeve = new THREE.Group(); sleeve.name = 'thrust reverser'; group.add(sleeve); sleeve.add(aft); reversers.push(sleeve);
+    const cascade = mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.55, 36, 1, true).rotateX(Math.PI / 2), dark);
+    cascade.name = 'reverser cascade'; cascade.position.set(x, y + 0.02, -3.98); cascade.scale.y = 0.88;
     const lip = mesh(new THREE.TorusGeometry(0.91, 0.055, 10, 40), metal);
     lip.position.set(x, y, -6.43); lip.scale.y = 0.94;
     const inlet = mesh(new THREE.CircleGeometry(0.9, 40), dark);
@@ -277,7 +284,7 @@ export function create737() {
     cone.rotation.x = Math.PI / 2; cone.position.set(x, y + 0.08, -2.45);
     const pylon = { vertical: true, thick: 0.13, section: t => ({ x, y: -1.8 + t * 0.85, z: -5 + t * 0.7, chord: 2.3 - t * 0.3 }) };
     mesh(surfaceGeometry(pylon, 0, 1, 0, 1, 6, 24), paint);
-    const band = mesh(new THREE.TorusGeometry(0.83, 0.045, 8, 36), teal); band.scale.y = 0.91; band.position.set(x, y, -3.6);
+    const band = mesh(new THREE.TorusGeometry(0.83, 0.045, 8, 36), teal, sleeve); band.scale.y = 0.91; band.position.set(x, y, -3.6);
   }
 
   // Conventional tail: a large swept fin with dorsal fillet, stabilisers below it.
@@ -338,7 +345,7 @@ export function create737() {
   nav(-17.1, 0.05, 4.6, 'hsl(4, 100%, 60%)'); nav(17.1, 0.05, 4.6, 'hsl(158, 100%, 67%)');
   nav(0, 1.1, 19.6, 'hsl(48, 100%, 92%)'); nav(0, 2.0, -1, 'hsl(4, 100%, 60%)', true); nav(0, -2.2, -1, 'hsl(4, 100%, 60%)', true);
 
-  let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0;
+  let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 }, turn = new THREE.Quaternion();
   return {
     group, materials, paint: createAircraftPaint({ body: [paint], accent: [teal], stripe: [coral] }),
@@ -347,6 +354,8 @@ export function create737() {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       for (const fan of engines) fan.rotation.z += dt * (8 + spool * 75);
       spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
+      reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
+      for (const sleeve of reversers) sleeve.position.z = reverserOpen * 0.55;
       for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
@@ -378,6 +387,7 @@ export function create737() {
     },
     get gearPosition() { return gearPosition; },
     get spoilers() { return spoilerPosition; },
+    get reversers() { return reverserOpen; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() {
