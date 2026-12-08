@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Box3, Vector3, Matrix4 } from 'three';
-import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark } from '../src/landmarks.js';
+import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions } from '../src/landmarks.js';
 import { buildLandmarks, HARBOUR } from '../src/landmark-scenery.js';
 import { buildVillages, groundHeight, outerTrees } from '../src/world.js';
 import { WORLD } from '../src/regions.js';
@@ -39,6 +39,27 @@ test("Aurin's harbour: quay on the shore, basin and moorings afloat", () => {
     // A hull draws 0.1 m below the waterline; the bed lies at least half a metre under it.
     assert.ok(groundHeight(...at(x + side * 9, o)) < WATER_LEVEL - .6, `boat at ${x + side * 9}, ${o} floats`);
   for (const [across, out] of [[-HARBOUR.half, HARBOUR.reach[0]], [HARBOUR.half, HARBOUR.reach[1]]]) assert.ok(groundHeight(...at(across, out)) < WATER_LEVEL - 5, 'breakwater heads stand in open water');
+});
+
+test('the Vauclair cable car climbs from the valley to its summit station, clear of the slope', () => {
+  assert.equal(CABLEWAYS.length, 1);
+  const way = CABLEWAYS[0], s = way.structure, [bottom, top] = [way.supports[0], way.supports.at(-1)];
+  assert.equal(regionAt(...s.to).id, s.region);
+  assert.ok(clearOfFields(...s.to) && groundHeight(...s.to) > WATER_LEVEL + 1);
+  assert.ok(top.ground - bottom.ground > 1000, `climbs ${(top.ground - bottom.ground).toFixed(0)} m`);
+  assert.ok(way.plan > 2000 && way.plan < 4000);
+  for (const p of [bottom, top]) assert.ok(Math.abs(p.y - p.ground - CABLE.station) < 1e-9);
+  // Clear of the ground all the way, by the full margin once away from the stations.
+  for (let u = 0; u <= 1; u += .001) {
+    const p = way.at(u), clear = p.y - groundHeight(p.x, p.z), fromStation = Math.min(u, 1 - u) * way.plan;
+    assert.ok(clear >= (fromStation > 150 ? CABLE.clearance : CABLE.station - 6), `${clear.toFixed(1)} m at u=${u.toFixed(3)}`);
+  }
+  // The cabins shuttle: one at each station at the start, passing halfway, swapped after half a period.
+  assert.deepEqual(cabinPositions(0), [0, 1]);
+  assert.ok(Math.abs(cabinPositions(CABLE.period / 4)[0] - .5) < 1e-9);
+  assert.deepEqual(cabinPositions(CABLE.period / 2), [1, 0]);
+  for (let t = 0; t < CABLE.period; t += 3.7) { const [a, b] = cabinPositions(t); assert.ok(a >= 0 && a <= 1 && Math.abs(a + b - 1) < 1e-9); }
+  assert.deepEqual(cabinPositions(42), cabinPositions(42 + CABLE.period * 2));
 });
 
 test('nearly every village has one church, near its centre on flat dry ground', () => {
@@ -125,6 +146,17 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
     });
     built.update(.1);
     assert.ok(built.group.children.some(m => m.material?.opacity > 0), 'a lamp flashes');
+    // The cabins ride their cables and their floors stay well above the slope.
+    assert.equal(built.cabins.length, 2);
+    for (let t = 0; t < CABLE.period; t += 11) {
+      built.update(t);
+      const [up, down] = cabinPositions(t);
+      built.cabins.forEach((cabin, i) => {
+        const p = CABLEWAYS[0].at(i ? down : up);
+        assert.ok(Math.abs(cabin.position.y - p.y) < 1e-6);
+        assert.ok(cabin.position.y - CABLE.hang - 3.4 > groundHeight(cabin.position.x, cabin.position.z) + 4, `cabin ${i} at t=${t}`);
+      });
+    }
   } finally { scene.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
 });
 

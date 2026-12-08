@@ -1,11 +1,11 @@
 // The built landmarks of landmarks.js as scenery: lighthouses with flashing lamps,
-// Aurin's harbour, the Château de Brisa and a church with its spire in every village. Static parts
+// Aurin's harbour, the Vauclair cable car with its moving cabins, the Château de Brisa and a church with its spire in every village. Static parts
 // are merged by material, and churches are instanced, so the lot costs a dozen
 // draws; only the lamps change, one uniform colour per lighthouse each frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
-import { STRUCTURES, CHURCHES, lampLevel } from './landmarks.js';
+import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, lampLevel, cabinPositions } from './landmarks.js';
 import { WATER_LEVEL } from './regions.js';
 
 // Foundations run this far below the lowest ground under a part, so nothing
@@ -184,6 +184,49 @@ function harbour(parts, m, s) {
   add(new THREE.BoxGeometry(4, 3, 4), m.iron, 200, deck + 18.5, 98);
 }
 
+// The Vauclair cable car: a station at each end, its cable housing facing along
+// the line, a lattice pylon wherever the route needs one, and two track cables.
+// The cabins are built separately (cableCabins) because they move.
+function cablecar(parts, m, way) {
+  const { structure: s, supports } = way, [top, bottom] = [supports.at(-1), supports[0]];
+  const yaw = Math.atan2(top.x - bottom.x, -(top.z - bottom.z));
+  for (const [p, facing] of [[bottom, yaw], [top, yaw + Math.PI]]) {
+    const base = lowest(p.x, p.z, 14), origin = { x: p.x, y: base, z: p.z }, lift = p.ground - base;
+    const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, facing, x, y, z, r);
+    // The cable housing where the cables end, the docked cabin inside it, open toward
+    // the line; the hall behind, set into the slope.
+    const roof = lift + CABLE.station + 2.5;
+    add(new THREE.BoxGeometry(18, roof + FOOTING, 14), m.white, 0, (roof - FOOTING) / 2, 2);
+    add(new THREE.BoxGeometry(19, 1, 15), m.slate, 0, roof + .5, 2);
+    add(new THREE.BoxGeometry(12, 13, .4), m.iron, 0, lift + CABLE.station - 6, -5.1);
+    add(new THREE.BoxGeometry(20, lift + 10 + FOOTING, 22), m.stone, 0, (lift + 10 - FOOTING) / 2, 20);
+    add(new THREE.CylinderGeometry(1, 1, 22.4, 3).rotateX(-Math.PI / 2).scale(21.5 / Math.sqrt(3), 2, 1).translate(0, 1, 0), m.slate, 0, lift + 10, 20);
+    add(new THREE.BoxGeometry(14, 3, .4), m.glass, 0, lift + 4, 8.8);
+  }
+  // Pylons: a tapering lattice of four legs braced every 8 m, with a crossarm for the two cables.
+  for (const p of supports.slice(1, -1)) {
+    const origin = { x: p.x, y: p.ground, z: p.z }, height = p.y - p.ground;
+    const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, yaw, x, y, z, r);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.CylinderGeometry(.35, .45, height + 4, 5), m.iron, sx * 2.2, height / 2 - 2, sz * 2.2);
+    for (let h = 6; h < height; h += 8) for (const r of [0, Math.PI / 2]) add(new THREE.BoxGeometry(4.8, .3, .3), m.iron, 0, h, 0, new THREE.Euler(0, r, 0));
+    add(new THREE.BoxGeometry(12, 1.2, 2), m.iron, 0, height, 0);
+  }
+  return yaw;
+}
+
+/** One cabin: a red body with a glazed band, its carriage on the cable and the hanger between, in one geometry. */
+function cabinGeometry() {
+  const parts = [
+    paint(new THREE.BoxGeometry(.4, CABLE.hang, .4).translate(0, -CABLE.hang / 2, 0), 0x2f3436),
+    paint(new THREE.BoxGeometry(1.4, .9, 5).translate(0, .2, 0), 0x2f3436),
+    paint(new THREE.BoxGeometry(4.2, 3.4, 7.4).translate(0, -CABLE.hang - 1.7, 0), PAINT.scarlet),
+    paint(new THREE.BoxGeometry(4.3, 1.1, 7.5).translate(0, -CABLE.hang - 1.1, 0), 0x9fc3cc),
+    paint(new THREE.BoxGeometry(4.6, .4, 7.8).translate(0, -CABLE.hang + .1, 0), 0xd9d6cc),
+  ];
+  const geometry = mergeGeometries(parts); parts.forEach(g => g.dispose());
+  return geometry;
+}
+
 // Churches as five instanced parts: nave, its roof, tower, belfry and spire, in
 // each church's own frame (the tower at its west end, -z).
 function churches(m) {
@@ -236,6 +279,7 @@ export function buildLandmarks(scene) {
     else if (s.type === 'castle') castle(parts, m, s);
     else if (s.type === 'harbour') harbour(parts, m, s);
   }
+  const ways = CABLEWAYS.map(way => ({ way, yaw: cablecar(parts, m, way) }));
   const group = new THREE.Group(); group.name = 'landmarks';
   group.add(...parts.meshes(), ...churches(m));
   // Each lamp: a bright core and a soft glow that swells with every flash.
@@ -247,6 +291,20 @@ export function buildLandmarks(scene) {
     group.add(core, halo);
     return { core, halo };
   });
+  // Each cable car's two track cables, 8 m apart, and its two cabins, one on each.
+  const cabinShape = cabinGeometry(), cabins = [];
+  for (const { way, yaw } of ways) {
+    const side = [Math.cos(yaw) * 4, Math.sin(yaw) * 4], points = [];
+    for (const k of [-1, 1]) for (let i = 0; i < 160; i++) for (const u of [i / 160, (i + 1) / 160]) {
+      const p = way.at(u); points.push(p.x + side[0] * k, p.y, p.z + side[1] * k);
+    }
+    const cables = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), new THREE.LineBasicMaterial({ color: 0x2a2d2e }));
+    group.add(cables);
+    for (const k of [-1, 1]) {
+      const cabin = new THREE.Mesh(cabinShape, m.painted); cabin.rotation.y = -yaw; group.add(cabin);
+      cabins.push({ cabin, way, offset: [side[0] * k, side[1] * k], k });
+    }
+  }
   scene.add(group);
   const dim = new THREE.Color(0x8a7f62), bright = new THREE.Color(0xfffbef);
   function update(time) {
@@ -255,7 +313,12 @@ export function buildLandmarks(scene) {
       core.material.color.copy(dim).lerp(bright, level);
       halo.material.opacity = level * .9; halo.scale.setScalar(4 + level * 22); halo.visible = level > 0;
     });
+    const [up, down] = cabinPositions(time);
+    for (const { cabin, way, offset, k } of cabins) {
+      const p = way.at(k < 0 ? up : down);
+      cabin.position.set(p.x + offset[0], p.y, p.z + offset[1]);
+    }
   }
   update(0);
-  return { group, lamps, update };
+  return { group, lamps, cabins: cabins.map(c => c.cabin), update };
 }

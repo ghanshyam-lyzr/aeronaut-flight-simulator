@@ -1,5 +1,5 @@
 // Built landmarks: lighthouses on the shores, Aurin's harbour, a castle on Isle
-// Brisa and a church in every village. Pure data and arithmetic (no three.js), like regions.js, so
+// Brisa, the Vauclair cable car and a church in every village. Pure data and arithmetic (no three.js), like regions.js, so
 // the scenery (landmark-scenery.js), the map and tests read the same places.
 // Kept out of regions.js and airports.js on purpose: the WebAssembly terrain is
 // generated from those, and nothing here changes the ground.
@@ -25,6 +25,9 @@ export const STRUCTURES = Object.freeze([
     summary: "On the shore below Aurin, marking the mouth of the Gorges d'Aurin." },
   { name: "Vieux-Port d'Aurin", type: 'harbour', region: 'southern-coast', x: 4800, z: 46220, heading: Math.PI, height: 27, radius: 450,
     summary: "Aurin's harbour: two breakwaters round a basin of pontoons and moored boats, a quay with warehouses and a crane." },
+  { name: 'Téléphérique de Vauclair', type: 'cablecar', region: 'northern-glaciers', x: 14100, z: -46250, heading: Math.PI, height: 40, radius: 30,
+    to: Object.freeze([14100, -43800]),
+    summary: 'An aerial tramway from Vauclair village up the trough wall to a summit station at 2,330 m, its two cabins passing halfway.' },
   { name: 'Phare des Écueils', type: 'lighthouse', region: 'southern-coast', x: 14500, z: 58480, heading: Math.PI, height: 30, radius: 22,
     summary: "On the southern cliff of Les Écueils, out in the Mer d'Aurin." },
   { name: 'Phare de Lisse', type: 'lighthouse', region: 'southern-coast', x: -19800, z: 48100, heading: 2.4, height: 32, radius: 22,
@@ -86,13 +89,61 @@ export const CHURCHES = churchSites();
 /** True when (x, z) lies within CHURCH.clear of a church, where no house is built. */
 export const nearChurch = (x, z) => CHURCHES.some(c => Math.hypot(x - c.x, z - c.z) < CHURCH.clear);
 
+// A cable car's cable hangs CABLE.station metres above the ground at each station
+// and sags CABLE.sag of each span's length between supports. Wherever it would come
+// within CABLE.clearance of the slope, a pylon CABLE.pylon metres tall carries it.
+export const CABLE = Object.freeze({ station: 20, sag: .03, clearance: 25, pylon: 40, period: 300, hang: 7 });
+
+/**
+ * The route of a cable car (a STRUCTURES entry with `to`): `supports`, stations
+ * and pylons as { x, z, ground, y } with y the cable height there, and `at(u)`,
+ * the cable's point at fraction u of the way up in plan.
+ */
+export function cableRoute(s) {
+  const [bx, bz] = s.to, plan = Math.hypot(bx - s.x, bz - s.z);
+  const point = u => ({ u, x: s.x + (bx - s.x) * u, z: s.z + (bz - s.z) * u });
+  const support = (u, height) => { const p = point(u), ground = groundHeight(p.x, p.z); return { ...p, ground, y: ground + height }; };
+  const supports = [support(0, CABLE.station), support(1, CABLE.station)];
+  const spanAt = (a, b, u) => { const t = (u - a.u) / (b.u - a.u); return a.y + (b.y - a.y) * t - CABLE.sag * (b.u - a.u) * plan * 4 * t * (1 - t); };
+  for (let guard = 0; guard < 12; guard++) {
+    let worst = null;
+    for (let k = 0; k < supports.length - 1; k++) {
+      const a = supports[k], b = supports[k + 1];
+      for (let i = 1; i < 60; i++) {
+        const u = a.u + (b.u - a.u) * i / 60, p = point(u), clear = spanAt(a, b, u) - groundHeight(p.x, p.z);
+        if (clear < CABLE.clearance && (!worst || clear < worst.clear)) worst = { u, clear };
+      }
+    }
+    if (!worst) break;
+    supports.push(support(worst.u, CABLE.pylon)); supports.sort((a, b) => a.u - b.u);
+  }
+  function at(u) {
+    const k = Math.max(0, supports.findIndex((p, i) => i > 0 && u <= p.u) - 1), a = supports[k], b = supports[k + 1], p = point(u);
+    return { x: p.x, y: spanAt(a, b, Math.min(b.u, Math.max(a.u, u))), z: p.z };
+  }
+  return Object.freeze({ supports: Object.freeze(supports), plan, at });
+}
+
+export const CABLEWAYS = Object.freeze(STRUCTURES.filter(s => s.to).map(s => Object.freeze({ structure: s, ...cableRoute(s) })));
+
+/**
+ * Where each of a cable car's two cabins is at `time`, as fractions of the way up:
+ * they shuttle in opposite directions, CABLE.period seconds for a round trip,
+ * easing in and out of the stations and passing halfway.
+ */
+export function cabinPositions(time) {
+  const t = ((time / CABLE.period) % 1 + 1) % 1, leg = t < .5 ? t * 2 : 2 - t * 2, u = leg * leg * (3 - 2 * leg);
+  return [u, 1 - u];
+}
+
 // The forest asks onLandmark for every tree it plants (some 80,000 at startup,
 // more as outer cells are planted in flight), so each church and structure is
 // listed under every 512 m cell its square of ground touches, and a tree checks
 // only those in its own cell.
 const LANDMARK_CELL = 512, landmarkCells = new Map();
 const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
-for (const [lx, lz, r] of [...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius])]) {
+const cablewayGround = CABLEWAYS.flatMap(c => c.supports.slice(1).map((p, i, rest) => [p.x, p.z, i === rest.length - 1 ? 30 : 12]));
+for (const [lx, lz, r] of [...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius]), ...cablewayGround]) {
   for (let i = Math.floor((lx - r) / LANDMARK_CELL); i <= Math.floor((lx + r) / LANDMARK_CELL); i++)
     for (let j = Math.floor((lz - r) / LANDMARK_CELL); j <= Math.floor((lz + r) / LANDMARK_CELL); j++) {
       const key = landmarkKey(i, j);
