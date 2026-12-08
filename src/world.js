@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { AIRFIELD } from './airfield.js';
 import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } from './airports.js';
-import { groundHeight, surfaceHeight, heightGrid, fbm, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
+import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
@@ -499,14 +499,47 @@ function inFarmedField(x, z, h) {
   return inField(x, z, () => 1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h);
 }
 
-function buildForest(scene) {
+/** Paints a geometry one colour, which the material multiplies by each tree's own. */
+function painted(geometry, hex) {
+  const c = new THREE.Color(hex), colors = new Float32Array(geometry.attributes.position.count * 3);
+  for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+/** The two tree shapes: a three-tier conifer and a broadleaf with a lumpy round crown on a trunk. */
+function treeGeometries() {
   const parts = [];
   for (const [radius, height, y] of [[5.4, 14, 10], [4.2, 12, 17], [2.8, 10, 23]]) {
-    const g = new THREE.ConeGeometry(radius, height, 5, 1, true); g.translate(0, y, 0); parts.push(g);
+    const g = new THREE.ConeGeometry(radius, height, 5, 1, true); g.translate(0, y, 0); parts.push(painted(g, 0xffffff));
   }
-  const geometry = mergeGeometries(parts);
+  const conifer = mergeGeometries(parts);
   parts.forEach(g => g.dispose());
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .98 });
+  // Each corner of the crown is pushed in or out by its own fixed amount, so no two lobes match.
+  const crown = mergeVertices(new THREE.IcosahedronGeometry(7, 0).deleteAttribute('normal').deleteAttribute('uv'));
+  const corner = crown.attributes.position;
+  for (let i = 0; i < corner.count; i++) {
+    const k = .78 + hash(i * 7 + 3, i * 13 + 5) * .4;
+    corner.setXYZ(i, corner.getX(i) * k, corner.getY(i) * k, corner.getZ(i) * k);
+  }
+  crown.translate(0, 12.5, 0); crown.computeVertexNormals();
+  const trunk = new THREE.CylinderGeometry(.35, .55, 8, 4, 1, true).translate(0, 4, 0).deleteAttribute('uv');
+  const broadleaf = mergeGeometries([painted(crown.toNonIndexed(), 0xffffff), painted(trunk.toNonIndexed(), 0x6f6a5c)]);
+  crown.dispose(); trunk.dispose();
+  return { conifer, broadleaf };
+}
+
+// Broadleaf woods fill the low ground and thin out up the slopes, gone above
+// 1,150 m; some stands are mixed and some nearly pure. The pick hashes the
+// tree's own position, so it draws nothing from any planting sequence.
+export function broadleaf(x, y, z) {
+  const share = .78 * (1 - smooth(420, 1150, y)) * (.3 + .7 * smooth(.25, .7, noise(x * .0009 + 41, z * .0009 + 17)));
+  return hash(Math.floor(x * 8), Math.floor(z * 8)) < share;
+}
+
+function buildForest(scene) {
+  const geometries = treeGeometries();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .98, vertexColors: true });
   const buckets = Array.from({ length: 36 }, () => []);
   let count = 0;
   for (let attempts = 0; attempts < 195000 && count < 28200; attempts++) {
@@ -543,23 +576,47 @@ function buildForest(scene) {
     // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
     const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2));
     if (!trees.length) continue;
-    const mesh = stand(geometry, mat, trees);
+    const mesh = stand(geometries, mat, trees);
     forestMeshes.push(mesh);
     scene.add(mesh);
   }
-  return { meshes: forestMeshes, geometry, material: mat };
+  return { meshes: forestMeshes, geometries, material: mat };
 }
 
-/** One instanced draw of trees ([x, y, z, size, tone] each). */
-function stand(geometry, material, trees) {
-  const dummy = new THREE.Object3D(), color = new THREE.Color(), mesh = new THREE.InstancedMesh(geometry, material, trees.length);
-  trees.forEach(([x, y, z, size, tone], i) => {
-    dummy.position.set(x, y, z); dummy.scale.set(size, size * (1.0 + tone * .3), size); dummy.rotation.y = tone * 8; dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
-    color.setHSL(.265 + tone * .047, .27 + tone * .16, .13 + tone * .075); mesh.setColorAt(i, color);
+/**
+ * One stand of trees ([x, y, z, size, tone] each): an instanced draw of its
+ * conifers carrying a second of its broadleaves as a child (or the other way
+ * round when it has no conifers), so the pair shows, hides and goes together.
+ */
+function stand(geometries, material, trees) {
+  const dummy = new THREE.Object3D(), color = new THREE.Color(), kinds = { conifer: [], broadleaf: [] };
+  for (const tree of trees) kinds[broadleaf(tree[0], tree[1] + 2, tree[2]) ? 'broadleaf' : 'conifer'].push(tree);
+  const meshes = Object.entries(kinds).filter(([, list]) => list.length).map(([kind, list]) => {
+    const mesh = new THREE.InstancedMesh(geometries[kind], material, list.length);
+    list.forEach(([x, y, z, size, tone], i) => {
+      dummy.rotation.y = tone * 8;
+      if (kind === 'conifer') {
+        dummy.position.set(x, y, z); dummy.scale.set(size, size * (1.0 + tone * .3), size);
+        color.setHSL(.265 + tone * .047, .27 + tone * .16, .13 + tone * .075);
+      } else {
+        // Broad crowns, wider than tall, in fresher greens; one in nine is turning gold or russet.
+        const turn = hash(Math.floor(x * 8) + 7, Math.floor(z * 8) + 3), s = .9 + size * .55;
+        dummy.position.set(x, y + 1, z); dummy.scale.set(s * (1.05 + tone * .3), s * (.95 + tone * .35), s * (1.2 - tone * .25));
+        if (turn < .11) color.setHSL(.07 + turn * .5, .52 + tone * .15, .2 + tone * .07);
+        else color.setHSL(.2 + tone * .07 + turn * .03, .36 + turn * .16, .14 + tone * .1);
+      }
+      dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
+    });
+    mesh.computeBoundingSphere();
+    mesh.userData.fullCount = list.length;
+    return mesh;
   });
-  mesh.computeBoundingSphere();
-  mesh.userData.fullCount = trees.length;
-  return mesh;
+  if (meshes[1]) meshes[0].add(meshes[1]);
+  return meshes[0];
+}
+/** Draws a stand's first share of its trees, both kinds (Performance and Balanced draw fewer). */
+function thinStand(mesh, density) {
+  for (const m of [mesh, ...mesh.children]) m.count = Math.max(1, Math.floor(m.userData.fullCount * density));
 }
 
 // Beyond the Divide the forest is planted a cell (one terrain tile) at a time as
@@ -1289,8 +1346,8 @@ export function createWorld(scene, renderer) {
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   function setQuality(value = 'high') {
     quality = value;
-    forestMeshes.forEach(mesh => { mesh.count = Math.max(1,Math.floor(mesh.userData.fullCount * density())); });
-    outerStands.forEach(mesh => { if (mesh) mesh.count = Math.max(1, Math.floor(mesh.userData.fullCount * density())); });
+    forestMeshes.forEach(mesh => thinStand(mesh, density()));
+    outerStands.forEach(mesh => { if (mesh) thinStand(mesh, density()); });
     const counts = CLOUD_COUNT[value] ?? CLOUD_COUNT.high;
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
     // Shadows only under the clouds this quality draws; Performance has none.
@@ -1358,7 +1415,7 @@ export function createWorld(scene, renderer) {
       const key = j * WORLD.tiles + i, mesh = outerStands.get(key);
       const distance = edgeDistance(position, WORLD.minX + (i + .5) * WORLD.tileSize, WORLD.minZ + (j + .5) * WORLD.tileSize);
       if (mesh !== undefined && distance > forestRange + FULL_LAG) {
-        if (mesh) { scene.remove(mesh); mesh.dispose(); }
+        if (mesh) { scene.remove(mesh); mesh.dispose(); mesh.children.forEach(child => child.dispose()); }
         outerStands.delete(key);
       } else if (mesh === undefined && distance < forestRange + FULL_LEAD) pendingStands.push({ i, j, key, distance, planting: plantings.get(key) });
       else if (mesh) mesh.visible = distance < forestRange;
@@ -1393,9 +1450,9 @@ export function createWorld(scene, renderer) {
       if (!step.done) break;
       pendingStands.pop(); plantings.delete(next.key);
       const { key, distance } = next, trees = step.value;
-      const mesh = trees.length ? stand(forest.geometry, forest.material, trees) : null;
+      const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
       if (mesh) {
-        mesh.count = Math.max(1, Math.floor(mesh.userData.fullCount * density()));
+        thinStand(mesh, density());
         mesh.visible = distance < (FOREST_RANGE[quality] ?? FOREST_RANGE.high);
         scene.add(mesh);
       }
