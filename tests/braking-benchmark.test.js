@@ -102,6 +102,21 @@ test('comparison requires the declared run matrix even when both reports omit th
   assert.throws(() => compareBrakingReports(mislabeled, report), /braking runs/);
 });
 
+test('comparison requires complete sampling windows independently in both braking reports', () => {
+  for (const original of [report, taxi]) for (const mutate of [
+    run => { run.trace = []; },
+    run => { run.trace.pop(); },
+    run => { run.trace.shift(); },
+    run => { run.trace.splice(2, 1); },
+    run => { run.trace[2] = structuredClone(run.trace[1]); },
+    run => { run.trace.at(-1).time += 0.01; },
+  ]) {
+    const current = structuredClone(original), baseline = structuredClone(original);
+    mutate(current.runs[0]); mutate(baseline.runs[0]);
+    assert.throws(() => compareBrakingReports(current, baseline), /braking samples/);
+  }
+});
+
 test('braking diagnostics reject rotorcraft, duplicate aircraft and invalid repeats', async () => {
   for (const aircraft of [['tandem'], ['missing'], ['trainer', 'trainer'], []]) await assert.rejects(benchmarkBrakes({ aircraft }), /fixed-wing/);
   for (const power of ['runup', null, 0]) await assert.rejects(benchmarkBrakes({ power }), /power/);

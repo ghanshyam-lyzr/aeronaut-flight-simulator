@@ -107,6 +107,9 @@ repeat hashes and unlike experiments are rejected.
 Each report must also contain every declared aircraft/scenario/engine/cadence
 combination exactly once, with matching run labels. Two reports missing the same
 combination cannot serve as complete evidence for each other.
+Each run must retain its initial and final timestamps and one observation in
+every declared sampling window. Matching reports with the same missing or
+duplicated samples are rejected before their recorded values are compared.
 
 Exit status is 0 for passing checks with an unchanged optional baseline, 1 for a
 failed check or changed baseline, and 2 for invalid configuration, unavailable
