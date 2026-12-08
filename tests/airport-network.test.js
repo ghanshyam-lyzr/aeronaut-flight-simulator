@@ -32,12 +32,12 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: nine distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 9);
+test('the registry: ten distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 10);
   assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
-    'calmeterre-international', 'aurin-estuary', 'sorre-meadow', 'pic-blanc']);
+    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'sorre-meadow', 'pic-blanc']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'farm', 'altiport']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'farm', 'altiport']));
   assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);
@@ -69,7 +69,10 @@ test('the registry: nine distinct fields with stable ids, truthful runway number
 
 test('the outer regions each get a field of their own character', () => {
   const outer = ['eastern-lowlands', 'southern-coast', 'western-highlands', 'northern-glaciers'];
-  assert.deepEqual(outer.map(r => AIRPORTS.filter(a => a.region === r).length), [1, 1, 1, 1]);
+  // The Aurin coast has two: the estuary strip and the jet airport at Aurin Côte.
+  assert.deepEqual(outer.map(r => AIRPORTS.filter(a => a.region === r).length), [1, 2, 1, 1]);
+  const cote = airportById('aurin-cote');
+  assert.ok(cote.runwayLength >= 3000 && cote.runwayWidth >= 45 && cote.surface === 'asphalt' && cote.lit);
   // The international field is the longest in the network, wide and paved for the big jets.
   const intl = airportById('calmeterre-international');
   assert.ok(intl.runwayLength >= 3000 && intl.runwayWidth >= 45 && intl.surface === 'asphalt' && intl.lit);
@@ -217,6 +220,8 @@ test('aircraft suitability is grounded in the flight model', () => {
   // The outer fields: Calmeterre takes everything with room to spare; the estuary takes the 737 but is too narrow for the widebody.
   assert.deepEqual(aircraftFor(airportById('calmeterre-international')).unsuitable, []);
   assert.deepEqual(aircraftFor(airportById('calmeterre-international')).suitable, []);
+  assert.deepEqual(aircraftFor(airportById('aurin-cote')).unsuitable, []);
+  assert.deepEqual(aircraftFor(airportById('aurin-cote')).suitable, []);
   assert.equal(ratings('aurin-estuary').airliner, 'recommended'); assert.equal(ratings('aurin-estuary').widebody, 'unsuitable');
   for (const id of ['jet', 'airliner', 'widebody', 'cityliner', 'canard', 'racer']) assert.equal(ratings('sorre-meadow')[id], 'unsuitable', id);
   assert.equal(ratings('sorre-meadow').commuter, 'suitable');
@@ -263,7 +268,7 @@ test('every new field is flyable: runway departures and full landings on both ru
     }
   }
   // The large jets depart the regional and international fields' long runways with room to spare, both ways.
-  for (const field of ['orvane-regional', 'calmeterre-international'].flatMap(id => [airportById(id), runwayDirection(airportById(id), airportById(id).reciprocal)])) for (const id of ['airliner', 'widebody']) {
+  for (const field of ['orvane-regional', 'calmeterre-international', 'aurin-cote'].flatMap(id => [airportById(id), runwayDirection(airportById(id), airportById(id).reciprocal)])) for (const id of ['airliner', 'widebody']) {
     const flight = new FlightController(groundHeight, id), s = flight.state, input = new FlightInputs(), p = runwayPoint(100, 0, field);
     flight.runwayStart(p.x, field.elevation + FLEET[id].groundClearance, p.z, field.heading); flight.cycleFlaps();
     for (let frame = 1; frame < 90 * 60 && s.grounded; frame++) { input.set({ throttle: 1, pitch: s.speed > FLEET[id].flight.rotateSpeed - 3 ? 1 : 0 }, (frame - 1) / 60); input.advance(frame / 60, (step, c) => flight.update(step, c)); }

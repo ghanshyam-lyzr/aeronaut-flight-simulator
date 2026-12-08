@@ -11,6 +11,7 @@ Adds eight fictional fields to Alpine Field, all landable, graded into the terra
 | `brume-col` | QACB | Col de Brume | western-valley (on the col) | mountain | −11350, 2350 | 1,142 m | 11 / 29 (106° / 286°) | 650 × 18 m | asphalt |
 | `calmeterre-international` | QACI | Calmeterre International | eastern-lowlands | international | 58000, 4500 | 110 m | 01 / 19 (005° / 185°) | 3,200 × 45 m | asphalt, lit |
 | `aurin-estuary` | QAAE | Aurin Estuary | southern-coast | coastal | 34000, 55750 | 38 m | 09 / 27 (090° / 270°) | 1,800 × 30 m | asphalt, lit |
+| `aurin-cote` | QAAC | Aurin Côte | southern-coast | commercial | 11000, 44000 | 53 m | 10 / 28 (100° / 280°) | 3,000 × 45 m | asphalt, lit |
 | `sorre-meadow` | QASM | Sorre Meadow | western-highlands | farm | −49000, 23000 | 703 m | 02 / 20 (020° / 200°) | 900 × 30 m | grass |
 | `pic-blanc` | QAPB | Altiport du Pic Blanc | northern-glaciers | altiport | −19500, −51750 | 1,718 m | 10 / 28 (100° / 280°) | 750 × 20 m | asphalt |
 
@@ -71,3 +72,13 @@ Grading changes: Orvane cuts ≤ 21 m and fills ≤ 35 m; Verdance ≤ 5 / 16 m;
 ## Tests: `tests/airport-network.test.js` (in `npm test`)
 
 Registry shape and truthful runway numbers; Alpine Field compatibility (`AIRFIELD` values, defaults, legacy grading); rotated runway coordinates for every field in both directions; flat grading in the collider, the GLSL twin and the simulated terrain mesh at steps 1/2/4, with dry ground; 3° approach clearance (15 m from 300 m out) and no walls on all eighteen finals; graded banks under 40°; protected areas and villages; suitability checked against measured takeoff rolls; and, on every new field in both directions, a full-power runway departure and a full landing-mission landing with the landing tests' feedback pilot, plus the 737 and widebody departing Orvane and Calmeterre in the first half of the runway in both directions. A separate test gives each outer region its own field and kind and checks their character: Calmeterre the longest runway, at least 2.5 km of sea under runway 09's final at the estuary, Sorre on grass, the altiport the highest and shortest. Their suitability lists are pinned in the suitability test.
+
+## Aurin Côte
+
+The coast's jet airport, built on the site surveyed in `AIRPORT_SITES` (docs/world-scale.md).
+
+- **The field**: 3,000 × 45 m, graded at 53 m into the coastal plain east of Aurin. Cut and fill stay under 10 m.
+- **Buildings** (kind `commercial`): a white terminal under a glazed clerestory with four gate piers, a slender tower with a round cab, a cargo hall and two hangars. They stand on the landward (north) side.
+- **Approaches**: both run over the coastal plain. The Divide rises 6–8 km north, so circle over the sea to the south.
+- **Aircraft**: every aircraft suits it, the widebody included.
+- **Tests**: `tests/airport-network.test.js` runs its grading, approach clearance and landing missions both ways like every field, plus airliner and widebody departures both ways.

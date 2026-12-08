@@ -97,6 +97,13 @@ export const AIRPORTS = Object.freeze([
     caution: 'Runway 09 has no visual references over the water until the shore.',
   }),
   field({
+    id: 'aurin-cote', ident: 'QAAC', name: 'Aurin Côte', kind: 'commercial', region: 'southern-coast',
+    x: 11000, z: 44000, elevation: 53, headingDegrees: 100, runwayLength: 3000, runwayWidth: 45, surface: 'asphalt', lit: true,
+    apron: { along: [800, 2200], cross: [-480, -90] },
+    summary: "The coast's jet airport on the plain east of Aurin, its terminal on the landward side; the Mer d'Aurin lies a few kilometres south.",
+    caution: 'The Divide rises 6–8 km north: circle over the sea to the south.',
+  }),
+  field({
     id: 'sorre-meadow', ident: 'QASM', name: 'Sorre Meadow', kind: 'farm', region: 'western-highlands',
     x: -49000, z: 23000, elevation: 703, headingDegrees: 20, runwayLength: 900, runwayWidth: 30, surface: 'grass', lit: false,
     apron: { along: [320, 520], cross: [40, 110] },
