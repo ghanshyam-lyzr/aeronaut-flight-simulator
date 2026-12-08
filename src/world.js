@@ -6,6 +6,8 @@ import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITE
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
+import { nearChurch, onLandmark } from './landmarks.js';
+import { buildLandmarks } from './landmark-scenery.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -406,7 +408,9 @@ function buildForest(scene) {
     regional[iz * cells + ix].push([x, h - 2, z, .6 + size, tone]); planted++;
   }
   const forestMeshes = [];
-  for (const trees of [...buckets, ...regional]) {
+  for (const planted of [...buckets, ...regional]) {
+    // Trees drawn where a church or castle now stands are left out after the draw, so every other tree keeps its place.
+    const trees = planted.filter(([x, , z]) => !onLandmark(x, z));
     if (!trees.length) continue;
     const mesh = stand(geometry, mat, trees);
     forestMeshes.push(mesh);
@@ -457,7 +461,7 @@ function* plantCell(i, j) {
     if (fbm(x * .0011 + 3, z * .0011 + 7) < (OUTER_OPEN[regionAt(x, z)?.id] ?? .55) || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
-    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea)) continue;
+    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
     if (slope > 1.32) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
@@ -708,10 +712,10 @@ export function buildVillages(scene) {
       const x = cx + (rand() - .5) * spread, z = cz + (rand() - .5) * spread, y = groundHeight(x, z);
       if (y < 28 || y > ceiling || Math.abs(groundHeight(x + 12, z) - y) > 10) continue;
       spots.push({ x, y, z, w: 13 + rand() * 12, h: 9 + rand() * 9, d: 17 + rand() * 18, rot: rand() * .45, outer,
-        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) });
+        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) });
     }
   });
-  // A house on an airfield is left out after its colours are drawn, so every other house keeps its own.
+  // A house on an airfield or a church's ground is left out after its colours are drawn, so every other house keeps its own.
   const built = spots.filter(s => s.clear).length;
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), built);
   const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), built);
@@ -847,7 +851,7 @@ export function createWorld(scene, renderer) {
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   const fields = airports(scene), airfield = fields[0];
   buildVillages(scene);
-  const clouds = buildClouds(scene), boats = buildBoats(scene);
+  const clouds = buildClouds(scene), boats = buildBoats(scene), built = buildLandmarks(scene);
   const landmarks = LANDMARKS.map(({ name, type, region, x, z, y }) => ({ name, type, region, position: new THREE.Vector3(x, y ?? Math.max(WATER_LEVEL, groundHeight(x, z)), z) }));
   let weather = 'clear', quality = 'high';
   let lastLodX = Infinity, lastLodZ = Infinity;
@@ -969,6 +973,7 @@ export function createWorld(scene, renderer) {
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
+    built.update(time);
   }
   setWeather('clear');
   setQuality('high');

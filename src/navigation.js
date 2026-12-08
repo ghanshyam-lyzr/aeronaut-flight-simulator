@@ -6,6 +6,7 @@ import { heightGrid } from './terrain.js';
 // Metres; +x is east, +z is south, north is up on the map. Bearings and headings
 // are radians clockwise from north, as flight.js and airports.js use them.
 import { WORLD, WATER_LEVEL, REGIONS, LANDMARKS } from './regions.js';
+import { STRUCTURES } from './landmarks.js';
 import { AIRPORTS } from './airports.js';
 
 export const METRES_PER_NM = 1852;
@@ -272,7 +273,8 @@ export function rasterTile(t, heightAt, pixels = TILE_PIXELS) {
 // ---- Labels -------------------------------------------------------------------
 
 /**
- * Places named for the map: every airport, the named regions and landmarks,
+ * Places named for the map: every airport, the named regions and landmarks
+ * and the built landmarks (lighthouses, the castle),
  * each with a priority (lower is placed first) and the span (metres) beyond
  * which it is left off. A name appears once: a region's landmark, or a pass an
  * airport is named after, is left to the region or the airport.
@@ -288,6 +290,8 @@ export function mapPlaces() {
   }
   const rank = { lake: 4, sea: 4, peak: 5, pass: 5, plateau: 4, valley: 4, glacier: 4, caldera: 4, fjord: 5, river: 5, escarpment: 5, island: 6, gorge: 5, butte: 6, cone: 6, village: 7, town: 6 };
   for (const l of LANDMARKS) if (l.type !== 'airport') add({ name: l.name, kind: l.type, x: l.x, z: l.z, priority: rank[l.type] ?? 6, minSpan: 0, maxSpan: l.type === 'village' ? 20000 : 45000 });
+  // Lighthouses and the castle, once the map is close enough to fly to them by sight.
+  for (const s of STRUCTURES) add({ name: s.name, kind: s.type, x: s.x, z: s.z, priority: 7, minSpan: 0, maxSpan: 20000 });
   return places;
 }
 
