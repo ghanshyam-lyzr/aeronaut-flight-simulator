@@ -89,3 +89,42 @@ These artificial straight rolls assess one fixed power setting. They do not
 measure touchdown, wet/sloped surfaces, crosswind, thermal brake effects, powered
 run-ups, full takeoff thrust or certified stopping distances. They provide no
 subjective flight-feel score and make no claim that brakes hold all power levels.
+
+## Matched fleet evidence
+
+The [recorded summary](taxi-braking-benchmark-evidence.json) compares baseline
+`644307499d0d2530d8d5e0594037a4761fee5458` with implementation
+`79ef92e8600bbbf9cc4ab09a39d5d4b6c71fcca6`, using the same executing harness,
+source, WASM, lockfile, environment and conditions. Each report covers all 19
+fixed-wing aircraft: 342 cases and 1,026 trials. Both pass every check. All
+sampled states, metrics and full-slice replay hashes match exactly across the
+baseline and candidate. This is new coverage of unchanged flight code.
+The baseline's only untracked entry is its shared `node_modules` symlink; the
+candidate checkout was clean when measured.
+
+Across the full taxi matrix, worst absolute JavaScript/WASM numeric difference
+is 4.519052e-12 in the recorded fields' respective units. Compared with 120 Hz,
+the largest cadence endpoint displacement is 0.002855 m (racer, held brakes,
+WASM, irregular). The largest observed stopping-distance difference is
+0.004044 m (canard, held brakes, WASM, irregular), and stopping-time difference
+is 0.006000 s (canard, held brakes, JavaScript, irregular). These are diagnostic
+observations with unchanged tolerances, not physical accuracy measurements.
+Unbraked rolls have no stopping-time/distance difference because they do not
+stop. The summary retains each aircraft's 120 Hz JavaScript observations.
+
+Focused brake and benchmark tests pass (18 tests, no failures), and the checked-in
+WASM binary matches its source manifest. A separate default-idle regression on
+trainer and widebody covers 36 cases and 72 trials. Its sampled states, prior
+metrics and full-slice hashes exactly match the retained passing idle evidence
+from implementation `8d550ecf2f6bf442505e39e429b72f91b5d6edf2`. That cross-version
+check is limited to those two types; metadata and harness hashes differ, so it
+is not a compatible fleet-wide idle baseline comparison.
+
+Compressed raw reports, focused test output and idle regression details are
+retained locally under
+`/workspace/automation/hourly/handling/state/evidence/79ef92e8600b`.
+The committed summary includes raw/compressed SHA-256 digests, exact provenance,
+conditions, units, repeat count and limitations. Dense parity traces are temporary;
+sparse raw observations and full-slice hashes are retained. The later evidence
+commit changes documentation only, leaving the measured harness and simulation
+unchanged.
