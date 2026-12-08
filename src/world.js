@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AIRFIELD } from './airfield.js';
 import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } from './airports.js';
-import { groundHeight, surfaceHeight, heightGrid, groundShader, fbm, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
+import { groundHeight, surfaceHeight, heightGrid, fbm, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -302,7 +302,57 @@ function deepSeaGlsl(p) {
     ...sea.islands.map(([ix, iz, r]) => `length(${p}-vec2(${n(ix)},${n(iz)})) > ${n(r * 1.3)}`)].join(' && ');
 }
 
-function makeLake(sunDirection, geometry) {
+// The drawn terrain's heights for the lake's shore depth, one texel per vertex:
+// the coarse grid (every tile, from the start) and the full-detail grid (a tile's
+// texels once it has its full mesh; UNDRAWN until then). The lake interpolates
+// the same two triangles per quad as the terrain mesh, so its shallows and foam
+// follow the shoreline on screen. It used to evaluate the whole terrain height
+// function per water pixel instead, which some GPUs run even where the branch
+// around it is not taken.
+export const GRID = WORLD.tiles * SEGMENTS + 1, COARSE_GRID = WORLD.tiles * CELLS + 1, UNDRAWN = 32768;
+function heightTexture(size, fill) {
+  const data = new Uint16Array(size * size).fill(THREE.DataUtils.toHalfFloat(fill));
+  const texture = new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.HalfFloatType);
+  texture.minFilter = texture.magFilter = THREE.NearestFilter; texture.generateMipmaps = false; texture.needsUpdate = true;
+  return texture;
+}
+function copyHeights(data, size, tx, tz, segments, geometry) {
+  const row = segments + 1, y = geometry.attributes.position.array;
+  for (let j = 0; j < row; j++) {
+    const start = (tz * segments + j) * size + tx * segments;
+    for (let i = 0; i < row; i++) data[start + i] = THREE.DataUtils.toHalfFloat(y[(j * row + i) * 3 + 1]);
+  }
+}
+export function shoreHeights(tiles) {
+  const coarse = heightTexture(COARSE_GRID, UNDRAWN), full = heightTexture(GRID, UNDRAWN);
+  for (const { tx, tz, coarse: geometry } of tiles) copyHeights(coarse.image.data, COARSE_GRID, tx, tz, CELLS, geometry);
+  let uploaded = false;
+  full.onUpdate = () => { uploaded = true; };
+  /** Copy a tile's full-detail vertex heights into the full grid. */
+  function write(tx, tz, geometry) {
+    copyHeights(full.image.data, GRID, tx, tz, SEGMENTS, geometry);
+    // Before the first upload the whole texture goes up anyway. three.js counts
+    // update ranges in RGBA components, so a one-channel row counts four per texel.
+    if (uploaded) for (let j = 0; j <= SEGMENTS; j++) full.addUpdateRange(((tz * SEGMENTS + j) * GRID + tx * SEGMENTS) * 4, (SEGMENTS + 1) * 4);
+    full.needsUpdate = true;
+  }
+  return { coarse, full, write };
+}
+const drawnHeightGlsl = /* glsl */`
+// The drawn terrain's height at p on a grid of heights: the quad under p and its
+// triangle (a, c, b) or (b, c, d). undrawn is set when a corner has no height yet.
+float drawnHeight(sampler2D grid, vec2 p, float spacing, int last, out bool undrawn) {
+  vec2 g = (p - vec2(${WORLD.minX}., ${WORLD.minZ}.)) / spacing;
+  ivec2 q = clamp(ivec2(floor(g)), ivec2(0), ivec2(last));
+  vec2 f = clamp(g - vec2(q), 0., 1.);
+  float a = texelFetch(grid, q, 0).r, b = texelFetch(grid, q + ivec2(1, 0), 0).r;
+  float c = texelFetch(grid, q + ivec2(0, 1), 0).r, d = texelFetch(grid, q + ivec2(1, 1), 0).r;
+  undrawn = max(max(a, b), max(c, d)) >= ${UNDRAWN}.;
+  return f.x + f.y < 1. ? a + (b - a) * f.x + (c - a) * f.y : d + (c - d) * (1. - f.x) + (b - d) * (1. - f.y);
+}
+`;
+
+function makeLake(sunDirection, geometry, shore) {
   const material = new THREE.ShaderMaterial({
     fog: true,
     defines: { ALPINE_SHORE: 1 },
@@ -325,13 +375,15 @@ function makeLake(sunDirection, geometry) {
       uniform float time;
       uniform vec3 waterColor;
       uniform vec3 skyColor;
+      uniform sampler2D shoreHeights;
+      uniform sampler2D coarseHeights;
       uniform vec3 sunColor;
       uniform vec3 sunDirection;
       varying vec3 vLakePosition;
       #include <common>
       #include <fog_pars_fragment>
       ${cloudShadowGlsl}
-      ${groundShader}
+      ${drawnHeightGlsl}
       // A Gaussian pixel footprint suppresses wave bands once their phase
       // changes too much across a pixel (especially at grazing angles).
       // Evaluate derivatives outside conditionals for every water fragment.
@@ -359,14 +411,19 @@ function makeLake(sunDirection, geometry) {
         float depth = 40.;
         #ifdef ALPINE_SHORE
           // The basin centre is always deep and the far shores are sub-pixel,
-          // so only water near a shore pays for the terrain height.
+          // so only water near a shore reads the drawn terrain height.
           // The central channel and the basin's heart are both over 26 m deep,
           // which the flat 40 m depth already draws exactly (tests/world-regions).
           float valleyOffset = abs(p.x-sin(p.y*.00028)*480.-sin(p.y*.00074)*170.);
           bool shoreline = valleyOffset > 860. || p.y < -5600. || p.y > ${DEEP_CHANNEL_SOUTH}. || (abs(p.x-${airportX}.) < 680. && abs(p.y-(${airportZ}.)) < 1390.);
           if (${deepBasinGlsl('p')}) shoreline = false;
           if (${deepSeaGlsl('p')}) shoreline = false;
-          if (shoreline && range < 11000.) depth = 10.-groundHeight(p.x,p.y);
+          if (shoreline && range < 11000.) {
+            bool undrawn;
+            float h = drawnHeight(shoreHeights, p, ${WORLD.tileSize / SEGMENTS}, ${GRID - 2}, undrawn);
+            if (undrawn) h = drawnHeight(coarseHeights, p, ${WORLD.tileSize / CELLS}, ${COARSE_GRID - 2}, undrawn);
+            depth = 10.-h;
+          }
         #endif
         // Glacial water: pale turquoise over the shelves, deep teal-blue in the basin.
         float shelf = 1.-smoothstep(0.,26.,depth);
@@ -399,6 +456,8 @@ function makeLake(sunDirection, geometry) {
       }
     `,
   });
+  // Set after the merge, which would clone the texture and lose its updates.
+  material.uniforms.shoreHeights = { value: shore.full }; material.uniforms.coarseHeights = { value: shore.coarse };
   return new THREE.Mesh(geometry, material);
 }
 
@@ -1068,7 +1127,8 @@ export function createWorld(scene, renderer) {
     return half;
   }
   const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene);
-  const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData))); scene.add(lake);
+  const shore = shoreHeights(terrainMeshes.map(m => m.userData));
+  const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   const fields = airports(scene), airfield = fields[0];
   buildVillages(scene);
@@ -1197,6 +1257,7 @@ export function createWorld(scene, renderer) {
       if (!sharpenTile(mesh, mesh.userData.distance < URGENT ? Infinity : start + budget)) break;
       pendingTiles.pop(); tileStep(mesh);
       showBlocks();
+      if (!mesh.userData.shore) { mesh.userData.shore = true; shore.write(mesh.userData.tx, mesh.userData.tz, mesh.userData.full); }
       if (mesh.userData.wetChanged) { mesh.userData.wetChanged = false; waterChanged = true; }
     }
     // At most once per tile in a session: a tile softened and sharpened again finds no new cells.
