@@ -87,7 +87,9 @@ conditions, reference parameters, units, commits, dirty status, source/WASM/
 harness/comparator/lockfile hashes and execution environment. Comparisons
 require compatible conditions and execution versions, a complete matrix,
 complete observation windows, consistent analytic values/errors and exact
-repeat hashes. Sampled changes use the existing baseline tolerance; unsampled
+repeat hashes. Each report must retain complete, finite per-slice error,
+speed-margin and slice summaries. Matching omissions in both reports are invalid.
+Sampled changes use the existing baseline tolerance; unsampled
 replay changes are also detected. Exit status is 0 for passing unchanged
 evidence, 1 for failed checks or changed observations/replays, and 2 for
 invalid configuration or incompatible evidence.

@@ -16,6 +16,8 @@ const numericFields = [...scalarFields, 'windTime', ...vectorFields.flatMap(fiel
   (field === 'quaternion' ? ['x', 'y', 'z', 'w'] : ['x', 'y', 'z']).map(axis => `${field}.${axis}`)),
   'referenceSpool', 'referenceVerticalSpeed', 'referenceAltitude', 'spoolError', 'verticalSpeedError', 'altitudeError'];
 const flagFields = ['grounded', 'crashed', 'stalled', 'autopilot'];
+const peakFields = ['maxAltitudeErrorM', 'maxVerticalSpeedErrorMps', 'maxSpoolError',
+  'minSpeedMarginMps', 'minSliceS', 'maxSliceS', 'slices'];
 
 // Solve q'=a(L-q), v'=r(-b(0.32-q)-v), y'=v, without production integrator helpers.
 // Both spool endpoints stay below 0.32, so neither idle-sink clipping nor the 0.35 spool branch intervenes.
@@ -164,6 +166,8 @@ export function comparePoweredSinkReports(current, baseline) {
     const count = Math.ceil(c.durationS / c.sampleIntervalS) + 1;
     if (!Number.isSafeInteger(count) || count < 2) throw new Error('Invalid powered-sink schedule');
     for (const run of report.runs) {
+      if (!run.peaks || Object.keys(run.peaks).length !== peakFields.length
+        || peakFields.some(key => !Number.isFinite(run.peaks[key]))) throw new Error('Incomplete or invalid powered-sink peaks');
       if (!Array.isArray(run.repeatSha256) || run.repeatSha256.length !== c.repeats
         || new Set(run.repeatSha256).size !== 1 || run.repeatSha256.some(h => !/^[a-f0-9]{64}$/.test(h))) throw new Error('Incomplete powered-sink repeats');
       if (!Array.isArray(run.trace) || run.trace.length !== count || run.trace.some((s, i) => !Number.isFinite(s.time)
