@@ -106,7 +106,7 @@ test('a wind change blends smoothly within its bound, freezes with the clock and
 });
 
 test('still air is unchanged for the entire fleet: explicit calm flies exactly as before', () => {
-  assert.equal(Object.keys(FLEET).length, 22);
+  assert.equal(Object.keys(FLEET).length, 23);
   for (const id of Object.keys(FLEET)) {
     const a = new FlightController(flat, id), b = new FlightController(flat, id);
     b.setWind('breeze', { immediate: true }); b.setWind('calm', { immediate: true });
