@@ -5,7 +5,7 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/barlow-condensed/400.css';
 import '@fontsource/barlow-condensed/500.css';
 import * as THREE from 'three';
-import { createIcons, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2 } from 'lucide';
+import { createIcons, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText } from 'lucide';
 import { createWorld } from './world.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { loadAircraftTheme } from './aircraft-theme-storage.js';
@@ -46,7 +46,7 @@ import { initNumerics, numerics } from './wasm/runtime.js';
 try { await initNumerics(); }
 catch (error) { console.warn('Using JavaScript flight engine:', error); }
 
-const icons = {Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2};
+const icons = {Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2,NotebookText};
 const refreshIcons = () => createIcons({icons,attrs:{'stroke-width':1.6}});
 refreshIcons();
 const $ = id => document.getElementById(id);
@@ -174,9 +174,15 @@ setWeather(weatherData[settings.weather]?settings.weather:'clear',false);setQual
 applyDisplay();
 function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
 function iconButton(id,icon){$(id).innerHTML=`<i data-lucide="${icon}"></i>`;refreshIcons();}
+// Pause card: the flight so far (where, how long, how far, how high) and the keys that resume or restart it.
+function showPauseSummary(){const s=flight.state,p=s.position,agl=Math.max(0,Math.round((p.y-world.heightAt(p.x,p.z))*3.28084)),free=activities.kind==='free'&&landing.status==='idle'&&course.status==='idle';
+ $('pause-eyebrow').textContent=`Flight paused · ${flight.type.name}`;
+ $('pause-where').textContent=`${$('mission-title').textContent} · ${s.grounded?'on the ground':`${agl.toLocaleString('en')} ft above the ground`} at ${Math.round(Math.abs(s.speed)*1.94384)} kt.`;
+ $('pause-metrics').innerHTML=[['Flight time',formatTime(s.flightTime),''],['Distance',(s.distance/1852).toFixed(1),' NM'],['Highest',Math.round(Math.max(flightMaxAlt,p.y)*3.28084).toLocaleString('en'),' ft']].map(([l,v,u])=>`<div><dt>${l}</dt><dd>${v}${u?`<small>${u}</small>`:''}</dd></div>`).join('');
+ $('pause-restart-label').textContent=free?'Restart flight':'Retry mission';}
 function setPaused(value){
  if(flight.state.crashed||activities.finished)return;
- paused=value;sceneDirty=true;$('pause-overlay').hidden=!paused;$('sim-status').textContent=paused?'Simulation paused':'Live simulation';
+ paused=value;sceneDirty=true;if(paused)showPauseSummary();$('pause-overlay').hidden=!paused;$('sim-status').textContent=paused?'Simulation paused':'Live simulation';
  $('pause-btn').setAttribute('aria-label',paused?'Resume flight':'Pause flight');iconButton('pause-btn',paused?'play':'pause');
  if(paused)clearControls();
 }
@@ -489,7 +495,7 @@ function updateTrim(){
  const label=on?`Pitch trim ${trimSpoken(r)}. Reset to neutral`:'No pitch trim on this aircraft';$('trim-btn').setAttribute('aria-label',label);$('touch-trim-reset').setAttribute('aria-label',label);
 }
 function flaps(){if(flight.type.flight.rotorcraft||flight.type.noFlaps){toast('No flaps on this aircraft');return;}sceneDirty=true;flight.cycleFlaps();toast(`Flaps set to ${flight.state.flaps*15}°`);}
-$('pause-btn').onclick=()=>setPaused(!paused);$('resume-btn').onclick=()=>setPaused(false);$('reset-btn').onclick=()=>restart();$('crash-reset').onclick=()=>restart();$('crash-practice').onclick=()=>showDialog('landing');$('take-control').onclick=toggleAssist;$('camera-btn').onclick=cycleView;$('map-toggle').onclick=toggleMap;$('map-close').onclick=toggleMap;$('map-framing').onclick=cycleMapFraming;$('map-zoom-in').onclick=()=>zoomMap(1);$('map-zoom-out').onclick=()=>zoomMap(-1);$('map-expand').onclick=()=>showDialog('chart');$('hud-toggle').onclick=toggleHud;$('restore-hud').onclick=toggleHud;$('gear-btn').onclick=gear;$('flaps-btn').onclick=flaps;$('trim-btn').onclick=resetTrim;$('touch-trim-reset').onclick=resetTrim;
+$('pause-btn').onclick=()=>setPaused(!paused);$('resume-btn').onclick=()=>setPaused(false);$('pause-restart').onclick=()=>restart();$('reset-btn').onclick=()=>restart();$('crash-reset').onclick=()=>restart();$('crash-practice').onclick=()=>showDialog('landing');$('take-control').onclick=toggleAssist;$('camera-btn').onclick=cycleView;$('map-toggle').onclick=toggleMap;$('map-close').onclick=toggleMap;$('map-framing').onclick=cycleMapFraming;$('map-zoom-in').onclick=()=>zoomMap(1);$('map-zoom-out').onclick=()=>zoomMap(-1);$('map-expand').onclick=()=>showDialog('chart');$('hud-toggle').onclick=toggleHud;$('restore-hud').onclick=toggleHud;$('gear-btn').onclick=gear;$('flaps-btn').onclick=flaps;$('trim-btn').onclick=resetTrim;$('touch-trim-reset').onclick=resetTrim;
 $('landing-entry').onclick=()=>showDialog('landing');$('course-entry').onclick=()=>showDialog('course');$('crosswind-entry').onclick=()=>showDialog('crosswind');$('recovery-entry').onclick=()=>showDialog('recovery');
  $('recovery-retry').onclick=startRecovery;$('recovery-cancel').onclick=()=>cancelLanding(true);
 $('course-retry').onclick=()=>startCourse();$('course-cancel').onclick=()=>cancelLanding(true);
