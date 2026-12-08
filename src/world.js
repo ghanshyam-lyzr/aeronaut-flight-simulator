@@ -118,6 +118,8 @@ function makeTerrainMaterial() {
 
 // Detail by distance from the camera to a tile's nearest edge: [distance, index step].
 const FOREST_RANGE = { high: 16000, medium: 12500, low: 8500 };
+// Beyond this a stand's trees are drawn with fewer triangles (see treeGeometries).
+export const FOREST_FAR = 7000;
 const TERRAIN_LOD = { high: [[9000, 1], [22000, 2], [Infinity, 4]], medium: [[16000, 2], [Infinity, 4]], low: [[7500, 2], [Infinity, 4]] };
 
 // Tiles keep full detail (104 segments, 84.6 m) only within reach of the step-1
@@ -508,7 +510,7 @@ function painted(geometry, hex) {
 }
 
 /** The two tree shapes: a three-tier conifer and a broadleaf with a lumpy round crown on a trunk. */
-function treeGeometries() {
+export function treeGeometries() {
   const parts = [];
   for (const [radius, height, y] of [[5.4, 14, 10], [4.2, 12, 17], [2.8, 10, 23]]) {
     const g = new THREE.ConeGeometry(radius, height, 5, 1, true); g.translate(0, y, 0); parts.push(painted(g, 0xffffff));
@@ -524,9 +526,20 @@ function treeGeometries() {
   }
   crown.translate(0, 12.5, 0); crown.computeVertexNormals();
   const trunk = new THREE.CylinderGeometry(.35, .55, 8, 4, 1, true).translate(0, 4, 0).deleteAttribute('uv');
-  const broadleaf = mergeGeometries([painted(crown.toNonIndexed(), 0xffffff), painted(trunk.toNonIndexed(), 0x6f6a5c)]);
+  // Both stay indexed: the crown's 20 faces share 12 corners (its normals are already smooth),
+  // so each instance runs the vertex shader 22 times rather than once for each of 84 face corners.
+  const broadleaf = mergeGeometries([painted(crown, 0xffffff), painted(trunk, 0x6f6a5c)]);
   crown.dispose(); trunk.dispose();
-  return { conifer, broadleaf };
+  // Far stands draw each tree simpler: beyond FOREST_FAR a tree is two or three
+  // pixels tall, so a conifer's three tiers become one cone over the same height
+  // (5 triangles, not 15) and a broadleaf's lumpy crown and trunk a smooth
+  // eight-faced crown of about the same size (8, not 28).
+  const coniferFar = painted(new THREE.ConeGeometry(5.4, 25, 5, 1, true).translate(0, 15.5, 0), 0xffffff);
+  const far = mergeVertices(new THREE.OctahedronGeometry(7.6, 0).deleteAttribute('normal').deleteAttribute('uv'));
+  far.translate(0, 12.5, 0); far.computeVertexNormals();
+  const broadleafFar = painted(far, 0xffffff);
+  for (const g of [coniferFar, broadleafFar]) g.deleteAttribute('uv');
+  return { conifer, broadleaf, coniferFar, broadleafFar };
 }
 
 // Broadleaf woods fill the low ground and thin out up the slopes, gone above
@@ -608,11 +621,15 @@ function stand(geometries, material, trees) {
       dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     });
     mesh.computeBoundingSphere();
-    mesh.userData.fullCount = list.length;
+    Object.assign(mesh.userData, { fullCount: list.length, kind, geometries });
     return mesh;
   });
   if (meshes[1]) meshes[0].add(meshes[1]);
   return meshes[0];
+}
+/** Draws a stand's trees in full, or simpler when its nearest edge is FOREST_FAR or more away. */
+function standDetail(mesh, distance) {
+  for (const m of [mesh, ...mesh.children]) m.geometry = m.userData.geometries[distance < FOREST_FAR ? m.userData.kind : `${m.userData.kind}Far`];
 }
 /** Draws a stand's first share of its trees, both kinds (Performance and Balanced draw fewer). */
 function thinStand(mesh, density) {
@@ -1406,8 +1423,9 @@ export function createWorld(scene, renderer) {
     }
     showBlocks();
     for (const mesh of forestMeshes) {
-      const sphere = mesh.boundingSphere;
-      mesh.visible = Math.hypot(position.x - sphere.center.x, position.z - sphere.center.z) - sphere.radius < forestRange;
+      const sphere = mesh.boundingSphere, distance = Math.hypot(position.x - sphere.center.x, position.z - sphere.center.z) - sphere.radius;
+      mesh.visible = distance < forestRange;
+      standDetail(mesh, distance);
     }
     pendingStands.length = 0;
     for (let j = 0; j < WORLD.tiles; j++) for (let i = 0; i < WORLD.tiles; i++) {
@@ -1418,7 +1436,7 @@ export function createWorld(scene, renderer) {
         if (mesh) { scene.remove(mesh); mesh.dispose(); mesh.children.forEach(child => child.dispose()); }
         outerStands.delete(key);
       } else if (mesh === undefined && distance < forestRange + FULL_LEAD) pendingStands.push({ i, j, key, distance, planting: plantings.get(key) });
-      else if (mesh) mesh.visible = distance < forestRange;
+      else if (mesh) { mesh.visible = distance < forestRange; standDetail(mesh, distance); }
     }
     // A cell half planted and no longer wanted starts again next time.
     for (const key of plantings.keys()) if (!pendingStands.some(p => p.key === key)) plantings.delete(key);
@@ -1452,7 +1470,7 @@ export function createWorld(scene, renderer) {
       const { key, distance } = next, trees = step.value;
       const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
       if (mesh) {
-        thinStand(mesh, density());
+        thinStand(mesh, density()); standDetail(mesh, distance);
         mesh.visible = distance < (FOREST_RANGE[quality] ?? FOREST_RANGE.high);
         scene.add(mesh);
       }
