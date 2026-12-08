@@ -27,6 +27,12 @@ inline double groundSteerRate(double steer, double speed, double maxRate) {
   if(!v || !maxRate) return 0;
   return steer*min(maxRate*min(1.,v/3.),4./v);
 }
+// Ground effect, matching src/handling.js groundEffect: within a quarter span of the ground, sink is cushioned by up to 35%.
+inline double groundEffect(double target, double height, double span) {
+  if(target>=0 || !(span>0)) return target;
+  double near=clamp(1-height/(span*0.25),0,1);
+  return target*(1-0.35*near*near);
+}
 struct vec2 { double x, y; vec2(double x, double y): x(x), y(y) {} };
 inline double length(vec2 v) { return sqrt(v.x * v.x + v.y * v.y); }
 #include "generated/terrain.h"
@@ -226,9 +232,10 @@ class Flight {
     if(stallDt) { if(free) dropNose(1-exp(-(0.7+amount)*stallDt)); else s.pitch=damp(s.pitch,-0.25,0.7+amount,stallDt); }
     if(s.stalled) s.autopilot=0;
     double idleSink=max(0.,0.32-s.spool)*f.idleSink, lowSink=amount*amount*8, turnSink=abs(sin(s.bank))*0.9;
+    double wheelHeight=pos.y-ground(pos.x,pos.z)-f.groundClearance;
     if(free) {
       turnFree(dt); V forward=q.apply({0,0,-1});
-      double targetVerticalSpeed=forward.y*s.speed-idleSink-lowSink-turnSink;
+      double targetVerticalSpeed=groundEffect(forward.y*s.speed-idleSink-lowSink-turnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,8,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,8,dt);
@@ -238,7 +245,7 @@ class Flight {
       s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : std::hypot(forward.x,forward.z)*s.speed*dt;
     } else {
       s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yaw.angle);
-      double targetVerticalSpeed=sin(s.pitch)*s.speed-idleSink-lowSink-turnSink;
+      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink-turnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,2.1,dt);

@@ -3,6 +3,7 @@
 // The detector reads each 60 Hz frame exactly as main.js does; nothing here writes the pose after a flight begins.
 import { FlightController } from '../src/flight.js';
 import { FlightInputs } from '../src/controls.js';
+import { groundEffectFactor, wingspan } from '../src/handling.js';
 import { FLEET } from '../src/fleet.js';
 import { airportById } from '../src/airports.js';
 import { LandingMission } from '../src/landing-mission.js';
@@ -28,9 +29,11 @@ export function landMission(id, field, share = 0.3) {
     if (heli) {
       pilot.set({ throttle: s.grounded ? -1 : collective(flight, -flare) }, (frame - 1) / 60);
     } else {
-      const sink = height < 8 ? flare : m.speed * m.slope;
+      const sink = height < 6 ? flare : m.speed * m.slope;
       const idleSink = Math.max(0, 0.32 - s.spool) * (flight.type.flight.idleSink ?? 6);
-      const desiredPitch = Math.asin((-sink + idleSink) / Math.max(s.speed, 1));
+      // Pitch for the wanted sink, allowing for the cushion of ground effect near the runway.
+      const cushioned = sink / groundEffectFactor(height, wingspan(flight.type));
+      const desiredPitch = Math.asin(Math.max(-1, Math.min(1, (-cushioned + idleSink) / Math.max(s.speed, 1))));
       pilot.set({ pitch: (desiredPitch - s.pitch) * 4, throttle: s.grounded ? -1 : 0, brake: s.grounded ? 1 : 0 }, (frame - 1) / 60);
     }
     pilot.advance(frame / 60, (step, c) => { if (!mission.active) return; flight.update(step, c); mission.update(step, s); });

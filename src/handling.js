@@ -56,3 +56,33 @@ export function groundSteerRate(steer, speed, maxRate) {
   if (!v || !maxRate) return 0;
   return steer * Math.min(maxRate * Math.min(1, v / TAXI_STEER_SPEED), GROUND_GRIP / v);
 }
+
+/** Wingspan in metres, for ground effect. Close to each type's real-world class; arcade tuning, not certified data. */
+export const WINGSPAN = Object.freeze({
+  ultralight: 10, gyro: 0, bush: 12, trainer: 11, aerobatic: 8, biplane: 9, canard: 8, utility: 16, pushpull: 12,
+  racer: 8, warbird: 12, twin: 12, motorglider: 18, jet: 14, commuter: 17, fighter: 10, interceptor: 13, cityliner: 28,
+  regional: 26, airliner: 36, cargo: 40, widebody: 60,
+});
+// Within a quarter wingspan of the runway, the wing cushions up to this fraction of the sink it would otherwise settle to.
+export const GROUND_EFFECT_CUSHION = 0.35;
+
+/** A type's wingspan in metres (0 = no ground effect): helicopters and the rotor-lifted autogyro have none. */
+export function wingspan(type) {
+  if (type.flight.rotorcraft) return 0;
+  return type.flight.wingspan ?? WINGSPAN[type.id] ?? 12;
+}
+
+/**
+ * Ground effect: the target vertical speed (m/s) after the cushion of air under a wing `height` metres above the
+ * ground. Sink is reduced smoothly from a quarter span up down to the wheels; a climb is unchanged.
+ */
+export function groundEffect(targetVerticalSpeed, height, span) {
+  return targetVerticalSpeed >= 0 ? targetVerticalSpeed : targetVerticalSpeed * groundEffectFactor(height, span);
+}
+
+/** The fraction of sink left at `height` metres above the ground (1 clear of ground effect, 0.65 on the wheels). */
+export function groundEffectFactor(height, span) {
+  if (!(span > 0)) return 1;
+  const near = Math.min(1, Math.max(0, 1 - height / (span * 0.25)));
+  return 1 - GROUND_EFFECT_CUSHION * near * near;
+}
