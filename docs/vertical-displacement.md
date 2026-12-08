@@ -97,6 +97,11 @@ displacement error and errors in the changing target, but do not prove that
 explanation. The target evaluation remains a separate integration problem;
 the reason for this change is the independent constant-target contract.
 
+The [changing idle-sink diagnostic](powered-sink-reference.md) now isolates
+one changing-target case with an independent analytic solution, rather than
+using a finite finer-step trajectory as truth. It measures both vertical
+velocity and altitude without changing the simulation.
+
 This is numerical consistency of an arcade model, not physical flight accuracy,
 certified performance or a subjective handling score. The 1920 Hz trajectories
 are finite references, not limiting solutions or physical error bounds. Residual

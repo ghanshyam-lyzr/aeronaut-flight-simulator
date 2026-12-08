@@ -1,0 +1,758 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T13:26:19.016744+00:00",
+  "purpose": "Independent changing-target reference for one restricted coupled arcade-model transient; no model or input change.",
+  "baseline": {
+    "provenance": {
+      "commit": "3a83c122bd23c1b8a99081c913138e677ee0dd74",
+      "dirtyStatus": "",
+      "sourceSha256": "6e209d2a71e307ec75724cda2d059924ea0daf4b18bda479cb958b64813010ac",
+      "harnessSha256": "ea56ce074c48da4764c05619dcd664cc704865ba92fc83736ef7f55ce32e049c",
+      "comparatorSha256": "ea5dccdb9aedee3bfcfdf576e26083202d6fc05cc761b4ec8f6f1b4be86edc77",
+      "wasmSha256": "22577b8c76395b132a8220a6bc320cdb4fbbb44b6a20376465c7af2ae894e809"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 9.094947017729282e-13,
+      "passed": true
+    },
+    "cases": 56,
+    "trials": 168
+  },
+  "candidate": {
+    "provenance": {
+      "commit": "dfb36f25edf8206fa75060716f41483261a995a2",
+      "dirtyStatus": "",
+      "sourceSha256": "6e209d2a71e307ec75724cda2d059924ea0daf4b18bda479cb958b64813010ac",
+      "harnessSha256": "ea56ce074c48da4764c05619dcd664cc704865ba92fc83736ef7f55ce32e049c",
+      "comparatorSha256": "ea5dccdb9aedee3bfcfdf576e26083202d6fc05cc761b4ec8f6f1b4be86edc77",
+      "wasmSha256": "22577b8c76395b132a8220a6bc320cdb4fbbb44b6a20376465c7af2ae894e809"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 9.094947017729282e-13,
+      "passed": true
+    },
+    "cases": 56,
+    "trials": 168
+  },
+  "comparison": {
+    "baselineCommit": "3a83c122bd23c1b8a99081c913138e677ee0dd74",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0,
+    "changedReplayRuns": []
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "conditions": {
+    "workload": "powered-idle-sink",
+    "durationS": 2,
+    "sampleIntervalS": 0.25,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "repeats": 3,
+    "terrainHeightM": 78,
+    "positionM": [
+      0,
+      5000,
+      1900
+    ],
+    "attitudeRad": [
+      0,
+      0,
+      0
+    ],
+    "trimRad": 0,
+    "controls": "neutral through FlightInputs; no events",
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "wind": {
+      "id": "calm",
+      "direction": 0,
+      "speed": 0,
+      "gust": 0,
+      "veer": 0,
+      "seed": 0
+    },
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "240hz",
+        "stepsS": [
+          0.004166666666666667
+        ]
+      },
+      {
+        "id": "480hz",
+        "stepsS": [
+          0.0020833333333333333
+        ]
+      },
+      {
+        "id": "960hz",
+        "stepsS": [
+          0.0010416666666666667
+        ]
+      },
+      {
+        "id": "1920hz",
+        "stepsS": [
+          0.0005208333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "initials": [
+      {
+        "aircraft": "trainer",
+        "scenario": "spool-up",
+        "altitudeM": 5000,
+        "speedMps": 51,
+        "gearDown": true,
+        "reference": {
+          "initialSpool": 0.1,
+          "throttle": 0.3,
+          "spoolResponse": 2.8,
+          "verticalResponse": 2.1,
+          "sinkPerFraction": 6,
+          "initialVerticalSpeed": -1.32
+        }
+      },
+      {
+        "aircraft": "trainer",
+        "scenario": "spool-down",
+        "altitudeM": 5000,
+        "speedMps": 51,
+        "gearDown": true,
+        "reference": {
+          "initialSpool": 0.3,
+          "throttle": 0.1,
+          "spoolResponse": 2.8,
+          "verticalResponse": 2.1,
+          "sinkPerFraction": 6,
+          "initialVerticalSpeed": -0.1200000000000001
+        }
+      },
+      {
+        "aircraft": "aerobatic",
+        "scenario": "spool-up",
+        "altitudeM": 5000,
+        "speedMps": 75.1,
+        "gearDown": true,
+        "reference": {
+          "initialSpool": 0.1,
+          "throttle": 0.3,
+          "spoolResponse": 3.6,
+          "verticalResponse": 8,
+          "sinkPerFraction": 6,
+          "initialVerticalSpeed": -1.32
+        }
+      },
+      {
+        "aircraft": "aerobatic",
+        "scenario": "spool-down",
+        "altitudeM": 5000,
+        "speedMps": 75.1,
+        "gearDown": true,
+        "reference": {
+          "initialSpool": 0.3,
+          "throttle": 0.1,
+          "spoolResponse": 3.6,
+          "verticalResponse": 8,
+          "sinkPerFraction": 6,
+          "initialVerticalSpeed": -0.1200000000000001
+        }
+      }
+    ]
+  },
+  "units": {
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "position": "m",
+    "distance": "m",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "referenceSpool": "fraction",
+    "referenceVerticalSpeed": "m/s",
+    "referenceAltitude": "m",
+    "spoolError": "fraction",
+    "altitudeError": "m",
+    "verticalSpeedError": "m/s",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "gForce": "g",
+    "slices": "count",
+    "dt": "s",
+    "sinkPerFraction": "(m/s)/fraction",
+    "response": "1/s"
+  },
+  "validation": {
+    "command": "node --test --test-concurrency=2 tests/powered-sink.test.js tests/vertical-displacement.test.js",
+    "passed": 13,
+    "failed": 0,
+    "wasmManifest": "source and binary checksums match",
+    "oracleCrossCheck": "Independent RK4 solution of q, v, y at 0, 0.013, 0.5 and 2 seconds, including equal/nearby rates, zero sink and fixed target; absolute component disagreement below 1e-11.",
+    "subsequentMetadataChange": "Unit labels were expanded after the focused run; arithmetic/guards/tests unchanged. Matched final-harness baseline/candidate CLI comparisons pass; full CI must pass at the final PR head."
+  },
+  "curves": [
+    {
+      "cadence": "120hz",
+      "maxEndpointAltitudeErrorM": 0.004968281056790147,
+      "maxEndpointVerticalSpeedErrorMps": 0.00047129076979923745,
+      "maxTrajectoryAltitudeErrorM": 0.004968281056790147,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.009215841725978668,
+      "maxSpoolError": 9.992007221626409e-16,
+      "minSpeedMarginMps": 8.013823075600925
+    },
+    {
+      "cadence": "240hz",
+      "maxEndpointAltitudeErrorM": 0.0024903735784391756,
+      "maxEndpointVerticalSpeedErrorMps": 0.000236446673725077,
+      "maxTrajectoryAltitudeErrorM": 0.0024903735784391756,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.004645061476622692,
+      "maxSpoolError": 8.326672684688674e-16,
+      "minSpeedMarginMps": 8.017738529091837
+    },
+    {
+      "cadence": "480hz",
+      "maxEndpointAltitudeErrorM": 0.0012467450724216178,
+      "maxEndpointVerticalSpeedErrorMps": 0.00011842441069598308,
+      "maxTrajectoryAltitudeErrorM": 0.0012467450724216178,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.0023320009832516475,
+      "maxSpoolError": 3.552713678800501e-15,
+      "minSpeedMarginMps": 8.019702646552503
+    },
+    {
+      "cadence": "960hz",
+      "maxEndpointAltitudeErrorM": 0.0006237621064428822,
+      "maxEndpointVerticalSpeedErrorMps": 5.9262568114948344e-05,
+      "maxTrajectoryAltitudeErrorM": 0.0006237621064428822,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.0011683490325615775,
+      "maxSpoolError": 7.549516567451064e-15,
+      "minSpeedMarginMps": 8.020686304647505
+    },
+    {
+      "cadence": "1920hz",
+      "maxEndpointAltitudeErrorM": 0.0003119784541922854,
+      "maxEndpointVerticalSpeedErrorMps": 2.9643886531927066e-05,
+      "maxTrajectoryAltitudeErrorM": 0.0003119784541922854,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.0005847627910414155,
+      "maxSpoolError": 1.199040866595169e-14,
+      "minSpeedMarginMps": 8.021178533747864
+    },
+    {
+      "cadence": "30hz",
+      "maxEndpointAltitudeErrorM": 0.004968281056790147,
+      "maxEndpointVerticalSpeedErrorMps": 0.0004712907698003477,
+      "maxTrajectoryAltitudeErrorM": 0.004968281056790147,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.009215841725978668,
+      "maxSpoolError": 9.992007221626409e-16,
+      "minSpeedMarginMps": 8.013823075600847
+    },
+    {
+      "cadence": "irregular",
+      "maxEndpointAltitudeErrorM": 0.004822653349037864,
+      "maxEndpointVerticalSpeedErrorMps": 0.0004573436943764442,
+      "maxTrajectoryAltitudeErrorM": 0.004822653349037864,
+      "maxTrajectoryVerticalSpeedErrorMps": 0.009062754079181445,
+      "maxSpoolError": 8.881784197001252e-16,
+      "minSpeedMarginMps": 8.014051520352226
+    }
+  ],
+  "javascriptCases": [
+    {
+      "id": "trainer/spool-up/javascript/120hz",
+      "altitudeErrorM": 0.004737714134535054,
+      "verticalSpeedErrorMps": 0.00047129076979268714,
+      "spoolError": -8.881784197001252e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004737714134535054,
+        "maxVerticalSpeedErrorMps": 0.004399600536912018,
+        "maxSpoolError": 9.992007221626409e-16,
+        "minSpeedMarginMps": 11.405382974637604,
+        "minSliceS": 4.6629367034256575e-15,
+        "maxSliceS": 0.00833333333333336,
+        "slices": 241
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/240hz",
+      "altitudeErrorM": 0.0023733185589662753,
+      "verticalSpeedErrorMps": 0.000236446673725077,
+      "spoolError": 5.551115123125783e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0023733185589662753,
+        "maxVerticalSpeedErrorMps": 0.0022073108663818175,
+        "maxSpoolError": 2.220446049250313e-16,
+        "minSpeedMarginMps": 11.401467521146074,
+        "minSliceS": 5.773159728050814e-15,
+        "maxSliceS": 0.004166666666666763,
+        "slices": 481
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/480hz",
+      "altitudeErrorM": 0.001187774311802059,
+      "verticalSpeedErrorMps": 0.00011842441067944076,
+      "spoolError": -3.497202527569243e-15,
+      "peaks": {
+        "maxAltitudeErrorM": 0.001187774311802059,
+        "maxVerticalSpeedErrorMps": 0.0011055390606473647,
+        "maxSpoolError": 3.552713678800501e-15,
+        "minSpeedMarginMps": 11.399503403686545,
+        "minSliceS": 0.0020833333332865855,
+        "maxSliceS": 0.002083333333333437,
+        "slices": 960
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/960hz",
+      "altitudeErrorM": 0.0005941658901065239,
+      "verticalSpeedErrorMps": 5.9262568114948344e-05,
+      "spoolError": 7.549516567451064e-15,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0005941658901065239,
+        "maxVerticalSpeedErrorMps": 0.000553239812291606,
+        "maxSpoolError": 7.549516567451064e-15,
+        "minSpeedMarginMps": 11.398519745591223,
+        "minSliceS": 3.352873534367973e-14,
+        "maxSliceS": 0.0010416666666667185,
+        "slices": 1921
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/1920hz",
+      "altitudeErrorM": 0.0002971526164401439,
+      "verticalSpeedErrorMps": 2.9643886525793084e-05,
+      "spoolError": -3.885780586188048e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0002971526164401439,
+        "maxVerticalSpeedErrorMps": 0.00027673774472636303,
+        "maxSpoolError": 4.274358644806853e-15,
+        "minSpeedMarginMps": 11.398027516492526,
+        "minSliceS": 7.349676423018536e-14,
+        "maxSliceS": 0.0005208333333334147,
+        "slices": 3841
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/30hz",
+      "altitudeErrorM": 0.004737714134535054,
+      "verticalSpeedErrorMps": 0.0004712907697927149,
+      "spoolError": -8.881784197001252e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004737714134535054,
+        "maxVerticalSpeedErrorMps": 0.004399600536912018,
+        "maxSpoolError": 9.992007221626409e-16,
+        "minSpeedMarginMps": 11.405382974637497,
+        "minSliceS": 1.3877787807814457e-17,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 284
+      }
+    },
+    {
+      "id": "trainer/spool-up/javascript/irregular",
+      "altitudeErrorM": 0.004599731308189803,
+      "verticalSpeedErrorMps": 0.00045734369437147593,
+      "spoolError": -7.216449660063518e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004599731308189803,
+        "maxVerticalSpeedErrorMps": 0.004273820607052725,
+        "maxSpoolError": 8.881784197001252e-16,
+        "minSpeedMarginMps": 11.405154529886325,
+        "minSliceS": 0.0003333333333332966,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 262
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/120hz",
+      "altitudeErrorM": -0.004737714139992022,
+      "verticalSpeedErrorMps": -0.00047129076979923745,
+      "spoolError": -8.326672684688674e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004737714139992022,
+        "maxVerticalSpeedErrorMps": 0.004399600536910575,
+        "maxSpoolError": 4.163336342344337e-16,
+        "minSpeedMarginMps": 8.013823075600932,
+        "minSliceS": 4.6629367034256575e-15,
+        "maxSliceS": 0.00833333333333336,
+        "slices": 241
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/240hz",
+      "altitudeErrorM": -0.0023733185607852647,
+      "verticalSpeedErrorMps": -0.0002364466737241333,
+      "spoolError": 0,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0023733185607852647,
+        "maxVerticalSpeedErrorMps": 0.0022073108663808183,
+        "maxSpoolError": 1.3877787807814457e-16,
+        "minSpeedMarginMps": 8.017738529091886,
+        "minSliceS": 5.773159728050814e-15,
+        "maxSliceS": 0.004166666666666763,
+        "slices": 481
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/480hz",
+      "altitudeErrorM": -0.001187774311802059,
+      "verticalSpeedErrorMps": -0.00011842441069598308,
+      "spoolError": -5.412337245047638e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.001187774311802059,
+        "maxVerticalSpeedErrorMps": 0.0011055390606528603,
+        "maxSpoolError": 1.5265566588595902e-15,
+        "minSpeedMarginMps": 8.019702646552574,
+        "minSliceS": 0.0020833333332865855,
+        "maxSliceS": 0.002083333333333437,
+        "slices": 960
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/960hz",
+      "altitudeErrorM": -0.0005941658564552199,
+      "verticalSpeedErrorMps": -5.9262568076423605e-05,
+      "spoolError": 7.632783294297951e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0005941658564552199,
+        "maxVerticalSpeedErrorMps": 0.0005532398122980453,
+        "maxSpoolError": 1.887379141862766e-15,
+        "minSpeedMarginMps": 8.020686304647597,
+        "minSliceS": 3.352873534367973e-14,
+        "maxSliceS": 0.0010416666666667185,
+        "slices": 1921
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/1920hz",
+      "altitudeErrorM": -0.0002971526218971121,
+      "verticalSpeedErrorMps": -2.9643886531927066e-05,
+      "spoolError": 2.7755575615628914e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0002971526218971121,
+        "maxVerticalSpeedErrorMps": 0.00027673774473852,
+        "maxSpoolError": 3.469446951953614e-15,
+        "minSpeedMarginMps": 8.021178533748007,
+        "minSliceS": 7.349676423018536e-14,
+        "maxSliceS": 0.0005208333333334147,
+        "slices": 3841
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/30hz",
+      "altitudeErrorM": -0.004737714139992022,
+      "verticalSpeedErrorMps": -0.0004712907698003477,
+      "spoolError": -8.326672684688674e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004737714139992022,
+        "maxVerticalSpeedErrorMps": 0.004399600536910575,
+        "maxSpoolError": 4.440892098500626e-16,
+        "minSpeedMarginMps": 8.013823075600847,
+        "minSliceS": 1.3877787807814457e-17,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 284
+      }
+    },
+    {
+      "id": "trainer/spool-down/javascript/irregular",
+      "altitudeErrorM": -0.004599731305461319,
+      "verticalSpeedErrorMps": -0.0004573436943764442,
+      "spoolError": -1.1102230246251565e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004599731305461319,
+        "maxVerticalSpeedErrorMps": 0.004273820607052836,
+        "maxSpoolError": 3.0531133177191805e-16,
+        "minSpeedMarginMps": 8.014051520352304,
+        "minSliceS": 0.0003333333333332966,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 262
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/120hz",
+      "altitudeErrorM": 0.0049682810476952,
+      "verticalSpeedErrorMps": 2.4040480704631828e-05,
+      "spoolError": -7.771561172376096e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0049682810476952,
+        "maxVerticalSpeedErrorMps": 0.009215841725978668,
+        "maxSpoolError": 7.771561172376096e-16,
+        "minSpeedMarginMps": 21.003754688103626,
+        "minSliceS": 4.6629367034256575e-15,
+        "maxSliceS": 0.00833333333333336,
+        "slices": 241
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/240hz",
+      "altitudeErrorM": 0.0024903735784391756,
+      "verticalSpeedErrorMps": 1.2117125500046844e-05,
+      "spoolError": -7.216449660063518e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0024903735784391756,
+        "maxVerticalSpeedErrorMps": 0.004645061476622692,
+        "maxSpoolError": 8.326672684688674e-16,
+        "minSpeedMarginMps": 20.997327987563935,
+        "minSliceS": 5.773159728050814e-15,
+        "maxSliceS": 0.004166666666666763,
+        "slices": 481
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/480hz",
+      "altitudeErrorM": 0.0012467450569602079,
+      "verticalSpeedErrorMps": 6.0829724115446515e-06,
+      "spoolError": -5.551115123125783e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0012467450569602079,
+        "maxVerticalSpeedErrorMps": 0.0023320009832479283,
+        "maxSpoolError": 1.3877787807814457e-15,
+        "minSpeedMarginMps": 20.994101304255544,
+        "minSliceS": 0.0020833333332865855,
+        "maxSliceS": 0.002083333333333437,
+        "slices": 960
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/960hz",
+      "altitudeErrorM": 0.0006237620782485465,
+      "verticalSpeedErrorMps": 3.0476123413364364e-06,
+      "spoolError": 3.219646771412954e-15,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0006237620782485465,
+        "maxVerticalSpeedErrorMps": 0.0011683490325615775,
+        "maxSpoolError": 4.6629367034256575e-15,
+        "minSpeedMarginMps": 20.992484625313423,
+        "minSliceS": 3.352873534367973e-14,
+        "maxSliceS": 0.0010416666666667185,
+        "slices": 1921
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/1920hz",
+      "altitudeErrorM": 0.0003119784332739073,
+      "verticalSpeedErrorMps": 1.5253407337073588e-06,
+      "spoolError": 1.1879386363489175e-14,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0003119784332739073,
+        "maxVerticalSpeedErrorMps": 0.0005847627910273712,
+        "maxSpoolError": 1.199040866595169e-14,
+        "minSpeedMarginMps": 20.991675451016583,
+        "minSliceS": 7.349676423018536e-14,
+        "maxSliceS": 0.0005208333333334147,
+        "slices": 3841
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/30hz",
+      "altitudeErrorM": 0.0049682810476952,
+      "verticalSpeedErrorMps": 2.4040480704645706e-05,
+      "spoolError": -7.216449660063518e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0049682810476952,
+        "maxVerticalSpeedErrorMps": 0.009215841725978668,
+        "maxSpoolError": 7.216449660063518e-16,
+        "minSpeedMarginMps": 21.003754688103662,
+        "minSliceS": 1.3877787807814457e-17,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 284
+      }
+    },
+    {
+      "id": "aerobatic/spool-up/javascript/irregular",
+      "altitudeErrorM": 0.004822653349037864,
+      "verticalSpeedErrorMps": 2.3154093870630943e-05,
+      "spoolError": -7.216449660063518e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004822653349037864,
+        "maxVerticalSpeedErrorMps": 0.009062754079181445,
+        "maxSpoolError": 7.771561172376096e-16,
+        "minSpeedMarginMps": 21.00337824863643,
+        "minSliceS": 0.0003333333333332966,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 262
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/120hz",
+      "altitudeErrorM": -0.004968281056790147,
+      "verticalSpeedErrorMps": -2.4040480709919265e-05,
+      "spoolError": -8.326672684688674e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004968281056790147,
+        "maxVerticalSpeedErrorMps": 0.009215841725978391,
+        "maxSpoolError": 3.0531133177191805e-16,
+        "minSpeedMarginMps": 14.494033007766276,
+        "minSliceS": 4.6629367034256575e-15,
+        "maxSliceS": 0.00833333333333336,
+        "slices": 241
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/240hz",
+      "altitudeErrorM": -0.002490373577529681,
+      "verticalSpeedErrorMps": -1.2117125502308923e-05,
+      "spoolError": 3.7470027081099033e-16,
+      "peaks": {
+        "maxAltitudeErrorM": 0.002490373577529681,
+        "maxVerticalSpeedErrorMps": 0.004645061476621415,
+        "maxSpoolError": 4.3021142204224816e-16,
+        "minSpeedMarginMps": 14.50045970830584,
+        "minSliceS": 5.773159728050814e-15,
+        "maxSliceS": 0.004166666666666763,
+        "slices": 481
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/480hz",
+      "altitudeErrorM": -0.0012467450724216178,
+      "verticalSpeedErrorMps": -6.082972411336485e-06,
+      "spoolError": 5.551115123125783e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0012467450724216178,
+        "maxVerticalSpeedErrorMps": 0.0023320009832516475,
+        "maxSpoolError": 7.771561172376096e-16,
+        "minSpeedMarginMps": 14.503686391614046,
+        "minSliceS": 0.0020833333332865855,
+        "maxSliceS": 0.002083333333333437,
+        "slices": 960
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/960hz",
+      "altitudeErrorM": -0.0006237621064428822,
+      "verticalSpeedErrorMps": -3.0476123307199288e-06,
+      "spoolError": -1.3739009929736312e-15,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0006237621064428822,
+        "maxVerticalSpeedErrorMps": 0.0011683490325573032,
+        "maxSpoolError": 3.0531133177191805e-15,
+        "minSpeedMarginMps": 14.505303070557318,
+        "minSliceS": 3.352873534367973e-14,
+        "maxSliceS": 0.0010416666666667185,
+        "slices": 1921
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/1920hz",
+      "altitudeErrorM": -0.0003119784541922854,
+      "verticalSpeedErrorMps": -1.5253406537851788e-06,
+      "spoolError": 1.4155343563970746e-15,
+      "peaks": {
+        "maxAltitudeErrorM": 0.0003119784541922854,
+        "maxVerticalSpeedErrorMps": 0.0005847627910414155,
+        "maxSpoolError": 2.7755575615628914e-15,
+        "minSpeedMarginMps": 14.506112244847017,
+        "minSliceS": 7.349676423018536e-14,
+        "maxSliceS": 0.0005208333333334147,
+        "slices": 3841
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/30hz",
+      "altitudeErrorM": -0.004968281056790147,
+      "verticalSpeedErrorMps": -2.404048070969722e-05,
+      "spoolError": -8.326672684688674e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004968281056790147,
+        "maxVerticalSpeedErrorMps": 0.009215841725978391,
+        "maxSpoolError": 1.6653345369377348e-16,
+        "minSpeedMarginMps": 14.494033007766184,
+        "minSliceS": 1.3877787807814457e-17,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 284
+      }
+    },
+    {
+      "id": "aerobatic/spool-down/javascript/irregular",
+      "altitudeErrorM": -0.004822653349037864,
+      "verticalSpeedErrorMps": -2.3154093875321635e-05,
+      "spoolError": -8.326672684688674e-17,
+      "peaks": {
+        "maxAltitudeErrorM": 0.004822653349037864,
+        "maxVerticalSpeedErrorMps": 0.009062754079181057,
+        "maxSpoolError": 2.220446049250313e-16,
+        "minSpeedMarginMps": 14.494409447233366,
+        "minSliceS": 0.0003333333333332966,
+        "maxSliceS": 0.008333333333333415,
+        "slices": 262
+      }
+    }
+  ],
+  "artifacts": {
+    "powered-sink-baseline.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/dfb36f25edf8/powered-sink-baseline.json.gz",
+      "rawSha256": "3d28a9a470dcd47eafb54a0a2080800863e02a422218be88f42bc7dde275b6ca",
+      "gzipSha256": "8fe5ab9ab042f8ba7a40400d091b46fb03cd56b9f130fa3c08d11c602b6ac027"
+    },
+    "powered-sink-candidate.json": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/dfb36f25edf8/powered-sink-candidate.json.gz",
+      "rawSha256": "6d2efa7cfa8346539c03154e33d9635088c0047e4585d26f161b785df3b776b1",
+      "gzipSha256": "dd6fd3ba5067bf47e8bf8d5dbb4ff9b8733bc979db53102d12bd153ae47ed758"
+    },
+    "powered-sink-final-focused.tap": {
+      "file": "/workspace/automation/hourly/handling/state/evidence/dfb36f25edf8/powered-sink-final-focused.tap.gz",
+      "rawSha256": "b999c5ef0bc491c73e41616bf5f72a1d5787bf7d1bf39d4f1e38ff745286b604",
+      "gzipSha256": "4a78b0dc60d80a1ea598a1b0fa5a0d1b354fbd6b63c7c4a3a7043a9406565e83"
+    }
+  },
+  "limitations": [
+    "Exact analytic solution is for the restricted arcade equations, not a physical accuracy reference or certified performance.",
+    "Two aircraft, level manual flight, neutral trim/controls and calm seed-zero wind only. Spool endpoints remain below 0.32 and response switch 0.35; margin above the low-speed-sink range remains positive.",
+    "No stalls, threshold crossings, banking, wind, autopilot, touchdown or helicopter motion. This does not solve or measure all coupled stall-refinement errors.",
+    "Altitude and vertical-speed errors are diagnostic observations with no new pass budget or monotonicity requirement. Baseline comparison detects changes, not whether a handling change feels better.",
+    "Sparse raw observations and full-slice hashes retained. Dense temporary traces used for every-slice engine comparison are discarded.",
+    "Candidate adds scripts, tests and documentation only; product source and WASM bytes match the baseline exactly. Later evidence-only edits leave the measured harness and comparator unchanged."
+  ]
+}
