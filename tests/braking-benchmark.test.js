@@ -63,7 +63,7 @@ test('matched baseline comparison detects sampled, metric and unsampled replay c
   assert.equal(compareBrakingReports(report, before).unchanged, true);
   before.runs[0].trace[2].numbers.speed += 0.01;
   assert.equal(compareBrakingReports(report, before).unchanged, false);
-  const metric = clone(); metric.runs[0].peaks.firstBelowThresholdDistanceM += 0.1;
+  const metric = clone(); metric.runs[0].peaks.maxBrake += 0.1;
   assert.equal(compareBrakingReports(report, metric).unchanged, false);
   const betweenSamples = clone(); betweenSamples.runs[0].repeatSha256.fill('b'.repeat(64));
   const comparison = compareBrakingReports(report, betweenSamples);
@@ -115,6 +115,30 @@ test('comparison requires complete sampling windows independently in both brakin
     mutate(current.runs[0]); mutate(baseline.runs[0]);
     assert.throws(() => compareBrakingReports(current, baseline), /braking samples/);
   }
+});
+
+test('comparison rejects missing or stale derived cadence diagnostics in either report', () => {
+  for (const original of [report, taxi]) {
+    const reordered = structuredClone(original);
+    reordered.cadenceDifferences.reverse();
+    reordered.cadenceDifferences = reordered.cadenceDifferences.map(row => Object.fromEntries(Object.entries(row).reverse()));
+    assert.equal(compareBrakingReports(original, reordered).unchanged, true);
+  }
+  for (const original of [report, taxi]) for (const mutate of [
+    r => { delete r.cadenceDifferences; },
+    r => { r.cadenceDifferences = []; },
+    r => { r.cadenceDifferences.pop(); },
+    r => { r.cadenceDifferences[0] = structuredClone(r.cadenceDifferences[1]); },
+    r => { r.cadenceDifferences[0].endpointPositionM += 1; },
+    r => { r.cadenceDifferences[0].stoppingTimeDifferenceS = 99; },
+    r => { r.cadenceDifferences[0].stoppingDistanceDifferenceM = 99; },
+  ]) {
+    const changed = structuredClone(original); mutate(changed);
+    assert.throws(() => compareBrakingReports(changed, original), /braking cadence/);
+    assert.throws(() => compareBrakingReports(original, changed), /braking cadence/);
+  }
+  const staleSource = clone(); staleSource.runs[0].peaks.firstBelowThresholdDistanceM += 0.1;
+  assert.throws(() => compareBrakingReports(staleSource, report), /braking cadence/);
 });
 
 test('braking diagnostics reject rotorcraft, duplicate aircraft and invalid repeats', async () => {

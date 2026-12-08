@@ -110,6 +110,9 @@ combination cannot serve as complete evidence for each other.
 Each run must retain its initial and final timestamps and one observation in
 every declared sampling window. Matching reports with the same missing or
 duplicated samples are rejected before their recorded values are compared.
+Cadence summaries must contain each diagnostic run once and agree with the
+stored endpoint and stopping observations. Missing, duplicated or stale derived
+diagnostics invalidate either report; row and field ordering do not matter.
 
 Exit status is 0 for passing checks with an unchanged optional baseline, 1 for a
 failed check or changed baseline, and 2 for invalid configuration, unavailable

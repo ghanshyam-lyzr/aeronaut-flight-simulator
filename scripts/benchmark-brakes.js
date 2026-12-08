@@ -24,6 +24,20 @@ function snapshot(flight) {
   return { numbers, flags };
 }
 
+function cadenceDifferences(report) {
+  const indexed = new Map(report.runs.map(run => [run.id, run]));
+  return report.runs.filter(run => run.cadence !== '120hz').map(run => {
+    const reference = indexed.get(`${run.aircraft}/${run.scenario}/${run.backend}/120hz`);
+    const a = run.trace.at(-1).numbers, b = reference.trace.at(-1).numbers;
+    return { id: run.id,
+      endpointPositionM: Math.hypot(...['x', 'y', 'z'].map(axis => a[`position.${axis}`] - b[`position.${axis}`])),
+      stoppingTimeDifferenceS: run.peaks.stoppingThresholdObserved && reference.peaks.stoppingThresholdObserved
+        ? Math.abs(run.peaks.firstBelowThresholdS - reference.peaks.firstBelowThresholdS) : null,
+      stoppingDistanceDifferenceM: run.peaks.stoppingThresholdObserved && reference.peaks.stoppingThresholdObserved
+        ? Math.abs(run.peaks.firstBelowThresholdDistanceM - reference.peaks.firstBelowThresholdDistanceM) : null };
+  });
+}
+
 export async function benchmarkBrakes({ root = defaultRoot, aircraft, repeats = 3, power = 'idle' } = {}) {
   root = resolve(root);
   if (!['idle', 'taxi'].includes(power)) throw new Error('power must be idle or taxi');
@@ -158,17 +172,8 @@ export async function benchmarkBrakes({ root = defaultRoot, aircraft, repeats = 
       const coast = indexed.get(run.id.replace('/held/', '/coast/'));
       if (run.trace.at(-1).numbers.distance >= coast.trace.at(-1).numbers.distance) fail(`${run.id}: no taxi brake benefit`);
     }
-    if (run.cadence !== '120hz') {
-      const reference = indexed.get(`${run.aircraft}/${run.scenario}/${run.backend}/120hz`);
-      const a = run.trace.at(-1).numbers, b = reference.trace.at(-1).numbers;
-      report.cadenceDifferences.push({ id: run.id,
-        endpointPositionM: Math.hypot(...['x', 'y', 'z'].map(axis => a[`position.${axis}`] - b[`position.${axis}`])),
-        stoppingTimeDifferenceS: run.peaks.stoppingThresholdObserved && reference.peaks.stoppingThresholdObserved
-          ? Math.abs(run.peaks.firstBelowThresholdS - reference.peaks.firstBelowThresholdS) : null,
-        stoppingDistanceDifferenceM: run.peaks.stoppingThresholdObserved && reference.peaks.stoppingThresholdObserved
-          ? Math.abs(run.peaks.firstBelowThresholdDistanceM - reference.peaks.firstBelowThresholdDistanceM) : null });
-    }
   }
+  report.cadenceDifferences = cadenceDifferences(report);
   report.checks.passed = !report.checks.failures.length;
   return report;
 }
@@ -204,6 +209,13 @@ export function compareBrakingReports(current, baseline) {
       if (!Array.isArray(run.repeatSha256) || run.repeatSha256.length !== report.conditions.repeats
         || run.repeatSha256.some(value => typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
         || new Set(run.repeatSha256).size !== 1) throw new Error('Incomplete or nonrepeatable braking evidence');
+    }
+    if (!Array.isArray(report.cadenceDifferences)) throw new Error('Missing braking cadence diagnostics');
+    const derived = cadenceDifferences(report), recorded = new Map(report.cadenceDifferences.map(row => [row.id, row]));
+    if (report.cadenceDifferences.length !== derived.length || recorded.size !== derived.length
+      || derived.some(row => !recorded.has(row.id)
+        || Object.keys(row).some(key => recorded.get(row.id)[key] !== row[key]))) {
+      throw new Error('Incomplete or inconsistent braking cadence diagnostics');
     }
   }
   const comparison = compareReports(current, baseline);
