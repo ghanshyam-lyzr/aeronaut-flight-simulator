@@ -20,6 +20,13 @@ inline double belowStallFraction(double before, double after) {
   if(before<0 && after<0) return 1;
   return before<0 ? -before/(after-before) : -after/(before-after);
 }
+// Nosewheel steering, matching src/handling.js groundSteerRate: none at a standstill, the type's full taxi rate
+// from 3 m/s, then capped so the turn's sideways acceleration stays within 4 m/s² of tyre grip.
+inline double groundSteerRate(double steer, double speed, double maxRate) {
+  double v=max(0.,speed);
+  if(!v || !maxRate) return 0;
+  return steer*min(maxRate*min(1.,v/3.),4./v);
+}
 struct vec2 { double x, y; vec2(double x, double y): x(x), y(y) {} };
 inline double length(vec2 v) { return sqrt(v.x * v.x + v.y * v.y); }
 #include "generated/terrain.h"
@@ -160,11 +167,12 @@ class Flight {
   }
   void stepGround(double dt, double burner) {
     s.gForce=1; s.loadElapsed=s.loadPreviousElapsed=0;
+    double speedBefore=s.speed;
     double target=s.spool>0.2 ? (s.spool-0.2)*f.groundThrust+burner : 0;
     double next=damp(s.speed,target,s.spool<0.2 ? 0.35 : f.groundRate,dt);
     s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
     s.brake=c.brake; if(s.brake>0) s.speed=max(0.,s.speed-s.brake*f.brakeDeceleration*dt);
-    s.heading=wrap(s.heading+(c.yaw+c.roll*0.6)*dt*0.35);
+    s.heading=wrap(s.heading+groundSteerRate(clamp(c.yaw+c.roll*0.6,-1,1),(s.speed+speedBefore)/2,f.groundTurnRate)*dt);
     s.bank=damp(s.bank,0,5,dt); s.pitch=damp(s.pitch,max(0.,c.pitch)*0.12,3,dt);
     double distance=s.speed*dt; pos.x+=sin(s.heading)*distance; pos.z-=cos(s.heading)*distance;
     pos.y=ground(pos.x,pos.z)+f.groundClearance; s.distance+=distance;

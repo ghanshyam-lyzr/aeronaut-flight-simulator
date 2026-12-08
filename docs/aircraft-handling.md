@@ -57,3 +57,14 @@ All three helicopters settle below 1 cm position error in the final ten seconds 
 - Bounded browser scenarios used real DOM keyboard events through the app's input pipeline: a 100 ms R6 approach correction remained descending and flyable; the F7 completed a pitch loop through inverted flight, and the F12 completed a roll with working afterburners. The H20 received separate 100 ms cyclic, pedal and collective taps: after 2 s, displacement was 7 mm horizontally and 10 mm vertically, heading changed 0.044°, and it remained upright. Re-enabling hover assist reduced speed to 0.00334 m/s after another 3 s, with about 12 mm altitude error relative to the captured point.
 
 Browser limitation: software WebGL rendering here can take longer than the simulator's 250 ms safety cap, which intentionally discards expired inputs after a long absence. For repeatable browser scenarios, `performance.now()` and DOM event timestamps were controlled to advance 250 ms per rendered frame, then restored. This exercises the actual rendered app and fixed-step input integration but is not a hardware-FPS measurement or a subjective flight test on a normal GPU. Deterministic Node checks supply the broader cadence and flight-family coverage.
+
+## Ground steering
+
+Wheel steering (rudder Q / E, plus 60% of the yoke's roll) now depends on wheel speed, in both the JavaScript and C++/WebAssembly engines (`groundSteerRate` in `src/handling.js`, mirrored in `native/engine.cpp`):
+
+- **Standing still**, the aircraft no longer pivots on the spot. Steering authority builds linearly to the type's full taxi turn rate at 3 m/s (about 6 kt).
+- **Taxiing**, each type turns at its own rate (`GROUND_TURN_RATE`): 0.6 rad/s for the ultralight, 0.45–0.5 for light singles, down to 0.25 for the 737 and Montis C90 and 0.2 for the Aven W280. At 6 m/s a Mira T2 turns on a 12 m radius; the W280 needs 30 m.
+- **At speed**, the turn rate is capped so sideways acceleration stays within 4 m/s² of tyre grip. Full rudder at 30 m/s now turns 7.6°/s instead of 20°/s, so the takeoff roll and rollout track straight with small corrections instead of swerving.
+- Rudder and yoke together are clamped to full steering (previously they summed to 160%).
+
+Previously every type turned at a fixed 0.35 rad/s (20°/s) at any wheel speed, including zero. Air handling, brakes, rotation and touchdown are unchanged; helicopters do not use wheel steering. `tests/ground-steering.test.js` covers the standstill, taxi, takeoff-roll and frame-rate cases on both engines.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -547,6 +547,7 @@ export class FlightController {
     const f = this.type.flight;
     s.gForce = 1;
     this.resetLoadSample();
+    const speedBefore = s.speed;
     // Rolling resistance stops an idle aircraft. Full power allows a takeoff roll.
     const targetSpeed = s.spool > 0.2 ? (s.spool - 0.2) * f.groundThrust + burner : 0;
     const nextSpeed = mix(s.speed, targetSpeed, s.spool < 0.2 ? 0.35 : f.groundRate, dt);
@@ -554,7 +555,11 @@ export class FlightController {
     // Brakes add a bounded deceleration that stops at zero: they hold low power but never roll the aircraft back.
     s.brake = controls.brake ?? 0;
     if (s.brake > 0) s.speed = Math.max(0, s.speed - s.brake * brakeDeceleration(this.type) * dt);
-    s.heading = ((s.heading + (controls.yaw + controls.roll * 0.6) * dt * 0.35) % TAU + TAU) % TAU;
+    // Nosewheel steering (rudder pedals, plus some yoke): no pivot at a standstill, tight turns at taxi speed,
+    // gentle corrections on the takeoff roll and rollout. Uses the mean of this step's start and end wheel speed.
+    const steer = clamp(controls.yaw + controls.roll * 0.6, -1, 1);
+    const steerRate = groundSteerRate(steer, (s.speed + speedBefore) / 2, groundTurnRate(this.type));
+    s.heading = ((s.heading + steerRate * dt) % TAU + TAU) % TAU;
     s.bank = mix(s.bank, 0, 5, dt);
     s.pitch = mix(s.pitch, Math.max(0, controls.pitch) * 0.12, 3, dt);
     const distance = s.speed * dt;
