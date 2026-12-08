@@ -37,6 +37,7 @@ import { AltitudeReminder, altitudeReminderNotice } from './altitude-reminder.js
 import { createAltitudeReminderUI } from './altitude-reminder-ui.js';
 import { TouchdownDetector, touchdownResponse, touchdownOutputs, impulseShape } from './touchdown.js';
 import { NavigationMap } from './nav-map.js';
+import { crashDebrief } from './crash-debrief.js';
 import { navigationDestination, navigationReadout, bearingDistance, degrees, formatNM, zoomFrom, nearestZoom, FRAMINGS, FRAMING_LABELS, ZOOM_SPANS } from './navigation.js';
 
 // Initialize before creating terrain, maps or flight controllers. A static host
@@ -488,7 +489,7 @@ function updateTrim(){
  const label=on?`Pitch trim ${trimSpoken(r)}. Reset to neutral`:'No pitch trim on this aircraft';$('trim-btn').setAttribute('aria-label',label);$('touch-trim-reset').setAttribute('aria-label',label);
 }
 function flaps(){if(flight.type.flight.rotorcraft||flight.type.noFlaps){toast('No flaps on this aircraft');return;}sceneDirty=true;flight.cycleFlaps();toast(`Flaps set to ${flight.state.flaps*15}°`);}
-$('pause-btn').onclick=()=>setPaused(!paused);$('resume-btn').onclick=()=>setPaused(false);$('reset-btn').onclick=()=>restart();$('crash-reset').onclick=()=>restart();$('take-control').onclick=toggleAssist;$('camera-btn').onclick=cycleView;$('map-toggle').onclick=toggleMap;$('map-close').onclick=toggleMap;$('map-framing').onclick=cycleMapFraming;$('map-zoom-in').onclick=()=>zoomMap(1);$('map-zoom-out').onclick=()=>zoomMap(-1);$('map-expand').onclick=()=>showDialog('chart');$('hud-toggle').onclick=toggleHud;$('restore-hud').onclick=toggleHud;$('gear-btn').onclick=gear;$('flaps-btn').onclick=flaps;$('trim-btn').onclick=resetTrim;$('touch-trim-reset').onclick=resetTrim;
+$('pause-btn').onclick=()=>setPaused(!paused);$('resume-btn').onclick=()=>setPaused(false);$('reset-btn').onclick=()=>restart();$('crash-reset').onclick=()=>restart();$('crash-practice').onclick=()=>showDialog('landing');$('take-control').onclick=toggleAssist;$('camera-btn').onclick=cycleView;$('map-toggle').onclick=toggleMap;$('map-close').onclick=toggleMap;$('map-framing').onclick=cycleMapFraming;$('map-zoom-in').onclick=()=>zoomMap(1);$('map-zoom-out').onclick=()=>zoomMap(-1);$('map-expand').onclick=()=>showDialog('chart');$('hud-toggle').onclick=toggleHud;$('restore-hud').onclick=toggleHud;$('gear-btn').onclick=gear;$('flaps-btn').onclick=flaps;$('trim-btn').onclick=resetTrim;$('touch-trim-reset').onclick=resetTrim;
 $('landing-entry').onclick=()=>showDialog('landing');$('course-entry').onclick=()=>showDialog('course');$('crosswind-entry').onclick=()=>showDialog('crosswind');$('recovery-entry').onclick=()=>showDialog('recovery');
  $('recovery-retry').onclick=startRecovery;$('recovery-cancel').onclick=()=>cancelLanding(true);
 $('course-retry').onclick=()=>startCourse();$('course-cancel').onclick=()=>cancelLanding(true);
@@ -810,9 +811,14 @@ function updateUI(time){
  $('flight-notice').classList.toggle('altitude-notice',!!reminderNotice&&notice===reminderNotice);
  if(notice!==lastNotice){lastNotice=notice;$('flight-notice-text').textContent=notice;$('flight-notice').classList.toggle('visible',!!notice);$('flight-notice').classList.toggle('warning',stalled||terrain.level==='warning'||overspeedShown);$('flight-notice').classList.toggle('caution',!stalled&&terrain.level==='caution');$('flight-notice').classList.toggle('stall',stalled);$('flight-notice').classList.toggle('overspeed',overspeedShown);}
  updateLandingUI();updateWindReadout();
- if(s.crashed&&!lastCrash&&activities.kind==='free'){lastCrash=true;$('crash-overlay').hidden=false;$('sim-status').textContent='Flight ended';}
+ if(s.crashed&&!lastCrash&&activities.kind==='free'){lastCrash=true;showCrashDebrief();$('sim-status').textContent='Flight ended';}
  drawMap();drawChart();
 }
+// Free-flight crash card: what the impact broke, measured against this aircraft's own landing limits.
+function showCrashDebrief(){const s=flight.state,t=s.touchdown,p=t?.position,d=crashDebrief(t,flight.type,{water:!!p&&world.heightAt(p.x,p.z)<=10.2});
+ $('crash-eyebrow').textContent=`Flight ended · ${flight.type.name}`;$('crash-title').textContent=d.title;$('crash-advice').textContent=d.advice;
+ $('crash-metrics').innerHTML=d.metrics.map(m=>`<div class="${m.over?'over':''}"><dt>${m.label}</dt><dd>${m.value.toLocaleString('en')}<small>${m.unit==='°'?'°':` ${m.unit}`}</small></dd><span>${m.over?'Over':'Limit'} ${m.limit.toLocaleString('en')}${m.unit==='°'?'°':''}</span></div>`).join('');
+ $('crash-summary').textContent=`${formatTime(s.flightTime)} flown · ${(s.distance/1852).toFixed(1)} NM`;$('crash-practice').hidden=d.kind!=='landing';$('crash-overlay').hidden=false;}
 function updateCamera(dt){
  // The touchdown settle is added after aiming and taken off again first, so lagging views never accumulate it.
  camera.position.sub(settleOffset);settleOffset.set(0,0,0);
