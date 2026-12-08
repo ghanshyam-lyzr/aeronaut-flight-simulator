@@ -849,11 +849,11 @@ function networkField(scene, airport, materials) {
   const apron = airport.apron, side = Math.sign(apron.cross[0] + apron.cross[1]), mid = (apron.along[0] + apron.along[1]) / 2;
   const near = side > 0 ? apron.cross[0] : apron.cross[1], far = side > 0 ? apron.cross[1] : apron.cross[0];
   const apronDepth = Math.abs(far - near), apronLength = apron.along[1] - apron.along[0];
-  const large = kind === 'regional' || kind === 'international';
+  const large = kind === 'regional' || kind === 'international' || kind === 'commercial';
   const deck = large || kind === 'lakeside' || kind === 'coastal' ? materials.concrete : materials.gravel;
   box(apronDepth, .3, apronLength, (near + far) / 2, 0, at(mid), deck);
   const taxi = Math.abs(near) - W / 2;
-  const taxiways = kind === 'international' ? [apron.along[0] + 60, mid, apron.along[1] - 60] : kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid];
+  const taxiways = kind === 'international' || kind === 'commercial' ? [apron.along[0] + 60, mid, apron.along[1] - 60] : kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid];
   for (const t of taxiways) box(taxi + 2, .3, large ? 23 : 15, side * (W / 2 + taxi / 2), 0, at(t), paved ? materials.runway : materials.gravel);
   if (paved) {
     // Designators, threshold bars, centreline and edge lines, read from each approach.
@@ -909,6 +909,19 @@ function networkField(scene, airport, materials) {
     box(20, 1.4, 20, row, 51.7, along(.1), materials.roof);
     for (const t of [.6, .66]) box(60, 12, 50, row, 6, along(t), materials.concrete);
     for (const t of [.78, .86, .94]) { box(52, 18, 64, row, 9, along(t), materials.wall); arch(54, 66, row, 18, along(t)); box(.4, 14, 50, row - side * 26.2, 7.5, along(t), materials.roof); }
+  } else if (kind === 'commercial') {
+    // A low white terminal under a glazed clerestory with four gate piers, a slender
+    // tower with a round cab, a cargo hall and two hangars toward the far end.
+    box(30, 10, 220, row, 5, along(.38), materials.wall);
+    box(1, 6, 210, row - side * 15.2, 5.5, along(.38), materials.glass);
+    box(32, 1.2, 224, row, 10.6, along(.38), materials.roof);
+    box(12, 4, 200, row + side * 2, 13, along(.38), materials.glass); box(13, .8, 202, row + side * 2, 15.4, along(.38), materials.roof);
+    for (const t of [.26, .34, .42, .5]) { box(26, 5, 6, row - side * 28, 4.5, along(t), materials.concrete); box(6, 4, 6, row - side * 41, 4.5, along(t), materials.glass); }
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 40, 12), materials.concrete); shaft.position.set(row + side * 10, 20, along(.12)); group.add(shaft);
+    const cab = new THREE.Mesh(new THREE.CylinderGeometry(8, 6.5, 6, 16), materials.glass); cab.position.set(row + side * 10, 43, along(.12)); group.add(cab);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 1.2, 16), materials.roof); lid.position.set(row + side * 10, 46.6, along(.12)); group.add(lid);
+    box(50, 11, 70, row, 5.5, along(.66), materials.concrete); box(52, 1, 72, row, 11.5, along(.66), materials.roof);
+    for (const t of [.82, .93]) { box(50, 17, 60, row, 8.5, along(t), materials.wall); arch(52, 62, row, 17, along(t)); box(.4, 13, 46, row - side * 25.2, 7, along(t), materials.roof); }
   } else if (kind === 'coastal') {
     // Whitewashed terminal and tower, a hangar, and a red-and-white beacon mast by the shore end.
     box(20, 8, 70, row, 4, along(.32), materials.wall);
