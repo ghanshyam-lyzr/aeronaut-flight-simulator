@@ -58,7 +58,7 @@ render boundaries; the reference is evaluated at the actual flight clock,
 and observation never changes the physics partition.
 
 Every slice checks finite airborne non-stalled state, neutral level attitude,
-unchanged throttle, spool domain, zero low-speed sink margin, quaternion norm,
+unchanged throttle, spool domain, positive margin above the low-speed-sink range, quaternion norm,
 and analytic spool agreement. Final clocks and slice limits are checked.
 Every state/control/duration contributes to the repeat hash. First trials
 compare every recorded field and flag on every slice between engines; memory
@@ -99,6 +99,19 @@ clean baseline/candidate provenance, component curves and raw/compressed
 digests. Full raw JSON and focused TAP remain compressed in the routine's
 local evidence directory. The candidate adds the diagnostic only; its product
 source and checked-in WASM must match the baseline exactly.
+
+The matched reports each contain 56 cases and 168 trials. All integrity checks
+pass, and sampled observations, peaks and every full-slice replay hash are
+identical between baseline and candidate. Worst per-slice backend difference
+is 9.09e-13 in the recorded fields' respective units. At 120 Hz, the largest
+two-second altitude error is 0.00496828 m, while the largest endpoint
+vertical-speed error is 0.000471291 m/s. The largest vertical-speed error
+anywhere in those trajectories is 0.00921584 m/s, showing why endpoints alone
+are insufficient. At 1920 Hz, the largest altitude error is still 0.000311978 m:
+even that finite trajectory retains error against the analytic solution.
+Spool follows its analytic solution to floating-point precision; vertical
+motion freezes the changing sink target at each slice's endpoint. The summary
+retains separate curves, signed endpoint errors and full-trajectory peaks.
 
 This workload excludes spool threshold crossings, stalls, banking, wind,
 autopilot, touchdown and helicopter motion. It does not solve or measure all
