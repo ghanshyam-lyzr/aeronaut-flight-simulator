@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -411,7 +411,8 @@ export class FlightController {
       this.pitchRate = mix(this.pitchRate, 0, 5, dt);
       this.rollRate = mix(this.rollRate, 0, 5, dt);
     } else {
-      s.pitch += pitch.angle;
+      // On the wheels the nose attitude comes from the rotation model (stepGround), not the airborne pitch rate.
+      if (!s.grounded) s.pitch += pitch.angle;
       s.bank += roll.angle;
       // Soft self-stability makes cruising possible without continuous corrections.
       s.bank = mix(s.bank, 0, 0.17 * clamp((0.1 - Math.abs(controls.roll)) / 0.05, 0, 1), dt);
@@ -569,7 +570,10 @@ export class FlightController {
     const torqueRate = propTorqueRate(s.spool, wheelSpeed, propTorque(this.type));
     s.heading = ((s.heading + (steerRate + vaneRate + torqueRate) * dt) % TAU + TAU) % TAU;
     s.bank = mix(s.bank, 0, 5, dt);
-    s.pitch = mix(s.pitch, Math.max(0, controls.pitch) * 0.12, 3, dt);
+    // Back stick raises the nose only as the airflow over the tail builds: progressively towards the rotate speed.
+    const rotateAt = f.rotateSpeed - s.flaps * f.flapStallGain;
+    const elevator = rotationAuthority(s.speed - this.alongWind(s.windVelocity), rotateAt);
+    s.pitch = mix(s.pitch, Math.max(0, controls.pitch) * ROTATION_PITCH * elevator, 3, dt);
     const distance = s.speed * dt;
     s.position.x += Math.sin(s.heading) * distance;
     s.position.z -= Math.cos(s.heading) * distance;
@@ -580,8 +584,8 @@ export class FlightController {
     if (airspeed > f.rotateSpeed - s.flaps * f.flapStallGain && controls.pitch > 0.15) {
       s.grounded = false;
       s.speed = Math.max(0, airspeed);
-      // A free-attitude aircraft keeps the nose where the rotation put it; the Vela J8 resets to its climb angle.
-      s.pitch = f.aerobatic ? Math.max(s.pitch, 0.10) : 0.10;
+      // Every type keeps the nose where the rotation put it, raised to at least the liftoff attitude (no snap down).
+      s.pitch = Math.max(s.pitch, LIFTOFF_PITCH);
       s.verticalSpeed = 2.5;
       s.position.y += 0.5;
     }
