@@ -80,3 +80,38 @@ tests. No simulation, input, aircraft or brake code changes. This establishes
 no physical stall accuracy, handling preference score, certified performance or
 subjective improvement. A future integration change needs its own matched
 baseline and reference comparison, with existing checks retained.
+
+## Matched fleet evidence
+
+The [committed summary](stall-refinement-evidence.json) compares baseline
+`307994e18fe340b5e3f8d67dd166a24ed9006a84` and implementation
+`6cf05b5cf3d861198fc17b129ebbdc8ef63741f5`, using the same executing harness,
+source, WASM, environment and conditions. Both reports cover all 19 fixed wings:
+266 cases and 798 trials each. Every integrity check passes. Saved observations,
+metrics, full-slice replay hashes and derived reference differences match
+exactly. Worst per-slice backend numeric difference is 1.368627e-11 across the
+recorded fields' respective units. The baseline's only untracked entry is a
+shared `node_modules` symlink; the candidate was clean when measured.
+
+The largest position difference from the same engine at 1920 Hz is the fighter
+on WASM at 120 Hz: 0.385041 m. The fleet-wide maxima at 240, 480 and 960 Hz are
+0.180366, 0.077304 and 0.025767 m, also on that fighter. The largest 120 Hz
+attitude difference is instead the aerobatic type on WASM, 0.00116931 rad.
+That type was absent from the earlier four-type probe. These are observations
+of the current model, not new acceptance thresholds or a demonstrated limit.
+The summary retains all aircraft's 120 Hz JavaScript differences, representative
+curves and separate component maxima by cadence for both engines.
+
+The retained four-type probe's endpoint position, quaternion, speed and clock
+match exactly in 48 shared cases. Its narrower hashed state and older `acos`
+attitude calculation differ, so that reuse is explicitly an observation check,
+not a compatible baseline. The focused refinement/crossing suite passes all
+10 tests; the WASM source/binary manifest check also passes. Tests cross-check
+shared render-cadence observations against the established crossing diagnostic.
+
+Compressed raw baseline/candidate reports and focused test output remain locally
+under `/workspace/automation/hourly/handling/state/evidence/6cf05b5cf3d8`.
+The committed summary records raw/compressed hashes, exact provenance and
+limitations. This later documentation/evidence commit leaves the measured
+harness and simulation unchanged. The numerical integration issue remains
+open; this command supplies reusable evidence for evaluating a future fix.

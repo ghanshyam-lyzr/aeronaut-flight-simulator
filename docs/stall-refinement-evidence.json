@@ -1,0 +1,1410 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-08T11:25:30.625070+00:00",
+  "baseline": {
+    "generatedAt": "2026-12-08T11:22:42.483Z",
+    "provenance": {
+      "commit": "307994e18fe340b5e3f8d67dd166a24ed9006a84",
+      "dirtyStatus": "?? node_modules",
+      "sourceSha256": "f6c6ffb3806bb3c0edcbd73278e88ae162f0e5e9dd97f71c46ea5dacb62589c7",
+      "harnessSha256": "4163bfcebc0d13751f8dbdea86864d4cd8b8fb95e120814bcc9052ee1b28dce4",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "8ce97c7cdf687f59d27172e50ea6110f03333a9dfe16dd00f8695ba4f4feca0a"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 1.368626045827881e-11,
+      "passed": true
+    },
+    "cases": 266,
+    "trials": 798,
+    "rawReportFile": "refinement-baseline.json.gz",
+    "rawJsonSha256": "2060a7c95504966b2c67c9a521884a215dd0fe697b1bb2ee052f2c8f6a46dca2",
+    "gzipSha256": "aa37ddb510e64a402d2f276ba4a0c8e1254bfd822cc1b6b326d8909ff686f01c"
+  },
+  "candidate": {
+    "generatedAt": "2026-12-08T11:23:58.935Z",
+    "provenance": {
+      "commit": "6cf05b5cf3d861198fc17b129ebbdc8ef63741f5",
+      "dirtyStatus": "",
+      "sourceSha256": "f6c6ffb3806bb3c0edcbd73278e88ae162f0e5e9dd97f71c46ea5dacb62589c7",
+      "harnessSha256": "4163bfcebc0d13751f8dbdea86864d4cd8b8fb95e120814bcc9052ee1b28dce4",
+      "comparatorSha256": "2e849bb30ece66a99007524cfd200ad362bb9cab283a9fcb0791aa0e4425369e",
+      "wasmSha256": "8ce97c7cdf687f59d27172e50ea6110f03333a9dfe16dd00f8695ba4f4feca0a"
+    },
+    "checks": {
+      "failures": [],
+      "backendWorstAbsolute": 1.368626045827881e-11,
+      "passed": true
+    },
+    "cases": 266,
+    "trials": 798,
+    "rawReportFile": "refinement-candidate.json.gz",
+    "rawJsonSha256": "2795229cb1b1d3bdbf60e7c10cd5ac06559a2cc341765d9e1fb29824a845d898",
+    "gzipSha256": "c11b16b174f77d16f4350e2e8c7404f54b3fe2d5ecd8adf26fc9b02d3791d550"
+  },
+  "conditions": {
+    "workload": "stall-step-refinement",
+    "durationS": 4,
+    "sampleIntervalS": 0.25,
+    "physicsMaxSliceS": 0.008333333333333333,
+    "referenceCadence": "1920hz",
+    "terrainHeightM": 78,
+    "repeats": 3,
+    "response": {
+      "pitch": 1,
+      "roll": 1,
+      "yaw": 1,
+      "throttle": 1
+    },
+    "wind": {
+      "id": "calm",
+      "direction": 0,
+      "speed": 0,
+      "gust": 0,
+      "veer": 0,
+      "seed": 0
+    },
+    "events": [
+      [
+        0.013,
+        {
+          "pitch": -0.2
+        }
+      ],
+      [
+        1.013,
+        {}
+      ]
+    ],
+    "backends": [
+      "javascript",
+      "webassembly"
+    ],
+    "cadences": [
+      {
+        "id": "120hz",
+        "stepsS": [
+          0.008333333333333333
+        ]
+      },
+      {
+        "id": "240hz",
+        "stepsS": [
+          0.004166666666666667
+        ]
+      },
+      {
+        "id": "480hz",
+        "stepsS": [
+          0.0020833333333333333
+        ]
+      },
+      {
+        "id": "960hz",
+        "stepsS": [
+          0.0010416666666666667
+        ]
+      },
+      {
+        "id": "1920hz",
+        "stepsS": [
+          0.0005208333333333333
+        ]
+      },
+      {
+        "id": "30hz",
+        "stepsS": [
+          0.03333333333333333
+        ]
+      },
+      {
+        "id": "irregular",
+        "stepsS": [
+          0.011,
+          0.023,
+          0.083,
+          0.017,
+          0.13,
+          0.003
+        ]
+      }
+    ],
+    "initials": [
+      {
+        "aircraft": "aerobatic",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -30.4
+        ],
+        "state": {
+          "speed": 30.4,
+          "airspeed": 30.4,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "airliner",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -62.699999999999996
+        ],
+        "state": {
+          "speed": 62.699999999999996,
+          "airspeed": 62.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "biplane",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -19
+        ],
+        "state": {
+          "speed": 19,
+          "airspeed": 19,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "bush",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -19
+        ],
+        "state": {
+          "speed": 19,
+          "airspeed": 19,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "canard",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "cargo",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -43.699999999999996
+        ],
+        "state": {
+          "speed": 43.699999999999996,
+          "airspeed": 43.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "cityliner",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -43.699999999999996
+        ],
+        "state": {
+          "speed": 43.699999999999996,
+          "airspeed": 43.699999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "commuter",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -39.9
+        ],
+        "state": {
+          "speed": 39.9,
+          "airspeed": 39.9,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "fighter",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -53.199999999999996
+        ],
+        "state": {
+          "speed": 53.199999999999996,
+          "airspeed": 53.199999999999996,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "interceptor",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -57
+        ],
+        "state": {
+          "speed": 57,
+          "airspeed": 57,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "jet",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -39.9
+        ],
+        "state": {
+          "speed": 39.9,
+          "airspeed": 39.9,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "motorglider",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -18.05
+        ],
+        "state": {
+          "speed": 18.05,
+          "airspeed": 18.05,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "pushpull",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "racer",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -36.1
+        ],
+        "state": {
+          "speed": 36.1,
+          "airspeed": 36.1,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "regional",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -52.25
+        ],
+        "state": {
+          "speed": 52.25,
+          "airspeed": 52.25,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "trainer",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -23.75
+        ],
+        "state": {
+          "speed": 23.75,
+          "airspeed": 23.75,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "ultralight",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -15.674999999999999
+        ],
+        "state": {
+          "speed": 15.674999999999999,
+          "airspeed": 15.674999999999999,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "utility",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -28.5
+        ],
+        "state": {
+          "speed": 28.5,
+          "airspeed": 28.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": true,
+          "flaps": 0,
+          "autopilot": false
+        }
+      },
+      {
+        "aircraft": "widebody",
+        "position": [
+          0,
+          5000,
+          1900
+        ],
+        "velocity": [
+          0,
+          0,
+          -66.5
+        ],
+        "state": {
+          "speed": 66.5,
+          "airspeed": 66.5,
+          "throttle": 1,
+          "spool": 0,
+          "pitch": 0,
+          "bank": 0,
+          "heading": 0,
+          "pitchTrim": 0,
+          "verticalSpeed": 0,
+          "gearDown": false,
+          "flaps": 0,
+          "autopilot": false
+        }
+      }
+    ]
+  },
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.1.175",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+    "cpuCount": 2,
+    "dependencyLockSha256": "b2790a543009e0694f7913018b1c1606d9c90183abf004bec0a52a7f622d6006"
+  },
+  "units": {
+    "time": "s",
+    "flightTime": "s",
+    "windTime": "s",
+    "dt": "s",
+    "minSliceS": "s",
+    "maxSliceS": "s",
+    "slices": "count",
+    "firstStallS": "s",
+    "firstExitS": "s",
+    "speed": "m/s",
+    "airspeed": "m/s",
+    "velocity": "m/s",
+    "windVelocity": "m/s",
+    "position": "m",
+    "distance": "m",
+    "verticalSpeed": "m/s",
+    "pitch": "rad",
+    "bank": "rad",
+    "heading": "rad clockwise from north",
+    "pitchTrim": "rad",
+    "pitchRate": "rad/s",
+    "rollRate": "rad/s",
+    "yawRate": "rad/s",
+    "throttle": "fraction",
+    "spool": "fraction",
+    "gForce": "g",
+    "quaternion": "unit quaternion (x,y,z,w)",
+    "positionM": "m",
+    "attitudeRad": "rad",
+    "speedMps": "m/s",
+    "verticalSpeedMps": "m/s",
+    "spoolDifference": "fraction",
+    "exitObservationS": "s"
+  },
+  "limits": {
+    "backendAbsolute": 1e-07,
+    "baselineAbsolute": 1e-07,
+    "cadencePositionM": 0.01,
+    "cadenceAttitudeRad": 0.0001,
+    "cadenceThrottle": 1e-12,
+    "quaternionNorm": 1e-12,
+    "clockS": 1e-10
+  },
+  "comparison": {
+    "baselineCommit": "307994e18fe340b5e3f8d67dd166a24ed9006a84",
+    "unchanged": true,
+    "changedValues": 0,
+    "worst": {
+      "absolute": 0,
+      "field": null
+    },
+    "changes": [],
+    "omittedChanges": 0,
+    "changedReplayRuns": []
+  },
+  "validation": {
+    "command": "node --test --test-concurrency=2 tests/stall-refinement.test.js tests/stall-crossing.test.js",
+    "passed": 10,
+    "failed": 0,
+    "wasmManifest": "source and binary checksums match"
+  },
+  "worstDifferencesByCadence": [
+    {
+      "cadence": "120hz",
+      "positionM": {
+        "id": "fighter/webassembly/120hz",
+        "value": 0.38504141908094885
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/120hz",
+        "value": 0.0011693082428681162
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/120hz",
+        "value": 0.04202750143696221
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/120hz",
+        "value": 0.05375921062245581
+      },
+      "spoolDifference": {
+        "id": "cargo/javascript/120hz",
+        "value": 0.0002067450765990131
+      },
+      "exitObservationS": {
+        "id": "motorglider/javascript/120hz",
+        "value": 0.006770833333325066
+      }
+    },
+    {
+      "cadence": "240hz",
+      "positionM": {
+        "id": "fighter/webassembly/240hz",
+        "value": 0.18036589368168027
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/240hz",
+        "value": 0.0005689216545946787
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/240hz",
+        "value": 0.019782073174013703
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/240hz",
+        "value": 0.02508982865495568
+      },
+      "spoolDifference": {
+        "id": "airliner/javascript/240hz",
+        "value": 0.00013725226905847432
+      },
+      "exitObservationS": {
+        "id": "ultralight/javascript/240hz",
+        "value": 0.002604166666678176
+      }
+    },
+    {
+      "cadence": "480hz",
+      "positionM": {
+        "id": "fighter/webassembly/480hz",
+        "value": 0.07730372284038363
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/480hz",
+        "value": 0.00024088915020084532
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/480hz",
+        "value": 0.008491290885203284
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/480hz",
+        "value": 0.01070789877855205
+      },
+      "spoolDifference": {
+        "id": "airliner/webassembly/480hz",
+        "value": 5.880401950020264e-05
+      },
+      "exitObservationS": {
+        "id": "widebody/javascript/480hz",
+        "value": 0.0010416666667865115
+      }
+    },
+    {
+      "cadence": "960hz",
+      "positionM": {
+        "id": "fighter/webassembly/960hz",
+        "value": 0.02576672951153604
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/960hz",
+        "value": 8.259858448613419e-05
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/960hz",
+        "value": 0.0028301514596620336
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/960hz",
+        "value": 0.0035708107081653395
+      },
+      "spoolDifference": {
+        "id": "airliner/javascript/960hz",
+        "value": 1.9598277199217584e-05
+      },
+      "exitObservationS": {
+        "id": "cargo/javascript/960hz",
+        "value": 0.0005208333333732718
+      }
+    },
+    {
+      "cadence": "1920hz",
+      "positionM": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      },
+      "attitudeRad": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      },
+      "speedMps": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      },
+      "verticalSpeedMps": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      },
+      "spoolDifference": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      },
+      "exitObservationS": {
+        "id": "aerobatic/javascript/1920hz",
+        "value": 0
+      }
+    },
+    {
+      "cadence": "30hz",
+      "positionM": {
+        "id": "fighter/webassembly/30hz",
+        "value": 0.38503348735031184
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/30hz",
+        "value": 0.0011703828850223846
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/30hz",
+        "value": 0.042028342304107014
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/30hz",
+        "value": 0.053757483532486106
+      },
+      "spoolDifference": {
+        "id": "cargo/javascript/30hz",
+        "value": 0.00020674507659945718
+      },
+      "exitObservationS": {
+        "id": "motorglider/javascript/30hz",
+        "value": 0.006770833333324511
+      }
+    },
+    {
+      "cadence": "irregular",
+      "positionM": {
+        "id": "fighter/webassembly/irregular",
+        "value": 0.37485049654676006
+      },
+      "attitudeRad": {
+        "id": "aerobatic/webassembly/irregular",
+        "value": 0.0011457934065644887
+      },
+      "speedMps": {
+        "id": "fighter/webassembly/irregular",
+        "value": 0.041103008006800223
+      },
+      "verticalSpeedMps": {
+        "id": "fighter/webassembly/irregular",
+        "value": 0.05235861470293557
+      },
+      "spoolDifference": {
+        "id": "airliner/javascript/irregular",
+        "value": 0.00030058176596781117
+      },
+      "exitObservationS": {
+        "id": "trainer/javascript/irregular",
+        "value": 0.0047291666666759435
+      }
+    }
+  ],
+  "allAircraft120hzJavascript": [
+    {
+      "id": "aerobatic/javascript/120hz",
+      "reference": "aerobatic/javascript/1920hz",
+      "positionM": 0.29934397981619276,
+      "attitudeRad": 0.001169308242867594,
+      "speedMps": 0.03808066151773204,
+      "verticalSpeedMps": 0.04981490523074683,
+      "spoolDifference": 7.970391013856215e-11,
+      "exitObservationS": 0.0005208333333301396
+    },
+    {
+      "id": "airliner/javascript/120hz",
+      "reference": "airliner/javascript/1920hz",
+      "positionM": 0.1318592011707135,
+      "attitudeRad": 0.00012693008732187272,
+      "speedMps": 0.01728059562925921,
+      "verticalSpeedMps": 0.004745084558740231,
+      "spoolDifference": 0.00013725226905547672,
+      "exitObservationS": 0.0031250000000602185
+    },
+    {
+      "id": "biplane/javascript/120hz",
+      "reference": "biplane/javascript/1920hz",
+      "positionM": 0.17968133151217766,
+      "attitudeRad": 0.0008901730787359315,
+      "speedMps": 0.022913657237921825,
+      "verticalSpeedMps": 0.02698150222907625,
+      "spoolDifference": 1.408393512924988e-09,
+      "exitObservationS": 0.002083333333338211
+    },
+    {
+      "id": "bush/javascript/120hz",
+      "reference": "bush/javascript/1920hz",
+      "positionM": 0.18351358545521948,
+      "attitudeRad": 0.0008482556146340866,
+      "speedMps": 0.023582504934097415,
+      "verticalSpeedMps": 0.026100912341832316,
+      "spoolDifference": 9.310665238793092e-09,
+      "exitObservationS": 0.0010416666666722696
+    },
+    {
+      "id": "canard/javascript/120hz",
+      "reference": "canard/javascript/1920hz",
+      "positionM": 0.20407642379284086,
+      "attitudeRad": 0.0007715261459823986,
+      "speedMps": 0.024038689456013174,
+      "verticalSpeedMps": 0.03288973335262124,
+      "spoolDifference": 5.904725597360994e-10,
+      "exitObservationS": 0.0015624999999937494
+    },
+    {
+      "id": "cargo/javascript/120hz",
+      "reference": "cargo/javascript/1920hz",
+      "positionM": 0.07295258874592131,
+      "attitudeRad": 0.0001594008771887339,
+      "speedMps": 0.009463730922149693,
+      "verticalSpeedMps": 0.006819130887624425,
+      "spoolDifference": 0.0002067450765990131,
+      "exitObservationS": 0.002604166666607899
+    },
+    {
+      "id": "cityliner/javascript/120hz",
+      "reference": "cityliner/javascript/1920hz",
+      "positionM": 0.12724791449054434,
+      "attitudeRad": 0.0002602944708750286,
+      "speedMps": 0.01688577074425268,
+      "verticalSpeedMps": 0.010125604445814673,
+      "spoolDifference": 9.584650873517564e-05,
+      "exitObservationS": 0.004166666666695296
+    },
+    {
+      "id": "commuter/javascript/120hz",
+      "reference": "commuter/javascript/1920hz",
+      "positionM": 0.17642779097256736,
+      "attitudeRad": 0.0005010779301604508,
+      "speedMps": 0.02374444254016339,
+      "verticalSpeedMps": 0.022883974578281396,
+      "spoolDifference": 9.587178039671684e-06,
+      "exitObservationS": 6.772360450213455e-15
+    },
+    {
+      "id": "fighter/javascript/120hz",
+      "reference": "fighter/javascript/1920hz",
+      "positionM": 0.385041419080622,
+      "attitudeRad": 0.0007613606589838129,
+      "speedMps": 0.04202750143690537,
+      "verticalSpeedMps": 0.05375921062219646,
+      "spoolDifference": 1.0822734956339453e-05,
+      "exitObservationS": 0.0010416666666584473
+    },
+    {
+      "id": "interceptor/javascript/120hz",
+      "reference": "interceptor/javascript/1920hz",
+      "positionM": 0.3299302072549569,
+      "attitudeRad": 0.0007182030292669484,
+      "speedMps": 0.036051217897679066,
+      "verticalSpeedMps": 0.050428697079819784,
+      "spoolDifference": 3.2176433213404465e-05,
+      "exitObservationS": 0.0031250000000103695
+    },
+    {
+      "id": "jet/javascript/120hz",
+      "reference": "jet/javascript/1920hz",
+      "positionM": 0.2561694731310532,
+      "attitudeRad": 0.00040793512354038057,
+      "speedMps": 0.02851905275601041,
+      "verticalSpeedMps": 0.01882227687862681,
+      "spoolDifference": 7.216449660063518e-15,
+      "exitObservationS": 4.551914400963142e-15
+    },
+    {
+      "id": "motorglider/javascript/120hz",
+      "reference": "motorglider/javascript/1920hz",
+      "positionM": 0.030185604833462835,
+      "attitudeRad": 6.730009087541068e-05,
+      "speedMps": 2.684989033951979e-05,
+      "verticalSpeedMps": 0.0013535743592067995,
+      "spoolDifference": 5.904725597360994e-10,
+      "exitObservationS": 0.006770833333325066
+    },
+    {
+      "id": "pushpull/javascript/120hz",
+      "reference": "pushpull/javascript/1920hz",
+      "positionM": 0.18096851461238112,
+      "attitudeRad": 0.0007828261720929085,
+      "speedMps": 0.021733859772290032,
+      "verticalSpeedMps": 0.031214914778693093,
+      "spoolDifference": 1.1935033628063252e-08,
+      "exitObservationS": 0.0046875000000092815
+    },
+    {
+      "id": "racer/javascript/120hz",
+      "reference": "racer/javascript/1920hz",
+      "positionM": 0.24919859917684092,
+      "attitudeRad": 0.0008536112393995017,
+      "speedMps": 0.027830620142047735,
+      "verticalSpeedMps": 0.045035916191833,
+      "spoolDifference": 6.808696939586412e-10,
+      "exitObservationS": 0.0010416666666631103
+    },
+    {
+      "id": "regional/javascript/120hz",
+      "reference": "regional/javascript/1920hz",
+      "positionM": 0.149943245802622,
+      "attitudeRad": 0.0003099231433491225,
+      "speedMps": 0.020745459670564514,
+      "verticalSpeedMps": 0.015408774865028008,
+      "spoolDifference": 3.5876654401190144e-05,
+      "exitObservationS": 0.0026041666666407615
+    },
+    {
+      "id": "trainer/javascript/120hz",
+      "reference": "trainer/javascript/1920hz",
+      "positionM": 0.17364142683558553,
+      "attitudeRad": 0.000883918057815795,
+      "speedMps": 0.021952008468339557,
+      "verticalSpeedMps": 0.029742832109428186,
+      "spoolDifference": 2.1053553345140585e-09,
+      "exitObservationS": 0.002604166666657748
+    },
+    {
+      "id": "ultralight/javascript/120hz",
+      "reference": "ultralight/javascript/1920hz",
+      "positionM": 0.1171406985034176,
+      "attitudeRad": 0.0008660298604714145,
+      "speedMps": 0.015182761567970715,
+      "verticalSpeedMps": 0.01886592308657864,
+      "spoolDifference": 4.562985544964704e-10,
+      "exitObservationS": 0.0026041666666770102
+    },
+    {
+      "id": "utility/javascript/120hz",
+      "reference": "utility/javascript/1920hz",
+      "positionM": 0.15391137104901217,
+      "attitudeRad": 0.0005663615947506518,
+      "speedMps": 0.020697678276171416,
+      "verticalSpeedMps": 0.019939087554729618,
+      "spoolDifference": 5.832834188757019e-06,
+      "exitObservationS": 0.0010416666666671626
+    },
+    {
+      "id": "widebody/javascript/120hz",
+      "reference": "widebody/javascript/1920hz",
+      "positionM": 0.1324631888875763,
+      "attitudeRad": 0.0001082094188833887,
+      "speedMps": 0.017860870253556982,
+      "verticalSpeedMps": 0.0038888474276781437,
+      "spoolDifference": 0.0001355984886799444,
+      "exitObservationS": 0.0031250000000695444
+    }
+  ],
+  "representativeJavascriptCurves": {
+    "trainer": [
+      {
+        "id": "trainer/javascript/120hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.17364142683558553,
+        "attitudeRad": 0.000883918057815795,
+        "speedMps": 0.021952008468339557,
+        "verticalSpeedMps": 0.029742832109428186,
+        "spoolDifference": 2.1053553345140585e-09,
+        "exitObservationS": 0.002604166666657748
+      },
+      {
+        "id": "trainer/javascript/240hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.08463628730502595,
+        "attitudeRad": 0.00043563915411831493,
+        "speedMps": 0.010901303923539274,
+        "verticalSpeedMps": 0.014668943051016292,
+        "spoolDifference": 9.992007221626409e-16,
+        "exitObservationS": 0.0015625000000099032
+      },
+      {
+        "id": "trainer/javascript/480hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.036326685349600846,
+        "attitudeRad": 0.00018702019671985835,
+        "speedMps": 0.004686602977919563,
+        "verticalSpeedMps": 0.006295030903198828,
+        "spoolDifference": 8.881784197001252e-16,
+        "exitObservationS": 0.0005208333333228121
+      },
+      {
+        "id": "trainer/javascript/960hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.012126309901639801,
+        "attitudeRad": 6.244950820377916e-05,
+        "speedMps": 0.0015661386293430724,
+        "verticalSpeedMps": 0.0021016883834388267,
+        "spoolDifference": 9.992007221626409e-16,
+        "exitObservationS": 0.0005208333333225346
+      },
+      {
+        "id": "trainer/javascript/1920hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0,
+        "attitudeRad": 0,
+        "speedMps": 0,
+        "verticalSpeedMps": 0,
+        "spoolDifference": 0,
+        "exitObservationS": 0
+      },
+      {
+        "id": "trainer/javascript/30hz",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.17371996374856277,
+        "attitudeRad": 0.0008844349552783423,
+        "speedMps": 0.02196591756952415,
+        "verticalSpeedMps": 0.029760736252987918,
+        "spoolDifference": 2.1053553345140585e-09,
+        "exitObservationS": 0.0026041666666571928
+      },
+      {
+        "id": "trainer/javascript/irregular",
+        "reference": "trainer/javascript/1920hz",
+        "positionM": 0.16967703996156802,
+        "attitudeRad": 0.0008659045459112085,
+        "speedMps": 0.021512003874953223,
+        "verticalSpeedMps": 0.02914445609460703,
+        "spoolDifference": 2.4428636891116184e-09,
+        "exitObservationS": 0.0047291666666759435
+      }
+    ],
+    "jet": [
+      {
+        "id": "jet/javascript/120hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.2561694731310532,
+        "attitudeRad": 0.00040793512354038057,
+        "speedMps": 0.02851905275601041,
+        "verticalSpeedMps": 0.01882227687862681,
+        "spoolDifference": 7.216449660063518e-15,
+        "exitObservationS": 4.551914400963142e-15
+      },
+      {
+        "id": "jet/javascript/240hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.11983317026395103,
+        "attitudeRad": 0.00019064178620099726,
+        "speedMps": 0.013368313570282453,
+        "verticalSpeedMps": 0.008780974757687687,
+        "spoolDifference": 7.549516567451064e-15,
+        "exitObservationS": 3.3306690738754696e-15
+      },
+      {
+        "id": "jet/javascript/480hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.05135881902062042,
+        "attitudeRad": 8.162905856788049e-05,
+        "speedMps": 0.005733463500803282,
+        "verticalSpeedMps": 0.0037549781869028465,
+        "spoolDifference": 7.771561172376096e-15,
+        "exitObservationS": 2.7755575615628914e-15
+      },
+      {
+        "id": "jet/javascript/960hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.017119827032944557,
+        "attitudeRad": 2.7199038752932746e-05,
+        "speedMps": 0.0019118098328192445,
+        "verticalSpeedMps": 0.0012504085283957522,
+        "spoolDifference": 4.6629367034256575e-15,
+        "exitObservationS": 1.7985612998927536e-14
+      },
+      {
+        "id": "jet/javascript/1920hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0,
+        "attitudeRad": 0,
+        "speedMps": 0,
+        "verticalSpeedMps": 0,
+        "spoolDifference": 0,
+        "exitObservationS": 0
+      },
+      {
+        "id": "jet/javascript/30hz",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.2561734194080838,
+        "attitudeRad": 0.00040793803973542355,
+        "speedMps": 0.0285200621411974,
+        "verticalSpeedMps": 0.018822286089264395,
+        "spoolDifference": 7.105427357601002e-15,
+        "exitObservationS": 4.773959005888173e-15
+      },
+      {
+        "id": "jet/javascript/irregular",
+        "reference": "jet/javascript/1920hz",
+        "positionM": 0.23778786465623,
+        "attitudeRad": 0.0003976408478076736,
+        "speedMps": 0.023800607123362738,
+        "verticalSpeedMps": 0.019043646650336754,
+        "spoolDifference": 1.6325799223171344e-05,
+        "exitObservationS": 0.0013333333333379604
+      }
+    ],
+    "fighter": [
+      {
+        "id": "fighter/javascript/120hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.385041419080622,
+        "attitudeRad": 0.0007613606589838129,
+        "speedMps": 0.04202750143690537,
+        "verticalSpeedMps": 0.05375921062219646,
+        "spoolDifference": 1.0822734956339453e-05,
+        "exitObservationS": 0.0010416666666584473
+      },
+      {
+        "id": "fighter/javascript/240hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.18036589368113326,
+        "attitudeRad": 0.0003562102259593197,
+        "speedMps": 0.01978207317394265,
+        "verticalSpeedMps": 0.025089828654696333,
+        "spoolDifference": 1.082273495622843e-05,
+        "exitObservationS": 0.0010416666666575591
+      },
+      {
+        "id": "fighter/javascript/480hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.07730372284006784,
+        "attitudeRad": 0.00015234092164711813,
+        "speedMps": 0.008491290885189073,
+        "verticalSpeedMps": 0.010707898778353098,
+        "spoolDifference": 4.633725362968022e-06,
+        "exitObservationS": 0.0010416666666763774
+      },
+      {
+        "id": "fighter/javascript/960hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.025766729511447685,
+        "attitudeRad": 5.08128302963362e-05,
+        "speedMps": 0.002830151459633612,
+        "verticalSpeedMps": 0.003570810707984151,
+        "spoolDifference": 1.5438109418619561e-06,
+        "exitObservationS": 9.992007221626409e-15
+      },
+      {
+        "id": "fighter/javascript/1920hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0,
+        "attitudeRad": 0,
+        "speedMps": 0,
+        "verticalSpeedMps": 0,
+        "spoolDifference": 0,
+        "exitObservationS": 0
+      },
+      {
+        "id": "fighter/javascript/30hz",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.38503348734998516,
+        "attitudeRad": 0.0007613449993964025,
+        "speedMps": 0.04202834230405017,
+        "verticalSpeedMps": 0.05375748353219478,
+        "spoolDifference": 1.082273495622843e-05,
+        "exitObservationS": 0.0010416666666578922
+      },
+      {
+        "id": "fighter/javascript/irregular",
+        "reference": "fighter/javascript/1920hz",
+        "positionM": 0.374850496546433,
+        "attitudeRad": 0.0007417920688786141,
+        "speedMps": 0.04110300800674338,
+        "verticalSpeedMps": 0.05235861470266556,
+        "spoolDifference": 1.3797813249172286e-05,
+        "exitObservationS": 0.002041666666658115
+      }
+    ],
+    "airliner": [
+      {
+        "id": "airliner/javascript/120hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.1318592011707135,
+        "attitudeRad": 0.00012693008732187272,
+        "speedMps": 0.01728059562925921,
+        "verticalSpeedMps": 0.004745084558740231,
+        "spoolDifference": 0.00013725226905547672,
+        "exitObservationS": 0.0031250000000602185
+      },
+      {
+        "id": "airliner/javascript/240hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.05897541026023127,
+        "attitudeRad": 5.189673013733334e-05,
+        "speedMps": 0.0065576897730323935,
+        "verticalSpeedMps": 0.0019700630492547333,
+        "spoolDifference": 0.00013725226905847432,
+        "exitObservationS": 0.0010416666666075436
+      },
+      {
+        "id": "airliner/javascript/480hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.025285519876803556,
+        "attitudeRad": 2.2228763699460633e-05,
+        "speedMps": 0.0028121042048780964,
+        "verticalSpeedMps": 0.000842792039223994,
+        "spoolDifference": 5.880401950009162e-05,
+        "exitObservationS": 0.0010416666667698582
+      },
+      {
+        "id": "airliner/javascript/960hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.008428670539947619,
+        "attitudeRad": 7.404425460605485e-06,
+        "speedMps": 0.0009369180552312173,
+        "verticalSpeedMps": 0.00028060271779928314,
+        "spoolDifference": 1.9598277199217584e-05,
+        "exitObservationS": 3.9968028886505635e-14
+      },
+      {
+        "id": "airliner/javascript/1920hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0,
+        "attitudeRad": 0,
+        "speedMps": 0,
+        "verticalSpeedMps": 0,
+        "spoolDifference": 0,
+        "exitObservationS": 0
+      },
+      {
+        "id": "airliner/javascript/30hz",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.13186153789959726,
+        "attitudeRad": 0.0001269491955211978,
+        "speedMps": 0.017280657272948474,
+        "verticalSpeedMps": 0.0047464849825047395,
+        "spoolDifference": 0.0001372522690559208,
+        "exitObservationS": 0.003125000000066658
+      },
+      {
+        "id": "airliner/javascript/irregular",
+        "reference": "airliner/javascript/1920hz",
+        "positionM": 0.12162521242662765,
+        "attitudeRad": 0.00010607265468072666,
+        "speedMps": 0.013235125409863713,
+        "verticalSpeedMps": 0.004041054278205891,
+        "spoolDifference": 0.00030058176596781117,
+        "exitObservationS": 0.0025416666666038257
+      }
+    ]
+  },
+  "rawEvidence": "/workspace/automation/hourly/handling/state/evidence/6cf05b5cf3d8",
+  "limitations": [
+    "Artificial clean level 95%-stall-speed/full-throttle/zero-spool power-up, four seconds over flat terrain in calm wind. Not a scored recovery exercise or induced stall entry.",
+    "Differences are relative to the same implementation/backend at finite 1920 Hz. This is not a limiting solution, physical accuracy bound, certified performance or subjective feel score.",
+    "No model or input changes and no new numerical threshold or monotonicity requirement. Existing cruise/trainer contracts remain in force.",
+    "Stall/exit observations are quantized to slice endpoints. A smaller render-cadence difference alone does not establish convergence.",
+    "Raw reports retain sparse observations and hashes of every recorded state/control/slice; temporary dense traces for per-slice engine parity are discarded.",
+    "Baseline has only an untracked shared node_modules symlink. Candidate was clean when measured; the later evidence commit changes documentation only."
+  ],
+  "priorProbeObservationCheck": {
+    "path": "/workspace/automation/hourly/handling/state/stall-cadence-refinement.json",
+    "rawSha256": "c1963b5011a79810d2c180a0fa41736ff668341ea3d45c7f929d4175d2331fec",
+    "priorCommit": "abf5812dea6a6e7368998f618b954bb65d1fce3f",
+    "cases": 48,
+    "endpointPositionQuaternionSpeedClockExactlyMatch": true,
+    "scope": "Four types, both engines, five regular refinement rates and irregular frames. Endpoint observation reuse only; old probe hashed fewer fields and controls differently, and used acos attitude differences. This is not a compatible report comparison."
+  }
+}
