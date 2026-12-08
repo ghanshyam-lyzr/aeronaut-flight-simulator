@@ -4,6 +4,8 @@ import { FLEET } from './fleet.js';
 
 export const FLIGHTS_KEY = 'aeronaut-flights';
 export const MAX_FLIGHTS = 20;
+export const OUTCOMES = ['crashed', 'ground', 'air'];
+const MAX_LANDINGS = 999;
 const metric = value => Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, value)) : 0;
 function dateString(value) {
   // Saved dates are ISO strings. Date.parse alone silently rolls February 30 into March.
@@ -21,6 +23,11 @@ function normalizeFlight(value) {
   const entry = { date: dateString(value.date), time: metric(value.time), distance: metric(value.distance), maxAltitude: metric(value.maxAltitude) };
   // Older entries predate aircraft ids. Unknown ids must not be attributed to the default jet.
   if (typeof value.aircraft === 'string' && Object.hasOwn(FLEET, value.aircraft)) entry.aircraft = value.aircraft;
+  // How the flight ended and its landings arrived later; older entries simply have no outcome.
+  if (OUTCOMES.includes(value.outcome)) {
+    entry.outcome = value.outcome;
+    entry.landings = Number.isFinite(value.landings) ? Math.min(MAX_LANDINGS, Math.max(0, Math.floor(value.landings))) : 0;
+  }
   return entry;
 }
 
@@ -60,4 +67,19 @@ export function flightTotals(flights, current = {}) {
 export function formatFlightDate(value, locale) {
   const date = dateString(value);
   return date === null ? 'Unknown date' : new Date(date).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+}
+
+/** One short phrase for how a flight ended, and its tone: words carry it, colour only repeats it. */
+export function flightOutcome(entry) {
+  if (!entry?.outcome) return null;
+  const n = entry.landings ?? 0;
+  if (entry.outcome === 'crashed') return { label: n ? `Crashed after ${n} landing${n === 1 ? '' : 's'}` : 'Crashed', tone: 'danger' };
+  if (n) return { label: n === 1 ? 'Landed' : `${n} landings`, tone: 'signal' };
+  return { label: entry.outcome === 'air' ? 'Ended in the air' : 'On the ground', tone: 'muted' };
+}
+
+/** Saved-history highlights: flight count, landings and the highest altitude reached (metres). */
+export function logHighlights(flights) {
+  return normalizeFlights(flights).reduce((h, f) => ({ flights: h.flights + 1, landings: h.landings + (f.landings ?? 0), highest: Math.max(h.highest, f.maxAltitude) }),
+    { flights: 0, landings: 0, highest: 0 });
 }
