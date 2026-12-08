@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Instrument text — Aeronaut concept</title>
+  <meta name="description" content="An isolated comparison of Default and Larger instrument supporting text in Aeronaut.">
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+  <aside class="review" aria-label="Proposal review tools">
+    <div><strong>Interactive design proposal</strong><p>Frozen readings · No flight controls · Nothing saved</p></div>
+    <fieldset><legend>Instrument text</legend><label><input type="radio" name="text-size" value="default" checked> Default</label><label><input type="radio" name="text-size" value="larger"> Larger</label></fieldset>
+    <label class="fixture-label">Sample <select id="fixture"><option value="jet">Jet</option><option value="helicopter">Helicopter</option><option value="stress">Long readings</option></select></label>
+    <a href="/">Open simulator ↗</a>
+  </aside>
+  <header><h1>Aeronaut <span>Instrument text</span></h1><span id="sample-status">Sample · Flying</span></header>
+  <main class="deck" data-size="default">
+    <section class="mission panel" aria-label="Sample mission"><p class="eyebrow">Landing practice · Sample</p><h2>Alpine Field</h2><p>Runway 18 · Maintain your approach</p></section>
+    <p class="warning" role="status">TERRAIN · Sample warning</p>
+    <div class="bottom-stack">
+      <div class="touch-area" aria-label="Touch control space reserved in this sample"><span class="touch-outline">Yoke area</span><span>Touch control space</span><span class="touch-outline">Power area</span></div>
+      <section class="strip panel" aria-label="Frozen sample instruments">
+        <div class="instrument"><span class="label">Airspeed</span><div class="reading"><span data-value="speed">194</span><span class="unit">KTS</span></div><span class="support">Within sample range</span></div>
+        <div class="instrument"><span class="label">Altitude</span><div class="reading"><span data-value="altitude">5,500</span><span class="unit">FT</span></div><span class="support" data-value="agl">2,001 ft AGL</span><button class="target" data-target="altitude" aria-haspopup="dialog">Set altitude</button></div>
+        <div class="instrument"><span class="label">Vertical speed</span><div class="reading"><span data-value="vertical">−850</span><span class="unit">FPM</span></div><span class="support" data-value="trend">Descending</span></div>
+        <div class="instrument"><span class="label">Heading</span><div class="reading"><span data-value="heading">359</span><span class="unit">°</span></div><span class="support" data-value="cardinal">North</span><button class="target" data-target="heading" aria-haspopup="dialog">Set heading</button></div>
+        <div class="instrument"><span class="label">G-force</span><div class="reading"><span data-value="force">1.0</span><span class="unit">g</span></div><span class="support">Sample load</span></div>
+        <div class="instrument power"><label class="label" for="sample-power" id="power-label">Throttle</label><div class="reading"><output id="power-value" for="sample-power">72</output><span class="unit">%</span></div><input id="sample-power" type="range" min="0" max="100" value="72"><span class="support">Sample only</span></div>
+        <div class="actions"><span class="support">12:48</span><button id="sample-pause" aria-pressed="false">Pause sample</button></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="target-dialog" aria-labelledby="target-title" aria-describedby="target-note"><form id="target-form"><h2 id="target-title">Sample heading target</h2><p id="target-note">Sample target only · Does not control flight</p><label id="target-label" for="target-input">Heading in degrees</label><input id="target-input" name="target" type="number" min="0" max="359" step="1" required><div class="dialog-actions"><button type="button" id="target-cancel">Cancel</button><button type="submit">Use sample target</button></div></form></dialog>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  <script type="module" src="./prototype.js"></script>
+</body>
+</html>

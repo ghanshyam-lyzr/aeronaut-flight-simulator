@@ -1,0 +1,136 @@
+{
+  "recordedAt": "2026-12-08T11:35:11.054Z",
+  "method": "Actual paused simulator DOM with world rendering suppressed in browser response. Zoom proxy uses half CSS viewport only; actual browser zoom and device scaling not exercised. Initial CDP emulation did not take effect; discarded that capture and retook using verified viewport dimensions.",
+  "layouts": [
+    {
+      "name": "laptop",
+      "width": 1280,
+      "height": 800,
+      "strip": {
+        "width": 1232,
+        "height": 106
+      },
+      "text": [
+        {
+          "text": "Airspeed",
+          "fontSize": "11px"
+        },
+        {
+          "text": "KTS",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Altitude",
+          "fontSize": "11px"
+        },
+        {
+          "text": "FT",
+          "fontSize": "11px"
+        },
+        {
+          "text": "2,001 ft AGL",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Vertical speed",
+          "fontSize": "11px"
+        },
+        {
+          "text": "FPM",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Level flight",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Heading",
+          "fontSize": "11px"
+        },
+        {
+          "text": "°",
+          "fontSize": "11px"
+        },
+        {
+          "text": "G-force",
+          "fontSize": "11px"
+        },
+        {
+          "text": "g",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Throttle",
+          "fontSize": "11px"
+        }
+      ],
+      "horizontalOverflow": false
+    },
+    {
+      "name": "phone",
+      "width": 390,
+      "height": 844,
+      "strip": {
+        "width": 362,
+        "height": 176
+      },
+      "text": [
+        {
+          "text": "Airspeed",
+          "fontSize": "11px"
+        },
+        {
+          "text": "KTS",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Altitude",
+          "fontSize": "11px"
+        },
+        {
+          "text": "FT",
+          "fontSize": "11px"
+        },
+        {
+          "text": "2,001 ft AGL",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Vertical speed",
+          "fontSize": "11px"
+        },
+        {
+          "text": "FPM",
+          "fontSize": "11px"
+        },
+        {
+          "text": "Heading",
+          "fontSize": "11px"
+        },
+        {
+          "text": "°",
+          "fontSize": "11px"
+        },
+        {
+          "text": "G-force",
+          "fontSize": "11px"
+        },
+        {
+          "text": "g",
+          "fontSize": "11px"
+        }
+      ],
+      "horizontalOverflow": false
+    },
+    {
+      "name": "200%-zoom-layout-proxy",
+      "width": 640,
+      "height": 400,
+      "dpr": 1,
+      "stripHeight": 99,
+      "horizontalOverflow": false
+    }
+  ],
+  "repository": "ghanshyam-lyzr/aeronaut-flight-simulator",
+  "base_sha": "cf5cc52a7bacc770c019c9888df0dd4afcf753d2"
+}
