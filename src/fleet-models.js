@@ -23,6 +23,9 @@ const designs = {
   warbird: { length: 9.8, radius: 0.74, height: 0.82, span: 11.3, wingY: -0.45, wingZ: -1.05, chord: 2.3, tip: 1.05, sweep: 0.35, dihedral: 0.32,
     tailSpan: 4.2, tailZ: 3.35, tailY: 0.25, fin: 1.6, accent: 'hsl(84, 22%, 30%)', stripe: 'hsl(45, 72%, 58%)', props: 1, blades: 4, propRadius: 1.62, wheel: 0.36, gearX: 2, gearZ: -1.35,
     tailwheel: true, bubble: true, radial: true },
+  twin: { length: 9.6, radius: 0.68, height: 0.75, span: 11.6, wingY: -0.4, wingZ: -1.2, chord: 1.9, tip: 1.1, sweep: 0.25, dihedral: 0.35,
+    tailSpan: 4.4, tailZ: 3.2, tailY: 0.3, fin: 1.7, accent: 'hsl(352, 55%, 38%)', stripe: 'hsl(40, 55%, 62%)', props: 2, blades: 3, propRadius: 0.95,
+    engineX: 2.05, engineY: -0.25, engineZ: -1.6, nacelle: [0.4, 0.42, 1.6], wheel: 0.3, gearX: 2.05, gearZ: -0.6, noseZ: -3.3 },
 };
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 
@@ -170,7 +173,8 @@ export function createFleetAircraft(id) {
     for (const side of [-1, 1]) rod([side * d.radius * 0.7, -0.4, -2.5], [side * d.radius * 0.8, -0.55, -2.15], 0.07, materials.dark);
   }
   if (d.props === 2) for (const side of [-1, 1]) {
-    ellipsoid(side * d.engineX, d.engineY, d.engineZ + 1.5, 0.62, 0.68, 2.1, materials.paint);
+    const [nx, ny, nz] = d.nacelle ?? [0.62, 0.68, 2.1];
+    ellipsoid(side * d.engineX, d.engineY, d.engineZ + (d.nacelle ? nz - 0.6 : 1.5), nx, ny, nz, materials.paint);
     propeller(side * d.engineX, d.engineY, d.engineZ - 0.7, d.propRadius, d.blades);
   }
   if (d.engines) for (const side of [-1, 1]) {

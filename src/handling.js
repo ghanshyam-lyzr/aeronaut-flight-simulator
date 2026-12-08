@@ -33,7 +33,7 @@ export function dampedDisplacement(current, target, response, dt) {
  */
 export const GROUND_TURN_RATE = Object.freeze({
   ultralight: 0.6, gyro: 0.5, bush: 0.5, trainer: 0.5, aerobatic: 0.5, biplane: 0.45, canard: 0.45, utility: 0.45,
-  pushpull: 0.45, racer: 0.45, warbird: 0.4, motorglider: 0.35, jet: 0.4, commuter: 0.35, fighter: 0.35, interceptor: 0.3,
+  pushpull: 0.45, racer: 0.45, twin: 0.45, warbird: 0.4, motorglider: 0.35, jet: 0.4, commuter: 0.35, fighter: 0.35, interceptor: 0.3,
   cityliner: 0.3, regional: 0.3, airliner: 0.25, cargo: 0.25, widebody: 0.2,
 });
 // Wheel speed (m/s) at which nosewheel steering reaches its full taxi rate; standing still, the aircraft cannot pivot.

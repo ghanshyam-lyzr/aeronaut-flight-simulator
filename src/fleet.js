@@ -12,6 +12,7 @@ import { interceptor } from './interceptor-type.js';
 import { ultralight } from './ultralight-type.js';
 import { gyro } from './gyro-type.js';
 import { warbird } from './warbird-type.js';
+import { twin } from './twin-type.js';
 
 // Flyable aircraft. Flight numbers are metres, seconds and radians; labels feed every screen that names the aircraft.
 const jet = {
@@ -317,6 +318,6 @@ const aerobatic = {
   },
 };
 
-export const FLEET = { jet, fighter, helicopter, airliner, trainer, bush, commuter, regional, widebody, aerobatic, canard, utility, transport, cargo, motorglider, biplane, cityliner, racer, pushpull, tandem, interceptor, ultralight, gyro, warbird };
+export const FLEET = { jet, fighter, helicopter, airliner, trainer, bush, commuter, regional, widebody, aerobatic, canard, utility, transport, cargo, motorglider, biplane, cityliner, racer, pushpull, tandem, interceptor, ultralight, gyro, warbird, twin };
 export const DEFAULT_AIRCRAFT = 'jet';
 export const aircraftType = id => FLEET[id] ?? FLEET[DEFAULT_AIRCRAFT];
