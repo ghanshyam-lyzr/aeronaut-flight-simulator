@@ -5,6 +5,7 @@ import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve,
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
+import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
@@ -895,9 +896,13 @@ function alpineField(scene, materials) {
   for (let z = -475; z <= 475; z += 65) box(1.25, .1, 31, 0, .36, z, materials.stripe);
   for (const x of [-23, 23]) box(.8, .1, 1075, x, .36, 0, materials.stripe);
   for (const end of [-1, 1]) for (const x of [-18, -12, -6, 6, 12, 18]) box(3.1, .1, 42, x, .37, end * 502, materials.stripe);
+  const edges = [], thresholds = [];
   for (let z = -525; z < 550; z += 55) for (const x of [-28, 28]) {
     const light = new THREE.Mesh(new THREE.SphereGeometry(.7, 5, 4), materials.light); light.position.set(x, .9, z); group.add(light);
+    edges.push(x, .9, z);
   }
+  for (const z of [-553, 553]) for (let x = -24; x <= 24; x += 6) thresholds.push(x, .9, z);
+  group.add(runwayGlow(edges, thresholds, materials.glow));
   for (let i = 0; i < 3; i++) {
     box(48, 16, 43, 142, 8, -310 + i * 58, materials.wall);
     const roof = new THREE.Mesh(vaultGeometry(50, 45, 7.5, 16), materials.roof); roof.position.set(142, 16, -310 + i * 58); group.add(roof);
@@ -964,8 +969,15 @@ function networkField(scene, airport, materials) {
     for (let d = 0; d <= L; d += 75) for (const x of [-1, 1]) box(2.6, .7, .9, x * (W / 2 + 1.5), .4, at(d), materials.stripe);
     for (const end of [0, L]) for (let x = -W / 2 + 3; x <= W / 2 - 3; x += 6) box(3, .5, 1.1, x, .4, at(end), materials.stripe);
   }
-  if (airport.lit) for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) {
-    const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, at(d)); group.add(light);
+  if (airport.lit) {
+    const edges = [], thresholds = [];
+    for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) {
+      const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, at(d)); group.add(light);
+      edges.push(x * (W / 2 + 2.5), .9, at(d));
+    }
+    const across = Math.max(4, Math.round(W / 6));
+    for (const end of [-3, L + 3]) for (let i = 0; i <= across; i++) thresholds.push(-W / 2 + 2 + (W - 4) * i / across, .9, at(end));
+    group.add(runwayGlow(edges, thresholds, materials.glow));
   }
   // Buildings stand along the apron's far edge, facing the runway.
   const row = far - side * 22, along = t => at(apron.along[0] + apronLength * t);
@@ -1046,8 +1058,8 @@ function networkField(scene, airport, materials) {
   return { ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock };
 }
 
-function airports(scene) {
-  const materials = airportMaterials();
+function airports(scene, glow) {
+  const materials = { ...airportMaterials(), glow };
   return AIRPORTS.map(a => a === ALPINE_FIELD ? alpineField(scene, materials) : networkField(scene, a, materials));
 }
 
@@ -1310,7 +1322,7 @@ export function createWorld(scene, renderer) {
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
-  const fields = airports(scene), airfield = fields[0];
+  const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
   const clouds = buildClouds(scene), boats = buildBoats(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
@@ -1354,6 +1366,7 @@ export function createWorld(scene, renderer) {
     scene.fog.color.set(golden ? 0xd5b3a1 : overcast ? 0xb5c4c8 : 0xb8d3dd); scene.fog.density = overcast ? .000077 : golden ? .000053 : .000043;
     lake.material.uniforms.sunDirection.value.copy(sunDirection); lake.material.uniforms.sunColor.value.copy(sun.color);
     sunFlare.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear', sun.color);
+    runwayLights.uniforms.intensity.value = GLOW_INTENSITY[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     lake.material.uniforms.waterColor.value.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
     lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
     for (const cloud of clouds) { cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86; }
@@ -1482,6 +1495,7 @@ export function createWorld(scene, renderer) {
     if (position) {
       sun.target.position.copy(position); sun.position.copy(position).addScaledVector(sunDirection, 7000);
       sunFlare.update(position, sunDirection, renderer.getDrawingBufferSize(viewSize).y);
+      runwayLights.uniforms.viewHeight.value = viewSize.y; runwayLights.uniforms.haze.value = scene.fog.density;
       if (Math.hypot(position.x - lastLodX, position.z - lastLodZ) > 500) updateDetail(position);
       if (pendingTiles.length || pendingStands.length) grow();
     }
