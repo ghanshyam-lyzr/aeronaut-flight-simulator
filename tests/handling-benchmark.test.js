@@ -180,6 +180,17 @@ test('baseline guards reject changed conditions, environments, units and failed 
   }
 });
 
+test('comparison requires unique candidate and baseline run IDs while allowing run reordering', () => {
+  const reordered = clone(); reordered.runs.reverse();
+  assert.equal(compareReports(reordered, report).unchanged, true);
+  assert.equal(compareReports(report, reordered).unchanged, true);
+  for (const index of [1, report.runs.length - 1]) {
+    const duplicate = clone(); duplicate.runs[index] = structuredClone(duplicate.runs[0]);
+    assert.throws(() => compareReports(duplicate, report), /Duplicate.*runs/);
+    assert.throws(() => compareReports(report, duplicate), /Duplicate.*runs/);
+  }
+});
+
 test('benchmark rejects misspelled aircraft and meaningless repeat counts', async () => {
   await assert.rejects(runBenchmark({ aircraft: ['trianer'] }), /known fleet ids/);
   await assert.rejects(runBenchmark({ aircraft: ['trainer', 'trainer'] }), /unique/);

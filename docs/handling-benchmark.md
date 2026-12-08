@@ -144,6 +144,8 @@ conditions (including initial state, repeats, cadences and aircraft selection),
 harness versions, units, limits, Node versions, platforms, architectures or
 dependency lockfiles, and rejects incomplete or failing baselines. CPU and OS
 release remain recorded context; no execution timings are compared.
+Both reports must contain unique run IDs and cover the same run set. Reordering
+runs is allowed; duplicating a candidate run cannot replace another recording.
 
 The comparison's `worst` summary includes both samples and per-slice peaks. A
 sample identifies its run, sample index and field; a peak identifies its run and
