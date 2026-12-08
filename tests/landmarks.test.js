@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Box3, Vector3, Matrix4 } from 'three';
 import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark } from '../src/landmarks.js';
-import { buildLandmarks } from '../src/landmark-scenery.js';
+import { buildLandmarks, HARBOUR } from '../src/landmark-scenery.js';
 import { buildVillages, groundHeight, outerTrees } from '../src/world.js';
 import { WORLD } from '../src/regions.js';
 import { VILLAGES, WATER_LEVEL, AIRPORT_SITES, regionAt } from '../src/regions.js';
@@ -27,6 +27,18 @@ test('a lighthouse stands by open water', () => {
     for (let a = 0; a < 32 && !water; a++) for (const r of [100, 200, 300, 400]) water ||= groundHeight(s.x + Math.cos(a / 5.1) * r, s.z + Math.sin(a / 5.1) * r) < WATER_LEVEL;
     assert.ok(water, `${s.name} looks over water within 400 m`);
   }
+});
+
+test("Aurin's harbour: quay on the shore, basin and moorings afloat", () => {
+  const s = STRUCTURES.find(s => s.type === 'harbour');
+  // Runway-style local frame: `out` along the heading, `across` to its right.
+  const at = (across, out) => [s.x + Math.sin(s.heading) * out + Math.cos(s.heading) * across, s.z - Math.cos(s.heading) * out + Math.sin(s.heading) * across];
+  assert.ok(groundHeight(...at(0, HARBOUR.quay[0])) > WATER_LEVEL, 'the quay backs onto dry land');
+  assert.ok(groundHeight(...at(0, HARBOUR.quay[1] + 20)) < WATER_LEVEL, 'and fronts the water');
+  for (const x of HARBOUR.pontoons) for (let o = HARBOUR.moorings[0]; o <= HARBOUR.moorings[1]; o += 16) for (const side of [-1, 1])
+    // A hull draws 0.1 m below the waterline; the bed lies at least half a metre under it.
+    assert.ok(groundHeight(...at(x + side * 9, o)) < WATER_LEVEL - .6, `boat at ${x + side * 9}, ${o} floats`);
+  for (const [across, out] of [[-HARBOUR.half, HARBOUR.reach[0]], [HARBOUR.half, HARBOUR.reach[1]]]) assert.ok(groundHeight(...at(across, out)) < WATER_LEVEL - 5, 'breakwater heads stand in open water');
 });
 
 test('nearly every village has one church, near its centre on flat dry ground', () => {

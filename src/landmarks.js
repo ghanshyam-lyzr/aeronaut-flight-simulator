@@ -1,5 +1,5 @@
-// Built landmarks: lighthouses on the shores, a castle on Isle Brisa and a church
-// in every village. Pure data and arithmetic (no three.js), like regions.js, so
+// Built landmarks: lighthouses on the shores, Aurin's harbour, a castle on Isle
+// Brisa and a church in every village. Pure data and arithmetic (no three.js), like regions.js, so
 // the scenery (landmark-scenery.js), the map and tests read the same places.
 // Kept out of regions.js and airports.js on purpose: the WebAssembly terrain is
 // generated from those, and nothing here changes the ground.
@@ -14,7 +14,8 @@ import { AIRPORTS, inProtectedArea } from './airports.js';
 // Named structures. `height` is the tallest point above its own ground, `radius`
 // the ground it covers (trees keep off it), `heading`
 // the way its front faces (radians clockwise from north): a lighthouse's keeper's
-// cottage stands behind it, away from the water.
+// cottage stands behind it, away from the water, and a harbour's breakwaters
+// reach out ahead of its quay.
 export const STRUCTURES = Object.freeze([
   { name: 'Phare de Brisa', type: 'lighthouse', region: 'southern-basin', x: -2600, z: 25300, heading: 0, height: 30, radius: 22,
     summary: "On Isle Brisa's north point, facing the Narrows and Serein Lakeside." },
@@ -22,6 +23,8 @@ export const STRUCTURES = Object.freeze([
     summary: 'A walled castle on the summit of Isle Brisa, 200 m above Lac Serein.' },
   { name: "Phare d'Aurin", type: 'lighthouse', region: 'southern-coast', x: 4000, z: 46020, heading: Math.PI, height: 36, radius: 22,
     summary: "On the shore below Aurin, marking the mouth of the Gorges d'Aurin." },
+  { name: "Vieux-Port d'Aurin", type: 'harbour', region: 'southern-coast', x: 4800, z: 46220, heading: Math.PI, height: 27, radius: 450,
+    summary: "Aurin's harbour: two breakwaters round a basin of pontoons and moored boats, a quay with warehouses and a crane." },
   { name: 'Phare des Écueils', type: 'lighthouse', region: 'southern-coast', x: 14500, z: 58480, heading: Math.PI, height: 30, radius: 22,
     summary: "On the southern cliff of Les Écueils, out in the Mer d'Aurin." },
   { name: 'Phare de Lisse', type: 'lighthouse', region: 'southern-coast', x: -19800, z: 48100, heading: 2.4, height: 32, radius: 22,
