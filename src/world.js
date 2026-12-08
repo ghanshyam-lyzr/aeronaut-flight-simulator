@@ -866,7 +866,7 @@ export function buildVillages(scene) {
   for (const [ax, az, bx, bz] of [[15800, 6200, 23800, 3800], [23800, 3800, 25400, -5200], [25400, -5200, 27800, -9000]]) {
     for (let t = 0; t < 1; t += .01) plateauRoad.push([ax + (bx - ax) * t + Math.sin(t * Math.PI) * 300, az + (bz - az) * t]);
   }
-  roads.push(westRoad, shoreRoad.filter(([x, z]) => groundHeight(x, z) > 14), plateauRoad);
+  roads.push(westRoad, shoreRoad, plateauRoad);
   // Beyond the Divide: down the Rampe d'Orvane and along Calmeterre's east
   // terrace, up Val Vauclair, along the Aurin shore and across the Cendre tableland.
   const polyline = (points, step = 80) => {
@@ -884,9 +884,12 @@ export function buildVillages(scene) {
   for (let x = sea.x - sea.rx * .72; x <= sea.x + sea.rx * .74; x += 90) coastRoad.push([x, sea.z - Math.sqrt(1.2 ** 2 - ((x - sea.x) / sea.rx) ** 2) * sea.rz]);
   roads.push(polyline(ROUTES.find(r => r.id === 'rampe-orvane').points.map(([x, z]) => [x, z])), calmeRoad,
     polyline([[50500, -37600], [44800, -39400], [44500, -40200]]), polyline(SHAPES.trough.points.slice(1, 8).reverse()),
-    coastRoad.filter(([x, z]) => groundHeight(x, z) > 14),
+    coastRoad,
     polyline([[-40500, -14500], [-44500, -14200], [-47500, -15500], [-50500, -13800]]), polyline([[-47500, -15500], [-48500, -4000], [-49800, 6000], [-50500, 17000], [-48000, 26000]]));
-  roads.forEach((line, i) => { if (i > 4) roads[i] = line.filter(([x, z]) => groundHeight(x, z) > 12); });
+  // Where a road meets water a bridge carries it from bank to bank; the ribbon stops at each bank.
+  const bridges = roadBridges(roads), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), across = new Map(bridges.map(b => [b.path[0], b.path.at(-1)]));
+  // The shore roads keep to ground above 14 m, those beyond the Divide above 12 m.
+  roads.forEach((line, i) => { const dry = i === 3 || i === 9 ? 14 : i > 4 ? 12 : -Infinity; roads[i] = line.filter(([x, z]) => groundHeight(x, z) > dry); });
   const positions = [], indices = [];
   for (const line of roads) for (let i = 0; i < line.length; i++) {
     const [x, z] = line[i], [nx, nz] = line[Math.min(i + 1, line.length - 1)], [px, pz] = line[Math.max(i - 1, 0)];
@@ -894,11 +897,90 @@ export function buildVillages(scene) {
     const base = positions.length / 3;
     for (const sign of [-1, 1]) positions.push(x + ox * sign, Math.max(groundHeight(x + ox * sign, z + oz * sign) + 1.1, 14), z + oz * sign);
     // Roads stop short of the airfields rather than crossing a runway.
-    if (i < line.length - 1 && Math.hypot(nx - x, nz - z) < 400 && !nearAirport(x, z, onAirfield) && !nearAirport(nx, nz, onAirfield)
+    const next = line[i + 1];
+    if (i < line.length - 1 && Math.hypot(nx - x, nz - z) < 400 && !wet.has(line[i]) && !wet.has(next) && across.get(line[i]) !== next && !nearAirport(x, z, onAirfield) && !nearAirport(nx, nz, onAirfield)
       && !nearSite(x, z, onAirfield) && !nearSite(nx, nz, onAirfield)) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geo.setIndex(indices); geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x73766b, roughness: 1, side: THREE.DoubleSide })));
+  const asphalt = new THREE.MeshStandardMaterial({ color: 0x73766b, roughness: 1, side: THREE.DoubleSide });
+  const ribbons = new THREE.Mesh(geo, asphalt); ribbons.name = 'roads'; scene.add(ribbons);
+  buildBridges(scene, bridges, asphalt);
+}
+
+// A bridge's deck: the road's height at each bank, raised in a gentle arch so
+// the middle clears the water by BRIDGE.clearance (more on a longer span).
+export const BRIDGE = Object.freeze({ width: 10, slab: 1.6, parapet: 1.1, dry: 14, clearance: [6, 24], pier: [45, 70] });
+const deckEnd = ([x, z]) => Math.max(groundHeight(x, z) + 1.1, 14);
+
+/**
+ * Bridges for road centrelines ([x, z] points): each run of points on ground at
+ * or below BRIDGE.dry that dips into water (below WATER_LEVEL), between two dry
+ * points of the same road. `path` runs bank to bank (the same point arrays as the
+ * road's), `length` is its length, `deck(t)` the deck height at fraction t of it.
+ */
+export function roadBridges(lines) {
+  const bridges = [];
+  for (const line of lines) {
+    for (let i = 1; i < line.length - 1; i++) {
+      if (groundHeight(...line[i]) > BRIDGE.dry) continue;
+      let j = i, water = false;
+      while (j < line.length && groundHeight(...line[j]) <= BRIDGE.dry) { water ||= groundHeight(...line[j]) < WATER_LEVEL; j++; }
+      if (water && j < line.length) {
+        const path = line.slice(i - 1, j + 1), length = path.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - path[k][0], p[1] - path[k][1]), 0);
+        const a = deckEnd(path[0]), b = deckEnd(path.at(-1)), [low, high] = BRIDGE.clearance;
+        const rise = Math.max(2, WATER_LEVEL + Math.min(high, low + length / 150) - (a + b) / 2);
+        bridges.push(Object.freeze({ path, length, ends: [a, b], deck: t => a + (b - a) * t + rise * Math.sin(Math.PI * t) }));
+      }
+      i = j;
+    }
+  }
+  return bridges;
+}
+
+/** Deck, parapets and road surface merged into two draws; piers instanced in a third. */
+function buildBridges(scene, bridges, asphalt) {
+  const slabs = [], tops = [], piers = [], dummy = new THREE.Object3D(), { width, slab, parapet } = BRIDGE;
+  const piece = (list, w, h, length, y, at, toward) => {
+    dummy.position.copy(at); dummy.scale.set(1, 1, 1); dummy.lookAt(toward); dummy.updateMatrix();
+    list.push(new THREE.BoxGeometry(w, h, length).translate(0, y, 0).applyMatrix4(dummy.matrix));
+  };
+  for (const bridge of bridges) {
+    // Samples about every 20 m along the path, each at its deck height.
+    const samples = [];
+    let travelled = 0;
+    bridge.path.forEach((p, k) => {
+      if (k) {
+        const [px, pz] = bridge.path[k - 1], step = Math.hypot(p[0] - px, p[1] - pz), n = Math.max(1, Math.ceil(step / 20));
+        for (let s = 1; s <= n; s++) {
+          const x = px + (p[0] - px) * s / n, z = pz + (p[1] - pz) * s / n, d = travelled + step * s / n;
+          samples.push(new THREE.Vector3(x, bridge.deck(d / bridge.length), z));
+        }
+        travelled += step;
+      } else samples.push(new THREE.Vector3(p[0], bridge.ends[0], p[1]));
+    });
+    for (let k = 1; k < samples.length; k++) {
+      const a = samples[k - 1], b = samples[k], mid = a.clone().add(b).multiplyScalar(.5), length = a.distanceTo(b) + .3;
+      piece(slabs, width, slab, length, -slab / 2 + .2, mid, b);
+      for (const side of [-1, 1]) piece(slabs, .45, parapet, length, parapet / 2 + .2, mid.clone().add(new THREE.Vector3(b.z - a.z, 0, a.x - b.x).setLength(side * (width / 2 - .25))), b.clone().add(new THREE.Vector3(b.z - a.z, 0, a.x - b.x).setLength(side * (width / 2 - .25))));
+      piece(tops, width - 2.4, .12, length, .26, mid, b);
+    }
+    // Piers stand at even spacing wherever the ground lies well below the deck.
+    const spacing = bridge.length > 1000 ? BRIDGE.pier[1] : BRIDGE.pier[0], count = Math.floor(bridge.length / spacing);
+    for (let k = 1; k <= count; k++) {
+      const at = Math.min(samples.length - 2, Math.round(k * spacing / bridge.length * (samples.length - 1))), p = samples[at], q = samples[at + 1];
+      const ground = groundHeight(p.x, p.z), top = p.y - slab + .2;
+      if (top - ground < 4) continue;
+      dummy.position.set(p.x, ground - 3, p.z); dummy.lookAt(q.x, ground - 3, q.z); dummy.scale.set(width * .7, top - ground + 3, 2.6); dummy.updateMatrix();
+      piers.push(dummy.matrix.clone());
+    }
+  }
+  if (!slabs.length) return;
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb3ae9f, roughness: .9 });
+  for (const [list, material] of [[slabs, concrete], [tops, asphalt]]) {
+    const mesh = new THREE.Mesh(mergeGeometries(list), material); list.forEach(g => g.dispose()); mesh.name = 'bridges'; scene.add(mesh);
+  }
+  const pillars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), concrete, piers.length);
+  piers.forEach((m, i) => pillars.setMatrixAt(i, m)); pillars.computeBoundingSphere(); pillars.name = 'bridge piers'; scene.add(pillars);
 }
 
 function buildBoats(scene) {

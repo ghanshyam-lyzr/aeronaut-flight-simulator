@@ -65,7 +65,8 @@ export function auditRoadTerrain() {
     // Houses consume random values, but roads use no RNG. Running buildVillages
     // alone gives the actual road mesh without emulating canvas, PMREM or WebGL.
     buildVillages(scene);
-    const meshes = scene.children.filter(mesh => mesh.isMesh && !mesh.isInstancedMesh);
+    // Bridge decks are separate meshes over water; the audit is of the ribbons on the ground.
+    const meshes = scene.children.filter(mesh => mesh.isMesh && !mesh.isInstancedMesh && mesh.name === 'roads');
     if (meshes.length !== 1) throw new Error('Expected exactly one road mesh');
     const roads = meshes[0].geometry, positions = roads.attributes.position;
     function tile(tx, tz) {
