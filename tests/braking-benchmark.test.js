@@ -86,6 +86,20 @@ test('comparison rejects unlike experiments and incomplete or failed evidence', 
   }
 });
 
+test('comparison requires the declared run matrix even when both reports omit the same evidence', () => {
+  for (const remove of [runs => [], runs => runs.slice(1)]) {
+    const current = clone(), baseline = clone();
+    current.runs = remove(current.runs); baseline.runs = remove(baseline.runs);
+    assert.throws(() => compareBrakingReports(current, baseline), /braking runs/);
+  }
+  const duplicated = clone();
+  duplicated.runs[0] = structuredClone(duplicated.runs[1]);
+  assert.throws(() => compareBrakingReports(duplicated, report), /braking runs/);
+  const mislabeled = clone();
+  mislabeled.runs[0].aircraft = 'widebody';
+  assert.throws(() => compareBrakingReports(mislabeled, report), /braking runs/);
+});
+
 test('braking diagnostics reject rotorcraft, duplicate aircraft and invalid repeats', async () => {
   for (const aircraft of [['tandem'], ['missing'], ['trainer', 'trainer'], []]) await assert.rejects(benchmarkBrakes({ aircraft }), /fixed-wing/);
   for (const repeats of [1, 0, 21, NaN, 2.5]) await assert.rejects(benchmarkBrakes({ repeats }), /repeats/);
