@@ -1,0 +1,3138 @@
+{
+  "date": "2026-12-08T13:40:08.665Z",
+  "method": "Chromium native mouse capture, keyboard and CSS layouts. Pointercancel, blur, hidden-document and touch-type checks inject events and do not prove operating-system/device behavior. 640×400 is a CSS-space proxy for 200% zoom, not browser zoom. No pilot study, pen hardware or real touch scrolling.",
+  "checks": [
+    {
+      "name": "Starts at Default and centre",
+      "passed": true
+    },
+    {
+      "name": "Native radio arrow selects Fine centre and retains focus",
+      "passed": true
+    },
+    {
+      "name": "Tab reaches Reset after the radio group",
+      "passed": true
+    },
+    {
+      "name": "Next Tab reaches the labelled position range",
+      "passed": true
+    },
+    {
+      "name": "Keyboard End reaches full target",
+      "passed": true
+    },
+    {
+      "name": "Keyboard Home reaches full left target",
+      "passed": true
+    },
+    {
+      "name": "Native range arrow moves one percent",
+      "passed": true
+    },
+    {
+      "name": "Half-travel Fine centre reads +50% position and +25% target",
+      "passed": true
+    },
+    {
+      "name": "Changing mapping centres the held comparison and announces it",
+      "passed": true
+    },
+    {
+      "name": "Default half travel reads the same target",
+      "passed": true
+    },
+    {
+      "name": "Keyboard Reset returns to Default/centre and retains button focus",
+      "passed": true
+    },
+    {
+      "name": "Actual primary mouse drag captures and maps about the rail centre",
+      "passed": true
+    },
+    {
+      "name": "Captured drag beyond the rail clamps to full target",
+      "passed": true
+    },
+    {
+      "name": "Actual release outside the rail clears target and capture",
+      "passed": true
+    },
+    {
+      "name": "Injected pointercancel clears an actual active drag",
+      "passed": true
+    },
+    {
+      "name": "Actual lost capture clears target",
+      "passed": true
+    },
+    {
+      "name": "Injected blur clears an actual active drag",
+      "passed": true
+    },
+    {
+      "name": "Injected hidden-document event clears an actual active drag",
+      "passed": true
+    },
+    {
+      "name": "Real viewport resize clears active drag",
+      "passed": true
+    },
+    {
+      "name": "Native mode change clears active drag and capture",
+      "passed": true
+    },
+    {
+      "name": "Secondary mouse button does not begin a drag",
+      "passed": true
+    },
+    {
+      "name": "Injected touch is ignored by the mouse/pen rail",
+      "passed": true
+    },
+    {
+      "name": "desktop/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "desktop/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "desktop/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "desktop/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "desktop/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "desktop/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "laptop/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "laptop/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "laptop/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "laptop/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "laptop/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "laptop/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "phone/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "phone/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "phone/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "phone/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "phone/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "phone/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "small-phone/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "small-phone/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "small-phone/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "small-phone/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "small-phone/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "small-phone/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "landscape/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "landscape/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "landscape/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "landscape/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "landscape/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "landscape/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/default: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/default: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/default: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/fine: no horizontal overflow or panel text clipping",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/fine: native controls and links have 44px targets",
+      "passed": true
+    },
+    {
+      "name": "zoom-layout-proxy/fine: settings and preview follow responsive reading order",
+      "passed": true
+    },
+    {
+      "name": "Phone keyboard can scroll the range into view",
+      "passed": true
+    },
+    {
+      "name": "Changing pointer readouts are not live-announced",
+      "passed": true
+    },
+    {
+      "name": "Accessibility tree exposes response choice, named outputs and scope",
+      "passed": true
+    },
+    {
+      "name": "No animations, including reduced-motion mode",
+      "passed": true
+    },
+    {
+      "name": "Sampled text and essential control boundaries meet contrast minimums",
+      "passed": true
+    },
+    {
+      "name": "Reload returns to Default/centre",
+      "passed": true
+    },
+    {
+      "name": "No storage writes, audio contexts or simulator resources",
+      "passed": true
+    },
+    {
+      "name": "No page errors",
+      "passed": true
+    }
+  ],
+  "layouts": [
+    {
+      "name": "desktop",
+      "mode": "default",
+      "width": 1600,
+      "height": 900,
+      "scrollWidth": 1600,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 204,
+        "y": 354.9375,
+        "right": 524,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 544,
+        "y": 354.9375,
+        "right": 1396,
+        "bottom": 1040.859375,
+        "width": 852,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 1294,
+          "y": 12,
+          "right": 1396,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 204,
+          "y": 90.5,
+          "right": 295,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 229,
+          "y": 470.109375,
+          "right": 499,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 229,
+          "y": 555.296875,
+          "right": 499,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 229,
+          "y": 832.609375,
+          "right": 499,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 569,
+          "y": 754.109375,
+          "right": 1371,
+          "bottom": 798.109375,
+          "width": 802,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 1215,
+          "y": 1049.859375,
+          "right": 1396,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "desktop",
+      "mode": "fine",
+      "width": 1600,
+      "height": 900,
+      "scrollWidth": 1600,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 204,
+        "y": 354.9375,
+        "right": 524,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 544,
+        "y": 354.9375,
+        "right": 1396,
+        "bottom": 1040.859375,
+        "width": 852,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 1294,
+          "y": 12,
+          "right": 1396,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 204,
+          "y": 90.5,
+          "right": 295,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 229,
+          "y": 470.109375,
+          "right": 499,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 229,
+          "y": 555.296875,
+          "right": 499,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 229,
+          "y": 832.609375,
+          "right": 499,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 569,
+          "y": 754.109375,
+          "right": 1371,
+          "bottom": 798.109375,
+          "width": 802,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 1215,
+          "y": 1049.859375,
+          "right": 1396,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "mode": "default",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 44,
+        "y": 354.9375,
+        "right": 364,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 384,
+        "y": 354.9375,
+        "right": 1236,
+        "bottom": 1040.859375,
+        "width": 852,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 1134,
+          "y": 12,
+          "right": 1236,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 44,
+          "y": 90.5,
+          "right": 135,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 69,
+          "y": 470.109375,
+          "right": 339,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 69,
+          "y": 555.296875,
+          "right": 339,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 69,
+          "y": 832.609375,
+          "right": 339,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 409,
+          "y": 754.109375,
+          "right": 1211,
+          "bottom": 798.109375,
+          "width": 802,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 1055,
+          "y": 1049.859375,
+          "right": 1236,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "laptop",
+      "mode": "fine",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 44,
+        "y": 354.9375,
+        "right": 364,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 384,
+        "y": 354.9375,
+        "right": 1236,
+        "bottom": 1040.859375,
+        "width": 852,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 1134,
+          "y": 12,
+          "right": 1236,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 44,
+          "y": 90.5,
+          "right": 135,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 69,
+          "y": 470.109375,
+          "right": 339,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 69,
+          "y": 555.296875,
+          "right": 339,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 69,
+          "y": 832.609375,
+          "right": 339,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 409,
+          "y": 754.109375,
+          "right": 1211,
+          "bottom": 798.109375,
+          "width": 802,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 1055,
+          "y": 1049.859375,
+          "right": 1236,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "mode": "default",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 20,
+        "y": 324.296875,
+        "right": 370,
+        "bottom": 850.96875,
+        "width": 350,
+        "height": 526.671875
+      },
+      "preview": {
+        "x": 20,
+        "y": 870.96875,
+        "right": 370,
+        "bottom": 1561.890625,
+        "width": 350,
+        "height": 690.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 277,
+          "y": 14,
+          "right": 370,
+          "bottom": 58,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 20,
+          "y": 86.5,
+          "right": 111,
+          "bottom": 130.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 41,
+          "y": 435.46875,
+          "right": 349,
+          "bottom": 510.65625,
+          "width": 308,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 41,
+          "y": 520.65625,
+          "right": 349,
+          "bottom": 615.03125,
+          "width": 308,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 41,
+          "y": 785.96875,
+          "right": 349,
+          "bottom": 829.96875,
+          "width": 308,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 41,
+          "y": 1285.328125,
+          "right": 349,
+          "bottom": 1329.328125,
+          "width": 308,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 20,
+          "y": 1609.890625,
+          "right": 201,
+          "bottom": 1653.890625,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "mode": "fine",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 20,
+        "y": 324.296875,
+        "right": 370,
+        "bottom": 850.96875,
+        "width": 350,
+        "height": 526.671875
+      },
+      "preview": {
+        "x": 20,
+        "y": 870.96875,
+        "right": 370,
+        "bottom": 1561.890625,
+        "width": 350,
+        "height": 690.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 277,
+          "y": 14,
+          "right": 370,
+          "bottom": 58,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 20,
+          "y": 86.5,
+          "right": 111,
+          "bottom": 130.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 41,
+          "y": 435.46875,
+          "right": 349,
+          "bottom": 510.65625,
+          "width": 308,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 41,
+          "y": 520.65625,
+          "right": 349,
+          "bottom": 615.03125,
+          "width": 308,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 41,
+          "y": 785.96875,
+          "right": 349,
+          "bottom": 829.96875,
+          "width": 308,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 41,
+          "y": 1285.328125,
+          "right": 349,
+          "bottom": 1329.328125,
+          "width": 308,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 20,
+          "y": 1609.890625,
+          "right": 201,
+          "bottom": 1653.890625,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "small-phone",
+      "mode": "default",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "15px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 14,
+        "y": 340.6875,
+        "right": 306,
+        "bottom": 859.359375,
+        "width": 292,
+        "height": 518.671875
+      },
+      "preview": {
+        "x": 14,
+        "y": 879.359375,
+        "right": 306,
+        "bottom": 1572.28125,
+        "width": 292,
+        "height": 692.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 224,
+          "y": 10,
+          "right": 300,
+          "bottom": 54,
+          "width": 76,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 14,
+          "y": 80.5,
+          "right": 105,
+          "bottom": 124.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 31,
+          "y": 447.859375,
+          "right": 289,
+          "bottom": 523.046875,
+          "width": 258,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 31,
+          "y": 533.046875,
+          "right": 289,
+          "bottom": 627.421875,
+          "width": 258,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 31,
+          "y": 798.359375,
+          "right": 289,
+          "bottom": 842.359375,
+          "width": 258,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 31,
+          "y": 1287.71875,
+          "right": 289,
+          "bottom": 1331.71875,
+          "width": 258,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 14,
+          "y": 1620.28125,
+          "right": 195,
+          "bottom": 1664.28125,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "small-phone",
+      "mode": "fine",
+      "width": 320,
+      "height": 568,
+      "scrollWidth": 320,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "15px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 14,
+        "y": 340.6875,
+        "right": 306,
+        "bottom": 859.359375,
+        "width": 292,
+        "height": 518.671875
+      },
+      "preview": {
+        "x": 14,
+        "y": 879.359375,
+        "right": 306,
+        "bottom": 1589.875,
+        "width": 292,
+        "height": 710.515625
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 224,
+          "y": 10,
+          "right": 300,
+          "bottom": 54,
+          "width": 76,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 14,
+          "y": 80.5,
+          "right": 105,
+          "bottom": 124.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 31,
+          "y": 447.859375,
+          "right": 289,
+          "bottom": 523.046875,
+          "width": 258,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 31,
+          "y": 533.046875,
+          "right": 289,
+          "bottom": 627.421875,
+          "width": 258,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 31,
+          "y": 798.359375,
+          "right": 289,
+          "bottom": 842.359375,
+          "width": 258,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 31,
+          "y": 1287.71875,
+          "right": 289,
+          "bottom": 1331.71875,
+          "width": 258,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 14,
+          "y": 1637.875,
+          "right": 195,
+          "bottom": 1681.875,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "landscape",
+      "mode": "default",
+      "width": 844,
+      "height": 390,
+      "scrollWidth": 844,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 24,
+        "y": 354.9375,
+        "right": 344,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 364,
+        "y": 354.9375,
+        "right": 820,
+        "bottom": 1040.859375,
+        "width": 456,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 718,
+          "y": 12,
+          "right": 820,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 24,
+          "y": 90.5,
+          "right": 115,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 49,
+          "y": 470.109375,
+          "right": 319,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 49,
+          "y": 555.296875,
+          "right": 319,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 49,
+          "y": 832.609375,
+          "right": 319,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 389,
+          "y": 754.109375,
+          "right": 795,
+          "bottom": 798.109375,
+          "width": 406,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 639,
+          "y": 1049.859375,
+          "right": 820,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "landscape",
+      "mode": "fine",
+      "width": 844,
+      "height": 390,
+      "scrollWidth": 844,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "52px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 24,
+        "y": 354.9375,
+        "right": 344,
+        "bottom": 901.609375,
+        "width": 320,
+        "height": 546.671875
+      },
+      "preview": {
+        "x": 364,
+        "y": 354.9375,
+        "right": 820,
+        "bottom": 1040.859375,
+        "width": 456,
+        "height": 685.921875
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 718,
+          "y": 12,
+          "right": 820,
+          "bottom": 56,
+          "width": 102,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 24,
+          "y": 90.5,
+          "right": 115,
+          "bottom": 134.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 49,
+          "y": 470.109375,
+          "right": 319,
+          "bottom": 545.296875,
+          "width": 270,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 49,
+          "y": 555.296875,
+          "right": 319,
+          "bottom": 649.671875,
+          "width": 270,
+          "height": 94.375
+        },
+        {
+          "name": "Reset comparison",
+          "x": 49,
+          "y": 832.609375,
+          "right": 319,
+          "bottom": 876.609375,
+          "width": 270,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 389,
+          "y": 754.109375,
+          "right": 795,
+          "bottom": 798.109375,
+          "width": 406,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 639,
+          "y": 1049.859375,
+          "right": 820,
+          "bottom": 1093.859375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "zoom-layout-proxy",
+      "mode": "default",
+      "width": 640,
+      "height": 400,
+      "scrollWidth": 640,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Default follows mouse travel evenly.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 20,
+        "y": 316.296875,
+        "right": 620,
+        "bottom": 785.40625,
+        "width": 600,
+        "height": 469.109375
+      },
+      "preview": {
+        "x": 20,
+        "y": 805.40625,
+        "right": 620,
+        "bottom": 1498.234375,
+        "width": 600,
+        "height": 692.828125
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 527,
+          "y": 10,
+          "right": 620,
+          "bottom": 54,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 20,
+          "y": 78.5,
+          "right": 111,
+          "bottom": 122.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 41,
+          "y": 408.28125,
+          "right": 599,
+          "bottom": 483.46875,
+          "width": 558,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 41,
+          "y": 493.46875,
+          "right": 599,
+          "bottom": 568.65625,
+          "width": 558,
+          "height": 75.1875
+        },
+        {
+          "name": "Reset comparison",
+          "x": 41,
+          "y": 720.40625,
+          "right": 599,
+          "bottom": 764.40625,
+          "width": 558,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 41,
+          "y": 1200.578125,
+          "right": 599,
+          "bottom": 1244.578125,
+          "width": 558,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 20,
+          "y": 1546.234375,
+          "right": 201,
+          "bottom": 1590.234375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "name": "zoom-layout-proxy",
+      "mode": "fine",
+      "width": 640,
+      "height": 400,
+      "scrollWidth": 640,
+      "text": [
+        {
+          "text": "Mouse steering",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Find your feel.",
+          "contained": true,
+          "fontSize": "44px"
+        },
+        {
+          "text": "Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Position response",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Choose how much target you get from the same mouse position.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Default",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Even travel, even target.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Fine centre",
+          "contained": true,
+          "fontSize": "14px"
+        },
+        {
+          "text": "Smaller targets near the centre. More travel for the same turn.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Both reach the full target at either limit.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Control response",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "The existing setting changes how quickly controls reach their target. This comparison shows position only.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Reset comparison",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Try the travel",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Drag left or right with a mouse or pen. Release to centre.",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "Left limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Centre",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Right limit",
+          "contained": true,
+          "fontSize": "10px"
+        },
+        {
+          "text": "Position set with slider",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Mouse position",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+50%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": " Stick target",
+          "contained": true,
+          "fontSize": "12px"
+        },
+        {
+          "text": "+25%",
+          "contained": true,
+          "fontSize": "42px"
+        },
+        {
+          "text": "Or set a position",
+          "contained": true,
+          "fontSize": "13px"
+        },
+        {
+          "text": "Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "Same limits.Different middle.",
+          "contained": true,
+          "fontSize": "17px"
+        },
+        {
+          "text": "Fine centre asks for more travel for intermediate targets.",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": " Default  Fine centre",
+          "contained": true,
+          "fontSize": "11px"
+        },
+        {
+          "text": "A position comparison, not a flight test.",
+          "contained": true,
+          "fontSize": "11px"
+        }
+      ],
+      "settings": {
+        "x": 20,
+        "y": 316.296875,
+        "right": 620,
+        "bottom": 785.40625,
+        "width": 600,
+        "height": 469.109375
+      },
+      "preview": {
+        "x": 20,
+        "y": 805.40625,
+        "right": 620,
+        "bottom": 1498.234375,
+        "width": 600,
+        "height": 692.828125
+      },
+      "targets": [
+        {
+          "name": "Open simulator ↗",
+          "x": 527,
+          "y": 10,
+          "right": 620,
+          "bottom": 54,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "name": "Aeronaut",
+          "x": 20,
+          "y": 78.5,
+          "right": 111,
+          "bottom": 122.5,
+          "width": 91,
+          "height": 44
+        },
+        {
+          "name": "DefaultEven travel, even target.",
+          "x": 41,
+          "y": 408.28125,
+          "right": 599,
+          "bottom": 483.46875,
+          "width": 558,
+          "height": 75.1875
+        },
+        {
+          "name": "Fine centreSmaller targets near the centre. More travel for the same turn.",
+          "x": 41,
+          "y": 493.46875,
+          "right": 599,
+          "bottom": 568.65625,
+          "width": 558,
+          "height": 75.1875
+        },
+        {
+          "name": "Reset comparison",
+          "x": 41,
+          "y": 720.40625,
+          "right": 599,
+          "bottom": 764.40625,
+          "width": 558,
+          "height": 44
+        },
+        {
+          "name": "position",
+          "x": 41,
+          "y": 1200.578125,
+          "right": 599,
+          "bottom": 1244.578125,
+          "width": 558,
+          "height": 44
+        },
+        {
+          "name": "Read the proposal and tradeoffs ↗",
+          "x": 20,
+          "y": 1546.234375,
+          "right": 201,
+          "bottom": 1590.234375,
+          "width": 181,
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "accessibility": "- complementary \"Proposal review tools\":\n  - paragraph:\n    - strong: Interactive design proposal\n    - text: Roll example · No flight controls · Nothing saved\n  - link \"Open simulator ↗\":\n    - /url: /\n- banner:\n  - link \"Aeronaut\":\n    - /url: /\n  - paragraph: Flight controls / Exploration\n- main:\n  - paragraph: Mouse steering\n  - heading \"Find your feel.\" [level=1]\n  - paragraph: Compare how mouse travel sets a roll target. Try a small movement, then move all the way to the edge.\n  - region \"Position response\":\n    - group \"Position response\":\n      - text: Position response\n      - paragraph: Choose how much target you get from the same mouse position.\n      - radio \"Default Even travel, even target.\"\n      - strong: Default\n      - text: Even travel, even target.\n      - radio \"Fine centre Smaller targets near the centre. More travel for the same turn.\" [checked]\n      - strong: Fine centre\n      - text: Smaller targets near the centre. More travel for the same turn.\n    - paragraph: Both reach the full target at either limit.\n    - heading \"Control response\" [level=2]\n    - paragraph: The existing setting changes how quickly controls reach their target. This comparison shows position only.\n    - button \"Reset comparison\"\n  - region \"Try the travel\":\n    - heading \"Try the travel\" [level=2]\n    - text: Fine centre\n    - paragraph: Drag left or right with a mouse or pen. Release to centre.\n    - paragraph: Position set with slider\n    - text: Mouse position\n    - status \"Mouse position\": +50%\n    - text: Stick target\n    - status \"Stick target\": +25%\n    - text: Or set a position\n    - slider \"Or set a position\": \"50\"\n    - paragraph: Keyboard and touch alternative. Stays here for comparison; changing response centres the preview.\n    - heading \"Same limits. Different middle.\" [level=3]\n    - paragraph: Fine centre asks for more travel for intermediate targets.\n    - paragraph: Default Fine centre\n  - paragraph: A position comparison, not a flight test.\n  - link \"Read the proposal and tradeoffs ↗\":\n    - /url: ./DESIGN.md\n- status: Fine centre selected. Preview centred.",
+  "contrast": [
+    {
+      "name": "text/panel",
+      "ratio": 13.39441952489361,
+      "minimum": 4.5
+    },
+    {
+      "name": "muted/panel",
+      "ratio": 7.695107929636896,
+      "minimum": 4.5
+    },
+    {
+      "name": "muted/review",
+      "ratio": 6.837618851123537,
+      "minimum": 4.5
+    },
+    {
+      "name": "muted/selected",
+      "ratio": 6.485031719413708,
+      "minimum": 4.5
+    },
+    {
+      "name": "lime/panel",
+      "ratio": 12.43600551907195,
+      "minimum": 4.5
+    },
+    {
+      "name": "rail boundary",
+      "ratio": 3.129628087857986,
+      "minimum": 3
+    },
+    {
+      "name": "button boundary",
+      "ratio": 3.811142732630265,
+      "minimum": 3
+    }
+  ],
+  "isolation": {
+    "storageWrites": 0,
+    "audioContexts": 0,
+    "simulatorLoaded": false,
+    "resources": []
+  },
+  "errors": [],
+  "passed": true
+}
