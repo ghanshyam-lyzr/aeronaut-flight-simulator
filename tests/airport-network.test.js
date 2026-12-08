@@ -32,11 +32,13 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: five distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 5);
-  assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col']);
+test('the registry: nine distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 9);
+  assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
+    'calmeterre-international', 'aurin-estuary', 'sorre-meadow', 'pic-blanc']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'farm', 'altiport']));
+  assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);
     assert.match(a.ident, /^QA[A-Z]{2}$/);
@@ -55,14 +57,36 @@ test('the registry: five distinct fields with stable ids, truthful runway number
   assert.equal(designator(0), '36'); assert.equal(designator(Math.PI), '18'); assert.equal(designator(Math.PI / 180 * 4), '36'); assert.equal(designator(Math.PI / 180 * 106), '11');
   // Two or more runways cross the valley grain rather than running north/south.
   assert.ok(NEW.filter(a => Math.abs(Math.sin(a.heading)) > Math.sin(Math.PI / 180 * 30)).length >= 2);
-  // Spread out: every pair of fields at least 9 km apart, across four regions.
+  // Spread out: every pair of fields at least 9 km apart, across eight regions.
   for (const a of AIRPORTS) for (const b of AIRPORTS) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 9000, `${a.id}–${b.id}`);
-  assert.ok(new Set(AIRPORTS.map(a => a.region)).size >= 4);
+  assert.ok(new Set(AIRPORTS.map(a => a.region)).size >= 8);
   // The long paved field takes the big jets; the mountain strip is short and narrow.
   const regional = airportById('orvane-regional'), col = airportById('brume-col');
   assert.ok(regional.runwayLength >= 2400 && regional.runwayWidth >= 45 && regional.surface === 'asphalt');
   assert.equal(airportById('verdance-meadow').surface, 'grass');
   assert.ok(col.runwayLength < 700 && col.runwayWidth < 23 && col.elevation > 1100);
+});
+
+test('the outer regions each get a field of their own character', () => {
+  const outer = ['eastern-lowlands', 'southern-coast', 'western-highlands', 'northern-glaciers'];
+  assert.deepEqual(outer.map(r => AIRPORTS.filter(a => a.region === r).length), [1, 1, 1, 1]);
+  // The international field is the longest in the network, wide and paved for the big jets.
+  const intl = airportById('calmeterre-international');
+  assert.ok(intl.runwayLength >= 3000 && intl.runwayWidth >= 45 && intl.surface === 'asphalt' && intl.lit);
+  assert.ok(AIRPORTS.every(a => a === intl || a.runwayLength < intl.runwayLength));
+  // The coastal field: runway 09's final crosses open sea, most of the 4 km before the shore.
+  const coast = airportById('aurin-estuary');
+  for (const [rw, minimum] of [[coast.runway, 2500], [coast.reciprocal, 0]]) {
+    const d = runwayDirection(coast, rw);
+    let water = 0;
+    for (let distance = 300; distance <= 4000; distance += 50) { const p = runwayPoint(-distance, 0, d); if (groundHeight(p.x, p.z) < WATER_LEVEL) water += 50; }
+    assert.ok(water >= minimum, `${rw}: ${water} m of sea`);
+  }
+  // The farm strip is grass; the altiport is the highest, shortest and narrowest field.
+  assert.equal(airportById('sorre-meadow').surface, 'grass');
+  const alti = airportById('pic-blanc');
+  assert.ok(alti.elevation > 1600 && alti.runwayLength <= 800 && alti.runwayWidth < 23);
+  assert.ok(AIRPORTS.every(a => a === alti || a.elevation < alti.elevation));
 });
 
 test('Alpine Field keeps its numbers, AIRFIELD and its default runway behaviour', () => {
@@ -190,6 +214,16 @@ test('aircraft suitability is grounded in the flight model', () => {
   // Grass rules out the paved-only aircraft; the lakeside strip is too narrow for the widebody.
   for (const id of ['jet', 'airliner', 'widebody', 'cityliner', 'canard']) assert.equal(ratings('verdance-meadow')[id], 'unsuitable', id);
   assert.equal(ratings('serein-lakeside').widebody, 'unsuitable'); assert.equal(ratings('serein-lakeside').airliner, 'suitable');
+  // The outer fields: Calmeterre takes everything with room to spare; the estuary takes the 737 but is too narrow for the widebody.
+  assert.deepEqual(aircraftFor(airportById('calmeterre-international')).unsuitable, []);
+  assert.deepEqual(aircraftFor(airportById('calmeterre-international')).suitable, []);
+  assert.equal(ratings('aurin-estuary').airliner, 'recommended'); assert.equal(ratings('aurin-estuary').widebody, 'unsuitable');
+  for (const id of ['jet', 'airliner', 'widebody', 'cityliner', 'canard', 'racer']) assert.equal(ratings('sorre-meadow')[id], 'unsuitable', id);
+  assert.equal(ratings('sorre-meadow').commuter, 'suitable');
+  const alti = ratings('pic-blanc');
+  for (const id of ['airliner', 'widebody', 'regional', 'cargo', 'jet', 'fighter', 'cityliner']) assert.equal(alti[id], 'unsuitable', id);
+  for (const id of ['bush', 'biplane', 'helicopter', 'transport']) assert.equal(alti[id], 'recommended', id);
+  assert.equal(alti.commuter, 'suitable');
 });
 
 test('every new field is flyable: runway departures and full landings on both runways', () => {
@@ -228,11 +262,11 @@ test('every new field is flyable: runway departures and full landings on both ru
       assert.ok(mission.touchdown.along >= TOUCHDOWN_ZONE.start && mission.touchdown.along <= TOUCHDOWN_ZONE.end);
     }
   }
-  // The large jets depart the regional field's long runway with room to spare.
-  for (const id of ['airliner', 'widebody']) {
-    const field = airportById('orvane-regional'), flight = new FlightController(groundHeight, id), s = flight.state, input = new FlightInputs(), p = runwayPoint(100, 0, field);
+  // The large jets depart the regional and international fields' long runways with room to spare, both ways.
+  for (const field of ['orvane-regional', 'calmeterre-international'].flatMap(id => [airportById(id), runwayDirection(airportById(id), airportById(id).reciprocal)])) for (const id of ['airliner', 'widebody']) {
+    const flight = new FlightController(groundHeight, id), s = flight.state, input = new FlightInputs(), p = runwayPoint(100, 0, field);
     flight.runwayStart(p.x, field.elevation + FLEET[id].groundClearance, p.z, field.heading); flight.cycleFlaps();
     for (let frame = 1; frame < 90 * 60 && s.grounded; frame++) { input.set({ throttle: 1, pitch: s.speed > FLEET[id].flight.rotateSpeed - 3 ? 1 : 0 }, (frame - 1) / 60); input.advance(frame / 60, (step, c) => flight.update(step, c)); }
-    assert.equal(s.crashed, false); assert.ok(runwayCoordinates(s.position, field).along < field.runwayLength / 2, `${id} airborne in the first half`);
+    assert.equal(s.crashed, false); assert.ok(runwayCoordinates(s.position, field).along < field.runwayLength / 2, `${id} airborne in the first half of ${field.id} ${field.runway}`);
   }
 });
