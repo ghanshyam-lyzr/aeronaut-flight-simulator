@@ -13,6 +13,8 @@ const KT15 = 15 * 0.514444;
 // A grounded aircraft on runway heading 0 (north), rolling steadily at `speed`, in a steady wind from `from` degrees.
 function rolling(id, speed, from, windSpeed = KT15) {
   const f = FLEET[id].flight, flight = new FlightController(() => 78, id);
+  // Prop torque is measured on its own (tests/prop-torque.test.js).
+  flight.type = { ...flight.type, flight: { ...flight.type.flight, propTorque: 0 } };
   flight.setWind({ direction: deg(from), speed: windSpeed }, { immediate: true });
   const s = flight.runwayStart(0, 78 + (FLEET[id].groundClearance ?? 2.8), 0);
   const spool = speed ? 0.2 + speed / f.groundThrust : 0;

@@ -82,3 +82,25 @@ On the wheels, a crosswind pushes on the fin and swings a rolling aircraft's nos
 Tailwheel types, with the fin far behind the main wheels, feel it most (`WEATHERVANE`): a 15 kt crosswind yaws the Alba B2 about 6°/s. Tricycle singles feel about half of that and long-wheelbase jets the least (737: about 1.3°/s). Rudder always out-steers a 15 kt crosswind from a slow taxi to the rotate speed. Hold rudder away from the wind on the takeoff roll and rollout to stay on the centreline.
 
 In the browser, an Alba B2 rolling hands-off at full power on runway heading 360 in the 8 kt Breeze (from 240°) swung 15.7° left over a 9 s roll. Right rudder brought it back from −18° to within 0.5° in 3.75 s. `tests/weathervane.test.js` covers the law, the tuning, parked aircraft, both crosswind sides, a headwind, and that rudder holds the centreline on a crosswind roll, on both engines. The wind test's crosswind takeoff roll now holds the heading with rudder.
+
+## Prop torque on the takeoff roll
+
+A single propeller at power swings the nose left on the wheels (engine torque, the spiralling slipstream on the fin and P-factor), so the pilot holds right rudder (E) on the takeoff roll (`propTorqueRate` in `src/handling.js`, mirrored in `native/engine.cpp`). It scales with engine spool and uses the same speed shape as weathervaning: none while the wheels stand still, full from 3 m/s, tapering above 12 m/s as the rudder takes over.
+
+Big radials and racing engines swing hardest (`PROP_TORQUE`). Twins, the push-pull Cervin P6, jets and helicopters have none. Hands-off from a calm runway start at full power, the swing by 90% of the rotate speed is:
+
+| Aircraft | Swing |
+| --- | --- |
+| Strale W4 warbird | −13.4° |
+| Rava R6 | −9.7° |
+| Silex A3 | −7.2° |
+| Alba B2 | −6.6° |
+| Veyra U9 | −6.1° |
+| Brenta B6 | −5.9° |
+| Varen G18 | −5.2° |
+| Mira T2 | −4.3° |
+| Ardea G2 | −3.9° |
+| Sova U1 | −3.4° |
+| Neris P2 | −2.7° |
+
+Rudder out-steers full-power torque at every speed up to rotation, for every type. In the browser, a hands-off W4 swung 10.5° left by 31.7 m/s; tapping E kept it from drifting more than 0.3° left. `tests/prop-torque.test.js` covers the tuning, the law, stopped wheels, the hands-off swing and a rudder-held roll, on both engines. The ground-steering and weathervane tests switch torque off to measure their own effect.

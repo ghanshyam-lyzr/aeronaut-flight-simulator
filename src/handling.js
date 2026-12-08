@@ -84,8 +84,34 @@ export const WEATHERVANE_TAPER_SPEED = 12;
  * it builds up with wheel speed (a parked aircraft is held by its tyres), strongest from 3 to 12 m/s, then tapers.
  */
 export function weathervaneRate(windRight, speed, gain) {
+  return -gain * windRight * groundYawShape(speed);
+}
+
+/** How strongly an aerodynamic yaw acts on the wheels at a wheel speed: none parked, full from 3 to 12 m/s, then tapering. */
+export function groundYawShape(speed) {
   const v = Math.max(0, speed);
-  return -gain * windRight * Math.min(1, v / TAXI_STEER_SPEED, WEATHERVANE_TAPER_SPEED / v);
+  return Math.min(1, v / TAXI_STEER_SPEED, WEATHERVANE_TAPER_SPEED / v);
+}
+
+/**
+ * Left-turning tendency of a single propeller on the takeoff roll, in rad/s at full power: engine torque, the
+ * spiralling slipstream on the fin and P-factor yaw the nose left, so the pilot holds right rudder. Big radials
+ * and racing engines swing hardest; twins, push-pull and jets have none. Arcade tuning.
+ */
+export const PROP_TORQUE = Object.freeze({
+  warbird: 0.06, racer: 0.045, aerobatic: 0.04, bush: 0.03, biplane: 0.03, utility: 0.025, trainer: 0.015,
+  canard: 0.012, motorglider: 0.01, ultralight: 0.01, gyro: 0.01,
+});
+
+/** A type's full-power prop yaw in rad/s; 0 for twins, jets and helicopters. */
+export function propTorque(type) {
+  if (type.flight.rotorcraft) return 0;
+  return type.flight.propTorque ?? PROP_TORQUE[type.id] ?? 0;
+}
+
+/** Heading rate (rad/s, negative = left) from the propeller at an engine spool (0–1) and wheel speed (m/s). */
+export function propTorqueRate(spool, speed, gain) {
+  return -gain * Math.max(0, spool) * groundYawShape(speed);
 }
 
 /** Wingspan in metres, for ground effect. Close to each type's real-world class; arcade tuning, not certified data. */
