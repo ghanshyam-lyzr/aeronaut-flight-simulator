@@ -9,8 +9,10 @@ import { LIMITS } from '../scripts/benchmark-handling.js';
 
 const report = await benchmarkBrakes({ aircraft: ['trainer', 'widebody'], repeats: 2 });
 const clone = () => structuredClone(report);
+const taxi = await benchmarkBrakes({ aircraft: ['trainer', 'widebody', 'racer'], repeats: 2, power: 'taxi' });
 
 test('braking recordings replay on explicit engines with complete clocks, ground state and provenance', () => {
+  assert.equal(report.conditions.power, 'idle');
   assert.equal(report.checks.passed, true, JSON.stringify(report.checks.failures));
   assert.equal(report.runs.length, 2 * 3 * 2 * 3);
   assert.ok(report.checks.backendWorstAbsolute < LIMITS.backendAbsolute);
@@ -102,6 +104,7 @@ test('comparison requires the declared run matrix even when both reports omit th
 
 test('braking diagnostics reject rotorcraft, duplicate aircraft and invalid repeats', async () => {
   for (const aircraft of [['tandem'], ['missing'], ['trainer', 'trainer'], []]) await assert.rejects(benchmarkBrakes({ aircraft }), /fixed-wing/);
+  for (const power of ['runup', null, 0]) await assert.rejects(benchmarkBrakes({ power }), /power/);
   for (const repeats of [1, 0, 21, NaN, 2.5]) await assert.rejects(benchmarkBrakes({ repeats }), /repeats/);
 });
 
@@ -121,4 +124,59 @@ test('CLI returns success for matching evidence, failure for a changed replay, a
   assert.equal(JSON.parse(await readFile(output, 'utf8')).comparison.unchanged, false);
   result = spawnSync(process.execPath, ['scripts/benchmark-brakes.js', '--repeats', '1'], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.match(result.stderr, /repeats/);
+});
+
+
+test('taxi recordings hold fixed power, stay stopped against held brakes, then roll again on release', () => {
+  assert.equal(taxi.conditions.power, 'taxi');
+  assert.equal(taxi.checks.passed, true, JSON.stringify(taxi.checks.failures));
+  assert.equal(taxi.runs.length, 3 * 3 * 2 * 3);
+  assert.equal(taxi.conditions.scenarios.at(-1).events.at(-1)[0], 12.013);
+  for (const run of taxi.runs) {
+    assert.equal(new Set(run.repeatSha256).size, 1);
+    assert.equal(run.trace[0].numbers.speed, 5);
+    assert.ok(run.trace.every(s => s.numbers.throttle === 0.3 && s.numbers.spool === 0.3));
+    const observed = run.peaks.stoppingThresholdObserved;
+    const end = run.trace.at(-1).numbers;
+    if (run.scenario === 'coast') {
+      assert.equal(observed, 0);
+      assert.equal(run.peaks.firstBelowThresholdS, taxi.conditions.durationS, 'censored observation, not a stop');
+      assert.ok(run.trace.every(s => s.numbers.speed > 1));
+    } else {
+      assert.equal(observed, 1);
+      assert.ok(run.peaks.firstBelowThresholdS < 12.013);
+      const beforeRelease = run.trace.filter(s => s.time <= 12.013).at(-1);
+      assert.equal(beforeRelease.numbers.speed, 0);
+      const stopped = run.trace.findIndex(s => s.numbers.speed === 0);
+      assert.ok(stopped > 0);
+      assert.ok(run.trace.slice(stopped).filter(s => s.time <= 12.013).every(s => s.numbers.speed === 0));
+      if (run.scenario === 'held') assert.equal(end.speed, 0);
+      else {
+        assert.ok(run.trace.filter(s => s.time >= 12.013 + 1 / 120).every(s => s.numbers.brake === 0));
+        assert.ok(end.speed > 1);
+        assert.ok(end.distance > beforeRelease.numbers.distance);
+      }
+    }
+    const scenario = taxi.conditions.scenarios.find(s => s.id === run.scenario);
+    assert.ok(Math.abs(run.peaks.pressureTimeS - scenario.pressureTimeS) < LIMITS.clockS);
+  }
+  for (const d of taxi.cadenceDifferences.filter(d => d.id.includes('/coast/'))) {
+    assert.equal(d.stoppingTimeDifferenceS, null); assert.equal(d.stoppingDistanceDifferenceM, null);
+  }
+  assert.equal(compareBrakingReports(taxi, structuredClone(taxi)).unchanged, true);
+  assert.throws(() => compareBrakingReports(taxi, report), /Incompatible/);
+  const mislabeled = structuredClone(taxi); mislabeled.runs[0].peaks.stoppingThresholdObserved = 1;
+  assert.equal(compareBrakingReports(taxi, mislabeled).unchanged, false);
+});
+
+test('CLI selects taxi recordings explicitly and rejects an unknown power condition', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'aeronaut-taxi-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const output = join(directory, 'output.json');
+  let result = spawnSync(process.execPath, ['scripts/benchmark-brakes.js', '--aircraft', 'trainer', '--repeats', '2', '--power', 'taxi', '--output', output], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const emitted = JSON.parse(await readFile(output, 'utf8'));
+  assert.equal(emitted.conditions.power, 'taxi'); assert.equal(emitted.checks.passed, true);
+  result = spawnSync(process.execPath, ['scripts/benchmark-brakes.js', '--power', 'runup'], { encoding: 'utf8' });
+  assert.equal(result.status, 2); assert.match(result.stderr, /power/);
 });

@@ -25,6 +25,12 @@ translation is frozen, rather than using the wheel-brake model. `--repeats 2`
 changes the default three trials; only integers from 2 through 20 are accepted.
 Keep selection, repeat count and executing script identical when comparing.
 
+The default is `--power idle`. An explicit `--power taxi` selects separate
+[taxi-power hold/release recordings](taxi-braking-benchmark.md), starting at
+5 m/s with throttle and spool fixed at 0.3. Power is recorded in conditions;
+idle and taxi reports cannot share a baseline. Use the same current executing
+harness for both reports; older harness versions require new matching reports.
+
 Each report records the measured commit and dirty status, tracked simulation
 source hash, executing harness and comparator hashes, WASM hash, dependency-lock
 hash, Node, platform, architecture, OS and CPU. It embeds the exact event times,
@@ -34,7 +40,7 @@ use the current executing harness and comparator.
 
 ## Ground-roll recordings
 
-Every aircraft begins heading north, gear down, clean flaps, neutral trim, assist
+The default idle workload begins heading north, gear down, clean flaps, neutral trim, assist
 off and engines at idle with zero spool. Speed is 85% of the type's approach
 speed, matching the established brake tests. `runwayStart` supplies the other
 reset defaults. Initial velocity is `(0, 0, -speed)`, and airspeed is synchronized
@@ -74,12 +80,16 @@ resistance with a decay rate of 0.35 per second. The time integral of brake
 pressure is checked against the geometric ramp area: elapsed held time minus
 half the ramp duration. These are numerical/input contracts, not physical claims.
 
-All recordings must pass below 0.5 m/s, the established stopping threshold for
+All idle recordings must pass below 0.5 m/s, the established stopping threshold for
 unbraked rolls that approach zero asymptotically. Held brakes must also reach
 exactly zero. Their threshold stopping distance/time must be below 80%/60% of
 the matching coast values, following the existing tests. A missing threshold
 observation fails the run; its stopping metric is then capped at the final
-observation, rather than presented as a successful stop.
+observation, rather than presented as a successful stop. Each run now records
+`peaks.stoppingThresholdObserved` as 1 for an observed crossing or 0 for a
+censored final observation. The taxi unbraked roll intentionally never stops;
+its stopping-time/distance cadence comparisons are null. Capped values with
+indicator 0 are not stopping observations.
 
 The first below-threshold time/distance are observed at physics-slice endpoints,
 so they include slice quantization. Cadence differences in stopping observations
@@ -103,8 +113,8 @@ failed check or changed baseline, and 2 for invalid configuration, unavailable
 engines or incompatible evidence. Changed evidence is written to `--output` for
 review; it is not a claim that an aircraft became better or worse.
 
-These are artificial straight idle rolls on flat terrain. They do not measure
-touchdown, sloped or wet runways, crosswind, taxi power, powered run-ups, brake
+The default recordings are artificial straight idle rolls on flat terrain. They do not measure
+touchdown, sloped or wet runways, crosswind, powered run-ups, brake
 heating or certified stopping distances. The older brake and landing tests keep
 their own contracts.
 
