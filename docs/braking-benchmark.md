@@ -94,6 +94,9 @@ requires matching full-slice replay hashes, so an unsampled change cannot silent
 pass. Node/platform/architecture/lockfile, conditions, units, limits, harness and
 comparator must match. Missing samples, failed reports, malformed/incomplete
 repeat hashes and unlike experiments are rejected.
+Each report must also contain every declared aircraft/scenario/engine/cadence
+combination exactly once, with matching run labels. Two reports missing the same
+combination cannot serve as complete evidence for each other.
 
 Exit status is 0 for passing checks with an unchanged optional baseline, 1 for a
 failed check or changed baseline, and 2 for invalid configuration, unavailable

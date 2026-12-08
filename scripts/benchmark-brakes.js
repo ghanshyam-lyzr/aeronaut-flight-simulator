@@ -161,6 +161,17 @@ export function compareBrakingReports(current, baseline) {
   if (current.provenance.comparatorSha256 !== baseline.provenance.comparatorSha256) throw new Error('Incompatible comparator');
   for (const report of [current, baseline]) {
     if (!report.checks?.passed || report.checks.failures?.length) throw new Error('Failing braking report');
+    const expected = new Set();
+    for (const initial of report.conditions.initials) for (const scenario of report.conditions.scenarios)
+      for (const backend of report.conditions.backends) for (const cadence of report.conditions.cadences) {
+        expected.add(`${initial.aircraft}/${scenario.id}/${backend}/${cadence.id}`);
+      }
+    if (!expected.size || !Array.isArray(report.runs) || report.runs.length !== expected.size
+      || new Set(report.runs.map(run => run.id)).size !== expected.size
+      || report.runs.some(run => !expected.has(run.id)
+        || run.id !== `${run.aircraft}/${run.scenario}/${run.backend}/${run.cadence}`)) {
+      throw new Error('Incomplete or mismatched braking runs');
+    }
     for (const run of report.runs) {
       if (!Array.isArray(run.repeatSha256) || run.repeatSha256.length !== report.conditions.repeats
         || run.repeatSha256.some(value => typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))
