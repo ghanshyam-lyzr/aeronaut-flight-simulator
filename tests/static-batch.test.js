@@ -65,3 +65,14 @@ test('the Vela and the 737 draw their fixed parts per material, and their fans s
     a.dispose();
   }
 });
+
+test('the fighter draws its fixed parts per material; its surfaces, gear and flames still move', () => {
+  const a = createAircraft('fighter');
+  let meshes = 0;
+  a.group.traverse(o => { if (o.isMesh) meshes++; });
+  assert.ok(meshes <= 45, `fighter: ${meshes} meshes`);
+  const s = { grounded: false, gearDown: false, flightTime: 10, afterburner: true, bank: 0, pitch: 0, heading: 0, speed: 200 };
+  for (let i = 0; i < 40; i++) { s.bank += .01; a.update(1 / 30, 1, s); }
+  assert.ok(a.gearPosition < 1 && a.afterburner > .5 && a.surfaces.ailerons.some(x => Math.abs(x) > .01));
+  a.dispose();
+});
