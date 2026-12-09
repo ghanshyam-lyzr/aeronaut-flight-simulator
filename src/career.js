@@ -4,7 +4,8 @@
 // flight; the career only decides what pays. No DOM; storage is handed in, as for the other records.
 import { FLEET } from './fleet.js';
 import { AIRPORTS } from './airports.js';
-import { MISSIONS, missionById, missionDestination } from './mission-catalog.js';
+import { MISSIONS, missionById, missionDestination, missionAvailability } from './mission-catalog.js';
+import { suitability } from './airports.js';
 import { missionTotals, normalizeProgress } from './mission-progress.js';
 import { browserStorage } from './settings.js';
 
@@ -25,10 +26,31 @@ export const priceOf = id => PRICES[id] ?? 100000;
 /** Pay: the kind's rate, the difficulty, and the score out of 1,500 (never under 30% for finishing), to the nearest 100. */
 export const PAY_RATES = Object.freeze({ cargo: 9000, tour: 5000, race: 6000, landing: 4000, rescue: 8000, aerobatic: 7000, lesson: 3000 });
 const DIFFICULTY_PAY = Object.freeze([0, 1, 1.5, 2.2]);
-export function payFor(mission, result) {
-  return Math.round(PAY_RATES[mission.kind] * DIFFICULTY_PAY[mission.difficulty] * Math.max(0.3, Math.min(1, (result?.score ?? 0) / 1500)) / 100) * 100;
+/** Missions that start from the pilot's home base pay this much more. */
+export const HOME_BONUS = 0.1;
+export const fromHome = (mission, home) => !!home && mission.start.airport === home;
+export function payFor(mission, result, home = null) {
+  const base = PAY_RATES[mission.kind] * DIFFICULTY_PAY[mission.difficulty] * Math.max(0.3, Math.min(1, (result?.score ?? 0) / 1500));
+  return Math.round(base * (fromHome(mission, home) ? 1 + HOME_BONUS : 1) / 100) * 100;
 }
-export const maxPay = mission => payFor(mission, { score: 1500 });
+export const maxPay = (mission, home = null) => payFor(mission, { score: 1500 }, home);
+
+/** Whether the pilot owns an aircraft that can fly a mission, and the best-fitting one (the recommended when owned). */
+export function ownedAircraftFor(career, mission) {
+  const owned = normalizeCareer(career).owned, dest = missionDestination(mission);
+  const fits = id => missionAvailability(mission, FLEET[id]).available && (!dest || FLEET[id].flight.rotorcraft || suitability(dest, id).rating !== 'unsuitable');
+  if (owned.includes(mission.aircraft.recommended) && fits(mission.aircraft.recommended)) return mission.aircraft.recommended;
+  return owned.find(fits) ?? null;
+}
+
+/** The jobs board: the missions (no lessons) by pay, each with the owned aircraft that can fly it, best pay first. */
+export function jobsBoard(career, progress = {}, { limit = 6, home = normalizeCareer(career).home } = {}) {
+  return MISSIONS.filter(m => m.kind !== 'lesson').map(m => ({ mission: m, pay: maxPay(m, home), aircraft: ownedAircraftFor(career, m), home: fromHome(m, home), best: progress[m.id]?.score ?? null }))
+    .sort((a, b) => (!!b.aircraft - !!a.aircraft) || b.pay - a.pay || a.mission.name.localeCompare(b.mission.name)).slice(0, limit);
+}
+
+/** The ratings earned by `after` that `before` had not. */
+export const newRatings = (before, after) => { const had = new Set(ratingsFor(before).filter(r => r.earned).map(r => r.id)); return ratingsFor(after).filter(r => r.earned && !had.has(r.id)); };
 
 /** Ranks, by career points: the sum of the best score of every mission (1,500 each at most). */
 export const RANKS = Object.freeze([
@@ -75,7 +97,7 @@ export function normalizeCareer(value) {
   const ledger = (Array.isArray(v.ledger) ? v.ledger : []).filter(e => e && typeof e === 'object' && missionById(e.mission) && whole(e.pay, 1e7))
     .map(e => ({ date: typeof e.date === 'string' && Number.isFinite(Date.parse(e.date)) ? e.date : null, mission: e.mission,
       aircraft: Object.hasOwn(FLEET, e.aircraft) ? e.aircraft : null, pay: e.pay, familiarisation: !!e.familiarisation })).slice(0, LEDGER_LIMIT);
-  return { name, balance: whole(v.balance) ? v.balance : 0, earned: whole(v.earned) ? v.earned : 0, spent: whole(v.spent) ? v.spent : 0, owned, visited, ledger };
+  return { name, balance: whole(v.balance) ? v.balance : 0, earned: whole(v.earned) ? v.earned : 0, spent: whole(v.spent) ? v.spent : 0, owned, visited, ledger, home: airportIds.has(v.home) ? v.home : null };
 }
 
 export function loadCareer(storage = browserStorage()) {
@@ -85,6 +107,9 @@ export function saveCareer(career, storage = browserStorage()) {
   if (!storage) return false;
   try { storage.setItem(CAREER_KEY, JSON.stringify(normalizeCareer(career))); return true; } catch { return false; }
 }
+
+/** The home base: a field of the world, or null for none. */
+export function setHome(career, id) { const c = normalizeCareer(career); return { ...c, home: airportIds.has(id) ? id : null }; }
 
 /** The pilot's own name, trimmed to 24 characters; blank keeps the old one. */
 export function renamePilot(career, name) {
@@ -100,11 +125,11 @@ export function renamePilot(career, name) {
 export function settleMission(career, mission, result, aircraftId, date = new Date().toISOString()) {
   const c = normalizeCareer(career);
   if (!mission || !result || !whole(result.score, 1500)) return { career: c, pay: 0, familiarisation: false, visited: [] };
-  const owned = c.owned.includes(aircraftId), pay = owned ? payFor(mission, result) : 0;
+  const owned = c.owned.includes(aircraftId), pay = owned ? payFor(mission, result, c.home) : 0, homeBonus = owned && fromHome(mission, c.home);
   const fields = [...new Set([mission.start.airport, missionDestination(mission)?.id].filter(id => id && airportIds.has(id)))];
   const visited = fields.filter(id => !c.visited.includes(id));
   const ledger = [{ date, mission: mission.id, aircraft: Object.hasOwn(FLEET, aircraftId) ? aircraftId : null, pay, familiarisation: !owned }, ...c.ledger].slice(0, LEDGER_LIMIT);
-  return { career: { ...c, balance: c.balance + pay, earned: c.earned + pay, visited: [...c.visited, ...visited], ledger }, pay, familiarisation: !owned, visited };
+  return { career: { ...c, balance: c.balance + pay, earned: c.earned + pay, visited: [...c.visited, ...visited], ledger }, pay, familiarisation: !owned, visited, homeBonus };
 }
 
 /** Buying an aircraft: refused when unknown, already owned or unaffordable (with the reason). */
@@ -129,5 +154,5 @@ export function careerView(career, progress) {
   const c = normalizeCareer(career), totals = missionTotals(progress), r = rankFor(totals.score), ratings = ratingsFor(progress);
   return { name: c.name, rank: r.rank, next: r.next, points: totals.score, progress: r.progress, toNext: r.toNext, ratings, ratingsEarned: ratings.filter(x => x.earned).length,
     balance: c.balance, earned: c.earned, spent: c.spent, owned: c.owned.length, fleetSize: Object.keys(FLEET).length, visited: c.visited.length, airports: AIRPORTS.length,
-    missions: totals.completed, missionsTotal: totals.total, stars: totals.stars, maxStars: totals.maxStars, ledger: c.ledger };
+    missions: totals.completed, missionsTotal: totals.total, stars: totals.stars, maxStars: totals.maxStars, ledger: c.ledger, home: c.home, homeName: AIRPORTS.find(a => a.id === c.home)?.name ?? null };
 }

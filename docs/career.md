@@ -35,6 +35,21 @@ buys. Everything stays flyable in free flight; the career only decides what pays
 - **Fields visited**: a field counts when a mission starts from it or lands there (12 fields).
 - The pilot's name is editable on the Career screen (24 characters) and shows on the Missions screen and the menu.
 
+## Milestone 2: pay felt in flight, a jobs board, a home base
+
+- **The jobs board** leads the Missions screen after the school and the daily: the best-paying missions the hangar
+  can fly, best pay first, each with the owned aircraft that flies it (missions no owned aircraft can fly follow,
+  marked *familiarisation* with the aircraft and price they need). Every catalog card shows what it pays, or *unpaid*.
+- **In flight**, the mission card carries a pay strip: *Pays up to ₣ 13,500 by score* (with *home base +10%* when it
+  applies), or *Familiarisation flight · unpaid · own the Montis C90 (₣ 152,000) to earn up to …*.
+- **A home base**: choose a field on the Career screen; missions that start there pay 10% more (the brief, the
+  cards, the jobs board and the result all say so). Choose it again to clear it.
+- **Promotions and ratings** are drawn on the result card: a chartreuse *Promoted · Commercial pilot* banner, and
+  a *New rating* card for each rating earned by that run.
+
+![The jobs board on the Missions screen](career/after-missions-2-1280.png)
+![The pay strip on the mission card](career/after-mission-card-1280.png)
+
 ## Where to find it
 
 Career in the top bar, the pilot card at the top of the Missions screen, Career on the main menu (its panel leads

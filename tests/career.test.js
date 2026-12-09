@@ -4,8 +4,8 @@ import { FLEET } from '../src/fleet.js';
 import { AIRPORTS } from '../src/airports.js';
 import { MISSIONS, missionById } from '../src/mission-catalog.js';
 import { recordMission } from '../src/mission-progress.js';
-import { RANKS, RATINGS, PRICES, STARTER_FLEET, payFor, maxPay, rankFor, ratingsFor, normalizeCareer, loadCareer, saveCareer, settleMission, buyAircraft, hangar, careerView, renamePilot, formatMoney, CAREER_KEY } from '../src/career.js';
-import { careerScreenMarkup, careerLine, briefPayMarkup, resultPayView } from '../src/career-screens.js';
+import { RANKS, RATINGS, PRICES, STARTER_FLEET, payFor, maxPay, rankFor, ratingsFor, normalizeCareer, loadCareer, saveCareer, settleMission, buyAircraft, hangar, careerView, renamePilot, formatMoney, CAREER_KEY, setHome, HOME_BONUS, jobsBoard, ownedAircraftFor, newRatings } from '../src/career.js';
+import { careerScreenMarkup, careerLine, briefPayMarkup, resultPayView, jobsBoardMarkup, cardPayText, missionPayLine, promotionMarkup } from '../src/career-screens.js';
 
 const done = (ids, stars = 3, score = 1500) => Object.fromEntries(ids.map(id => [id, { score, stars, completions: 1, time: 100, date: '2026-12-09T10:00:00Z' }]));
 
@@ -98,4 +98,48 @@ test('the screens: the profile names rank, ratings, hangar and fields; the brief
   for (const m of MISSIONS) { progress = recordMission(progress, m.id, { score: 1500, stars: 3, time: m.par }).progress; career = settleMission(career, m, { score: 1500, stars: 3 }, 'trainer').career; }
   const top = careerView(career, progress);
   assert.equal(top.rank.id, 'chief'); assert.ok(top.balance >= PRICES.jet + PRICES.cargo + PRICES.helicopter, `${top.balance} earned`);
+});
+
+test('a home base pays ten percent more on missions that start there, and is kept with the career', () => {
+  const cargo = missionById('cargo-plateau-freight');
+  assert.equal(HOME_BONUS, 0.1);
+  assert.equal(payFor(cargo, { score: 1500 }, 'alpine-field'), 14900); assert.equal(payFor(cargo, { score: 1500 }, 'orvane-regional'), 13500);
+  assert.equal(maxPay(cargo, 'alpine-field'), 14900);
+  const c = setHome(normalizeCareer(null), 'alpine-field');
+  assert.equal(c.home, 'alpine-field'); assert.equal(setHome(c, 'nowhere').home, null); assert.equal(normalizeCareer({ home: 'bogus' }).home, null);
+  const st = settleMission(c, cargo, { score: 1500, stars: 3 }, 'trainer');
+  assert.ok(st.homeBonus && st.pay === 14900);
+  assert.equal(settleMission(c, missionById('cargo-down-the-rampe'), { score: 1500, stars: 3 }, 'trainer').homeBonus, false);
+  assert.equal(careerView(c, {}).homeName, 'Alpine Field');
+  assert.match(briefPayMarkup(c, cargo, 'trainer'), /Home base: \+10% included/);
+  assert.match(missionPayLine(c, cargo, 'trainer'), /Pays up to ₣ 14,900 by score · home base \+10%/);
+  assert.match(missionPayLine(c, cargo, 'cargo'), /Familiarisation flight · unpaid · own the Montis C90/);
+  assert.ok(careerScreenMarkup(c, {}).includes('data-home="alpine-field"') && careerScreenMarkup(c, {}).includes('class="career-field home"'));
+});
+
+test('the jobs board lists the best pay the hangar can fly first, and the cards say what each mission pays', () => {
+  const c = normalizeCareer(null);
+  const jobs = jobsBoard(c, {}, { limit: 8 });
+  assert.equal(jobs.length, 8); assert.ok(jobs.every(j => j.mission.kind !== 'lesson'));
+  const flyable = jobs.filter(j => j.aircraft);
+  assert.ok(flyable.length > 0 && flyable.every(j => ['trainer', 'ultralight', 'gyro'].includes(j.aircraft)), 'a starter aircraft flies the jobs listed first');
+  for (let i = 1; i < flyable.length; i++) assert.ok(flyable[i - 1].pay >= flyable[i].pay, 'best pay first');
+  assert.equal(ownedAircraftFor(c, missionById('rescue-mont-argent')), null, 'no helicopter owned');
+  assert.equal(ownedAircraftFor({ ...c, owned: [...c.owned, 'helicopter'] }, missionById('rescue-mont-argent')), 'helicopter');
+  assert.equal(ownedAircraftFor(c, missionById('cargo-plateau-freight')), 'trainer', 'the trainer suits Orvane');
+  assert.equal(cardPayText(c, missionById('cargo-plateau-freight')), '₣ 13,500'); assert.equal(cardPayText(c, missionById('rescue-mont-argent')), 'unpaid');
+  assert.equal(cardPayText(setHome(c, 'alpine-field'), missionById('cargo-plateau-freight')), '₣ 14,900 · home');
+  const html = jobsBoardMarkup(c, {});
+  assert.ok(html.includes('Jobs board') && html.includes('data-mission="') && html.includes('up to ₣') && html.includes('set a home base'));
+  assert.ok(jobsBoardMarkup(setHome(c, 'alpine-field'), {}).includes('home base Alpine Field'));
+});
+
+test('promotions and new ratings are told apart and drawn on the result', () => {
+  const before = {}, after = { 'race-azure-sprint': { score: 1500, stars: 3, completions: 1, time: 100, date: null } };
+  const earned = newRatings(before, after);
+  assert.deepEqual(earned.map(r => r.id), ['racing']);
+  assert.deepEqual(newRatings(after, after), []);
+  assert.equal(promotionMarkup(null, []), '');
+  const html = promotionMarkup(RANKS[1], earned);
+  assert.ok(html.includes('Promoted') && html.includes('Private pilot') && html.includes('New rating') && html.includes('Racing licence'));
 });
