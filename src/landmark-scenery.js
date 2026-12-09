@@ -388,15 +388,12 @@ export function buildLandmarks(scene) {
       cabins.push({ cabin, way, offset: [side[0] * k, side[1] * k], k });
     }
   }
-  // Each railway's train: a red power car and four green coaches, one instanced draw.
-  const CARS = 5, CAR = 21, trains = RAIL_ROUTES.map(route => {
-    const cars = new THREE.InstancedMesh(railCarGeometry(), m.painted, CARS);
-    cars.name = 'train'; cars.frustumCulled = false;
-    const color = new THREE.Color();
-    for (let k = 0; k < CARS; k++) cars.setColorAt(k, color.set(k ? 0x4a9a72 : 0xc23e2f));
-    group.add(cars);
-    return { route, cars };
-  });
+  // Each railway's train: a power car and four coaches in the line's own livery.
+  // Every train is in one instanced draw, CARS instances apiece.
+  const CARS = 5, CAR = 21, cars = new THREE.InstancedMesh(railCarGeometry(), m.painted, CARS * RAIL_ROUTES.length), color = new THREE.Color();
+  cars.name = 'trains'; cars.frustumCulled = false;
+  RAIL_ROUTES.forEach(({ line }, t) => { for (let k = 0; k < CARS; k++) cars.setColorAt(t * CARS + k, color.set(k ? line.livery[1] : line.livery[0])); });
+  group.add(cars);
   scene.add(group);
   const dim = new THREE.Color(0x8a7f62), bright = new THREE.Color(0xfffbef), yAxis = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
   function update(time) {
@@ -410,15 +407,15 @@ export function buildLandmarks(scene) {
       const p = way.at(k < 0 ? up : down);
       cabin.position.set(p.x + offset[0], p.y, p.z + offset[1]);
     }
-    for (const { route, cars } of trains) {
+    RAIL_ROUTES.forEach((route, t) => {
       const front = trainDistance(route, time);
       for (let k = 0; k < CARS; k++) {
         const p = route.at(Math.min(route.length, Math.max(0, front - (k + .5) * CAR)));
         place.compose(spot.set(p.x, p.y, p.z), turn.setFromAxisAngle(yAxis, -p.heading + Math.PI), unit);
-        cars.setMatrixAt(k, place);
+        cars.setMatrixAt(t * CARS + k, place);
       }
-      cars.instanceMatrix.needsUpdate = true;
-    }
+    });
+    cars.instanceMatrix.needsUpdate = true;
     for (const { fleet, way, side, rotation } of gondolas) {
       gondolaPositions(way, time).forEach(({ u, side: k }, i) => {
         const p = way.at(u);
@@ -429,5 +426,5 @@ export function buildLandmarks(scene) {
     }
   }
   update(0);
-  return { group, lamps, cabins: cabins.map(c => c.cabin), gondolas: gondolas.map(g => g.fleet), trains: trains.map(t => t.cars), update };
+  return { group, lamps, cabins: cabins.map(c => c.cabin), gondolas: gondolas.map(g => g.fleet), trains: cars, update };
 }

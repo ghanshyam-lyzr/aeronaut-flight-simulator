@@ -172,8 +172,12 @@ const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
 // (over the Calme's gorge) a viaduct carries it.
 export const RAIL = Object.freeze({ step: 10, bed: .8, flood: 5, grade: .03, bridge: 15, gauge: 1.435, speed: 32, dwell: 40, clear: 11 });
 export const RAILWAYS = Object.freeze([
-  Object.freeze({ name: 'Ligne de la Calme', region: 'eastern-lowlands', stations: Object.freeze(['Calmeterre', 'Saint-Aubry']),
+  Object.freeze({ name: 'Ligne de la Calme', region: 'eastern-lowlands', stations: Object.freeze(['Calmeterre', 'Saint-Aubry']), livery: Object.freeze([0xc23e2f, 0x4a9a72]),
     points: Object.freeze([[52300, -5500], [54200, -2500], [56300, 1500], [56400, 4500], [56300, 8000], [53000, 12500], [52300, 15000], [49500, 19500], [48300, 20500]]) }),
+  // From Aurin Côte's terminal, north of its approach, along the coastal plain behind
+  // Aurin and over the mouth of the Gorges d'Aurin to the west coast.
+  Object.freeze({ name: 'Ligne de la Côte', region: 'southern-coast', stations: Object.freeze(['Aurin Côte', 'Aurin-Ouest']), livery: Object.freeze([0x2a5d9c, 0xe8e2d0]),
+    points: Object.freeze([[10800, 42950], [8000, 43100], [5600, 43450], [4900, 43500], [3200, 43100], [2000, 42200], [-800, 42000], [-2500, 42900], [-5000, 43700], [-8500, 44200], [-11600, 44700]]) }),
 ]);
 
 /**
