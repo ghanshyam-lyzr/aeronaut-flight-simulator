@@ -6,6 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createLightRig } from './aircraft-lights.js';
 import { slideCanopy } from './sliding-canopy.js';
+import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -301,6 +302,11 @@ export function createFleetAircraft(id) {
     }
     for (const [material, geometries] of within) { part(mergeGeometries(geometries), material, rotor); geometries.forEach(g => g.dispose()); }
   }
+  // Each moving pivot (a gear leg, control surface, reverser sleeve or sliding canopy) moves as one, so its own
+  // fixed parts are batched per material inside it too. Propellers keep their separate blades and protected tips.
+  const pivots = [];
+  group.traverse(o => { if (o !== group && o.isGroup && !o.isMesh && o.name !== 'propeller') pivots.push(o); });
+  for (const pivot of pivots) batchStaticMeshes(pivot, lights);
   let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
