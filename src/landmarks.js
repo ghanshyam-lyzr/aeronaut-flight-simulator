@@ -170,13 +170,15 @@ const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
 // RAIL.grade, so dips become embankments; the terrain can't be cut, so the track
 // climbs with the land. Where the bed stands RAIL.bridge or more above the ground
 // (over the Calme's gorge) a viaduct carries it.
-export const RAIL = Object.freeze({ step: 10, bed: .8, flood: 5, grade: .03, bridge: 15, gauge: 1.435, speed: 32, dwell: 40, clear: 11 });
+export const RAIL = Object.freeze({ step: 10, bed: .8, flood: 5, grade: .03, bridge: 15, gauge: 1.435, speed: 32, dwell: 40, halt: 25, ease: 12, train: 110, clear: 11 });
 export const RAILWAYS = Object.freeze([
   Object.freeze({ name: 'Ligne de la Calme', region: 'eastern-lowlands', stations: Object.freeze(['Calmeterre', 'Saint-Aubry']), livery: Object.freeze([0xc23e2f, 0x4a9a72]),
+    halts: Object.freeze([Object.freeze({ name: 'Calmeterre-Aéroport', at: Object.freeze([56400, 4500]) })]),
     points: Object.freeze([[52300, -5500], [54200, -2500], [56300, 1500], [56400, 4500], [56300, 8000], [53000, 12500], [52300, 15000], [49500, 19500], [48300, 20500]]) }),
   // From Aurin Côte's terminal, north of its approach, along the coastal plain behind
   // Aurin and over the mouth of the Gorges d'Aurin to the west coast.
   Object.freeze({ name: 'Ligne de la Côte', region: 'southern-coast', stations: Object.freeze(['Aurin Côte', 'Aurin-Ouest']), livery: Object.freeze([0x2a5d9c, 0xe8e2d0]),
+    halts: Object.freeze([Object.freeze({ name: 'Aurin', at: Object.freeze([4900, 43500]) })]),
     points: Object.freeze([[10800, 42950], [8000, 43100], [5600, 43450], [4900, 43500], [3200, 43100], [2000, 42200], [-800, 42000], [-2500, 42900], [-5000, 43700], [-8500, 44200], [-11600, 44700]]) }),
 ]);
 
@@ -205,20 +207,41 @@ export function railRoute(line) {
     const f = (t - a.d) / (b.d - a.d || 1);
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, heading: Math.atan2(b.x - a.x, -(b.z - a.z)) };
   }
-  return Object.freeze({ samples: Object.freeze(samples), length: d, at });
+  // Stops along the line, in order, as where the front of the train stands: a
+  // train's length (RAIL.train) out from the first station, half a train past each
+  // halt's point (so the train stands centred on it), and at the last station.
+  const nearest = ([x, z]) => samples.reduce((best, p) => Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best).d;
+  const stops = Object.freeze([RAIL.train, ...(line.halts ?? []).map(h => nearest(h.at) + RAIL.train / 2).sort((a, b) => a - b), d]);
+  return Object.freeze({ samples: Object.freeze(samples), length: d, stops, at });
 }
 
-export const RAIL_ROUTES = Object.freeze(RAILWAYS.map(line => Object.freeze({ line, ...railRoute(line) })));
+export const RAIL_ROUTES = Object.freeze(RAILWAYS.map(line => { const route = { line, ...railRoute(line) }; return Object.freeze({ ...route, timetable: timetable(route) }); }));
 
 /**
- * Where a train is at `time`: distance from the first station, shuttling end to
- * end at RAIL.speed with RAIL.dwell seconds at each station, easing in and out.
+ * A train's timetable: out from the first station to the last and back, waiting
+ * RAIL.dwell at each end and RAIL.halt at each halt, easing out of and into every
+ * stop; each run takes its length at RAIL.speed plus RAIL.ease seconds. A list of
+ * { from, to, start, end } legs (from === to while standing) and the `period`.
  */
+export function timetable(route) {
+  const legs = [], { stops } = route, order = [...stops, ...stops.slice(0, -1).reverse()];
+  let t = 0;
+  order.forEach((d, i) => {
+    // Home again: the next period opens with the stand at the first station.
+    if (i === order.length - 1) return;
+    const terminus = i === 0 || i === stops.length - 1, wait = terminus ? RAIL.dwell : RAIL.halt;
+    legs.push({ from: d, to: d, start: t, end: t += wait });
+    const next = order[i + 1];
+    legs.push({ from: d, to: next, start: t, end: t += Math.abs(next - d) / RAIL.speed + RAIL.ease });
+  });
+  return { legs, period: t };
+}
+
+/** Where a train is at `time`: its distance from the first station along the track. */
 export function trainDistance(route, time) {
-  const run = route.length / RAIL.speed + 20, period = 2 * (run + RAIL.dwell), t = ((time % period) + period) % period;
-  const leg = t < period / 2 ? t : t - period / 2, out = t < period / 2;
-  const f = leg < RAIL.dwell ? 0 : Math.min(1, (leg - RAIL.dwell) / run), eased = f * f * (3 - 2 * f);
-  return (out ? eased : 1 - eased) * route.length;
+  const { legs, period } = route.timetable ?? timetable(route), t = ((time % period) + period) % period;
+  const leg = legs.find(l => t < l.end) ?? legs.at(-1), f = (t - leg.start) / (leg.end - leg.start), eased = f * f * (3 - 2 * f);
+  return leg.from + (leg.to - leg.from) * eased;
 }
 
 // Each line's stations and pylons, and the cleared corridor under its cables (discs every 12 m).

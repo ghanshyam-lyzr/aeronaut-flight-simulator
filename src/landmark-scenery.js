@@ -277,9 +277,10 @@ function railway(parts, m, route) {
       parts.add(paint(mergeVertices(body).applyMatrix4(dummy.matrix), 0x7a8450), m.painted, origin, 0, 0, 0, 0);
     }
   }
-  // Stations: a platform along the track and a building behind it.
-  for (const d of [0, route.length]) {
-    const p = route.at(d), q = route.at(d ? d - 120 : 120), side = 6.5;
+  // Stations, at each end and at every halt: a 120 m platform beside where the train
+  // stands (behind its front at the stop) and a building behind it.
+  for (const stop of route.stops) {
+    const d = Math.min(route.length - 120, Math.max(0, stop - RAIL.train - 5)), p = route.at(d), q = route.at(d + 120), side = 6.5;
     const nx = Math.cos(p.heading) * side, nz = Math.sin(p.heading) * side;
     const a = { x: p.x + nx, y: p.y, z: p.z + nz }, b = { x: q.x + nx, y: q.y, z: q.z + nz };
     piece(new THREE.BoxGeometry(5, 1.1 + 6, 120), 0xb3ae9f, a, b, -3);
