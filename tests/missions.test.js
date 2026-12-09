@@ -254,3 +254,51 @@ test('the screens name every mission, the brief its objectives, and the card and
   m.status = 'failed'; m.reason = 'Runway overrun';
   assert.match(missionResultView(m, FLEET.cargo).reason, /Runway overrun after/);
 });
+
+// ---- Milestone 2: the map, the next mission and the flight log.
+import { missionMapScene, missionNavTarget, OBJECTIVE_IDENT } from '../src/mission-map.js';
+import { nextMission } from '../src/mission-catalog.js';
+import { missionLogMarkup } from '../src/mission-screens.js';
+
+test('the map scene lists every positioned objective with its state and the readout points at the next one', () => {
+  assert.equal(missionMapScene(new MissionRun()), null);
+  const { m, s, fly, mission } = run('cargo-plateau-freight');
+  let scene = missionMapScene(m);
+  assert.equal(scene.objectives.length, 3, 'take-off has no position');
+  assert.deepEqual(scene.objectives.map(o => o.state), ['ahead', 'ahead', 'ahead']);
+  assert.equal(scene.route.length, 4); assert.deepEqual(scene.route[0], [airportById('alpine-field').x, airportById('alpine-field').z]);
+  assert.equal(scene.objectives.at(-1).airport, 'orvane-regional');
+  let t = missionNavTarget(m);
+  assert.equal(t.ident, `${OBJECTIVE_IDENT.waypoint} 2`); assert.ok(t.objective && t.mission && t.x === mission.objectives[1].x);
+  fly({ x: s.position.x, y: s.position.y + 60, z: s.position.z - 400 }, 1, { grounded: false });
+  scene = missionMapScene(m);
+  assert.deepEqual(scene.objectives.map(o => o.state), ['next', 'ahead', 'ahead']);
+  for (const o of mission.objectives.slice(1, 3)) fly({ x: o.x, y: o.y, z: o.z }, 30);
+  t = missionNavTarget(m);
+  assert.equal(t.ident, 'QAOR'); assert.ok(t.threshold && !t.objective && t.mission, 'a landing objective is its field with a runway');
+  assert.deepEqual(missionMapScene(m).objectives.map(o => o.state), ['done', 'done', 'next']);
+  const race = run('race-azure-sprint'), g = missionMapScene(race.m).objectives[0];
+  assert.ok(g.kind === 'gate' && Number.isFinite(g.heading) && g.width === 120);
+  assert.equal(missionNavTarget(race.m).ident, 'GATE 1');
+  const aero = run('aerobatic-silex-routine');
+  assert.equal(missionNavTarget(aero.m).ident, 'QAAF', 'figures have no position: the readout points at the landing');
+});
+
+test('the next mission is the next unflown of the same kind, then any unflown, then the next in order', () => {
+  const cargo = missionById('cargo-plateau-freight');
+  assert.equal(nextMission(cargo, {}).id, 'cargo-down-the-rampe');
+  const allCargo = Object.fromEntries(MISSIONS.filter(m => m.kind === 'cargo').map(m => [m.id, { score: 1, stars: 1, completions: 1 }]));
+  assert.notEqual(nextMission(cargo, allCargo).kind, 'cargo');
+  const all = Object.fromEntries(MISSIONS.map(m => [m.id, { score: 1, stars: 1, completions: 1 }]));
+  assert.equal(nextMission(MISSIONS.at(-1), all).id, MISSIONS[0].id);
+  const { m } = run('cargo-plateau-freight'); m.elapsed = 400; m.complete();
+  assert.equal(missionResultView(m, FLEET.cargo, {}).next.id, 'cargo-down-the-rampe');
+});
+
+test('the flight log section lists completed missions newest first with stars, score and time', () => {
+  assert.match(missionLogMarkup({}), /No missions flown yet/);
+  const progress = { 'race-azure-sprint': { score: 1400, stars: 3, completions: 2, time: 150, date: '2026-12-08T10:00:00Z' }, 'cargo-plateau-freight': { score: 900, stars: 1, completions: 1, time: 700, date: '2026-12-09T10:00:00Z' } };
+  const html = missionLogMarkup(progress, { formatDate: d => d.slice(0, 10) });
+  assert.ok(html.indexOf('Plateau freight') < html.indexOf('Azure sprint'), 'newest first');
+  assert.ok(html.includes('2 of ' + MISSIONS.length) && html.includes('1,400') && html.includes('2026-12-09') && html.includes('2 runs'));
+});

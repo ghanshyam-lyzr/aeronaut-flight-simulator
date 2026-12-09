@@ -37,9 +37,10 @@ import { StallRecovery, RECOVERY, recoveryAvailability } from './stall-recovery.
 import { createCourseGates } from './course-gates.js';
 import { MissionRun, formatMissionTime } from './mission.js';
 import { MISSIONS, MISSION_KINDS, missionById, missionAvailability as catalogAvailability, missionDestination } from './mission-catalog.js';
+import { missionMapScene, missionNavTarget } from './mission-map.js';
 import { loadProgress, saveProgress, recordMission } from './mission-progress.js';
 import { createMissionMarkers } from './mission-markers.js';
-import { missionsScreenMarkup, missionBriefMarkup, missionCardView, missionResultView, starsMarkup } from './mission-screens.js';
+import { missionsScreenMarkup, missionBriefMarkup, missionCardView, missionResultView, missionLogMarkup, starsMarkup } from './mission-screens.js';
 import { FlightPathMarker, groundVelocity, groundTrack } from './flight-path.js';
 import { WIND_PRESETS, windText, sampleText, KNOT } from './wind.js';
 import { adviseRunway, componentText, windReadout, readoutField, applyAdvice } from './runway-wind.js';
@@ -373,6 +374,7 @@ function updateLandingUI(){
  $('landing-entry').hidden=$('course-entry').hidden=$('crosswind-entry').hidden=$('recovery-entry').hidden=$('missions-entry').hidden=underway||racing||recovering||missioning;
  landingCues.show(landing.active,landing.profile?.helicopter,landing.profile?.clearance);
  courseGates.update(racing,course.next);missionMarkers.update(missioning,missionRun.next);
+ if(!missioning&&!$('landing-result-next').hidden)$('landing-result-next').hidden=true;
  if(missioning)return updateMissionUI();
  if(recovering)return updateRecoveryUI();
  if(racing)return updateCourseUI();
@@ -458,8 +460,9 @@ function updateMissionUI(){
  if(missionResultShown)return;
  missionResultShown=true;clearControls();clearTimeout(toastTimeout);$('toast').classList.remove('visible');$('pause-overlay').hidden=$('crash-overlay').hidden=true;
  if(missionRun.status==='complete'&&!missionRecorded){missionRecorded=true;const r=recordMission(missionProgress,missionRun.mission.id,missionRun.result);missionProgress=r.progress;saveProgress(missionProgress);missionRun.result.newBest=r.improved;}
- const r=missionResultView(missionRun,flight.type);
+ const r=missionResultView(missionRun,flight.type,missionProgress);
  $('sim-status').textContent=missionRun.status==='complete'?'Mission complete':'Mission ended';
+ const nx=$('landing-result-next');nx.hidden=!r.next;if(r.next){nx.innerHTML=`Next mission · ${r.next.name} <i data-lucide="arrow-up-right"></i>`;nx.onclick=()=>{const mm=missionById(r.next.id);if(!catalogAvailability(mm,flight.type).available)setAircraft(mm.aircraft.recommended);startMission(mm.id);};}
  $('landing-result-status').textContent=r.status;$('landing-result-title').innerHTML=`${r.title}${r.stars?` ${starsMarkup(r.stars)}`:''}`;$('landing-result-reason').textContent=r.reason;
  $('landing-result-metrics').innerHTML=r.metrics.map(([l,v,u])=>`<div><dt>${l}</dt><dd>${v}${u?` <small>${u}</small>`:''}</dd></div>`).join('');
  $('landing-result-retry').innerHTML=`${r.retryLabel} <i data-lucide="rotate-ccw"></i>`;refreshIcons();
@@ -690,9 +693,9 @@ function replayFlight(f){const o=flightOutcome(f),css=getComputedStyle(document.
 function drawChart(){
  if(!chartMap||!dialog.open)return;
  chartMap.draw({...navScene(chartFraming,settings.quality==='low'?20:40),replay:chartReplay}); // The flight is paused under a dialog, so the chart may sample more per update.
- const d=navigationDestination(airportState()),n=navReadout();
- const mission=d?.mission?`<p class="chart-mission">Landing mission · runway ${d.runway}. ${selection.id!==d.id?`${selection.airport.name} is selected for the next departure or mission.`:''}</p>`:'';
- const html=`<span class="chart-to">${d?`${d.mission?'Landing at':'To'} <strong>${d.name}</strong> <small>${d.ident}</small>`:'No destination'}</span><div class="chart-values"><div><span>Track</span><strong>${n.trackText}</strong></div><div><span>Groundspeed</span><strong>${n.groundSpeedText.replace(/ (kt|km\/h)$/,'')} <small>${unitLabel('speed',settings.units)}</small></strong></div><div><span>Bearing</span><strong>${d?`${n.bearingText}°`:'—'}</strong></div><div><span>Distance</span><strong>${d?n.distanceText.replace(' NM',''):'—'} <small>NM</small></strong></div><div class="chart-ete"><span>Est. time to field</span><strong>${n.ete||'—'}</strong><em>${n.eteReason}</em></div></div>${mission}`;
+ const d=navTarget(),n=navReadout(),scene=activities.kind==='mission'?missionMapScene(missionRun):null;
+ const mission=scene?`<p class="chart-mission">${scene.name} · objective ${Math.min(scene.next+1,scene.total)} of ${scene.total}${d?` · ${d.objective?'next':'land at'} ${d.name}`:''}</p>`:d?.mission?`<p class="chart-mission">Landing mission · runway ${d.runway}. ${selection.id!==d.id?`${selection.airport.name} is selected for the next departure or mission.`:''}</p>`:'';
+ const html=`<span class="chart-to">${d?`${d.objective?'Next':d.mission?'Landing at':'To'} <strong>${d.name}</strong> <small>${d.ident}</small>`:'No destination'}</span><div class="chart-values"><div><span>Track</span><strong>${n.trackText}</strong></div><div><span>Groundspeed</span><strong>${n.groundSpeedText.replace(/ (kt|km\/h)$/,'')} <small>${unitLabel('speed',settings.units)}</small></strong></div><div><span>Bearing</span><strong>${d?`${n.bearingText}°`:'—'}</strong></div><div><span>Distance</span><strong>${d?n.distanceText.replace(' NM',''):'—'} <small>NM</small></strong></div><div class="chart-ete"><span>Est. time to field</span><strong>${n.ete||'—'}</strong><em>${n.eteReason}</em></div></div>${mission}`;
  if($('chart-readout').innerHTML!==html)$('chart-readout').innerHTML=html;
  dialog.querySelectorAll('[data-framing]').forEach(b=>{const on=b.dataset.framing===chartFraming.framing;b.setAttribute('aria-checked',on);b.tabIndex=on||(chartFraming.framing==='free'&&b.dataset.framing==='route')?0:-1;});
  $('chart-canvas').setAttribute('aria-label',d?`Navigation chart, ${FRAMING_LABELS[chartFraming.framing].toLowerCase()} view. ${d.name} bears ${n.bearingText} degrees, ${n.distanceText.replace('NM','nautical miles')} from the aircraft.`:'Navigation chart');
@@ -790,7 +793,7 @@ function showDialog(type){
  const sketchMarkup=(route,o,replay)=>{const k=routeSketch(route),svg=k?`<svg viewBox="0 0 56 36" aria-hidden="true"><path d="${k.d}"/><circle class="from" cx="${k.start[0]}" cy="${k.start[1]}" r="1.8"/><circle class="to ${o?.tone??'muted'}" cx="${k.end[0]}" cy="${k.end[1]}" r="2.4"/></svg>`:'';
   return k&&replay!==undefined?`<button class="log-route" data-replay="${replay}" aria-label="Show this flight on the navigation chart" title="Show on the navigation chart">${svg}</button>`:`<span class="log-route" aria-hidden="true">${svg}</span>`;};
  const logRow=(title,detail,time,o,route,replay)=>`<div class="log-row">${sketchMarkup(route,o,replay)}<div class="log-main"><strong>${title}</strong><span>${detail}</span></div><div class="log-end"><strong>${formatTime(time)}</strong>${o?`<span class="log-outcome ${o.tone}">${o.label}</span>`:''}</div></div>`;
- content=dialogHead('Every flight is a story')+`<div class="dialog-body"><p>Your time in the skies, saved on this browser.</p><div class="log-stats"><div class="log-stat"><span>Total flight time</span><strong>${formatTime(totalTime)}</strong></div><div class="log-stat"><span>Distance explored</span><strong>${(totalDistance/1852).toFixed(1)} <span>NM</span></strong></div></div>${h.flights?`<p class="log-highlights">${h.flights} saved flight${h.flights===1?'':'s'} · ${h.landings} landing${h.landings===1?'':'s'} · highest ${feet(h.highest)}${h.smoothest!==null?` · smoothest landing ${withUnit('climb',h.smoothest,settings.units)}`:''}</p>`:''}<h3 class="dialog-section-title">Current flight</h3>${logRow(flight.type.name,`${$('mission-title').textContent} · ${(s.distance/1852).toFixed(1)} NM · highest ${feet(Math.max(flightMaxAlt,s.position.y))}`,s.flightTime,now,sketchRoute(liveRoute()))}<h3 class="dialog-section-title">Previous flights</h3>${savedFlights.length?savedFlights.slice(0,8).map((f,i)=>logRow(f.aircraft?aircraftType(f.aircraft).name:'Earlier flight',`${formatFlightDate(f.date)} · ${(f.distance/1852).toFixed(1)} NM${f.maxAltitude?` · highest ${feet(f.maxAltitude)}`:''}${f.bestSink!==undefined?` · best landing ${withUnit('climb',f.bestSink,settings.units)}`:''}`,f.time,flightOutcome(f),f.route,i)).join(''):'<div class="empty-log">Your adventure is just beginning. Flights are saved when you restart or leave the simulator.</div>'}</div>`;
+ content=dialogHead('Every flight is a story')+`<div class="dialog-body"><p>Your time in the skies, saved on this browser.</p><div class="log-stats"><div class="log-stat"><span>Total flight time</span><strong>${formatTime(totalTime)}</strong></div><div class="log-stat"><span>Distance explored</span><strong>${(totalDistance/1852).toFixed(1)} <span>NM</span></strong></div></div>${h.flights?`<p class="log-highlights">${h.flights} saved flight${h.flights===1?'':'s'} · ${h.landings} landing${h.landings===1?'':'s'} · highest ${feet(h.highest)}${h.smoothest!==null?` · smoothest landing ${withUnit('climb',h.smoothest,settings.units)}`:''}</p>`:''}<h3 class="dialog-section-title">Missions</h3>${missionLogMarkup(missionProgress,{formatDate:formatFlightDate})}<h3 class="dialog-section-title">Current flight</h3>${logRow(flight.type.name,`${$('mission-title').textContent} · ${(s.distance/1852).toFixed(1)} NM · highest ${feet(Math.max(flightMaxAlt,s.position.y))}`,s.flightTime,now,sketchRoute(liveRoute()))}<h3 class="dialog-section-title">Previous flights</h3>${savedFlights.length?savedFlights.slice(0,8).map((f,i)=>logRow(f.aircraft?aircraftType(f.aircraft).name:'Earlier flight',`${formatFlightDate(f.date)} · ${(f.distance/1852).toFixed(1)} NM${f.maxAltitude?` · highest ${feet(f.maxAltitude)}`:''}${f.bestSink!==undefined?` · best landing ${withUnit('climb',f.bestSink,settings.units)}`:''}`,f.time,flightOutcome(f),f.route,i)).join(''):'<div class="empty-log">Your adventure is just beginning. Flights are saved when you restart or leave the simulator.</div>'}</div>`;
  }
  $('dialog-content').innerHTML=content;dialog.classList.toggle('chart-dialog',type==='chart');dialog.classList.toggle('missions-dialog',type==='missions');dialog.classList.toggle('settings-dialog',type==='settings');dialog.classList.toggle('recovery-dialog',type==='recovery');dialog.classList.toggle('paint-dialog',type==='appearance');if(type==='appearance')dialog.setAttribute('aria-labelledby','paint-title');else dialog.removeAttribute('aria-labelledby');if(type!=='chart')chartMap=null;
  refreshIcons();if(!dialog.open)dialog.showModal();
@@ -896,9 +899,11 @@ const miniFraming={framing:FRAMINGS.includes(settings.mapFraming)?settings.mapFr
 const chartFraming={framing:'route',zoom:ZOOM_SPANS.length-1};
 miniMap=new NavigationMap($('mini-map'),{heightAt:world.heightAt,compact:true,quality:settings.quality});
 let lastNav='',mapDrawMs=0;
-const navScene=(framing,budget)=>{const s=flight.state;return{framing,aircraft:{x:s.position.x,z:s.position.z,heading:s.heading},destination:navigationDestination(airportState()),trail:[trailOrigin,...flightTrail],budget};};
+// During a catalog mission the map points at the next objective (src/mission-map.js), the destination field otherwise.
+const navTarget=()=>(activities.kind==='mission'?missionNavTarget(missionRun):null)??navigationDestination(airportState());
+const navScene=(framing,budget)=>{const s=flight.state;return{framing,aircraft:{x:s.position.x,z:s.position.z,heading:s.heading},destination:navTarget(),mission:activities.kind==='mission'?missionMapScene(missionRun):null,trail:[trailOrigin,...flightTrail],budget};};
 // Read-only ground motion comes from the shared flight-path contract, including wind, hover and ground rolls.
-const navReadout=()=>{const n=navigationReadout({position:flight.state.position,heading:flight.state.heading,groundVelocity:groundVelocity(flight.state,flight.type)},navigationDestination(airportState()));
+const navReadout=()=>{const n=navigationReadout({position:flight.state.position,heading:flight.state.heading,groundVelocity:groundVelocity(flight.state,flight.type)},navTarget());
  // Groundspeed follows Settings → Units; distances stay in nautical miles.
  if(settings.units==='metric'&&n.groundSpeed!==null)n.groundSpeedText=withUnit('speed',n.groundSpeed,'metric');return n;};
 function setMapFraming(next){Object.assign(miniFraming,next);if(miniFraming.framing!=='free'){settings.mapFraming=miniFraming.framing;settings.mapZoom=miniFraming.zoom;saveSettings();}drawMap();}
@@ -907,11 +912,11 @@ function zoomMap(direction){if(!settings.showMap)toggleMap();if(miniMap.view)set
 function drawMap(){
  if(!settings.showMap)return;
  const t0=performance.now();miniMap.draw(navScene(miniFraming));mapDrawMs=performance.now()-t0;
- const n=navReadout(),d=navigationDestination(airportState());
+ const n=navReadout(),d=navTarget();
  const text=`${d?.ident}|${n.bearingText}|${n.distanceText}|${n.trackText}|${n.groundSpeedText}|${miniFraming.framing}|${d?.mission}`;
  $('map-nav-arrow').style.transform=`rotate(${n.relative??0}rad)`;
  if(text!==lastNav){lastNav=text;$('map-nav-ident').textContent=d?d.ident:'—';$('map-nav-bearing').textContent=d?`${n.bearingText}°`:'';$('map-nav-distance').textContent=n.distanceText;$('map-track').textContent=n.trackText;$('map-groundspeed').textContent=n.groundSpeedText;
-  $('map-nav').setAttribute('aria-label',d?`${d.mission?'Landing mission at':'Navigate to'} ${d.name}: bearing ${n.bearingText} degrees, ${n.distanceText.replace('NM','nautical miles')}`:'No destination');
+  $('map-nav').setAttribute('aria-label',d?`${d.objective?'Next objective':d.mission?'Landing mission at':'Navigate to'} ${d.name}: bearing ${n.bearingText} degrees, ${n.distanceText.replace('NM','nautical miles')}`:'No destination');
   $('map-framing-label').textContent=FRAMING_LABELS[miniFraming.framing];$('map-framing').setAttribute('aria-label',`Map framing: ${FRAMING_LABELS[miniFraming.framing]}. Change framing`);
   $('mini-map').setAttribute('aria-label',d?`Navigation map, ${FRAMING_LABELS[miniFraming.framing].toLowerCase()} view: aircraft and ${d.name}`:'Navigation map');}
 }

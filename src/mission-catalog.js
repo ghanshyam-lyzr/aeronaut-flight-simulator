@@ -93,6 +93,12 @@ export const MISSIONS = Object.freeze([
       'Both fields are high, short and walled in: approaches along the valley only.'],
     aircraft: fixedWing('utility'), start: runwayStart('col-de-vauclair'), par: 540,
     objectives: [takeoff(), waypoint('Col de Vauclair', 200, -40500, { agl: 300, radius: 500 }), overhead('plan-de-vauclair'), land('plan-de-vauclair')] }),
+  mission({ id: 'cargo-express-serein', kind: 'cargo', name: 'Express to the lake', region: 'southern-basin', difficulty: 2,
+    tagline: 'A deadline run in the Vela J8: Alpine Field to Serein Lakeside through the Narrows in five minutes.',
+    briefing: ['Transplant organs for the clinic at Port Serein: depart Alpine Field, fly south down the lake and through the Narrows into the Serein Basin, and land at the shore runway. The clock is the mission: five minutes from brake release to a full stop.',
+      'The jet is fast and the runway short: slow down early over the water, gear and full flaps before the shore.'],
+    aircraft: fixedWing('jet'), start: runwayStart('alpine-field', '18'), par: 240, limits: { time: 300 },
+    objectives: [takeoff(), waypoint('The Narrows', 100, 11500, { agl: 350, radius: 600 }), land('serein-lakeside')] }),
   mission({ id: 'cargo-highland-run', kind: 'cargo', name: 'Highland run', region: 'western-highlands', difficulty: 2,
     tagline: 'Verdance Meadow to the farm strip at Sorre Meadow across the Pas de Cendre.',
     briefing: ['Take off from the Val Verdance and climb north-west for the Pas de Cendre, the pass onto the Cendre lava tableland. Turn south across the highlands, past the cones of the Puy de Sorre, to the farm strip in the Plaine de Sorre.',
@@ -138,6 +144,13 @@ export const MISSIONS = Object.freeze([
     aircraft: fixedWing('jet'), start: airStart(0, 3000, 0, 500), par: 600,
     objectives: [waypoint('Observatoire de Rochenoire', 1200, -15900, { agl: 400, radius: 600 }), waypoint('Northern Pass', -300, -12600, { agl: 450, radius: 700 }), land('alpine-field')] }),
 
+  mission({ id: 'tour-calmeterre-by-air', kind: 'tour', name: 'Calmeterre by air', region: 'eastern-lowlands', difficulty: 1,
+    tagline: 'The city on the Calme, the oxbow lake and the villages of the plain, from the international airport.',
+    briefing: ['Depart Calmeterre International and turn north over the city of Calmeterre on the river. Follow the Calme up to the oxbow of the Lac des Saules, cross the plain east to Les Prés, and return to land on the long runway.',
+      'Stay below 1,000 m: the plain is flat and the city is the view.'],
+    aircraft: fixedWing('commuter'), start: runwayStart('calmeterre-international'), par: 780, limits: { ceiling: 1000 },
+    objectives: [takeoff(), waypoint('Calmeterre', 51200, -6000, { agl: 300, radius: 600 }), waypoint('Lac des Saules', 45200, -20200, { agl: 250, radius: 600 }), waypoint('Les Prés', 60500, -14000, { agl: 250, radius: 600 }), land('calmeterre-international')] }),
+
   // ---- Races ----------------------------------------------------------------------------------------------------
   mission({ id: 'race-azure-sprint', kind: 'race', name: 'Azure sprint', region: 'central-valley', difficulty: 2,
     tagline: 'Eight low gates down Lake Azure in the Rava R6 racer.',
@@ -166,6 +179,13 @@ export const MISSIONS = Object.freeze([
     aircraft: fixedWing('warbird'), start: airStart(23500, -2000, 345, 160),
     par: 180,
     objectives: gates([[22500, -4500], [24500, -6500], [22000, -8500], [24500, -10500], [22000, -12500], [23500, -14500]], { agl: 170, from: { x: 23500, z: -2000 } }) }),
+
+  mission({ id: 'race-vauclair-trough', kind: 'race', name: 'Vauclair trough dash', region: 'northern-glaciers', difficulty: 3,
+    tagline: 'Seven gates down the glacial trough from below the Pic Blanc to Vauclair, between the valley walls.',
+    briefing: ['Start in the air at the head of the Val Vauclair, lined up with gate 1. The gates run east down the trough floor past Plan de Vauclair, descending 400 m to the village; the walls are two kilometres apart and the air is thin.',
+      'Hold the valley centreline and let the descent give you speed; never turn toward the walls.'],
+    aircraft: fixedWing('racer'), start: airStart(-16500, -50800, 85, 180), par: 200,
+    objectives: gates([[-14000, -50600], [-10000, -50200], [-6000, -50600], [-2000, -49800], [2000, -49200], [6000, -48400], [10000, -47600]], { agl: 130, width: 150, height: 85, from: { x: -16500, z: -50800 } }) }),
 
   // ---- Landing challenges ----------------------------------------------------------------------------------------------
   mission({ id: 'landing-pic-blanc', kind: 'landing', name: 'Altiport du Pic Blanc', region: 'northern-glaciers', difficulty: 3,
@@ -199,6 +219,13 @@ export const MISSIONS = Object.freeze([
     aircraft: fixedWing('airliner'), start: approachStart('serein-lakeside'), par: 100,
     objectives: [land('serein-lakeside')] }),
 
+  mission({ id: 'landing-farm-strip-ultralight', kind: 'landing', name: 'Farm strip in an ultralight', region: 'western-highlands', difficulty: 1,
+    tagline: 'The Sova U1 onto the grass at Sorre Meadow: slow, light and easy to float past the zone.',
+    briefing: ['Begin on a short final for runway 02 at Sorre Meadow in the open-frame ultralight. It lands at 50 kt and stops in a few lengths; the trick is not to float: hold the speed, flare low and let it settle.',
+      'A gentle first landing challenge on a wide grass strip at 703 m.'],
+    aircraft: fixedWing('ultralight'), start: approachStart('sorre-meadow'), par: 90,
+    objectives: [land('sorre-meadow')] }),
+
   // ---- Helicopter rescues --------------------------------------------------------------------------------------------------
   mission({ id: 'rescue-mont-argent', kind: 'rescue', name: 'Mont Argent rescue', region: 'central-valley', difficulty: 2,
     tagline: 'A climber is down on the east face of Mont Argent at 1,780 m. Hover over them, then bring them to Alpine Field.',
@@ -231,6 +258,13 @@ export const MISSIONS = Object.freeze([
     aircraft: rotorcraft('tiltrotor'), start: hoverStart('alpine-field'), par: 420,
     objectives: [waypoint('Three Sisters foothills', 4800, -2600, { agl: 200, radius: 500 }), hover('Winch the hiker aboard', 5800, -3500, { radius: 40, maxAgl: 20, seconds: 8 }), apron('alpine-field')] }),
 
+  mission({ id: 'rescue-pic-ferrand', kind: 'rescue', name: 'Pic Ferrand airlift', region: 'western-valley', difficulty: 3,
+    tagline: 'A shepherd is hurt on the shoulder of the Pic Ferrand at 1,770 m. Hover, winch, and fly them down to Verdance Meadow.',
+    briefing: ['Lift off from Verdance Meadow and climb north-west up the Val Verdance toward the Pic Ferrand. The casualty is on the mountain shoulder at 1,770 m: hold a hover within 40 m and under 20 m above the slope for 8 seconds.',
+      'High and steep: approach along the slope, not into it, and keep the rotor clear of the hillside.'],
+    aircraft: rotorcraft('helicopter'), start: hoverStart('verdance-meadow'), par: 600,
+    objectives: [waypoint('Upper Val Verdance', -26500, -6500, { agl: 250, radius: 600 }), hover('Winch the shepherd aboard', -28000, -8700, { radius: 40, maxAgl: 20, seconds: 8 }), apron('verdance-meadow')] }),
+
   // ---- Aerobatic routines -----------------------------------------------------------------------------------------------
   mission({ id: 'aerobatic-silex-routine', kind: 'aerobatic', name: 'Silex routine', region: 'central-valley', difficulty: 3,
     tagline: 'A roll, a loop and a second roll over Lake Azure in the Silex A3, then a landing at Alpine Field.',
@@ -253,6 +287,12 @@ export const MISSIONS = Object.freeze([
 ]);
 
 export const missionById = id => MISSIONS.find(m => m.id === id);
+
+/** The mission to offer after `current`: the next of its kind not yet completed, else the next unflown of any kind, else the next in order. */
+export function nextMission(current, progress = {}) {
+  const i = MISSIONS.indexOf(current), after = [...MISSIONS.slice(i + 1), ...MISSIONS.slice(0, Math.max(0, i))];
+  return after.find(m => m.kind === current.kind && !progress[m.id]) ?? after.find(m => !progress[m.id]) ?? after[0] ?? null;
+}
 export const missionsOfKind = kind => MISSIONS.filter(m => m.kind === kind);
 
 /** Whether an aircraft type may fly a mission, with a reason when it may not. */

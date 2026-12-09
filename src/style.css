@@ -276,6 +276,10 @@ dialog.chart-dialog{width:min(1060px,calc(100% - 32px))}
  .course-mode .mission-panel.collapsed{padding-bottom:12px}
  .course-mode .mission-top{top:5px;right:6px}.course-mode .tiny-btn{width:32px;height:32px}
  .course-mode .mission-panel:not(.collapsed) #course-guidance:not([hidden]){display:grid;grid-template-columns:1fr auto;grid-template-areas:"phase phase" "pips pips" "readings actions" "cue cue"}
+ .mission-mode .mission-panel:not(.collapsed) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
+ .mission-mode .mission-panel.collapsed{padding-bottom:12px}
+ .mission-mode .mission-top{top:5px;right:6px}.mission-mode .tiny-btn{width:32px;height:32px}
+ .mission-mode .mission-panel:not(.collapsed) #mission-guidance:not([hidden]){display:grid;grid-template-columns:1fr auto;grid-template-areas:"phase phase" "pips pips" "readings actions" "cue cue"}
  #course-phase{grid-area:phase}.course-pips{grid-area:pips}#course-guidance .landing-readings{grid-area:readings}#course-guidance .landing-actions{grid-area:actions}#course-cue{grid-area:cue}
  #course-phase{font-size:12px;padding-right:34px;margin-bottom:6px}
  #course-guidance .landing-readings{grid-template-columns:auto auto auto;justify-content:start;gap:16px;padding:6px 0}
@@ -545,3 +549,8 @@ body.in-menu .flight-stage{height:100%}
 @media(prefers-reduced-motion:reduce){.menu-fade.cut{animation:none}}
 .menu-foot{flex-wrap:wrap}.menu-foot>button+button{margin-right:auto}
 @media(max-width:550px){.menu-foot{gap:8px}.menu-foot>button{padding:7px 11px;font-size:11px}.menu-foot>button+button{margin-right:0}.menu-foot button em{display:none}}
+
+/* Missions, milestone 2: the flight log's mission rows and the result card's next mission. */
+.mission-log-kind{display:flex;align-items:center;justify-content:center;color:var(--accent)}.mission-log-kind svg{width:16px;height:16px}
+.mission-log-row .log-end{align-items:flex-end}.mission-log-row .log-end .mission-stars{margin-top:4px}
+#landing-result-next{color:var(--accent)}
