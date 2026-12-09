@@ -283,6 +283,30 @@ export function waterGeometry(tiles) {
   return geometry;
 }
 
+/**
+ * Each block already holds its four tiles' coarse vertices, so once the startup
+ * work that reads a tile's own coarse geometry is done (the water cells and the
+ * shore grid), the tile draws its stretch of the block's buffers instead of
+ * keeping a copy: the same vertices and triangles, held once in memory and once
+ * on the GPU. Its bounds stay its own, so it is culled as before.
+ */
+function shareCoarse(blocks) {
+  for (const block of blocks) {
+    const g = block.geometry, members = block.userData.members, perTile = g.index.count / members.length;
+    members.forEach((mesh, k) => {
+      const own = mesh.userData.coarse, view = new THREE.BufferGeometry();
+      for (const [name, attribute] of Object.entries(g.attributes)) view.setAttribute(name, attribute);
+      view.setIndex(g.index); view.setDrawRange(k * perTile, perTile);
+      if (!own.boundingSphere) own.computeBoundingSphere();
+      view.boundingSphere = own.boundingSphere.clone();
+      if (mesh.geometry === own) mesh.geometry = view;
+      mesh.userData.coarse = view;
+      // The coarse index is shared by every tile: let go of it before disposing.
+      own.setIndex(null); own.dispose();
+    });
+  }
+}
+
 /** Build a tile's full mesh until done (true) or out of time (false). */
 function sharpenTile(mesh, until = Infinity) {
   if (mesh.userData.full) return true;
@@ -2099,6 +2123,7 @@ export function createWorld(scene, renderer) {
   }
   const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene);
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
+  shareCoarse(terrainBlocks);
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
