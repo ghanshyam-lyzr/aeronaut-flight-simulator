@@ -109,6 +109,21 @@ export function propTorque(type) {
   return type.flight.propTorque ?? PROP_TORQUE[type.id] ?? 0;
 }
 
+/**
+ * The same left-turning tendency in the air (rad/s, negative = left): P-factor and the slipstream are strongest at
+ * high power and low airspeed, so a full-power climb-out drifts left while cruise and approach power do not. It grows
+ * from 75% to full spool, is full up to 1.2 × the clean stall speed, then falls with (1.2 × stall / airspeed)⁴.
+ */
+export function propTorqueAirRate(spool, airspeed, stallSpeed, gain) {
+  if (!gain || !(airspeed > 0)) return 0;
+  return -gain * climbPower(spool) * Math.min(1, (1.2 * stallSpeed / airspeed) ** 4);
+}
+
+/** Share of climb power (0–1): none up to 75% spool (every type cruises at 72%), full at 100%. */
+export function climbPower(spool) {
+  return Math.min(1, Math.max(0, (spool - 0.75) / 0.25));
+}
+
 /** Heading rate (rad/s, negative = left) from the propeller at an engine spool (0–1) and wheel speed (m/s). */
 export function propTorqueRate(spool, speed, gain) {
   return -gain * Math.max(0, spool) * groundYawShape(speed);

@@ -154,3 +154,25 @@ Height change over 10 s in a held bank with the nose left alone, before → afte
 Banks up to 15°, the ones flight assist and crosswind corrections use, change by at most 0.1 m/s. Aerobatic free-attitude types keep their own turn model. Pulling to hold height at a low-powered type's bank limit can bleed it into the existing banked stall; the Varen G18 stalls if held level at 54°.
 
 In the browser (WebAssembly engine, Mira T2, D held to the 60° limit), the trainer settled at −3.8 m/s and lost 18 m in 7 s; holding S then turned the descent into a climb. `tests/steep-turns.test.js` covers the law, the fleet, holding height at 45° with the matching back pressure, and the glider's banked stall, on both engines.
+
+## Prop torque in the climb
+
+Single propellers now also yaw the nose left in the air at climb power (`propTorqueAirRate` in `src/handling.js`, mirrored in `native/engine.cpp`). It uses the same per-type gains as the takeoff roll (`PROP_TORQUE`). It grows from 75% to full spool (every type cruises at 72%, so cruise and approach feel nothing). It is full strength up to 1.2 × the clean stall speed and falls with (1.2 × stall ÷ airspeed)⁴ above that. Hold a touch of right rudder (E) in a full-power climb; flight assist holds the heading with bank as before.
+
+Heading drift over 10 s from 1.3 × stall at full power, nose 7° up, hands-off:
+
+| Aircraft | Drift |
+| --- | --- |
+| Strale W4 | −7.0° |
+| Rava R6 | −4.4° |
+| Silex A3 | −3.7° |
+| Veyra U9 | −2.7° |
+| Alba B2 | −2.5° |
+| Brenta B6 | −2.4° |
+| Varen G18 | −2.2° |
+| Mira T2 | −1.6° |
+| Sova U1 | −1.2° |
+| Neris P2 | −1.1° |
+| Ardea G2 | −0.7° |
+
+Twins and jets: 0. In the browser (WebAssembly engine), a full-power Strale W4 pulled up from 240 kt drifted 2.15° left in 12 s. `tests/climb-pfactor.test.js` covers the law, undisturbed cruise for every type, and the climb drift and its rudder correction, on both engines.
