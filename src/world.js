@@ -2110,7 +2110,7 @@ function buildHerds(scene) {
 // shader: each instance carries its flap rate, amplitude and phase.
 export const BIRD_RANGE = 3000;
 const BIRD_COLOURS = { buzzard: [.08, .45, .2], gull: [.6, .05, .9], starling: [.7, .1, .1] };
-function buildBirds(scene) {
+export function buildBirds(scene) {
   // Nose along +z, wings out along x; `wing` is how far out along the wing a vertex is.
   const shape = new THREE.BufferGeometry();
   // A body with some depth, so a bird seen level still shows; wings raised in a shallow V and swept, each in two panels.
@@ -2146,10 +2146,15 @@ function buildBirds(scene) {
       if (!tiles.has(key)) { if (found) continue; tiles.set(key, tileFlocks(i, j)); found = true; }
       for (const flock of tiles.get(key)) {
         if (Math.hypot(flock.x - position.x, flock.z - position.z) > BIRD_RANGE + flock.radius) continue;
-        const kind = BIRDS.kinds[flock.kind];
+        // A bird further than `seen` would be under half a pixel (see SMALLEST_DRAWN), so it is
+        // neither posed, uploaded nor drawn: most starlings in range are. No bird strays more
+        // than twice the flock's radius plus 30 m from its centre.
+        const kind = BIRDS.kinds[flock.kind], seen = kind.span / SMALLEST_DRAWN;
+        if (Math.hypot(flock.x - position.x, flock.y - position.y, flock.z - position.z) - flock.radius * 2 - 30 > seen) continue;
         for (const bird of flock.birds) {
           if (n >= capacity) break;
           const p = birdPose(flock, bird, time);
+          if (Math.hypot(p.x - position.x, p.y - position.y, p.z - position.z) > seen) continue;
           dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, Math.PI / 2 - p.heading, -p.bank, 'YXZ'); dummy.scale.setScalar(kind.span / 2); dummy.updateMatrix();
           mesh.setMatrixAt(n, dummy.matrix); mesh.setColorAt(n, color.setHSL(...BIRD_COLOURS[flock.kind]));
           // Buzzards mostly soar, beating their wings now and then.
@@ -2160,10 +2165,11 @@ function buildBirds(scene) {
     }
     // Tiles far behind are forgotten; they are found again the same if the camera returns.
     if (tiles.size > 16) for (const key of tiles.keys()) { const i = key % WORLD.tiles, j = Math.floor(key / WORLD.tiles); if (Math.abs(i - ti) > 2 || Math.abs(j - tj) > 2) tiles.delete(key); }
-    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; flap.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    // Only the birds drawn this frame go to the GPU, not all 1500.
+    mesh.count = n; uploadDrawn(mesh);
+    flap.clearUpdateRanges(); if (n) { flap.addUpdateRange(0, n * 3); flap.needsUpdate = true; }
   }
-  return { update };
+  return { update, mesh };
 }
 
 function buildBoats(scene) {
