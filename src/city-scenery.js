@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, hash } from './terrain.js';
 import { CITY, cityPlan } from './city.js';
 import { cityFurniture } from './city-furniture.js';
+import { roofShape, roofMaterial, roofRepeats, ROOF_ROW } from './roof-kit.js';
 import { instanced, lampGeometry, benchShape, shelterShape, fountain } from './village-scenery.js';
 
 const TILE = 64;
@@ -306,12 +307,14 @@ function bodies(list, material, name) {
 }
 
 /** Instanced `geometry` placed by `fit(building, dummy)` and coloured by `tint`. */
-function tops(list, geometry, material, name, fit, tint) {
-  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length)), dummy = new THREE.Object3D(), colour = new THREE.Color();
+function tops(list, geometry, material, name, fit, tint, repeats = null) {
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length)), dummy = new THREE.Object3D(), colour = new THREE.Color(), facade = repeats ? new Float32Array(Math.max(1, list.length) * 3) : null;
   list.forEach((b, i) => {
     dummy.position.set(b.x, b.top, b.z); dummy.rotation.set(0, b.angle, 0); fit(b, dummy); dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, tint(b, colour));
+    if (facade) facade.set(repeats(b), i * 3);
   });
+  if (facade) geometry.setAttribute('facade', new THREE.InstancedBufferAttribute(facade, 3));
   mesh.count = list.length; mesh.computeBoundingSphere(); mesh.name = name;
   return mesh;
 }
@@ -353,7 +356,9 @@ export function buildCity(scene, { blocked = () => false, plant = null } = {}) {
   group.add(bodies(by(b => b.kind === 'shed'), walls.shed, 'city sheds'));
   const plain = (options = {}) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, ...options });
   // Gable roofs ride the walls; flat roofs get a slab proud of the walls, towers a plant room on top.
-  group.add(tops(by(b => b.roof === 'gable'), gableGeometry(), plain({ side: THREE.DoubleSide }), 'city roofs', (b, d) => d.scale.set(b.w, b.w * .5, b.d), roofColour));
+  // Gable roofs carry pantiles, slates or shingles to match their colour (roof-kit.js).
+  const covering = b => { const t = hash(Math.floor(b.z * 3), Math.floor(b.x * 3)); return roofRepeats(1.2 * b.w, .55 * b.w * .5, 1.2 * b.d, b.kind === 'old' ? (t < .5 ? ROOF_ROW.tile : t < .85 ? ROOF_ROW.slate : ROOF_ROW.shingle) : t < .6 ? ROOF_ROW.tile : t < .85 ? ROOF_ROW.slate : ROOF_ROW.shingle); };
+  group.add(tops(by(b => b.roof === 'gable'), roofShape(false), roofMaterial({ roughness: .9 }), 'city roofs', (b, d) => d.scale.set(b.w, b.w * .5, b.d), roofColour, covering));
   group.add(tops(by(b => b.roof === 'flat'), box(1, 1, 1), plain(), 'city slabs', (b, d) => { d.position.y = b.top - .3; d.scale.set(b.w + .8, 1, b.d + .8); }, roofColour));
   group.add(tops(by(b => b.kind === 'tower'), box(1, 1, 1), plain(), 'city plant rooms', (b, d) => { d.position.y = b.top + .7; d.scale.set(b.w * .36, 4, b.d * .3); }, (b, c) => c.setRGB(.3, .31, .33)));
   group.add(tops(by(b => b.kind === 'chimney' || b.kind === 'tank'), new THREE.CylinderGeometry(.5, .5, 1, 14).translate(0, .5, 0), plain(), 'city stacks',
