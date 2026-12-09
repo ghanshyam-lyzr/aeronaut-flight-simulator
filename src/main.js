@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { createIcons, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText, House, Package, Flag, PlaneLanding, LifeBuoy, RotateCw, Award, Badge, BadgeCheck, Coins, IdCard, CalendarCheck } from 'lucide';
 import { createWorld } from './world.js';
 import { worldWorkers } from './world-workers.js';
+import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { loadAircraftTheme } from './aircraft-theme-storage.js';
 import { createAircraftThemeEditor } from './aircraft-theme-editor.js';
@@ -112,7 +113,13 @@ try {
  throw new Error('WebGL is unavailable');
 }
 renderer.setSize(worldContainer.clientWidth,worldContainer.clientHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='high'?1.75:settings.quality==='medium'?1.2:0.85));
+// Dynamic resolution (src/dynamic-resolution.js): each quality's pixel ratio is its sharpest; while flying, frames
+// over the quality's budget draw at fewer pixels until there is room again. Software WebGL keeps the full ratio.
+// ?resolution=fixed keeps it off, ?resolution=dynamic turns it on even there.
+const resolutionParam=new URLSearchParams(location.search).get('resolution');
+const resolution=createDynamicResolution(renderer,{enabled:resolutionParam==='dynamic'||(!softwareRenderer(renderer)&&resolutionParam!=='fixed')});
+const qualityRatio=q=>Math.min(devicePixelRatio,q==='high'?1.75:q==='medium'?1.2:.85);
+resolution.setBase(qualityRatio(settings.quality),settings.quality);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -231,7 +238,7 @@ function setWind(value,notify=true){
  settings.wind=value;flight.setWind(value);sceneDirty=true;updateWeatherPanel();saveSettings();
  if(notify)toast(value==='calm'?'Calm air selected':`${windChoices[value].label} selected · ${windText(WIND_PRESETS[value])}`);return true;
 }
-function setQuality(value){settings.quality=value;contrails.setEnabled(value!=='low');renderer.setPixelRatio(Math.min(devicePixelRatio,value==='high'?1.75:value==='medium'?1.2:.85));renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
+function setQuality(value){settings.quality=value;contrails.setEnabled(value!=='low');resolution.setBase(qualityRatio(value),value);renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
 setWeather(weatherData[settings.weather]?settings.weather:'clear',false);setQuality(settings.quality);
 applyDisplay();
 function toast(message,tone='',detail=''){if(menuState.open)return;$('toast').textContent=message;if(detail){const d=document.createElement('small');d.textContent=detail;$('toast').append(d);}$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
@@ -1151,9 +1158,9 @@ function tick(){
  }else controls.reset(performance.now()/1000);
  updateTouchdown();
  aircraft.group.position.copy(flight.state.position);aircraft.group.quaternion.copy(flight.state.quaternion);cockpit.userData.update?.(flight.state,controls.value);aircraft.update(canFly?dt:flight.type.flight.rotorcraft?0:dt*.15,flight.state.throttle,{...flight.state,time:frameTime});contrails.update(flight.state,flight.type,aircraft.group,canFly);
- if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});renderer.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;}audio.update({...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
+ if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});renderer.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;if(canFly)resolution.frame(dt*1000);}audio.update({...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
  if(dialogType==='appearance'&&dialog.open)paintEditor.render();
- if(frameTime-lastUi>.12){lastUi=frameTime;updateUI(frameTime);}const now=performance.now();if(now-lastFps>1500){if(canFly)$('fps-label').textContent=`${Math.round(fpsFrames/((now-lastFps)/1000))} FPS`;fpsFrames=0;lastFps=now;}
+ if(frameTime-lastUi>.12){lastUi=frameTime;updateUI(frameTime);}const now=performance.now();if(now-lastFps>1500){if(canFly)$('fps-label').textContent=`${Math.round(fpsFrames/((now-lastFps)/1000))} FPS${resolution.scale<1?` · ${Math.round(resolution.scale*100)}% res`:''}`;fpsFrames=0;lastFps=now;}
 }
 function resize(){sceneDirty=true;placeRestore();const w=stageWidth=worldContainer.clientWidth,h=stageHeight=worldContainer.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);initialCamera=true;}
 window.addEventListener('resize',resize);
