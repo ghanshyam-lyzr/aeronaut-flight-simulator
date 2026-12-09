@@ -15,6 +15,7 @@ import { buildLandmarks } from './landmark-scenery.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
+import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
@@ -99,7 +100,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + farmlandShader + canopyShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + farmlandShader + canopyShader + vineyardShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -114,6 +115,8 @@ function makeTerrainMaterial() {
       meadow=mix(meadow,vec3(.33,.33,.16),smoothstep(.55,.9,pasture)*.45);
       meadow*=.86+grain*.25+detail*.055;
       // Under the forest stands, the dappled floor of the woods; the open lowland is farmed in a patchwork of fields and hedgerows.
+      // Vineyards on the sunny low slopes, under the woods and fields.
+      meadow=vineyard(meadow,p,normalize(vAlpineNormal),slope);
       meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
@@ -612,6 +615,13 @@ export function broadleaf(x, y, z) {
   return hash(Math.floor(x * 8), Math.floor(z * 8)) < share;
 }
 
+/** True for a tree at (x, z) on ground of height h that would stand in a vineyard (the cheap tests first). */
+function inVineyard(x, z, h) {
+  if (!mayBeVineyard(x, z, h)) return false;
+  const gx = (groundHeight(x + 12, z) - h) / 12, gz = (groundHeight(x, z + 12) - h) / 12, l = Math.hypot(gx, 1, gz);
+  return vineyardAt(x, z, h, -gx / l, 1 / l, -gz / l) > .3;
+}
+
 function buildForest(scene) {
   const geometries = treeGeometries();
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .98, vertexColors: true });
@@ -649,7 +659,7 @@ function buildForest(scene) {
   const forestMeshes = [];
   for (const planted of [...buckets, ...regional]) {
     // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
-    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2) && !nearFarmstead(x, z));
+    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2) && !nearFarmstead(x, z) && !inVineyard(x, z, y + 2));
     if (!trees.length) continue;
     const mesh = stand(geometries, mat, trees);
     forestMeshes.push(mesh);
@@ -730,7 +740,7 @@ function* plantCell(i, j) {
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z)) continue;
+    if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h)) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
   }
   return trees;
