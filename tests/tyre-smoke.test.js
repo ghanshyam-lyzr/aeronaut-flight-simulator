@@ -81,3 +81,15 @@ test('downwash blows dust outward on grass, spray on water and grit off pavement
   assert.ok(downwashPuffs({ strength: 1, radius: 5.5, quality: 'low', time: 3 }).puffs.length < soft.puffs.length);
   assert.deepEqual(downwashPuffs({ strength: .7, radius: 5.5, time: 9 }), downwashPuffs({ strength: .7, radius: 5.5, time: 9 }));
 });
+
+test('skimming low and fast over water throws spray; higher or slower throws none', async () => {
+  const { skimStrength, skimPuffs, SKIM } = await import('../src/tyre-smoke.js');
+  assert.equal(skimStrength(SKIM.reach + 1, 1, 60), 0, 'too high');
+  assert.equal(skimStrength(1, 1, 10), 0, 'too slow');
+  assert.ok(skimStrength(1, 1, 60) > skimStrength(4, 1, 60) && skimStrength(4, 1, 60) > 0);
+  assert.ok(skimStrength(5, 2, 60) > skimStrength(5, 1, 60), 'a bigger aircraft throws spray from higher up');
+  const spray = skimPuffs({ strength: 1, scale: 1, time: 4 });
+  assert.equal(spray.look, 'spray');
+  assert.ok(spray.puffs.length > 0 && spray.puffs.every(p => p.back > 0 && Math.sign(p.throw) === Math.sign(p.side)), 'behind, thrown outward');
+  assert.ok(skimPuffs({ strength: 1, scale: 1, quality: 'low', time: 4 }).puffs.length < spray.puffs.length);
+});

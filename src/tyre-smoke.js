@@ -119,6 +119,39 @@ export function downwashPuffs({ strength, radius, surface = 'soft', quality = 'h
   return { look, strength, puffs };
 }
 
+/**
+ * Skimming spray: a fixed-wing aircraft flying a few metres over the water whips a trail of white spray off the
+ * surface behind it, thrown out to either side. Full within 1.5 m × its size of the water, gone by 6 m × its size, and
+ * only at flying speed. Released every `interval` seconds of flight time.
+ */
+export const SKIM = Object.freeze({ interval: 0.1, full: 1.5, reach: 6, puffs: 6, slow: 15, fast: 40 });
+
+/** 0–1: how much spray a fixed-wing type of size `scale` throws `agl` metres over the water at `speed` m/s. */
+export function skimStrength(agl, scale, speed) {
+  const t = clamp((agl - SKIM.full * scale) / ((SKIM.reach - SKIM.full) * scale), 0, 1);
+  const s = clamp((speed - SKIM.slow) / (SKIM.fast - SKIM.slow), 0, 1);
+  return (1 - t * t * (3 - 2 * t)) * s * s * (3 - 2 * s);
+}
+
+/**
+ * One release of spray behind a skimming aircraft: offsets (m) `back` along its track and `side` across it, the
+ * sideways throw (m/s) and the usual size, growth, life and rise. Deterministic for the same inputs.
+ */
+export function skimPuffs({ strength, scale, quality = 'high', time = 0 }) {
+  let count = Math.round(SKIM.puffs * strength);
+  if (quality === 'low') count = Math.round(count * SMOKE.puffs.low);
+  const next = sequence(time * 11.3 + scale), puffs = [];
+  for (let i = 0; i < count; i++) {
+    const side = (i % 2 ? 1 : -1) * (0.2 + next() * 0.9) * 4 * scale;
+    puffs.push({
+      back: (1 + next() * 5) * scale, side, throw: Math.sign(side) * (3 + next() * 6) * (0.5 + 0.5 * strength),
+      size: (1.2 + next() * 1.2) * scale, grow: (2.5 + next() * 2.5) * scale * (0.6 + 0.4 * strength),
+      life: 0.9 + next() * 0.8, rise: 0.8 + next() * 0.8, carry: 0.1 + next() * 0.1, delay: next() * SKIM.interval, seed: next(),
+    });
+  }
+  return { look: 'spray', strength, puffs };
+}
+
 const vertexShader = /* glsl */`
   attribute vec3 origin;
   attribute vec3 drift;
@@ -197,7 +230,8 @@ export function createTyreSmoke(scene) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
   scene.add(mesh);
-  let cursor = 0, until = -Infinity, last = 0, look = null, lastWash = -Infinity, wash = 0;
+  let cursor = 0, until = -Infinity, last = 0, look = null, lastWash = -Infinity, wash = 0, lastSkim = -Infinity, skimming = 0;
+  const track = new THREE.Vector3(), across = new THREE.Vector3();
   const right = new THREE.Vector3(), back = new THREE.Vector3(), point = new THREE.Vector3();
 
   /**
@@ -257,6 +291,39 @@ export function createTyreSmoke(scene) {
     mesh.visible = true;
     return wash;
   }
+  /**
+   * Keeps spray coming off the water under a fixed-wing aircraft skimming low over it: call every frame the flight
+   * runs. Returns the current strength (0 when none: a rotorcraft, over land, too high or too slow).
+   */
+  function skim(state, type, heightAt, quality) {
+    const now = state.flightTime;
+    if (type.flight.rotorcraft || state.crashed || state.grounded) return skimming = 0;
+    if (now - lastSkim < SKIM.interval && now >= lastSkim) return skimming;
+    lastSkim = now;
+    const { x, z } = state.position, scale = clamp(type.cameraScale ?? 1, 0.5, 3);
+    if (contactSurface(x, z) !== 'water') return skimming = 0;
+    const water = heightAt(x, z), v = state.velocity;
+    const speed = Math.hypot(v?.x ?? 0, v?.z ?? 0);
+    const agl = state.position.y - (type.groundClearance ?? type.flight.groundClearance ?? 1.6) - water;
+    skimming = skimStrength(agl, scale, speed);
+    if (skimming < 0.05 || speed < 1) return skimming;
+    track.set(v.x / speed, 0, v.z / speed); across.set(-track.z, 0, track.x);
+    const release = skimPuffs({ strength: skimming, scale, quality, time: now });
+    look = release.look;
+    material.uniforms.smokeColor.value.copy(SMOKE_COLOR.spray);
+    material.uniforms.opacity.value = SMOKE_LOOK.spray.opacity * (0.55 + 0.45 * skimming);
+    for (const p of release.puffs) {
+      const i = cursor; cursor = (cursor + 1) % SMOKE.pool;
+      origin.setXYZ(i, x - track.x * p.back + across.x * p.side, water + p.size * .4, z - track.z * p.back + across.z * p.side);
+      drift.setXYZ(i, v.x * p.carry + across.x * p.throw, 0, v.z * p.carry + across.z * p.throw);
+      shape.setXYZW(i, now + p.delay, p.life, p.size, p.grow);
+      extra.setXY(i, p.rise, p.seed);
+      until = Math.max(until, now + p.delay + p.life);
+    }
+    for (const a of [origin, drift, shape, extra]) a.needsUpdate = true;
+    mesh.visible = true;
+    return skimming;
+  }
   /** Advances the puffs to flight time `now`; hides the draw once the last one has gone. */
   function update(now) {
     // The flight clock only runs backwards when a new flight starts.
@@ -267,7 +334,7 @@ export function createTyreSmoke(scene) {
   /** Clears every puff (a reset, a new aircraft or a runway start). */
   function clear() {
     for (let i = 0; i < SMOKE.pool; i++) shape.setXYZW(i, -1e6, 1, 0, 0);
-    shape.needsUpdate = true; until = -Infinity; mesh.visible = false; lastWash = -Infinity; wash = 0;
+    shape.needsUpdate = true; until = -Infinity; mesh.visible = false; lastWash = -Infinity; wash = 0; lastSkim = -Infinity; skimming = 0;
   }
-  return { mesh, emit, downwash, update, clear, get active() { return mesh.visible; }, get look() { return look; }, get downwashStrength() { return wash; } };
+  return { mesh, emit, downwash, update, clear, get active() { return mesh.visible; }, get look() { return look; }, get downwashStrength() { return wash; }, skim, get skimStrength() { return skimming; } };
 }
