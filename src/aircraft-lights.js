@@ -4,7 +4,7 @@ const clamp = THREE.MathUtils.clamp;
 const NAV = { left: '#ff4534', right: '#56ff8a', tail: '#fff6df' }, STROBE = '#f4fbff', BEACON = '#ff3a2a';
 
 // One soft radial halo shared by every light sprite of an airframe: generated pixels, so it also exists outside a browser.
-function haloTexture() {
+export function haloTexture() {
   const size = 64, data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2), i = (y * size + x) * 4;

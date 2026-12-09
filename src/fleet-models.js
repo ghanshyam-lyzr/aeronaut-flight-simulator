@@ -6,6 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createLightRig } from './aircraft-lights.js';
 import { slideCanopy, swingDoor, lowerAirstair } from './sliding-canopy.js';
+import { createExhaustFlames } from './exhaust-flames.js';
 import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -63,7 +64,7 @@ export function createFleetAircraft(id) {
   };
   const propTips = d.props ? materials.stripe.clone() : null; // Preserve blade safety markings when exterior paint changes.
   const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] }, gears = [], rotors = [], lights = [];
-  let cabinDoor = null, airstair = null;
+  let cabinDoor = null, airstair = null, exhaust = null;
   // Twin-engine cabins board through a rear left airstair door: its start along the hull and its width in metres.
   const stairDoor = { twin: [0.6, 0.8], commuter: [0.62, 0.85] }[id];
   function part(geometry, material, parent = group, name = '') {
@@ -246,6 +247,7 @@ export function createFleetAircraft(id) {
       head.position.set(Math.sin(a) * cowlRadius * 0.68, Math.cos(a) * cowlRadius * 0.68, front + 0.22); head.rotation.z = -a;
     }
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) rod([side * cowlRadius * 0.92, -0.2 + i * 0.16, front + 1.35], [side * cowlRadius * 1.0, -0.24 + i * 0.16, front + 1.6], 0.045, materials.dark);
+    exhaust = createExhaustFlames(group, [-1, 1].flatMap(side => [0, 1, 2].map(i => [side * (cowlRadius + 0.05), -0.245 + i * 0.16, front + 1.66])), 0.34);
     propeller(0, 0, front - 0.25, d.propRadius, d.blades);
   } else if (d.props === 1) {
     ellipsoid(0, 0, -d.length * 0.36, d.radius * 0.85, d.height * 0.75, d.length * 0.14, materials.accent);
@@ -347,6 +349,7 @@ export function createFleetAircraft(id) {
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       if (d.tailwheel) stance.update(dt, type, state);
+      exhaust?.update(dt, state, spool);
       if (canopySlide) canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, canopySlide);
       if (cabinDoor) doorOpening = swingDoor(cabinDoor, doorOpening, state, dt, -1);
       if (airstair) stairOpening = lowerAirstair(airstair, stairOpening, state, dt);
@@ -386,6 +389,7 @@ export function createFleetAircraft(id) {
     get reversers() { return reversers.length ? reverserOpen : null; },
     get lights() { return rig.lights; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
+    get exhaustFlames() { return exhaust ? exhaust.strength : null; },
     get canopy() { return canopySlide ? canopyOpening : null; },
     get door() { return cabinDoor ? doorOpening : null; },
     get airstair() { return airstair ? stairOpening : null; },
