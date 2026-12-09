@@ -92,23 +92,24 @@ test('the Mont Argent gondola climbs from Lake Azure on short spans, its cabins 
 
 test('each railway runs between its stations on dry ground, at a gentle grade, over one viaduct', () => {
   assert.equal(RAIL_ROUTES.length, RAILWAYS.length);
-  assert.deepEqual(RAILWAYS.map(r => r.name), ['Ligne de la Calme', 'Ligne de la Côte']);
+  assert.deepEqual(RAILWAYS.map(r => r.name), ['Ligne de la Calme', 'Ligne de la Côte', 'Ligne de Verdance']);
   for (const route of RAIL_ROUTES) {
     const { samples, line } = route;
     assert.ok(route.length > 20000, `${line.name}: ${(route.length / 1000).toFixed(1)} km`);
+    assert.ok((line.grade ?? RAIL.grade) <= .07, `${line.name}: no steeper than an Alpine adhesion line`);
     let viaducts = 0, viaduct = 0, bank = 0, onViaduct = false;
     for (let i = 0; i < samples.length; i++) {
       const p = samples[i];
-      assert.equal(regionAt(p.x, p.z).id, line.region);
+      assert.ok([line.region].flat().includes(regionAt(p.x, p.z).id), `${line.name} in its region at ${p.d.toFixed(0)} m`);
       assert.ok(clearOfFields(p.x, p.z), `${line.name} clear of every field at ${p.d.toFixed(0)} m`);
       assert.ok(p.y >= p.ground + RAIL.bed - 1e-9 && p.y >= WATER_LEVEL + RAIL.flood, 'never under the ground or the water');
-      if (i) assert.ok(Math.abs(p.y - samples[i - 1].y) <= RAIL.grade * (p.d - samples[i - 1].d) + 1e-9, `${line.name} grade at ${p.d.toFixed(0)} m`);
+      if (i) assert.ok(Math.abs(p.y - samples[i - 1].y) <= (line.grade ?? RAIL.grade) * (p.d - samples[i - 1].d) + 1e-9, `${line.name} grade at ${p.d.toFixed(0)} m`);
       const high = p.y - p.ground >= RAIL.bridge;
       if (high) viaduct += RAIL.step; else bank = Math.max(bank, p.y - p.ground);
       if (high && !onViaduct) viaducts++;
       onViaduct = high;
     }
-    // One viaduct each, over the Calme's gorge and over the mouth of the Gorges d'Aurin.
+    // One viaduct each: over the Calme's gorge, over the mouth of the Gorges d'Aurin, and on the Lower Verdance.
     assert.equal(viaducts, 1, `${line.name}: ${viaducts} viaducts`);
     assert.ok(viaduct > 300 && viaduct < 2500, `${line.name}: ${viaduct} m of viaduct`);
     assert.ok(bank < RAIL.bridge, 'embankments stay lower than a viaduct');
