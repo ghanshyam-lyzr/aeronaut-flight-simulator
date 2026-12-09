@@ -198,6 +198,20 @@ export function createCityliner() {
     group.remove(mesh); mesh.geometry.dispose();
   }
   for (const [material, geometries] of batches) { part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose()); }
+  // A fan turns as one, so its blades and spinner are batched per material inside it too:
+  // one draw for each of its materials rather than one for every blade, in both the view and the shadow.
+  for (const rotor of fans) {
+    const within = new Map();
+    for (const mesh of [...rotor.children]) if (mesh.isMesh) {
+      mesh.updateMatrix();
+      const g = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
+      flat.deleteAttribute('uv');
+      const list = within.get(mesh.material) ?? []; list.push(flat); within.set(mesh.material, list);
+      rotor.remove(mesh); mesh.geometry.dispose();
+    }
+    for (const [material, geometries] of within) { part(mergeGeometries(geometries), material, rotor); geometries.forEach(g => g.dispose()); }
+  }
 
   let gearPosition = 0, flapAngle = 0, previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };

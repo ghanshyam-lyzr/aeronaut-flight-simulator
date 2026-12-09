@@ -313,6 +313,21 @@ export function createFleetAircraft(id) {
   for (const [material, geometries] of batches) {
     part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose());
   }
+  // A turbofan's fan turns as one, so its 18 blades and spinner are batched per material inside it too:
+  // one draw for each of its materials rather than one for every blade, in both the view and the shadow.
+  // Propellers keep their separate blades and tips (each tip is protected from paint).
+  for (const rotor of rotors) if (rotor.name === 'turbofan fan') {
+    const within = new Map();
+    for (const mesh of [...rotor.children]) if (mesh.isMesh) {
+      mesh.updateMatrix();
+      const g = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
+      flat.deleteAttribute('uv');
+      const list = within.get(mesh.material) ?? []; list.push(flat); within.set(mesh.material, list);
+      rotor.remove(mesh); mesh.geometry.dispose();
+    }
+    for (const [material, geometries] of within) { part(mergeGeometries(geometries), material, rotor); geometries.forEach(g => g.dispose()); }
+  }
   let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0, spoilerPosition = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
