@@ -12,7 +12,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
-import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
+import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
@@ -1935,6 +1935,83 @@ function buildWindFarms(scene) {
   return { update, turbines };
 }
 
+// Herds: cows or sheep grazing a pasture field by a farmstead (pasture is the
+// field crop below .16 the shader paints as grass). Each herd keeps inside its
+// own field, clear of its hedges and lanes, and is drawn only near the camera.
+export const HERD = Object.freeze({ cows: .6, size: [8, 12], spread: 34, range: 3200, search: 140 });
+let herdList = null;
+/** The herds: { x, z, cows, animals: [{ x, z, heading, look }] } each, the same on every call. */
+export function herds() {
+  if (herdList) return herdList;
+  herdList = [];
+  for (const farm of farmsteads()) {
+    // The nearest pasture field within reach of the farmhouse.
+    let field = null;
+    for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x = farm.x + dx * HERD.search, z = farm.z + dz * HERD.search, f = fieldAt(x, z);
+      if (f.farmed && f.crop < .16 && f.side > 10 && f.end > 10 && f.lane > 12 && !nearFarmstead(x, z)) { field = { ...f, at: [x, z] }; break; }
+    }
+    if (!field) continue;
+    const [cx, cz] = field.at, h = groundHeight(cx, cz), gx = (groundHeight(cx + 20, cz) - h) / 20, gz = (groundHeight(cx, cz + 20) - h) / 20;
+    if (farmable(1 - 1 / Math.hypot(1, gx, gz), h) < .8) continue;
+    const k = q => hash(Math.floor(farm.x) + q * 13, Math.floor(farm.z) + q * 7), cows = k(1) < HERD.cows, count = HERD.size[0] + Math.floor(k(2) * (HERD.size[1] + 1)), animals = [];
+    for (let n = 0; n < count * 3 && animals.length < count; n++) {
+      // Loosely bunched about the herd's centre, a few strays further out.
+      const r = HERD.spread * Math.sqrt(k(10 + n)) * (k(200 + n) < .15 ? 1.8 : 1), a = k(400 + n) * Math.PI * 2, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      const f = fieldAt(x, z);
+      if (f.field !== field.field || f.strip !== field.strip || f.block[0] !== field.block[0] || f.block[1] !== field.block[1] || f.side < 3 || f.end < 3) continue;
+      if (animals.some(o => Math.hypot(o.x - x, o.z - z) < (cows ? 3.2 : 1.8))) continue;
+      animals.push({ x, z, heading: k(600 + n) * Math.PI * 2, look: k(800 + n) });
+    }
+    if (animals.length >= 4) herdList.push({ x: cx, z: cz, cows, animals });
+  }
+  return herdList;
+}
+function buildHerds(scene) {
+  // Noses along +z. A cow: barrel, head and four legs; a sheep: a woolly body and a dark head.
+  const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).deleteAttribute('uv');
+  const legs = (w, h, x, z) => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => box(w, h, w, a * x, h / 2, b * z));
+  const cowShape = mergeGeometries([box(1.1, .95, 2.2, 0, 1.25, 0), box(.55, .55, .7, 0, 1.45, 1.35), ...legs(.22, .8, .38, .8)]);
+  const sheepShape = mergeGeometries([paint(box(.85, .7, 1.25, 0, .78, 0), [1, 1, 1]), paint(box(.36, .38, .45, 0, .9, .78), [.22, .2, .18]), ...legs(.14, .45, .28, .42).map(g => paint(g, [.25, .22, .2]))]);
+  const material = extra => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, ...extra });
+  const dummy = new THREE.Object3D(), color = new THREE.Color(), tiles = new Map();
+  for (const herd of herds()) {
+    const key = Math.floor((herd.x - WORLD.minX) / WORLD.tileSize) * 100 + Math.floor((herd.z - WORLD.minZ) / WORLD.tileSize);
+    if (!tiles.has(key)) tiles.set(key, { cows: [], sheep: [] });
+    tiles.get(key)[herd.cows ? 'cows' : 'sheep'].push(...herd.animals);
+  }
+  // One pair of draws for each tile's herds, shown only when the tile's herds are near.
+  const meshes = [];
+  for (const { cows, sheep } of tiles.values()) for (const [list, isCow] of [[cows, true], [sheep, false]]) {
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(isCow ? cowShape : sheepShape, material(isCow ? {} : { vertexColors: true }), list.length);
+    list.forEach((o, i) => {
+      // Placed on the ground's level for now; each animal stands on its own ground once its herd first comes near.
+      dummy.position.set(o.x, 0, o.z); dummy.rotation.set(0, o.heading, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+      // Cows brown, black, fawn or white; sheep a creamy white, a few grey.
+      if (isCow) color.setHSL(...(o.look < .35 ? [.06, .5, .22] : o.look < .6 ? [0, 0, .06] : o.look < .8 ? [.09, .45, .45] : [.1, .1, .82]));
+      else color.setHSL(.12, .15, o.look < .85 ? .86 : .55);
+      mesh.setColorAt(i, color);
+    });
+    mesh.computeBoundingSphere(); mesh.name = 'herds'; mesh.visible = false; mesh.userData.animals = list;
+    meshes.push(mesh); scene.add(mesh);
+  }
+  function settle(mesh) {
+    mesh.userData.animals.forEach((o, i) => {
+      dummy.position.set(o.x, groundHeight(o.x, o.z), o.z); dummy.rotation.set(0, o.heading, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); mesh.userData.settled = true;
+  }
+  function update(position) {
+    for (const mesh of meshes) {
+      const c = mesh.boundingSphere.center, near = Math.hypot(position.x - c.x, position.z - c.z) - mesh.boundingSphere.radius < HERD.range;
+      if (near && !mesh.userData.settled) settle(mesh);
+      mesh.visible = near;
+    }
+  }
+  return { update };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -2032,7 +2109,7 @@ export function createWorld(scene, renderer) {
   if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
   buildFarmsteads(scene);
   buildHamlets(scene);
-  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -2231,6 +2308,7 @@ export function createWorld(scene, renderer) {
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
     turbines.update(time);
+    if (position) grazing.update(position);
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
