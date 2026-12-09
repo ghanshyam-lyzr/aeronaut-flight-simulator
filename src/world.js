@@ -1485,8 +1485,8 @@ function alpineField(scene, materials) {
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
   const dressing = dressField(group, ALPINE_FIELD, materials);
   batchStatic(group);
-  group.add(...dressing);
-  return withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group);
+  if (dressing.parts.length) group.add(...dressing.parts);
+  return circuitTraffic(withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group), dressing.update);
 }
 
 /** Height in an airport group's local frame of the ground (or lake) under its local (x, z): approach lights stand on it. */
@@ -1647,9 +1647,12 @@ function networkField(scene, airport, materials) {
   sock.rotation.y = airport.heading;
   const dressing = dressField(group, airport, materials);
   batchStatic(group);
-  if (dressing.length) group.add(...dressing);
-  return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
+  if (dressing.parts.length) group.add(...dressing.parts);
+  return circuitTraffic(withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group), dressing.update);
 }
+
+/** A field whose circuit aircraft moves every frame (not enumerable, like its group, so copies never carry it). */
+function circuitTraffic(field, update) { return update ? Object.defineProperty(field, 'animate', { value: update }) : field; }
 
 /** A hub airport (src/hub-airport.js): its own runways, taxiways, terminal and traffic, with the main runway's edge lights and halos. */
 function hubField(group, airport, materials) {
