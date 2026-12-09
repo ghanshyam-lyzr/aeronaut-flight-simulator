@@ -20,6 +20,7 @@ import { createPushpull, createPushpullCockpit } from './pushpull.js';
 import { createTandem, createTandemCockpit } from './tandem.js';
 import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
 import { createVelaCockpit } from './vela-cockpit.js';
+import { createTrainerCockpit } from './trainer-cockpit.js';
 import { createUltralight, createUltralightCockpit } from './ultralight.js';
 import { createGyro, createGyroCockpit } from './gyro.js';
 import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
@@ -465,6 +466,7 @@ function createVela() {
 export function createCockpit(type = 'jet') {
   if (type === 'ultralight') return createUltralightCockpit();
   if (type === 'gyro') return createGyroCockpit();
+  if (type === 'trainer' || type === 'bush') return createTrainerCockpit(type);
   if (EXPANDED_AIRCRAFT.includes(type)) return createFleetCockpit(type);
   if (type === 'canard') return createCanardCockpit();
   if (type === 'utility') return createUtilityCockpit();
