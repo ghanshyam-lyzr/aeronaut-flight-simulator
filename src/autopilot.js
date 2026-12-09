@@ -74,6 +74,8 @@ export class Autopilot {
     this.runway = null;
     this.glideslopeArmed = false;
     this.lastEvent = '';
+    // Flight director: the bank and pitch (rad) the autopilot is commanding, for the PFD's command bars.
+    this.director = null;
     this.pitchIntegral = 0;
     this.throttleIntegral = 0;
   }
@@ -98,6 +100,7 @@ export class Autopilot {
 
   disengage(reason = 'off') {
     if (!this.engaged && !this.autothrottle) return;
+    this.director = null;
     this.engaged = false;
     this.autothrottle = false;
     this.lastEvent = reason;
@@ -182,7 +185,7 @@ export class Autopilot {
     if (!this.engaged && !this.autothrottle) return pilot;
     if (s.crashed || s.grounded || s.stalled || !autopilotAvailable(flight.type)) { this.disengage(s.stalled ? 'stall' : 'off'); return pilot; }
     if (this.engaged && (Math.abs(pilot.pitch ?? 0) > AP_OVERRIDE || Math.abs(pilot.roll ?? 0) > AP_OVERRIDE)) {
-      this.engaged = false; this.lastEvent = 'override'; return pilot;
+      this.engaged = false; this.director = null; this.lastEvent = 'override'; return pilot;
     }
     if (this.autothrottle && Math.abs(pilot.throttle ?? 0) > 0.05) { this.autothrottle = false; this.lastEvent = 'throttle'; }
     const out = { ...pilot };
@@ -204,6 +207,7 @@ export class Autopilot {
       const pitchTarget = clamp(Math.asin(clamp(wanted / speed, -0.4, 0.4)) + this.pitchIntegral, -0.2, 0.25);
       const pitchRate = clamp((pitchTarget - s.pitch) * 1.5 + (wanted - s.verticalSpeed) / speed * 0.6, -0.1, 0.1);
       out.pitch = clamp(pitchRate / f.pitchRate, -1, 1);
+      this.director = { bank: bankTarget, pitch: pitchTarget };
     }
     if (this.autothrottle) {
       // Throttle is a lever-rate input: steer the lever towards the setting the speed error asks for.

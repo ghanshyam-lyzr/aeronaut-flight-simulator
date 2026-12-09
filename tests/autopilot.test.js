@@ -139,3 +139,14 @@ test('APR needs a runway; HDG or another lateral mode leaves the approach', () =
   ap.setLateral('HDG'); assert.equal(ap.glideslopeArmed, false);
   ap.setRunway(null); assert.equal(ap.lateral, 'HDG');
 });
+
+test('the flight director shows what the autopilot commands, and clears when it lets go', () => {
+  const flight = new FlightController(() => 78, 'trainer'), ap = new Autopilot();
+  ap.engage(flight); ap.targets.heading = Math.PI / 2;
+  flight.update(dt, ap.command(flight, dt, {}));
+  assert.ok(ap.director && ap.director.bank > 0.1 && Number.isFinite(ap.director.pitch), 'banks right towards 090');
+  flight.update(dt, ap.command(flight, dt, { roll: -1 }));
+  assert.equal(ap.director, null, 'override clears it');
+  ap.engage(flight); flight.update(dt, ap.command(flight, dt, {})); ap.disengage();
+  assert.equal(ap.director, null);
+});
