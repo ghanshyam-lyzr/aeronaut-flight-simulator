@@ -11,6 +11,7 @@
 import { groundHeight } from './terrain.js';
 import { VILLAGES, CORE, WATER_LEVEL, AIRPORT_SITES } from './regions.js';
 import { AIRPORTS, inProtectedArea } from './airports.js';
+import { inCity } from './city.js';
 
 // Named structures. `height` is the tallest point above its own ground, `radius`
 // the ground it covers (trees keep off it), `heading`
@@ -83,6 +84,8 @@ export function churchGround(x, z, ceiling = 1400) {
 export function churchSites() {
   const sites = [];
   VILLAGES.forEach(([cx, cz, spread], v) => {
+    // A village the city has grown over has its cathedral instead.
+    if (inCity(cx, cz)) return;
     const ceiling = v < 4 ? 700 : 1400, limit = spread * .4;
     for (let r = 0, a = 0; r <= limit; r += 6, a += 2.39996) {
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;

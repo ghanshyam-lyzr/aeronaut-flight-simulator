@@ -4,12 +4,16 @@ import { villageStreets, onRoad, groundHeight, STREETS } from '../src/world.js';
 import { nearChurch } from '../src/landmarks.js';
 import { AIRPORTS, footprint, localCoordinates } from '../src/airports.js';
 import { VILLAGES } from '../src/regions.js';
+import { inCity } from '../src/city.js';
+
+// The city's streets replace Calmeterre's village streets.
+const villages = VILLAGES.filter(([x, z]) => !inCity(x, z));
 
 const streets = villageStreets(), houses = streets.flatMap(s => s.houses);
 
 test('every village grows streets lined with houses, the same every time', () => {
-  assert.ok(streets.length >= VILLAGES.length * STREETS.streets[0], `${streets.length} streets`);
-  assert.ok(houses.length > VILLAGES.length * 20, `${houses.length} street houses`);
+  assert.ok(streets.length >= villages.length * STREETS.streets[0], `${streets.length} streets`);
+  assert.ok(houses.length > villages.length * 20, `${houses.length} street houses`);
   assert.deepEqual(villageStreets().map(s => s.houses.length), streets.map(s => s.houses.length));
 });
 
