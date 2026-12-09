@@ -308,3 +308,21 @@ export function controlAuthority(airspeed, stall) {
  * aircraft rolls into the yaw at this fraction of the rudder's yaw rate (bank per unit of yaw, airborne only).
  */
 export const RUDDER_ROLL = 0.6;
+
+/** Heading the nose swings away from an aileron roll, per unit of bank the ailerons add (adverse yaw). */
+export const ADVERSE_YAW = 0.15;
+/** Seconds over which directional stability swings the nose back (the offset fades as e^(−t / this)). */
+export const ADVERSE_YAW_TIME = 1.5;
+
+/**
+ * One step of adverse yaw: the down-going aileron's extra drag kicks the nose away from the roll, and the fin then
+ * weathervanes it back, so it is a brief wrong-way swing at roll entry, never a lasting heading change.
+ * Returns the new offset and the heading change to apply this step.
+ */
+export function stepAdverseYaw(offset, aileronRoll, dt, airspeed = Infinity, stall = 0) {
+  // Strongest in slow flight (high lift coefficient): full up to 1.3 × stall, then falling with (1.3 × stall / v)².
+  const slow = stall > 0 && airspeed > 0 ? Math.min(1, (1.3 * stall / airspeed) ** 2) : 0;
+  const kicked = offset - ADVERSE_YAW * slow * aileronRoll;
+  const next = kicked * Math.exp(-dt / ADVERSE_YAW_TIME);
+  return { offset: next, heading: next - offset };
+}

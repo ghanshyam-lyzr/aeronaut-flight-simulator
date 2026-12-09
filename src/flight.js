@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME, controlAuthority, RUDDER_ROLL } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME, controlAuthority, RUDDER_ROLL, stepAdverseYaw } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -141,6 +141,8 @@ export class FlightController {
       spin: 0,
       // A transient vertical-speed change (m/s) from the lift of a gust along the flight path; it fades.
       gustLift: 0,
+      // The heading offset (rad) adverse yaw has swung the nose by; it fades back (src/handling.js).
+      adverseYaw: 0,
       crashed: false,
       stalled: false,
       grounded: false,
@@ -516,7 +518,10 @@ export class FlightController {
     } else {
       // Banking produces a coordinated turn; yaw adds a small rudder correction.
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
-      s.heading = ((s.heading + turnRate * dt + yawAngle) % TAU + TAU) % TAU;
+      // Adverse yaw: an aileron roll first swings the nose the other way, then the fin swings it back.
+      const adverse = stepAdverseYaw(s.adverseYaw, s.autopilot ? 0 : roll.angle, dt, s.speed, f.stallSpeed);
+      s.adverseYaw = adverse.offset;
+      s.heading = ((s.heading + turnRate * dt + yawAngle + adverse.heading) % TAU + TAU) % TAU;
       // A steep bank needs back pressure: without it the tilted lift no longer holds height (src/handling.js).
       const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink + s.flapBalloon + s.gustLift - turnSink(s.bank), wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
@@ -581,6 +586,7 @@ export class FlightController {
     s.flapBalloon = 0;
     s.spin = 0;
     s.gustLift = 0;
+    s.adverseYaw = 0;
     const f = this.type.flight;
     s.gForce = 1;
     this.resetLoadSample();
