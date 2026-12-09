@@ -180,6 +180,15 @@ export const RAILWAYS = Object.freeze([
   Object.freeze({ name: 'Ligne de la Côte', region: 'southern-coast', stations: Object.freeze(['Aurin Côte', 'Aurin-Ouest']), livery: Object.freeze([0x2a5d9c, 0xe8e2d0]),
     halts: Object.freeze([Object.freeze({ name: 'Aurin', at: Object.freeze([4900, 43500]) })]),
     points: Object.freeze([[10800, 42950], [8000, 43100], [5600, 43450], [4900, 43500], [3200, 43100], [2000, 42200], [-800, 42000], [-2500, 42900], [-5000, 43700], [-8500, 44200], [-11600, 44700]]) }),
+  // A mountain line down Val Verdance and the Lower Verdance to Lac Serein: the
+  // valley falls over 5% for kilometres, so it climbs at up to 6%, as the steepest
+  // Alpine adhesion railways do.
+  Object.freeze({ name: 'Ligne de Verdance', region: Object.freeze(['western-valley', 'southern-basin']), stations: Object.freeze(['Verdance', 'Port Serein']),
+    livery: Object.freeze([0xd9a32b, 0x9c2b2b]), grade: .06,
+    halts: Object.freeze([Object.freeze({ name: 'Basse-Verdance', at: Object.freeze([-20655, 14300]) })]),
+    points: Object.freeze([[-21959, 3300], [-22031, 4300], [-22247, 5300], [-22534, 6300], [-22811, 7300], [-23008, 8300], [-22955, 9300], [-22648, 10300], [-22169, 11300],
+      [-21620, 12300], [-21095, 13300], [-20655, 14300], [-20320, 15300], [-20067, 16300], [-19845, 17300], [-19596, 18300], [-19284, 19300], [-18913, 20300],
+      [-17000, 22500], [-13500, 24200], [-10600, 21300]]) }),
 ]);
 
 /**
@@ -198,10 +207,12 @@ export function railRoute(line) {
     }
     d += span;
   }
+  // A line may set its own steeper grade (a mountain line).
+  const grade = line.grade ?? RAIL.grade;
   // Raise each sample so neither neighbour climbs or falls faster than the grade
   // allows: dips become embankments, a gorge a viaduct; the ground is never cut.
-  for (let i = 1; i < samples.length; i++) samples[i].y = Math.max(samples[i].y, samples[i - 1].y - RAIL.grade * (samples[i].d - samples[i - 1].d));
-  for (let i = samples.length - 2; i >= 0; i--) samples[i].y = Math.max(samples[i].y, samples[i + 1].y - RAIL.grade * (samples[i + 1].d - samples[i].d));
+  for (let i = 1; i < samples.length; i++) samples[i].y = Math.max(samples[i].y, samples[i - 1].y - grade * (samples[i].d - samples[i - 1].d));
+  for (let i = samples.length - 2; i >= 0; i--) samples[i].y = Math.max(samples[i].y, samples[i + 1].y - grade * (samples[i + 1].d - samples[i].d));
   function at(distance) {
     const t = Math.min(d, Math.max(0, distance)), i = Math.min(samples.length - 2, Math.max(0, samples.findIndex(p => p.d >= t) - 1)), a = samples[i], b = samples[i + 1];
     const f = (t - a.d) / (b.d - a.d || 1);
