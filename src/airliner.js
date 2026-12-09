@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE } from './fleet-models.js';
 import { batchStaticMeshes } from './static-batch.js';
+import { createLightRig, lightPulse } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -345,6 +346,8 @@ export function create737() {
   }
   nav(-17.1, 0.05, 4.6, 'hsl(4, 100%, 60%)'); nav(17.1, 0.05, 4.6, 'hsl(158, 100%, 67%)');
   nav(0, 1.1, 19.6, 'hsl(48, 100%, 92%)'); nav(0, 2.0, -1, 'hsl(4, 100%, 60%)', true); nav(0, -2.2, -1, 'hsl(4, 100%, 60%)', true);
+  // The bulbs glow through the shared rig: wingtip strobes join them and the two red beacons flash with their halos.
+  const rig = createLightRig(group, 35.79); rig.fromBulbs(navigation.map(({ bulb }) => bulb));
 
   // Parts fixed to the airframe or to one moving pivot (a control surface, spoiler, gear leg or reverser
   // sleeve) draw once per material there; the fans spin and the beacons flash, so they stay apart.
@@ -390,10 +393,12 @@ export function create737() {
         // A modest aft track gives the inboard and outboard flap panels a Fowler-style extension.
         if (name === 'flaps') surface.pivot.position.z = surface.hingeZ + flapAngle * 0.9;
       }
-      for (const { bulb, flash } of navigation) if (flash) bulb.visible = clock % 1.4 < 0.12;
+      rig.update(dt, state);
+      for (const { bulb, flash } of navigation) if (flash) bulb.visible = !state.crashed && lightPulse('beacon', rig.time) > 0;
     },
     get gearPosition() { return gearPosition; },
     get spoilers() { return spoilerPosition; },
+    get lights() { return rig.lights; },
     get reversers() { return reverserOpen; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, list.map(s => s.angle)])); },
     setCockpit(enabled) { group.visible = !enabled; },
