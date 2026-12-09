@@ -4,6 +4,7 @@ import { aircraftType } from './fleet.js';
 import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
+import { createBladeCone } from './rotor-cone.js';
 
 const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp;
 const colors = {
@@ -85,10 +86,14 @@ export function createGyro() {
   const head = new THREE.Group(); head.name = 'rotor head'; head.position.set(0, 1.65, 0.32); group.add(head);
   const rotor = new THREE.Group(); rotor.name = 'main rotor'; head.add(rotor);
   const hub = part(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 12), materials.metal, rotor); hub.position.y = 0.02;
+  // Each blade hangs in its own group, turned to its azimuth, so it can droop at rest and cone under lift.
+  const blades = [];
   for (const side of [-1, 1]) {
-    box([4.05, 0.035, 0.2], [side * 2.15, 0.09, 0], materials.blades, rotor);
-    box([0.25, 0.04, 0.21], [side * 4.07, 0.09, 0], materials.tips, rotor);
+    const blade = new THREE.Group(); blade.name = 'main blade'; blade.rotation.y = side < 0 ? Math.PI : 0; rotor.add(blade); blades.push(blade);
+    box([4.05, 0.035, 0.2], [2.15, 0.09, 0], materials.blades, blade);
+    box([0.25, 0.04, 0.21], [4.07, 0.09, 0], materials.tips, blade);
   }
+  const cone = createBladeCone(blades, 1);
 
   const datum = 0.925 - type.groundClearance;
   for (const [x, z, radius] of [[-0.95, 0.05, 0.22], [0.95, 0.05, 0.22], [0, -1.7, 0.16]]) {
@@ -125,8 +130,11 @@ export function createGyro() {
       rig.update(dt, state);
       prop.rotation.z -= dt * (20 + clamp(state.spool ?? throttle, 0, 1) * 150);
       // The rotor eases towards its autorotation speed rather than following power, as a free rotor does.
-      rpm = mix(rpm, gyroRotorRpm({ ...state, throttle }), 1 - Math.exp(-1.2 * dt));
+      const target = gyroRotorRpm({ ...state, throttle });
+      rpm = (state.flightTime ?? 1) < 0.05 ? target : mix(rpm, target, 1 - Math.exp(-1.2 * dt));
       rotor.rotation.y -= dt * rpm * Math.PI / 30;
+      // Blades droop when stopped, run flat on the ground and cone up once they carry the aircraft.
+      cone.update(dt, state.grounded ? 0 : 1, { ...state, rotorSpeed: Math.min(1, rpm / 420) });
       if (state.grounded) for (const { wheel, radius } of wheels) wheel.rotation.x -= dt * (state.speed ?? 0) / radius;
       if (dt > 0) {
         const now = { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
@@ -148,6 +156,7 @@ export function createGyro() {
     },
     get gearPosition() { return 1; },
     get rotorRpm() { return rpm; },
+    get bladeCone() { return cone.angle; },
     get surfaces() {
       return { ailerons: [], elevators: [], flaps: [], rudder: rudders.map(r => r.rotation.y), rotor: [head.rotation.x - REST_TILT, -head.rotation.z] };
     },
