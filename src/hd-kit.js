@@ -137,10 +137,10 @@ export function createHdKit(group, stations) {
 }
 
 /**
- * Drives flaps, ailerons, elevators and rudder from the flight state's attitude rates, as the fleet builder does:
+ * Drives flaps, ailerons, elevators and rudder from the flight state's attitude (or, aerobatic, body) rates, as the fleet builder does:
  * flaps run at about 0.22 rad/s to their 15° stages; the rest follow bank, pitch and uncoordinated heading rates.
  */
-export function createSurfaceAnimator(surfaces) {
+export function createSurfaceAnimator(surfaces, { aerobatic = false } = {}) {
   let flapAngle = 0, previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   return function update(dt, state = {}) {
@@ -148,9 +148,11 @@ export function createSurfaceAnimator(surfaces) {
       previous ??= { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
       const delta = key => Math.atan2(Math.sin((state[key] ?? 0) - previous[key]), Math.cos((state[key] ?? 0) - previous[key])) / dt;
       const active = state.grounded || state.crashed ? 0 : 1, ease = (a, b) => mix(a, b, 1 - Math.exp(-8 * dt));
-      deflection.ailerons = ease(deflection.ailerons, clamp(delta('bank') * 0.45, -0.4, 0.4) * active);
-      deflection.elevators = ease(deflection.elevators, clamp(-delta('pitch') * 1.3, -0.4, 0.4) * active);
-      deflection.rudder = ease(deflection.rudder, clamp((delta('heading') - 9.81 * Math.tan(state.bank ?? 0) / Math.max(state.speed ?? 0, 24)) * 2, -0.35, 0.35) * active);
+      // Free-attitude (aerobatic) types read the body rates: bank, pitch and heading lose meaning when inverted.
+      const rates = state.bodyRates;
+      deflection.ailerons = ease(deflection.ailerons, clamp((aerobatic ? rates?.roll ?? 0 : delta('bank')) * 0.45, -0.4, 0.4) * active);
+      deflection.elevators = ease(deflection.elevators, clamp(-(aerobatic ? rates?.pitch ?? 0 : delta('pitch')) * 1.3, -0.4, 0.4) * active);
+      deflection.rudder = ease(deflection.rudder, clamp((aerobatic ? rates?.yaw ?? 0 : delta('heading') - 9.81 * Math.tan(state.bank ?? 0) / Math.max(state.speed ?? 0, 24)) * 2, -0.35, 0.35) * active);
       previous = { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
       flapAngle += clamp((state.flaps ?? 0) * Math.PI / 12 - flapAngle, -dt * 0.22, dt * 0.22);
     }
