@@ -86,7 +86,9 @@ const selection = new AirportSelection(settings.airport, settings.runway);
 // The autopilot flies through the same inputs as the pilot; its panel sits on the glareshield (src/autopilot-panel.js).
 const autopilot = new Autopilot();
 const autopilotPanel = createAutopilotPanel({ autopilot, flight: () => flight, toast: message => toast(message),
-  destination: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f); return { x: p.x, z: p.z, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim() }; } });
+  destination: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f); return { x: p.x, z: p.z, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim() }; },
+  runway: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f), t = flight.type;
+    return { x: p.x, z: p.z, heading: f.heading, elevation: f.elevation, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim(), approachSpeed: (t.landing?.speed || t.flight.rotateSpeed * 1.2) * 1.1 }; } });
 document.getElementById('hud')?.append(autopilotPanel.element);
 settings.airport = selection.id; settings.runway = selection.runway;
 let savedFlights = loadFlights();

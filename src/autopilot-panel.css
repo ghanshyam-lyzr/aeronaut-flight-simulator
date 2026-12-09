@@ -25,7 +25,23 @@
 .ap-value.wide{min-width:54px}
 .ap-unit{font-size:11px;color:var(--subtle,hsl(210 5% 48%));margin:0 2px 0 3px;align-self:center}
 .ap-dest{font-family:'Barlow Condensed',sans-serif;font-size:17px;color:var(--foreground,hsl(60 9% 96%));max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}
+/* ILS deviation scales: a localizer scale under the horizon and a glide-slope scale to its right, magenta diamonds. */
+.ap-ils{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:5}
+.ap-ils[hidden]{display:none}
+.ap-ils-loc,.ap-ils-gs{position:absolute;display:flex;justify-content:space-between;align-items:center;background:hsl(210 8% 9% / .45);border:1px solid hsl(210 5% 40% / .6);border-radius:6px}
+.ap-ils-loc{left:-110px;top:118px;width:220px;height:22px;padding:0 10px}
+.ap-ils-gs{left:160px;top:-90px;width:22px;height:180px;flex-direction:column;padding:10px 0}
+.ap-ils i{width:7px;height:7px;border-radius:50%;border:1.5px solid hsl(60 9% 96% / .85)}
+.ap-ils i:nth-child(3){width:2px;height:14px;border-radius:1px;border:0;background:hsl(60 9% 96% / .85)}
+.ap-ils-gs i:nth-child(3){width:14px;height:2px}
+.ap-ils b{position:absolute;width:13px;height:13px;background:hsl(300 85% 68%);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 6px hsl(300 85% 68% / .7);transition:left .12s linear,top .12s linear}
+.ap-ils-loc b{top:50%}
+.ap-ils-gs b{left:50%}
+.ap-ils span{position:absolute;font:600 10px var(--font);letter-spacing:.8px;color:hsl(60 9% 96% / .75)}
+.ap-ils-loc span{left:-34px}
+.ap-ils-gs span{top:-18px;left:-1px}
+.ap-ils.captured span{color:var(--signal,hsl(77 88% 67%))}
 /* Fit between the mission panel and the map tools on laptop screens. */
-@media(max-width:1500px){.ap-unit,.ap-dest{display:none}.ap-mode{padding:0 6px}.ap-step{width:18px}.ap-value{font-size:20px;min-width:32px}.ap-value.wide{min-width:48px}.ap-master{padding:0 9px}.ap-strip{gap:3px;padding:4px}}
+@media(max-width:1500px){.ap-panel{transform:translateX(calc(-50% + 46px))}.ap-unit,.ap-dest{display:none}.ap-mode{padding:0 6px}.ap-step{width:18px}.ap-value{font-size:20px;min-width:32px}.ap-value.wide{min-width:48px}.ap-master{padding:0 9px}.ap-strip{gap:3px;padding:4px}}
 @media(max-width:1150px){.ap-panel{top:74px}.ap-cell[data-cell="nav"]{display:none}}
 @media(max-width:800px){.ap-panel{display:none}}

@@ -28,7 +28,32 @@ rate; the autothrottle steers the lever to the setting that balances the type's 
 engines: holding heading and altitude for 60 s, a 90° turn plus a 1,000 ft V/S climb with altitude capture and a
 10 kt autothrottle change, NAV direct-to, and pilot takeover.
 
-Next: APR (fly the selected runway's localizer and 3° glideslope) and cockpit annunciators.
+## APR: flying the approach
+
+**APR** flies the selected runway's approach. The localizer is the extended centreline; the glide path is 3° to an aim
+point 300 m past the threshold (`approachGeometry` in `src/autopilot.js`).
+
+- **LOC** is active at once. It intercepts at up to 30°, easing onto the centreline as the cross-track error shrinks.
+- **G/S** is armed. The vertical mode (ALT or V/S) keeps flying until the glide path comes down to meet the aircraft
+  (within 8 m), then G/S captures and flies the path, with a descent rate matched to the groundspeed.
+- With the autothrottle on, the selected speed becomes the type's approach speed (1.1 × its landing speed).
+- At **200 ft** above the runway the autopilot and autothrottle disconnect ("Minimums · you have control") and the
+  pilot lands.
+
+**ILS needles** appear whenever the selected runway is ahead within 20 km: a localizer scale under the horizon and a
+glide-slope scale beside it, with magenta diamonds that show where the beam is (fly towards the diamond). Their labels
+turn chartreuse while APR is flying the approach. The annunciator shows `LOC` and `G/S`, with G/S in ivory while
+armed.
+
+From 9 km out, 600 m off the centreline on a 30° intercept and below the glide path, eight types (Mira T2, Brenta B6,
+Merla D4, Vela J8, 737, Aven W280, Rava R6, Arolla F7) held altitude until the beam came down, then flew the last
+4 km within 10 m of the centreline and 6 m of the glide path, handing over at 200 ft (`tests/autopilot.test.js`, both
+engines).
+
+![APR before](autopilot-approach/before.png)
+![APR after](autopilot-approach/after.png)
+
+Next: cockpit annunciators and a flight director in the modelled cockpits.
 
 ![Before](autopilot/before.png)
 ![After](autopilot/after.png)

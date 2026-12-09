@@ -4,8 +4,10 @@
 //
 // Lateral modes:  HDG  holds the selected heading.
 //                 NAV  steers to the selected destination (direct-to), then holds the last bearing overhead.
+//                 LOC  (APR) intercepts and tracks the selected runway's localizer (extended centreline).
 // Vertical modes: ALT  holds (or captures) the selected altitude.
 //                 V/S  climbs or descends at the selected rate, then captures the selected altitude.
+//                 G/S  (APR) captures the 3° glide path from below and flies it down to 200 ft, then hands over.
 // Autothrottle:   SPD  holds the selected airspeed with the throttle.
 // Units inside: metres, m/s and radians. The panel (src/autopilot-panel.js) shows feet, ft/min and knots.
 
@@ -21,6 +23,31 @@ const angleError = (target, current) => Math.atan2(Math.sin(target - current), M
 export const AP_MAX_BANK = 25 * Math.PI / 180;
 /** Fastest climb or descent the ALT mode uses on its own (m/s, 1,500 ft/min). */
 export const AP_MAX_VS = 1500 * FPM;
+/** The glide path's angle (rad) and how far past the threshold it meets the runway (m). */
+export const GLIDESLOPE = 3 * Math.PI / 180;
+export const AIM_POINT = 300;
+/** APR hands the aircraft back to the pilot at this height above the runway (m, 200 ft). */
+export const APR_MINIMUMS = 200 * FEET;
+/** Full-scale ILS deviations (rad), as the needles show them: localizer ±2.5°, glide slope ±0.7°. */
+export const LOC_FULL_SCALE = 2.5 * Math.PI / 180;
+export const GS_FULL_SCALE = 0.7 * Math.PI / 180;
+
+/**
+ * Where an aircraft is relative to a runway's approach: distance along the centreline (negative before the aim
+ * point), signed cross-track distance (positive right of the centreline), the glide-path height for a point at that
+ * distance and the angular deviations the ILS needles show (positive = aircraft right of / above the path).
+ */
+export function approachGeometry(position, runway, wheelOffset = 0) {
+  const fx = Math.sin(runway.heading), fz = -Math.cos(runway.heading), rx = Math.cos(runway.heading), rz = Math.sin(runway.heading);
+  const ax = runway.x + fx * AIM_POINT, az = runway.z + fz * AIM_POINT;
+  const dx = position.x - ax, dz = position.z - az;
+  const along = dx * fx + dz * fz, cross = dx * rx + dz * rz, distance = Math.max(1, -along);
+  const pathHeight = runway.elevation + wheelOffset + Math.tan(GLIDESLOPE) * Math.max(0, -along);
+  const height = position.y - runway.elevation - wheelOffset;
+  return { along, cross, distance, pathHeight, height,
+    localizer: Math.atan2(cross, distance), glideslope: Math.atan2(height, distance) - GLIDESLOPE };
+}
+
 /** A pilot input beyond this on pitch or roll takes over from the autopilot. */
 export const AP_OVERRIDE = 0.2;
 
@@ -44,6 +71,8 @@ export class Autopilot {
     this.autothrottle = false;
     this.targets = { heading: 0, altitude: 0, verticalSpeed: 0, speed: 0 };
     this.destination = null;
+    this.runway = null;
+    this.glideslopeArmed = false;
     this.lastEvent = '';
     this.pitchIntegral = 0;
     this.throttleIntegral = 0;
@@ -76,10 +105,11 @@ export class Autopilot {
 
   toggle(flight) { return this.engaged ? (this.disengage('off'), false) : this.engage(flight); }
 
-  setLateral(mode) { if (mode === 'NAV' && !this.destination) return false; this.lateral = mode; return true; }
+  setLateral(mode) { if (mode === 'NAV' && !this.destination) return false; this.lateral = mode; if (mode !== 'LOC') this.glideslopeArmed = false; return true; }
 
   /** V/S from the current rate (rounded to 100 ft/min), or ALT on the current target. */
   setVertical(mode, flight) {
+    this.glideslopeArmed = this.glideslopeArmed && mode !== 'GS';
     if (mode === 'VS' && flight) this.targets.verticalSpeed = Math.round(flight.state.verticalSpeed / FPM / 100) * 100 * FPM;
     this.vertical = mode;
     this.pitchIntegral = 0;
@@ -93,10 +123,29 @@ export class Autopilot {
     return this.autothrottle;
   }
 
+  /** The runway APR flies: { x, z, heading, elevation, name, approachSpeed } of the selected runway's threshold. */
+  setRunway(runway) { this.runway = runway ? { ...runway } : null; if (!runway && this.lateral === 'LOC') { this.lateral = 'HDG'; this.glideslopeArmed = false; if (this.vertical === 'GS') this.vertical = 'ALT'; } }
+
+  /** APR: track the localizer now and arm the glide slope; the autothrottle slows to the approach speed. */
+  setApproach(flight) {
+    if (!this.runway) return false;
+    if (!this.engaged && !this.engage(flight)) return false;
+    this.lateral = 'LOC';
+    this.glideslopeArmed = this.vertical !== 'GS';
+    if (this.autothrottle && this.runway.approachSpeed) this.targets.speed = this.runway.approachSpeed;
+    this.lastEvent = 'approach';
+    return true;
+  }
+
   setDestination(point) { this.destination = point ? { x: point.x, z: point.z, name: point.name ?? '' } : null; if (!point && this.lateral === 'NAV') this.lateral = 'HDG'; }
 
   /** The heading the lateral mode is steering to (rad). */
   steering(state) {
+    if (this.lateral === 'LOC' && this.runway) {
+      const g = approachGeometry(state.position, this.runway);
+      // Intercept at up to 30°, easing onto the centreline as the cross-track error shrinks.
+      return wrap(this.runway.heading - clamp(g.cross / Math.max(250, g.distance * 0.12), -0.52, 0.52));
+    }
     if (this.lateral === 'NAV' && this.destination) {
       const d = Math.hypot(this.destination.x - state.position.x, this.destination.z - state.position.z);
       // Overhead, keep the last bearing rather than circling the point.
@@ -107,7 +156,13 @@ export class Autopilot {
   }
 
   /** The vertical speed (m/s) the vertical mode wants now; V/S hands over to ALT as the target altitude nears. */
-  verticalTarget(state) {
+  verticalTarget(state, wheelOffset = 0, groundSpeed = state.speed) {
+    if (this.runway && (this.vertical === 'GS' || this.glideslopeArmed)) {
+      const g = approachGeometry(state.position, this.runway, wheelOffset);
+      // Armed: hold the vertical mode until the path comes down to meet the aircraft (within 8 m), before the aim point.
+      if (this.glideslopeArmed && g.along < 0 && Math.abs(state.position.y - g.pathHeight) < 8) { this.glideslopeArmed = false; this.vertical = 'GS'; this.lastEvent = 'glideslope'; }
+      if (this.vertical === 'GS') return clamp(-Math.tan(GLIDESLOPE) * groundSpeed + (g.pathHeight - state.position.y) * 0.25, -AP_MAX_VS, AP_MAX_VS * 0.5);
+    }
     const error = this.targets.altitude - state.position.y;
     if (this.vertical === 'VS') {
       const rate = this.targets.verticalSpeed;
@@ -139,7 +194,12 @@ export class Autopilot {
       out.roll = clamp(rollRate / f.rollRate, -1, 1);
       out.yaw = 0;
       // Vertical: an attitude for the wanted vertical speed, trimmed by an integrator for sink terms, then a pitch rate.
-      const speed = Math.max(s.speed, 20), wanted = this.verticalTarget(s);
+      const wheel = flight.type.groundClearance ?? 2.8;
+      if (this.runway && this.vertical === 'GS' && approachGeometry(s.position, this.runway, wheel).height < APR_MINIMUMS) {
+        this.disengage('minimums');
+        return pilot;
+      }
+      const speed = Math.max(s.speed, 20), wanted = this.verticalTarget(s, wheel, s.speed * Math.cos(s.pitch));
       this.pitchIntegral = clamp(this.pitchIntegral + (wanted - s.verticalSpeed) / speed * 0.5 * dt, -0.12, 0.12);
       const pitchTarget = clamp(Math.asin(clamp(wanted / speed, -0.4, 0.4)) + this.pitchIntegral, -0.2, 0.25);
       const pitchRate = clamp((pitchTarget - s.pitch) * 1.5 + (wanted - s.verticalSpeed) / speed * 0.6, -0.1, 0.1);
@@ -162,7 +222,8 @@ export class Autopilot {
   /** A frozen summary for the panel and tests. */
   snapshot(state) {
     return Object.freeze({ engaged: this.engaged, lateral: this.lateral, vertical: this.vertical, autothrottle: this.autothrottle,
-      targets: { ...this.targets }, destination: this.destination ? { ...this.destination } : null,
+      targets: { ...this.targets }, destination: this.destination ? { ...this.destination } : null, runway: this.runway ? { ...this.runway } : null,
+      glideslopeArmed: this.glideslopeArmed,
       steering: state ? this.steering(state) : null, lastEvent: this.lastEvent });
   }
 }

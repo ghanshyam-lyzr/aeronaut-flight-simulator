@@ -1,7 +1,7 @@
 // The autopilot's glareshield panel: a mode annunciator line and an FCU-style strip of selectors (AP master, HDG,
 // NAV, ALT, V/S, A/T SPD). It only reads and writes the Autopilot (src/autopilot.js); main.js feeds it the flight.
 import './autopilot-panel.css';
-import { FEET, KNOT, FPM, autopilotAvailable } from './autopilot.js';
+import { FEET, KNOT, FPM, autopilotAvailable, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE } from './autopilot.js';
 
 const DEG = Math.PI / 180;
 const wrapDeg = d => ((Math.round(d) % 360) + 360) % 360;
@@ -14,6 +14,9 @@ const EVENTS = {
   throttle: 'Autothrottle off · you have the throttle',
   stall: 'Autopilot disconnected · stall',
   captured: 'Altitude captured',
+  approach: 'Approach armed · tracking the localizer, glide slope armed',
+  glideslope: 'Glide slope captured',
+  minimums: 'Minimums · autopilot off, you have control',
   unavailable: 'Autopilot unavailable',
 };
 
@@ -21,7 +24,7 @@ const EVENTS = {
  * Builds the panel. `flight()` returns the FlightController; `destination()` the selected airport point
  * ({ x, z, name }) or null; `toast(text)` shows a message. Returns { element, update(), toggle() }.
  */
-export function createAutopilotPanel({ autopilot, flight, destination, toast = () => {} }) {
+export function createAutopilotPanel({ autopilot, flight, destination, runway = () => null, toast = () => {} }) {
   const root = document.createElement('section');
   root.className = 'ap-panel';
   root.setAttribute('aria-label', 'Autopilot');
@@ -32,6 +35,7 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
       <div class="ap-cell" data-cell="hdg"><button class="ap-mode" data-ap="hdg" title="Heading select">HDG</button>
         <button class="ap-step" data-ap="hdg-" aria-label="Heading left 10°">‹</button><span class="ap-value" data-value="hdg">000</span><span class="ap-unit">°</span><button class="ap-step" data-ap="hdg+" aria-label="Heading right 10°">›</button></div>
       <div class="ap-cell" data-cell="nav"><button class="ap-mode" data-ap="nav" title="Fly direct to the selected airport">NAV</button><span class="ap-dest" data-value="dest">—</span></div>
+      <div class="ap-cell" data-cell="apr"><button class="ap-mode" data-ap="apr" title="Approach: fly the selected runway's localizer and 3° glide slope down to 200 ft">APR</button><span class="ap-dest" data-value="rwy">—</span></div>
       <div class="ap-cell" data-cell="alt"><button class="ap-mode" data-ap="alt" title="Altitude hold">ALT</button>
         <button class="ap-step" data-ap="alt-" aria-label="Altitude down 500 ft">▾</button><span class="ap-value wide" data-value="alt">0</span><span class="ap-unit">ft</span><button class="ap-step" data-ap="alt+" aria-label="Altitude up 500 ft">▴</button></div>
       <div class="ap-cell" data-cell="vs"><button class="ap-mode" data-ap="vs" title="Vertical speed">V/S</button>
@@ -39,7 +43,13 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
       <div class="ap-cell" data-cell="spd"><button class="ap-mode" data-ap="at" title="Autothrottle: hold the selected speed">A/T</button>
         <button class="ap-step" data-ap="spd-" aria-label="Speed down 5 kt">▾</button><span class="ap-value" data-value="spd">0</span><span class="ap-unit">kt</span><button class="ap-step" data-ap="spd+" aria-label="Speed up 5 kt">▴</button></div>
     </div>`;
-  const q = sel => root.querySelector(sel);
+  // ILS deviation scales: localizer along the bottom, glide slope down the side, diamonds as on a PFD.
+  const ils = document.createElement('div');
+  ils.className = 'ap-ils';
+  ils.setAttribute('aria-hidden', 'true');
+  ils.innerHTML = `<div class="ap-ils-loc"><i></i><i></i><i></i><i></i><i></i><b data-ils="loc"></b><span>LOC</span></div>
+    <div class="ap-ils-gs"><i></i><i></i><i></i><i></i><i></i><b data-ils="gs"></b><span>G/S</span></div>`;
+  const q = sel => root.querySelector(sel), qi = sel => ils.querySelector(sel);
   const say = event => { if (event && EVENTS[event]) toast(EVENTS[event]); };
   let lastEvent = '';
 
@@ -50,6 +60,7 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
     alt: () => { autopilot.setVertical('ALT'); if (!autopilot.engaged) autopilot.engage(flight()); },
     vs: () => { if (!autopilot.engaged) autopilot.engage(flight()); autopilot.setVertical('VS', flight()); },
     at: () => { autopilot.toggleAutothrottle(flight()); toast(autopilot.autothrottle ? 'Autothrottle on' : 'Autothrottle off'); },
+    apr: () => { if (!autopilot.setApproach(flight())) toast('Select a runway for the approach'); },
   };
   const step = (key, big) => {
     const t = autopilot.targets;
@@ -69,9 +80,12 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
 
   function update() {
     const f = flight(), s = f.state, available = autopilotAvailable(f.type);
+    // The needles live beside the panel in the HUD, outside its transformed box, centred on the view.
+    if (!ils.isConnected && root.parentElement) root.parentElement.append(ils);
     root.hidden = !available;
-    if (!available) return;
+    if (!available) { ils.hidden = true; return; }
     autopilot.setDestination(destination());
+    autopilot.setRunway(runway());
     if (autopilot.lastEvent !== lastEvent) { lastEvent = autopilot.lastEvent; say(lastEvent); }
     const a = autopilot, t = a.targets;
     // Disengaged, the selectors preview the current values so engaging changes nothing.
@@ -82,6 +96,20 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
     q('[data-value="vs"]').textContent = `${vs > 0 ? '+' : ''}${vs}`;
     q('[data-value="spd"]').textContent = Math.round((a.autothrottle ? t.speed : s.speed) / KNOT);
     q('[data-value="dest"]').textContent = a.destination?.name || '—';
+    q('[data-value="rwy"]').textContent = a.runway?.name || '—';
+    q('[data-cell="apr"]').classList.toggle('active', a.engaged && a.lateral === 'LOC');
+    q('[data-cell="apr"]').classList.toggle('disabled', !a.runway);
+    // The needles show while an approach is armed or flown, or whenever the selected runway is ahead within 20 km.
+    const g = a.runway ? approachGeometry(s.position, a.runway, f.type.groundClearance ?? 2.8) : null;
+    const showIls = !!g && g.along < 0 && g.distance < 20000 && Math.abs(g.localizer) < 0.6 && !s.grounded;
+    ils.hidden = !showIls;
+    if (showIls) {
+      const loc = Math.max(-1, Math.min(1, g.localizer / LOC_FULL_SCALE)), gs = Math.max(-1, Math.min(1, g.glideslope / GS_FULL_SCALE));
+      // Fly towards the needle: right of the centreline puts the localizer diamond left; above the path, the G/S diamond low.
+      qi('[data-ils="loc"]').style.left = `${50 - loc * 50}%`;
+      qi('[data-ils="gs"]').style.top = `${50 + gs * 50}%`;
+      ils.classList.toggle('captured', a.engaged && a.lateral === 'LOC');
+    }
     root.classList.toggle('engaged', a.engaged);
     q('[data-ap="master"]').classList.toggle('on', a.engaged);
     q('[data-cell="hdg"]').classList.toggle('active', a.engaged && a.lateral === 'HDG');
@@ -93,9 +121,9 @@ export function createAutopilotPanel({ autopilot, flight, destination, toast = (
     q('[data-cell="spd"]').classList.toggle('active', a.autothrottle);
     // Flight mode annunciator, as on an airliner's primary flight display.
     q('[data-fma="ap"]').textContent = a.engaged ? 'AP' : 'AP OFF';
-    q('[data-fma="lat"]').textContent = a.engaged ? (a.lateral === 'NAV' ? `NAV ${a.destination?.name ?? ''}`.trim() : `HDG ${pad3(t.heading / DEG)}`) : '';
-    q('[data-fma="vert"]').textContent = a.engaged ? (a.vertical === 'VS' ? `V/S ${vs > 0 ? '+' : ''}${vs}` : `ALT ${Math.round(t.altitude / FEET).toLocaleString('en-US')}`) : '';
-    q('[data-fma="armed"]').textContent = a.engaged && a.vertical === 'VS' ? 'ALT' : '';
+    q('[data-fma="lat"]').textContent = a.engaged ? (a.lateral === 'LOC' ? 'LOC' : a.lateral === 'NAV' ? `NAV ${a.destination?.name ?? ''}`.trim() : `HDG ${pad3(t.heading / DEG)}`) : '';
+    q('[data-fma="vert"]').textContent = a.engaged ? (a.vertical === 'GS' ? 'G/S' : a.vertical === 'VS' ? `V/S ${vs > 0 ? '+' : ''}${vs}` : `ALT ${Math.round(t.altitude / FEET).toLocaleString('en-US')}`) : '';
+    q('[data-fma="armed"]').textContent = a.engaged ? [a.glideslopeArmed ? 'G/S' : '', a.vertical === 'VS' ? 'ALT' : ''].filter(Boolean).join(' ') : '';
     q('[data-fma="at"]').textContent = a.autothrottle ? `SPD ${Math.round(t.speed / KNOT)}` : '';
   }
 

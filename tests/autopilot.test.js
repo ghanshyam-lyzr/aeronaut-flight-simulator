@@ -82,3 +82,60 @@ test('pilot inputs take over; the autopilot drops out on the ground, in a stall 
   assisted.toggleAutopilot(); ap2.engage(assisted);
   assert.equal(assisted.state.autopilot, false);
 });
+
+import { approachGeometry, GLIDESLOPE, APR_MINIMUMS, AIM_POINT } from '../src/autopilot.js';
+import { airportById } from '../src/airports.js';
+import { runwayPoint } from '../src/airfield.js';
+import { groundHeight } from '../src/world.js';
+
+const field = airportById('alpine-field'), threshold = runwayPoint(0, 0, field);
+const RUNWAY = { x: threshold.x, z: threshold.z, heading: field.heading, elevation: field.elevation, name: 'QAAF 36' };
+
+// 9 km out on a 30° intercept, 600 m right of the centreline, below the glide path, gear down and a notch of flaps.
+function approach(id) {
+  const flight = new FlightController(groundHeight, id), s = flight.state, type = flight.type, ap = new Autopilot();
+  const fx = Math.sin(field.heading), fz = -Math.cos(field.heading);
+  s.position.set(threshold.x - fx * 9000 + Math.cos(field.heading) * 600, field.elevation + 300, threshold.z - fz * 9000 + Math.sin(field.heading) * 600);
+  s.heading = field.heading - 0.5; s.gearDown = true; s.flaps = type.noFlaps ? 0 : 1;
+  s.speed = (type.landing?.speed || 40) * 1.25;
+  ap.setRunway({ ...RUNWAY, approachSpeed: (type.landing?.speed || 40) * 1.15 });
+  ap.engage(flight); ap.toggleAutothrottle(flight);
+  return { flight, s, ap, type };
+}
+
+test('approach geometry: signs, the 3° path and the needles', () => {
+  const ahead = approachGeometry({ x: RUNWAY.x, y: RUNWAY.elevation + Math.tan(GLIDESLOPE) * (5000 + AIM_POINT), z: RUNWAY.z + 5000 }, RUNWAY);
+  assert.ok(Math.abs(ahead.cross) < 1e-9 && Math.abs(ahead.glideslope) < 1e-9 && Math.abs(ahead.localizer) < 1e-9, 'on the beam 5 km out');
+  assert.ok(approachGeometry({ x: RUNWAY.x + 100, y: 400, z: RUNWAY.z + 5000 }, RUNWAY).cross > 0, 'east of a north runway is right');
+  assert.ok(approachGeometry({ x: RUNWAY.x, y: RUNWAY.elevation + 600, z: RUNWAY.z + 5000 }, RUNWAY).glideslope > 0, 'high is positive');
+});
+
+test('APR intercepts the localizer, captures the glide slope from below and hands over at 200 ft on the beam', () => {
+  for (const id of ['trainer', 'bush', 'twin', 'jet', 'airliner', 'widebody', 'racer', 'fighter']) {
+    const { flight, s, ap, type } = approach(id);
+    assert.ok(ap.setApproach(flight) && ap.lateral === 'LOC' && ap.glideslopeArmed, id);
+    let capturedAt = null, worstLoc = 0, worstGs = 0, last, t = 0, heldAltitude = true;
+    const wheel = type.groundClearance ?? 2.8, start = s.position.y;
+    while (t < 600 && ap.engaged && !s.crashed) {
+      flight.update(dt, ap.command(flight, dt, {})); t += dt;
+      if (capturedAt === null && ap.vertical !== 'GS' && Math.abs(s.position.y - start) > 20) heldAltitude = false;
+      if (capturedAt === null && ap.vertical === 'GS') capturedAt = t;
+      last = approachGeometry(s.position, RUNWAY, wheel);
+      if (capturedAt !== null && last.distance < 4000) { worstLoc = Math.max(worstLoc, Math.abs(last.cross)); worstGs = Math.max(worstGs, Math.abs(s.position.y - last.pathHeight)); }
+    }
+    assert.equal(ap.lastEvent, 'minimums', `${id}: ${ap.lastEvent}`);
+    assert.ok(capturedAt > 10, `${id} held its altitude until the beam came down (${capturedAt?.toFixed(0)} s)`);
+    assert.ok(heldAltitude, `${id} did not leave the altitude before capture`);
+    assert.ok(Math.abs(last.height - APR_MINIMUMS) < 3, `${id} hands over at ${last.height.toFixed(1)} m`);
+    assert.ok(worstLoc < 10 && worstGs < 6, `${id}: localizer within ${worstLoc.toFixed(1)} m, glide path within ${worstGs.toFixed(1)} m`);
+    assert.ok(!s.crashed && !s.stalled && !ap.autothrottle, id);
+  }
+});
+
+test('APR needs a runway; HDG or another lateral mode leaves the approach', () => {
+  const flight = new FlightController(() => 78, 'trainer'), ap = new Autopilot();
+  assert.equal(ap.setApproach(flight), false);
+  ap.setRunway(RUNWAY); assert.ok(ap.setApproach(flight));
+  ap.setLateral('HDG'); assert.equal(ap.glideslopeArmed, false);
+  ap.setRunway(null); assert.equal(ap.lateral, 'HDG');
+});
