@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { runwayGlow } from './runway-glow.js';
 import { create737 } from './airliner.js';
+import { impostorCards } from './parked-aircraft.js';
 
 /** The hub's plan, in runway-local metres (see the header). */
 export const HUB = Object.freeze({
@@ -316,13 +317,15 @@ export function buildHub(group, airport, kit) {
     instanced.push({ parent: group, object: mesh });
   }
 
-  // Parked airliners at every gate.
+  // Parked airliners at every gate: the full model near the field, card impostors from afar (world.js airportDetail).
+  const gate = mesh => { stands.forEach((s, i) => { dummy.position.set(s.cross, .2, z(s.along)); dummy.rotation.set(0, s.heading, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); }); return mesh; };
   for (const { material, geometry } of parkedAirliner()) {
-    const mesh = new THREE.InstancedMesh(geometry, material, stands.length);
-    stands.forEach((s, i) => { dummy.position.set(s.cross, .2, z(s.along)); dummy.rotation.set(0, s.heading, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
-    mesh.castShadow = true; mesh.receiveShadow = true;
+    const mesh = gate(new THREE.InstancedMesh(geometry, material, stands.length));
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.lod = 'near';
     instanced.push({ parent: group, object: mesh });
   }
+  const cards = impostorCards('airliner', create737);
+  if (cards) { const far = gate(new THREE.InstancedMesh(cards.geometry, cards.material, stands.length)); far.userData.lod = 'far'; instanced.push({ parent: group, object: far }); }
 
   // Small lights as instanced spheres: blue taxiway edges, white runway centrelines and edges.
   const bulb = new THREE.SphereGeometry(.35, 6, 4);
