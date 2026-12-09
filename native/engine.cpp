@@ -172,6 +172,7 @@ class Flight {
     q=(Q::axisAngle({0,1,0},-rate*dt)*q).normalized();
   }
   void stepGround(double dt, double burner) {
+    s.flapBalloon=0;
     s.gForce=1; s.loadElapsed=s.loadPreviousElapsed=0;
     double speedBefore=s.speed;
     double target=s.spool>0.2 ? (s.spool-0.2)*f.groundThrust+burner : 0;
@@ -244,7 +245,7 @@ class Flight {
     double wheelHeight=pos.y-ground(pos.x,pos.z)-f.groundClearance;
     if(free) {
       turnFree(dt); V forward=q.apply({0,0,-1});
-      double targetVerticalSpeed=groundEffect(forward.y*s.speed-idleSink-lowSink-turnSink,wheelHeight,f.wingspan);
+      double targetVerticalSpeed=groundEffect(forward.y*s.speed-idleSink-lowSink+s.flapBalloon-turnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,8,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,8,dt);
@@ -256,7 +257,7 @@ class Flight {
       s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yawAngle);
       // Steep turns, matching src/handling.js turnSink: 3 m/s of sink per extra g a level turn would need.
       double levelTurnSink=turnSink+3*(1/max(0.2,cos(s.bank))-1);
-      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink-levelTurnSink,wheelHeight,f.wingspan);
+      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink+s.flapBalloon-levelTurnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
@@ -265,6 +266,7 @@ class Flight {
       pos=pos+V{dx,verticalDistance,dz}; s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : distance;
       setQuaternion();
     }
+    s.flapBalloon*=exp(-0.5*dt); // matching src/handling.js FLAP_BALLOON_RATE
     V acceleration=q.apply({0,0,-s.speed}); acceleration.y=s.verticalSpeed; acceleration.x+=endpoint.x; acceleration.z+=endpoint.z;
     sampleLoad(dt,acceleration);
     double surface=ground(pos.x,pos.z)+f.groundClearance;

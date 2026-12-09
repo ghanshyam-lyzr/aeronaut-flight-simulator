@@ -189,3 +189,25 @@ export function turnSink(bank) {
   const loadFactor = 1 / Math.max(0.2, Math.cos(bank));
   return Math.abs(Math.sin(bank)) * 0.9 + TURN_SINK_PER_G * (loadFactor - 1);
 }
+
+/** Vertical-speed change (m/s) per unit of extra lift a flap selection makes at the same speed and attitude. */
+export const FLAP_BALLOON_GAIN = 6;
+/** How fast (per second) a flap balloon or sink fades as the aircraft settles to its new configuration. */
+export const FLAP_BALLOON_RATE = 0.5;
+
+/** Lift available at a flap setting relative to clean, at the same speed: (clean stall / flapped stall)². */
+export function flapLift(type, flaps) {
+  const f = type.flight, clean = f.stallSpeed;
+  if (!(clean > 0)) return 1;
+  const ratio = clean / Math.max(1, clean - flaps * (f.flapStallGain ?? 0));
+  return ratio * ratio;
+}
+
+/**
+ * The vertical-speed kick (m/s) of moving the flaps from one setting to another in flight: extending them makes
+ * extra lift, so the aircraft balloons upward unless the nose is lowered; retracting them sinks it.
+ */
+export function flapBalloon(type, from, to) {
+  if (type.flight.rotorcraft || type.noFlaps) return 0;
+  return FLAP_BALLOON_GAIN * (flapLift(type, to) - flapLift(type, from));
+}

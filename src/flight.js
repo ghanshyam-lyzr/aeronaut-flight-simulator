@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -135,6 +135,8 @@ export class FlightController {
       gearDown: !!f.rotorcraft || !!this.type.fixedGear,
       rotorSpeed: f.rotorcraft ? 1 : 0,
       flaps: 0,
+      // A transient vertical-speed change (m/s) from moving the flaps in flight; it fades (src/handling.js).
+      flapBalloon: 0,
       crashed: false,
       stalled: false,
       grounded: false,
@@ -312,8 +314,11 @@ export class FlightController {
 
   cycleFlaps() {
     if (this.type.flight.rotorcraft || this.type.noFlaps) return 0;
-    this.state.flaps = (this.state.flaps + 1) % 3;
-    return this.state.flaps;
+    const s = this.state, before = s.flaps;
+    s.flaps = (s.flaps + 1) % 3;
+    // In flight, extra lift balloons the aircraft; retracting the flaps sinks it.
+    if (!s.grounded && !s.crashed) s.flapBalloon += flapBalloon(this.type, before, s.flaps);
+    return s.flaps;
   }
 
   update(dt, inputs = {}) {
@@ -477,7 +482,7 @@ export class FlightController {
       // The flight path follows the nose; only the sink terms lag behind it.
       const forward = _forward.set(0, 0, -1).applyQuaternion(s.quaternion);
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      const targetVerticalSpeed = groundEffect(forward.y * s.speed - idleSink - lowSpeedSink - turnSink, wheelHeight, span);
+      const targetVerticalSpeed = groundEffect(forward.y * s.speed - idleSink - lowSpeedSink + s.flapBalloon - turnSink, wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 8, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 8, dt);
@@ -492,7 +497,7 @@ export class FlightController {
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
       s.heading = ((s.heading + turnRate * dt + yawAngle) % TAU + TAU) % TAU;
       // A steep bank needs back pressure: without it the tilted lift no longer holds height (src/handling.js).
-      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink(s.bank), wheelHeight, span);
+      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink + s.flapBalloon - turnSink(s.bank), wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
@@ -506,6 +511,7 @@ export class FlightController {
       s.distance += wind.x || wind.z ? Math.hypot(dx, dz) : distance;
     }
 
+    s.flapBalloon *= Math.exp(-FLAP_BALLOON_RATE * dt);
     if (!free) this.setQuaternion();
     // Specific force along the aircraft's up axis, from its actual flight-path velocity.
     // Quaternion axes stay continuous through vertical, knife-edge and inverted flight.
@@ -550,6 +556,7 @@ export class FlightController {
 
   stepGround(dt, controls, burner = 0) {
     const s = this.state;
+    s.flapBalloon = 0;
     const f = this.type.flight;
     s.gForce = 1;
     this.resetLoadSample();
