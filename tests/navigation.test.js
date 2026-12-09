@@ -13,7 +13,7 @@ import {
   METRES_PER_NM, NAVIGATION, navigationDestination, bearingDistance, relativeBearing, degrees, formatNM, formatEte, navigationReadout,
   ZOOM_SPANS, createView, clampCentre, routeZoom, frameView, zoomFrom, inView, edgePointer, scaleBar,
   TILE_PIXELS, MAX_TILE_LEVEL, tileLevel, tilesFor, tile, parentTile, tileMetres, rasterTile, terrainColour, mapPlaces, mapAirports, placeLabels,
-  mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, chartRails,
+  mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, chartRails, runwayBoxes, airportLabelOffsets,
 } from '../src/navigation.js';
 import { STRUCTURES, CABLEWAYS, RAIL_ROUTES } from '../src/landmarks.js';
 
@@ -405,5 +405,28 @@ test('the map draws each railway from its first station to its last', () => {
     assert.equal(rail.stations.length, RAIL_ROUTES[i].stops.length, 'a mark at every station');
     assert.ok(Math.hypot(rail.stations[0][0] - rail.points[0][0], rail.stations[0][1] - rail.points[0][1]) < RAIL_ROUTES[i].stops[0], 'the first station by the line\'s start');
   }
+});
+
+test('an airport label keeps off its whole runway, and still finds a place', () => {
+  // A long runway drawn nearly across the label's usual right and left spots.
+  for (const heading of [Math.PI / 2, 100 * Math.PI / 180, Math.PI / 4, 0]) {
+    const half = 60, boxes = runwayBoxes(200, 150, heading, half);
+    for (let t = -half; t <= half; t += 2) {
+      const x = 200 + Math.sin(heading) * t, y = 150 - Math.cos(heading) * t;
+      assert.ok(boxes.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h), `runway point ${t} covered`);
+    }
+    const w = 150, h = 14, [placed] = placeLabels([{ id: 'a', w, h, x: 200, y: 150, priority: 1, offsets: airportLabelOffsets(w, h, 11, half + 6) }], 400, 300, boxes);
+    assert.ok(placed, `placed beside a runway at ${(heading * 180 / Math.PI).toFixed(0)}°`);
+    assert.ok(!boxes.some(b => placed.box.x < b.x + b.w && b.x < placed.box.x + placed.box.w && placed.box.y < b.y + b.h && b.y < placed.box.y + placed.box.h), 'clear of the runway');
+  }
+});
+
+test('the map names the railway stations that have names of their own', () => {
+  const places = mapPlaces(), stations = places.filter(p => p.kind === 'station').map(p => p.name);
+  for (const name of ['Calmeterre-Aéroport', 'Aurin-Ouest', 'Basse-Verdance']) assert.ok(stations.includes(name), name);
+  // A station named for its town is left to the town's own label.
+  for (const name of ['Calmeterre', 'Aurin', 'Verdance']) assert.ok(!stations.includes(name) && places.some(p => p.name === name), name);
+  const halt = places.find(p => p.name === 'Basse-Verdance'), line = chartRails().find(r => r.name === 'Ligne de Verdance');
+  assert.ok(line.stations.some(([x, z]) => Math.hypot(x - halt.x, z - halt.z) < 1e-6), 'labelled where its mark is');
 });
 

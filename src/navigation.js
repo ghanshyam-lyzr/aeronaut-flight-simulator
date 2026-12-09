@@ -292,6 +292,11 @@ export function mapPlaces() {
   for (const l of LANDMARKS) if (l.type !== 'airport') add({ name: l.name, kind: l.type, x: l.x, z: l.z, priority: rank[l.type] ?? 6, minSpan: 0, maxSpan: l.type === 'village' ? 20000 : 45000 });
   // The built landmarks, once the map is close enough to fly to them by sight.
   for (const s of STRUCTURES) add({ name: s.name, kind: s.type, x: s.x, z: s.z, priority: 7, minSpan: 0, maxSpan: 20000 });
+  // Railway stations, by the name each stands for, where its train stands (a town's own name is left to the town).
+  for (const r of RAIL_ROUTES) {
+    const names = [r.line.stations[0], ...(r.line.halts ?? []).map(h => h.name), r.line.stations.at(-1)];
+    r.stops.forEach((d, i) => { const p = r.at(d - RAIL.train / 2); add({ name: names[i], kind: 'station', x: p.x, z: p.z, priority: 7, minSpan: 0, maxSpan: 30000 }); });
+  }
   return places;
 }
 
@@ -311,6 +316,20 @@ export const cableHazards = () => CABLEWAYS.map(way => ({ name: way.structure.na
 export const chartRails = () => RAIL_ROUTES.map(r => ({ name: r.line.name, points: r.samples.filter((_, i) => i % 5 === 0 || i === r.samples.length - 1).map(p => [p.x, p.z]),
   stations: r.stops.map(d => { const p = r.at(d - RAIL.train / 2); return [p.x, p.z]; }) }));
 export const RAIL_SPAN = 80000;
+
+/**
+ * Boxes (screen pixels) covering a runway drawn from (px, py) along `heading`,
+ * `half` px each way: squares `pad` px either side of the line every few pixels,
+ * so labels are kept off the whole runway, not just its middle.
+ */
+export function runwayBoxes(px, py, heading, half, pad = 4) {
+  const sx = Math.sin(heading), sy = -Math.cos(heading), boxes = [], n = Math.max(1, Math.ceil(half * 2 / pad));
+  for (let i = 0; i <= n; i++) { const t = -half + half * 2 * i / n; boxes.push({ x: px + sx * t - pad, y: py + sy * t - pad, w: pad * 2, h: pad * 2 }); }
+  return boxes;
+}
+
+/** Where an airport's label may go: the four sides just clear of its marker (`near` px), then the four sides clear of its whole runway (`far` px). */
+export const airportLabelOffsets = (w, h, near, far) => [near, far].flatMap(g => [[g, -h / 2], [-g - w, -h / 2], [-w / 2, -g - h], [-w / 2, g]]);
 
 /** Airports in drawing order, the destination last so it sits on top. */
 export const mapAirports = destinationId => [...AIRPORTS].sort((a, b) => (a.id === destinationId) - (b.id === destinationId));

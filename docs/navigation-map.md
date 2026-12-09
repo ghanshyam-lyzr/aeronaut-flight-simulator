@@ -96,3 +96,10 @@ The Ligne de la Calme is drawn as charts draw railways: a dark line broken by pa
 Stations, at each end and at every halt, are marked with a small pale square on the line.
 
 ![The Ligne de la Côte's stations on the chart](navigation-map-symbols/railway-stations.png)
+
+## Labels clear of runways and stations
+
+- **Airport labels**: an airport's name is kept off its whole runway, not just the middle of it. `runwayBoxes` reserves small squares along the drawn runway. `airportLabelOffsets` tries the four sides just clear of the marker, then the four sides clear of the whole runway, so a long runway never hides its own name. Station squares are reserved too.
+- **Station labels**: railway stations with a name of their own (Calmeterre-Aéroport, Basse-Verdance, Aurin-Ouest) are labelled at 30 km and under. A station named for its town is left to the town's own label.
+
+![Aurin Côte's label clear of its runway; Aurin-Ouest named](navigation-map-symbols/labels-clear-of-runways.png)
