@@ -22,6 +22,7 @@ import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
+import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
@@ -1696,10 +1697,14 @@ function hubField(group, airport, materials) {
 export const AIRPORT_DRAWN = 40000;
 /** The field with its scene group attached, not enumerable, so copies of the field never carry it. */
 function withGroup(field, group) { return Object.defineProperty(field, 'group', { value: group }); }
-/** Shows or hides a field's meshes by its distance from `position` (its lights always draw). */
+/**
+ * Shows or hides a field's meshes by its distance from `position` (its lights always draw);
+ * its parked aircraft show their full models within PARKED_DETAIL and their card impostors beyond.
+ */
 function airportDetail(field, position) {
-  const near = Math.hypot(position.x - field.position.x, position.y - field.position.y, position.z - field.position.z) - field.runwayLength / 2 < AIRPORT_DRAWN;
-  for (const child of field.group.children) if (!child.isPoints) child.visible = near;
+  const distance = Math.hypot(position.x - field.position.x, position.y - field.position.y, position.z - field.position.z);
+  const near = distance - field.runwayLength / 2 < AIRPORT_DRAWN, detailed = distance < PARKED_DETAIL;
+  for (const child of field.group.children) if (!child.isPoints) child.visible = near && (!child.userData.lod || (child.userData.lod === 'near') === detailed);
 }
 
 /**
@@ -2362,6 +2367,8 @@ function buildBoats(scene) {
 
 /** `workers` (world-workers.js) start the forest and terrain workers; without them the main thread builds everything. */
 export function createWorld(scene, renderer, workers = null) {
+  // Far parked aircraft are drawn as card impostors, their views drawn with this renderer (parked-aircraft.js).
+  useImpostorRenderer(renderer);
   // The ground textures are synthesised in a worker from the start, alongside the world's own building.
   const synthesising = surfacesInWorker(workers?.surfaces, () => { if (wantTextures) texturedGround(terrainMeshes[0].material, true); });
   scene.background = new THREE.Color(0xa5c5d3);
