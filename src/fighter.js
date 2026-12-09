@@ -1,5 +1,6 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
+import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -318,6 +319,12 @@ export function createFighter() {
   let clock = 0, gearPosition = 0, flapAngle = 0, burner = 0, last = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   const turn = new THREE.Quaternion();
+  // Parts fixed to the airframe or to one moving pivot (a control surface or gear leg) draw once per
+  // material there. The flames and heat glow are see-through, so they stay apart.
+  const frames = [];
+  group.traverse(o => { if (o === group || (o.isGroup && !o.isMesh)) frames.push(o); });
+  for (const frame of frames) batchStaticMeshes(frame);
+
   return {
     group,
     materials, paint: createAircraftPaint({ body: [shell, grey], accent: [coral] }),

@@ -1,6 +1,6 @@
 # Batch the Vela's and the 737's fixed parts
 
-The Vela J8 (the default aircraft) and the Boeing 737-800 were built from many
+The Vela J8 (the default aircraft), the Boeing 737-800 and the fighter were built from many
 small meshes, and each was drawn twice on High: once in view and once into the
 shadow map. Most of those parts never move relative to the frame they hang from,
 which is the airframe or one moving pivot (a control surface, spoiler, gear leg
@@ -26,6 +26,7 @@ merged parts keep theirs.
 | --- | ---: | ---: |
 | Vela J8 | 79 | 34 |
 | Boeing 737-800 | 123 | 65 |
+| Fighter | 86 | 38 |
 
 ## Same triangles
 
@@ -51,3 +52,9 @@ with its fans unturned, and seen from a fixed close camera.
 
 - **Draw calls:** 319 → 274.
 - **Image:** 1 pixel of 1,328,000 differs, and by under 30/255.
+
+The fighter was batched the same way afterwards. All 45,592 triangles match; 44
+differ by at most 0.001 from rounding. On the runway, from a fixed close camera,
+draw calls went from 316 to 277 and visible fighter meshes from 71 to 32. The
+aircraft's pixels are identical; the 30 pixels that changed belong to the
+time-driven runway-end lights.
