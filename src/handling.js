@@ -269,3 +269,21 @@ export function translationalShare(airspeed) {
   const x = Math.min(1, Math.max(0, (airspeed - 4) / 8));
   return x * x * (3 - 2 * x);
 }
+
+/** Most of the rotor's lift a fully developed vortex ring state takes away. */
+export const VORTEX_RING_LOSS = 0.3;
+
+const smoothstep = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+/**
+ * Vortex ring state: the share of rotor lift lost (0–VORTEX_RING_LOSS) when a powered rotor settles into its own
+ * downwash. It needs all three: a descent building from 3 to 6 m/s, little horizontal airspeed (gone from 12 m/s),
+ * and real power (collective from 30% to 70% of hover). Autorotation with the collective down never enters it;
+ * forward speed or less collective flies out of it, and more collective does not.
+ */
+export function vortexRingLoss(descent, airspeed, collective, hoverCollective) {
+  const sinking = smoothstep((descent - 3) / 3);
+  const slow = 1 - smoothstep((airspeed - 5) / 7);
+  const powered = smoothstep((collective / hoverCollective - 0.3) / 0.4);
+  return VORTEX_RING_LOSS * sinking * slow * powered;
+}
