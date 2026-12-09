@@ -68,6 +68,7 @@ The chart and minimap mark built landmarks (`mapSymbols`, `cableHazards`, `SYMBO
 - **The castle**: a small keep with battlements.
 - **The harbour**: an anchor.
 - **The abbey**: a cross.
+- **The Tour de Brume**: a broken keep. **The observatory**: a dome.
 
 ![The Abbaye de Verdance's cross on the chart](navigation-map-symbols/abbey-cross.png)
 

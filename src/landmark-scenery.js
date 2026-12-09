@@ -21,6 +21,7 @@ function materials() {
     stone: new THREE.MeshStandardMaterial({ color: 0xa49d8c, roughness: .95 }),
     slate: new THREE.MeshStandardMaterial({ color: 0x3f4a50, roughness: .75 }),
     tile: new THREE.MeshStandardMaterial({ color: 0x8a4a35, roughness: .85 }),
+    dome: new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: .25, metalness: .6 }),
     // One draw for every part painted its own colour (see paint).
     painted: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, vertexColors: true }),
   };
@@ -147,6 +148,35 @@ function abbey(parts, m, s) {
   }
   // The precinct wall: 150 by 120 m, with a gate on the west.
   for (const [w, d, x, z] of [[150, 1.6, 10, -60], [1.6, 120, 85, 0], [1.6, 120, -65, 0], [65, 1.6, -32.5, 60], [65, 1.6, 52.5, 60]]) wall(w, 3.5, d, x, z);
+}
+
+// The Tour de Brume: a square keep broken off at uneven heights, a stub of its
+// curtain wall and tumbled blocks below, all in weathered stone.
+function tower(parts, m, s) {
+  const base = lowest(s.x, s.z, 12), origin = { x: s.x, y: base, z: s.z }, lift = groundHeight(s.x, s.z) - base;
+  const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, s.heading, x, y, z, r);
+  // Four walls 1.6 m thick, each broken off at its own height, with a doorway's gap in one.
+  for (const [w, d, x, z, h] of [[10, 1.6, 0, -4.2, 18], [10, 1.6, 0, 4.2, 12], [1.6, 7, -4.2, 0, 15.5], [1.6, 7, 4.2, 0, 9]]) {
+    add(new THREE.BoxGeometry(w, h + lift + FOOTING, d), m.stone, x, (h + lift - FOOTING) / 2, z);
+  }
+  for (const [x, y, z, h] of [[-3.5, 18, -4.2, 2], [2.5, 12, 4.2, 1.5], [-4.2, 15.5, 2, 2.5]]) add(new THREE.BoxGeometry(2.2, h, 1.6), m.stone, x, lift + y + h / 2, z);
+  add(new THREE.BoxGeometry(14, 3.5 + lift + FOOTING, 1.4), m.stone, 10, (3.5 + lift - FOOTING) / 2, -6);
+  for (const [x, z, r] of [[7, 4, .4], [9, 1, 1.1], [-7, -7, .7], [5, 8, 1.9]]) add(new THREE.BoxGeometry(1.8, 1.2, 1.4), m.stone, x, lift + .3, z, new THREE.Euler(r, r * 2, r / 2));
+}
+
+// The Observatoire de Rochenoire: a long white building on a stone plinth, two
+// silver domes on drums, and a slender mast.
+function observatory(parts, m, s) {
+  const base = lowest(s.x, s.z, 22), origin = { x: s.x, y: base, z: s.z }, lift = groundHeight(s.x, s.z) - base;
+  const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, s.heading, x, y, z, r);
+  add(new THREE.BoxGeometry(30, 2 + lift + FOOTING, 14), m.stone, 0, (2 + lift - FOOTING) / 2, 0);
+  add(new THREE.BoxGeometry(24, 7, 10), m.white, -2, lift + 5.5, 0);
+  add(new THREE.BoxGeometry(24.6, .6, 10.6), m.slate, -2, lift + 9.3, 0);
+  for (const [x, r, drum] of [[9, 5.5, 6], [-9, 3.6, 4]]) {
+    add(new THREE.CylinderGeometry(r, r, drum, 20), m.white, x, lift + 9.6 + drum / 2, 0);
+    add(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), m.dome, x, lift + 9.6 + drum, 0);
+  }
+  add(new THREE.CylinderGeometry(.15, .25, 14, 6), m.iron, -13, lift + 16.6, 3);
 }
 
 // Harbour layout in metres from the structure's point: `out` toward the sea
@@ -431,6 +461,8 @@ export function buildLandmarks(scene) {
     else if (s.type === 'castle') castle(parts, m, s);
     else if (s.type === 'harbour') harbour(parts, m, s);
     else if (s.type === 'abbey') abbey(parts, m, s);
+    else if (s.type === 'tower') tower(parts, m, s);
+    else if (s.type === 'observatory') observatory(parts, m, s);
   }
   const ways = CABLEWAYS.map(way => ({ way, yaw: cablecar(parts, m, way) }));
   for (const route of RAIL_ROUTES) railway(parts, m, route);

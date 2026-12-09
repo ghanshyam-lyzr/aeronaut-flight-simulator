@@ -12,6 +12,8 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
 | Téléphérique de Vauclair | cable car | Vauclair village, up the trough's south wall to a summit station at 2,330 m |
 | Télécabine du Mont Argent | gondola | From the Lake Azure shore near Alpine Field up Mont Argent's shoulder to 1,405 m |
 | Abbaye de Verdance | abbey | The floor of Val Verdance, between the valley road and Verdance village |
+| Tour de Brume | tower | The ridge above the Col de Brume, 300 m over the saddle |
+| Observatoire de Rochenoire | observatory | A Northern Range shoulder at 2,114 m, straight ahead off Alpine Field's runway 36 |
 | Phare des Écueils | lighthouse | The southern cliff of Les Écueils, in the Mer d'Aurin |
 | Phare de Lisse | lighthouse | The shore below Lisse, where the way into the Fjord de Lisse starts |
 
@@ -60,6 +62,10 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **The precinct**: a 150 × 120 m wall with a gate on the west.
   - **Clearances**: trees, hamlets, farms and orchards keep off its grounds (`radius` 95).
   - **The chart** marks it with a cross.
+- **Tour de Brume** (`tower`): the broken keep of a watchtower, its four walls snapped off at different heights, with a stub of curtain wall and tumbled blocks. It stands on the ridge 2 km south-west of the Col de Brume field and 1.4 km off its approach line.
+- **Observatoire de Rochenoire** (`observatory`): a white building on a stone plinth with two silver domes (their own metallic material) and a mast. It stands on a flat shoulder of the Northern Range 14 km north of Alpine Field, the first landmark ahead when you depart runway 36.
+- **Siting**: both were found by probing for flat ground (under 7 m of relief within 20 m) that the land falls away from, clear of roads, landmarks, villages and airport protected areas.
+- **The chart** marks them with a broken keep and a dome.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -88,6 +94,9 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![Tour de Brume](landmarks/tour-de-brume.png)
+![Observatoire de Rochenoire](landmarks/observatoire-de-rochenoire.png)
 
 ![The Abbaye de Verdance](landmarks/abbaye-de-verdance.png)
 
