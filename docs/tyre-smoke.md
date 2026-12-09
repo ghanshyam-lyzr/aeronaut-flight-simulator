@@ -43,3 +43,16 @@ The helicopter's approach start, hovering about 12 m over the Alpine Field aim p
 
 ![Downwash grit on the runway, orbit view](tyre-smoke/downwash-orbit.png)
 ![Chase view at golden hour](tyre-smoke/downwash-chase.png)
+
+## Skimming spray
+
+Fly a fixed-wing aircraft a few metres over the lake or the sea and it now whips white spray off the surface behind it, thrown out to either side.
+
+- **Strength** (`skimStrength()`): full within 1.5 m × the type's size of the water, fading out by 6 m × its size, and only at flying speed (from 15 m/s, full by 40 m/s). Bigger aircraft throw spray from higher up. Over land, on the ground and for rotorcraft (which have their own downwash spray) there is none.
+- **Puffs** (`skimPuffs()`): up to 6 every 0.1 s of flight time (40% on Performance), 1–6 m × size behind the aircraft. They are spread across a span of 4 m × size either side and thrown outward, sharing the same single draw and pool as the touchdown smoke.
+- `aeronaut.getTouchdown().skim` reports the current strength.
+
+Debug renders of the real world and models on a synthetic 45 m/s pass over Lake Azure:
+
+![Mira T2 skimming at 1.2 m, side view](tyre-smoke/skim-side.png)
+![Vela J8 at 2 m, chase view](tyre-smoke/skim-jet-chase.png)
