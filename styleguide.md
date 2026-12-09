@@ -152,3 +152,11 @@ The menu's aircraft stands in a hangar built around it while the menu is open (`
 - a dark concrete floor with chartreuse parking marks (centreline, stop bar, wing-walk guides). On High the floor is a tinted mirror that reflects the aircraft and the lights; Balanced and Performance use glossy concrete.
 
 The arch grows with the aircraft (radius 1.32 r + 3 m, up to 64 m) so a microlight and the widebody both fill it. The camera swings slowly across the front quarter, always inside the arch and short of the door. The scene adds no lights: the aircraft keeps the sun, and the glow comes from emissive materials. Under the menu only the set is drawn (the hangar, aircraft and lights share a camera layer), so nothing outside shows through. That also makes the menu far cheaper than the world: 68k triangles and 74 calls on Performance, against 844k and 217 in flight.
+
+### Main menu shots
+The menu is directed, not static. Three shots cut in turn every 9 s (16 s with reduced motion). Each cut, and each change of aircraft, opens from dark over 0.8 s (reduced motion cuts straight).
+- **Front quarter**: the type's companion. A slow swing across the nose, the light-panel wall behind.
+- **Low quarter**: low off the left rear quarter, the long side profile and its mirror reflection, the daylit door beyond.
+- **Out of the door**: high behind the tail, looking past the aircraft at the daylight in the open door: a sky-to-meadow glow that stands in for the world, which is not drawn under the menu.
+
+Shots are pure poses in the hangar's frame (`menuShot` in src/menu-hangar.js). Tests keep every pose inside the arch and between the door and the back wall for every aircraft size and both framings. The footer adds a weather pill ("Clear skies · 14:32 · Change") beside the airfield pill; it opens the weather dialog.

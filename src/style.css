@@ -538,3 +538,10 @@ body.in-menu .flight-stage{height:100%}
 .missions-entry{color:var(--foreground);font-weight:500}.missions-entry svg{color:var(--accent)}
 .mission-mode .mission-panel .location-line{display:none}
 @media(max-width:800px){.mission-grid{grid-template-columns:1fr}.mission-totals{gap:8px}.mission-totals div{padding:10px 12px}.mission-totals strong{font-size:22px}}
+/* Menu cuts: each new shot (and each new aircraft) opens from dark. */
+.menu-fade{position:absolute;inset:0;background:hsl(210 10% 5%);opacity:0;pointer-events:none!important}
+.menu-fade.cut{animation:menu-cut .8s ease-out both}
+@keyframes menu-cut{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.menu-fade.cut{animation:none}}
+.menu-foot{flex-wrap:wrap}.menu-foot>button+button{margin-right:auto}
+@media(max-width:550px){.menu-foot{gap:8px}.menu-foot>button{padding:7px 11px;font-size:11px}.menu-foot>button+button{margin-right:0}.menu-foot button em{display:none}}

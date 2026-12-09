@@ -1,19 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hangarSize } from '../src/menu-hangar.js';
+import { hangarSize, menuShot, MENU_SHOTS } from '../src/menu-hangar.js';
 
-// The menu camera swings across the front quarter (desktop and portrait framings below),
-// 0.32 r + 1.2 m above the aircraft: it must stay inside the arch and short of the door for every aircraft size.
-test('the hangar holds the menu camera for small and large aircraft', () => {
-  for (const r of [4, 6, 10, 18, 25, 32, 44]) {
+const RADII = [4, 6, 10, 18, 25, 32, 44]; // 43.7 m is the widebody, the largest in the fleet
+
+test('every menu shot stays inside the hangar for every aircraft size, framing and moment', () => {
+  for (const r of RADII) {
     const s = hangarSize(r);
-    // Desktop: 2.1 r, 0.22–0.62 rad off the nose. Portrait: 2.6 r, 0.13–0.37 rad.
-    for (const [d, off] of [[2.1 * r, .62], [2.1 * r, .22], [2.6 * r, .37], [2.6 * r, .13]]) {
-      const side = Math.abs(Math.sin(off)) * d, ahead = Math.cos(off) * d, up = r * .32 + 1.2 + r * .1;
-      assert.ok(ahead < -s.door - 1, `r ${r}: camera ${ahead.toFixed(1)} m ahead stays inside the door at ${(-s.door).toFixed(1)}`);
-      assert.ok(Math.hypot(side, up) < s.radius - .5, `r ${r}: camera ${side.toFixed(1)} m aside, ${up.toFixed(1)} m up stays under the ${s.radius.toFixed(1)} m arch`);
+    for (const portrait of [false, true]) for (let i = 0; i < MENU_SHOTS.length; i++) for (const t of [0, .25, .5, .75, 1]) {
+      const { position: p, target, fov } = menuShot(i, t, r, 2.8, portrait), where = `r ${r} ${MENU_SHOTS[i].id}${portrait ? ' portrait' : ''} t ${t}`;
+      assert.ok(Math.hypot(p.x, p.y) < s.radius - .5, `${where}: under the arch`);
+      assert.ok(p.y > .5, `${where}: above the floor`);
+      assert.ok(p.z > s.door + 1 && p.z < s.back - .5, `${where}: between the door and the back wall`);
+      assert.ok(fov >= 30 && fov <= 65 && Number.isFinite(target.z), where);
     }
-    assert.ok(s.back > r, 'the back wall clears the tail');
-    assert.ok(s.radius >= 13 && s.radius <= 64);
   }
+});
+
+test('the shots are distinct: in front of the nose, low off the rear quarter, high behind the tail', () => {
+  const r = 11, front = menuShot(0, .5, r), side = menuShot(1, .5, r), rear = menuShot(2, .5, r);
+  assert.ok(front.position.z < -r, 'front quarter is ahead of the nose');
+  assert.ok(side.position.x < -r * .9 && side.position.z > 0 && side.position.y < front.position.y, 'low quarter is beside and behind the wing, below the front shot');
+  assert.ok(rear.position.z > r && rear.target.z < 0, 'rear looks forward out of the door');
+  assert.equal(menuShot(3, 0, r).id, 'front', 'the shots cycle');
+});
+
+test('the hangar is sized to the aircraft', () => {
+  for (const r of RADII) { const s = hangarSize(r); assert.ok(s.back > r && s.radius >= 13 && s.radius <= 64 && s.door < -r * 2); }
 });
