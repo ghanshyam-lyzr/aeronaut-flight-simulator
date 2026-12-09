@@ -236,3 +236,15 @@ O, the camera button by the camera chip, or the camera in the glass systems bar 
 - **Shutter bar** at the bottom centre: "Back to flight · Esc", a white 64 px shutter (chartreuse on hover, Enter) and "Hide panel · H".
 - **Taking a photo.** It renders at least at screen resolution and bakes the same look and crop into a PNG (`aeronaut-photo-<date>.png`). A white flash, then a glass thumbnail card at the bottom left: "Saved · name · w × h".
 - The photo layer must not be a stacking context (no z-index), so the warmth layer blends with the canvas exactly as the saved PNG does.
+
+## Replays
+The last five minutes of flying are always recorded (`src/flight-recorder.js`: 15 samples a second of position, attitude, gear, flaps, power, speeds and heading; a restart or a new aircraft starts a new recording). **L**, "Watch replay" on the pause card or "Watch the replay" on the crash card plays them back (`src/replay-mode.js`, `src/replay-mode.css`, cameras in `src/replay-cameras.js`). A crash replay opens 20 s before the end.
+- **The screen.** The interface steps away. At the top left, a solid red REPLAY badge (its dot pulses) beside the aircraft and the place ("0:10 recorded"). At the top centre, glass camera chips: Chase 1, Flyby 2, Tower 3, Orbit 4 (dragging or scrolling switches to Orbit). A one-line readout above the timeline gives speed, altitude, vertical speed and gear.
+- **Cameras.**
+  - Chase lags behind the aircraft.
+  - Flyby waits beside the track 2.5 s ahead, alternating sides, with a spotter's lens that widens as the aircraft sweeps past.
+  - Tower stands at the nearest airport and zooms so the aircraft stays a steady size.
+  - Orbit is free.
+- **The route** is drawn in the sky as a thin chartreuse line (the Path toggle).
+- **Timeline.** A glass bar: an ivory play/pause button (chartreuse on hover), times either side of a chartreuse-filled scrubber, ¼× to 4× speeds, Path, Photo (opens photo mode on that moment) and "Back to flight · Esc". Space plays, and ← → seek 5 s.
+- **Leaving.** The real flight is snapshotted on entry and put back exactly on exit. Touchdowns are not counted during a replay.
