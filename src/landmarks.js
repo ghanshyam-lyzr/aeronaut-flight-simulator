@@ -8,6 +8,7 @@
 // Metres; +x is east, +z is south. Structures are scenery, like houses and
 // hangars: they stand on the ground and are not obstacles in the flight model,
 // so each is kept low (a spire under 48 m, the rest under 45 m) and clear of every runway and its approaches.
+import { VORS, NDBS } from './navaids.js';
 import { groundHeight, riverCrossing } from './terrain.js';
 import { VILLAGES, CORE, WATER_LEVEL, AIRPORT_SITES } from './regions.js';
 import { AIRPORTS, inProtectedArea } from './airports.js';
@@ -276,7 +277,9 @@ const cablewayGround = CABLEWAYS.flatMap(c => [
 ]);
 /** Every disc of ground trees keep off, as [x, z, radius]: churches, structures, cable stations, pylons and corridors, and the railway's track. */
 const railGround = RAIL_ROUTES.flatMap(r => r.samples.map(p => [p.x, p.z, RAIL.clear]));
-export const LANDMARK_DISCS = Object.freeze([...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius]), ...cablewayGround, ...railGround]);
+// The radio stations (src/navaids.js) keep their ground clear too: a VOR's antenna ring and an NDB's masts.
+const navaidGround = [...VORS.map(v => [v.x, v.z, 40]), ...NDBS.map(n => [n.x, n.z, 48])];
+export const LANDMARK_DISCS = Object.freeze([...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius]), ...cablewayGround, ...railGround, ...navaidGround]);
 for (const [lx, lz, r] of LANDMARK_DISCS) {
   for (let i = Math.floor((lx - r) / LANDMARK_CELL); i <= Math.floor((lx + r) / LANDMARK_CELL); i++)
     for (let j = Math.floor((lz - r) / LANDMARK_CELL); j <= Math.floor((lz + r) / LANDMARK_CELL); j++) {

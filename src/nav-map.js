@@ -4,6 +4,7 @@
 // navigation.js; this file only draws. One tile cache serves every map.
 import { WORLD } from './regions.js';
 import { chartRoads } from './world.js';
+import { VORS, NDBS, ILS_APPROACHES, ILS, NM, airwayLegs, courseText } from './navaids.js';
 import { mapAirports, mapPlaces, mapSymbols, cableHazards, runwayBoxes, airportLabelOffsets, chartRails, RAIL_SPAN, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
 
 // ---- Tile cache ---------------------------------------------------------------
@@ -40,6 +41,68 @@ function textWidth(ctx, text) {
  */
 
 const CABLE_RED = 'hsl(4 78% 62%)', ROAD_SPAN = 60000;
+// Radio aids in the colours aeronautical charts give them: VORs and airways in
+// blue, NDBs in magenta, the ILS feathers in pale ivory.
+const VOR_BLUE = 'hsl(204 82% 72%)', AIRWAY = 'hsl(204 60% 72% / .5)', NDB_MAGENTA = 'hsl(316 62% 72%)', FEATHER = 'hsl(60 9% 96% / .8)';
+// The compass rose round each VOR is drawn 5 NM in radius, between these sizes in pixels.
+const ROSE = Object.freeze({ radius: 5 * NM, min: 30, max: 96 });
+
+/** A VOR/DME: a hexagon with a centre dot in a square. */
+function drawVor(ctx, x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.rect(-6.5, -6.5, 13, 13);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; i ? ctx.lineTo(Math.cos(a) * 5, Math.sin(a) * 5) : ctx.moveTo(5, 0); }
+  ctx.closePath();
+  ctx.strokeStyle = 'hsl(210 8% 9% / .8)'; ctx.lineWidth = 3.4; ctx.stroke();
+  ctx.strokeStyle = VOR_BLUE; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = VOR_BLUE; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** A compass rose of `r` px, north up: a tick every 10° (5° when large), longer every 30°, cardinal figures. */
+function drawRose(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = 'hsl(204 82% 72% / .55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+  const step = r > 60 ? 5 : 10;
+  ctx.beginPath();
+  for (let d = 0; d < 360; d += step) {
+    const a = d * Math.PI / 180, len = d % 30 === 0 ? 7 : d % 10 === 0 ? 4.5 : 2.5, sx = Math.sin(a), cy = -Math.cos(a);
+    ctx.moveTo(sx * r, cy * r); ctx.lineTo(sx * (r - len), cy * (r - len));
+  }
+  ctx.stroke();
+  // North: an arrowhead on the rim; the other cardinals as charts number them.
+  ctx.fillStyle = 'hsl(204 82% 72% / .8)';
+  ctx.beginPath(); ctx.moveTo(0, -r - 6); ctx.lineTo(3.5, -r + 1); ctx.lineTo(-3.5, -r + 1); ctx.closePath(); ctx.fill();
+  if (r >= 44) {
+    ctx.font = `500 10px 'Barlow Condensed', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const [d, t] of [[90, '9'], [180, '18'], [270, '27']]) { const a = d * Math.PI / 180; ctx.fillText(t, Math.sin(a) * (r - 13), -Math.cos(a) * (r - 13)); }
+  }
+  ctx.restore();
+}
+
+/** An NDB: a centre dot in rings of stipple, in magenta. */
+function drawNdb(ctx, x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = NDB_MAGENTA;
+  ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+  for (const [r, n] of [[4.6, 10], [7.2, 16]]) for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, .85, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A localizer feather: from the threshold out along the approach, split down its course, one half shaded. */
+function drawFeather(ctx, t, f) {
+  const dx = f[0] - t[0], dy = f[1] - t[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, w = Math.min(8, Math.max(3.5, len * .07));
+  // The feather's tail is notched a little, as charts draw it.
+  const tail = [f[0] - ux * w * .9, f[1] - uy * w * .9], left = [f[0] - uy * w, f[1] + ux * w], right = [f[0] + uy * w, f[1] - ux * w];
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(...t); ctx.lineTo(...left); ctx.lineTo(...tail); ctx.lineTo(...right); ctx.closePath();
+  ctx.strokeStyle = 'hsl(210 8% 9% / .7)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = FEATHER; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...t); ctx.lineTo(...left); ctx.lineTo(...tail); ctx.closePath(); ctx.fillStyle = 'hsl(60 9% 96% / .5)'; ctx.fill();
+  ctx.restore();
+}
 
 /** A landmark's chart symbol, about 11 px across, centred on (x, y). */
 function drawSymbol(ctx, kind, x, y) {
@@ -225,6 +288,58 @@ export class NavigationMap {
       ctx.restore();
       for (const q of [a, b]) reserved.push({ x: q[0] - 5, y: q[1] - 5, w: 10, h: 10 });
     }
+    // Radio aids (src/navaids.js), as aeronautical charts draw them: the airways between
+    // the VORs with their course, distance and minimum altitude, a compass rose round
+    // each VOR, the NDBs' stipple and the ILS feathers on the approaches.
+    const legs = this.legs ??= airwayLegs(), roseR = Math.min(ROSE.max, ROSE.radius / view.mpp), inView = (q, m = 0) => q[0] > -m && q[1] > -m && q[0] < width + m && q[1] < height + m;
+    if (!compact) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = AIRWAY; ctx.lineWidth = 1.6;
+      for (const leg of legs) {
+        const a = view.project(leg.from.x, leg.from.z), b = view.project(leg.to.x, leg.to.z), px = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (!inView(a, px) && !inView(b, px)) continue;
+        // From the rose's rim on, so the airway never crosses the figures.
+        const gap = roseR >= ROSE.min ? roseR : 8, ux = (b[0] - a[0]) / px, uy = (b[1] - a[1]) / px;
+        if (px <= gap * 2) continue;
+        ctx.beginPath(); ctx.moveTo(a[0] + ux * gap, a[1] + uy * gap); ctx.lineTo(b[0] - ux * gap, b[1] - uy * gap); ctx.stroke();
+        if (px < 150) continue;
+        const text = `${leg.airway}  ${courseText(leg.course)}°  ${Math.round(leg.distance)} NM  MEA ${leg.mea}`;
+        ctx.font = `500 11px 'Barlow Condensed', sans-serif`;
+        labels.push({ id: `airway-${leg.airway}-${leg.from.ident}`, text, font: ctx.font, w: textWidth(ctx, text) + 8, h: 15, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2,
+          priority: 4, color: VOR_BLUE, boxed: 'hsl(204 60% 72% / .55)', offsets: [[-(textWidth(ctx, text) + 8) / 2, -7.5], [-(textWidth(ctx, text) + 8) / 2, 6], [-(textWidth(ctx, text) + 8) / 2, -21]] });
+      }
+      ctx.restore();
+    }
+    for (const ils of ILS_APPROACHES) {
+      const t = view.project(ils.threshold.x, ils.threshold.z), f = view.project(ils.threshold.x - Math.sin(ils.course) * ILS.feather, ils.threshold.z + Math.cos(ils.course) * ILS.feather);
+      if (Math.hypot(f[0] - t[0], f[1] - t[1]) < 18 || (!inView(t, 20) && !inView(f, 20))) continue;
+      drawFeather(ctx, t, f);
+      if (compact) continue;
+      const text = `${ils.ident} ${ils.freq.toFixed(2)}  ${courseText(ils.course)}°`;
+      ctx.font = `500 11px 'Barlow Condensed', sans-serif`;
+      labels.push({ id: `ils-${ils.ident}`, text, font: ctx.font, w: textWidth(ctx, text) + 4, h: 13, x: (t[0] * .3 + f[0] * .7), y: (t[1] * .3 + f[1] * .7), priority: 5, gap: 8, color: 'hsl(60 9% 96% / .8)' });
+    }
+    for (const ndb of NDBS) {
+      const q = view.project(ndb.x, ndb.z);
+      if (!inView(q, 10) || span > 90000) continue;
+      // Drawn under the labels and keeping no room of its own: a field's name nearby matters more.
+      drawNdb(ctx, ...q);
+      if (compact) continue;
+      const text = `${ndb.ident} ${ndb.freq}`;
+      ctx.font = `500 11px 'Barlow Condensed', sans-serif`;
+      labels.push({ id: `ndb-${ndb.ident}`, text, font: ctx.font, w: textWidth(ctx, text) + 4, h: 13, x: q[0], y: q[1], priority: 5, gap: 9, color: NDB_MAGENTA });
+    }
+    for (const vor of VORS) {
+      const q = view.project(vor.x, vor.z);
+      if (!inView(q, roseR + 10)) continue;
+      if (!compact && roseR >= ROSE.min) { drawRose(ctx, ...q, roseR); reserved.push({ x: q[0] - roseR - 6, y: q[1] - roseR - 8, w: 12, h: 10 }); }
+      drawVor(ctx, ...q);
+      reserved.push({ x: q[0] - 8, y: q[1] - 8, w: 16, h: 16 });
+      if (compact) continue;
+      const text = `${vor.name.toUpperCase()}  ${vor.freq.toFixed(1)}  ${vor.ident}`;
+      ctx.font = `600 11px 'Barlow Condensed', sans-serif`;
+      labels.push({ id: `vor-${vor.ident}`, text, font: ctx.font, w: textWidth(ctx, text) + 8, h: 15, x: q[0], y: q[1], priority: 3, gap: 11, color: VOR_BLUE, boxed: VOR_BLUE });
+    }
+
     // Lighthouses, castle and harbour: small chart symbols.
     if (span <= SYMBOL_SPAN) for (const sym of this.symbols) {
       const q = view.project(sym.x, sym.z);
@@ -316,9 +431,12 @@ export class NavigationMap {
 
     for (const l of placeLabels(labels, width, height, reserved, 3)) {
       if (l.dot) { ctx.fillStyle = 'hsl(60 9% 96% / .7)'; ctx.beginPath(); ctx.arc(l.x, l.y, 1.8, 0, Math.PI * 2); ctx.fill(); }
+      // A radio aid's frequency box: dark, ruled in its colour.
+      if (l.boxed) { ctx.fillStyle = 'hsl(210 8% 9% / .82)'; ctx.fillRect(l.box.x, l.box.y, l.box.w, l.box.h); ctx.strokeStyle = l.boxed; ctx.lineWidth = 1; ctx.strokeRect(l.box.x + .5, l.box.y + .5, l.box.w - 1, l.box.h - 1); }
       ctx.font = l.font; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'hsl(210 8% 9% / .72)'; ctx.lineWidth = 3; ctx.strokeText(l.text, l.box.x + 2, l.box.y + l.box.h / 2);
-      ctx.fillStyle = l.color; ctx.fillText(l.text, l.box.x + 2, l.box.y + l.box.h / 2);
+      const tx = l.box.x + (l.boxed ? 4 : 2);
+      ctx.strokeStyle = 'hsl(210 8% 9% / .72)'; ctx.lineWidth = 3; ctx.strokeText(l.text, tx, l.box.y + l.box.h / 2);
+      ctx.fillStyle = l.color; ctx.fillText(l.text, tx, l.box.y + l.box.h / 2);
     }
 
     // The aircraft, nose along its heading.
