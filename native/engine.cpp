@@ -300,6 +300,8 @@ class Flight {
   }
   void helicopter(double dt) {
     previous=vel; advanceWind(dt); s.flightTime+=dt; s.gearDown=1; s.flaps=0; s.stalled=s.afterburner=0;
+    // Translational lift, matching src/handling.js translationalShare: smoothstep from 4 to 12 m/s of horizontal airspeed.
+    double etl=clamp((std::hypot(vel.x-w.x,vel.z-w.z)-4)/8,0,1), translation=1+f.translationalLift*etl*etl*(3-2*etl);
     s.throttle=clamp(s.throttle+c.throttle*dt*f.throttleRate,0,1);
     double pt,rt,yt;
     if(s.autopilot) {
@@ -308,7 +310,7 @@ class Flight {
       double cc=cos(s.heading), h=sin(s.heading);
       pt=(std::atan2(-h*ax+cc*az,G)-s.pitch)*3; rt=(std::atan2(cc*ax+h*az,G)-s.bank)*3;
       yt=clamp(angleError(s.holdHeading,s.heading)*1.5,-f.yawRate,f.yawRate);
-      double va=clamp((s.holdAltitude-pos.y)*0.36-vel.y*0.95,-3,3), collective=f.hoverCollective*(1+va/G);
+      double va=clamp((s.holdAltitude-pos.y)*0.36-vel.y*0.95,-3,3), collective=f.hoverCollective*(1+va/G)/translation;
       double target=clamp(collective+(collective-s.spool)/f.collectiveResponse,0.2,0.9);
       s.throttle+=clamp(target-s.throttle,-2*f.throttleRate*dt,2*f.throttleRate*dt);
     } else {
@@ -325,13 +327,14 @@ class Flight {
     double rotorTarget=max(s.throttle>0.02 ? 1. : 0.,s.grounded ? 0. : clamp(-vel.y/6.,0,1));
     s.rotorSpeed=damp(s.rotorSpeed,rotorTarget,rotorTarget>=s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown,dt);
     V up=q.apply({0,1,0}); double lift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed/max(0.6,up.y);
+    double extraLift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed*(translation-1);
     if(s.grounded) {
       vel={}; s.speed=s.verticalSpeed=0; s.gForce=1; s.pitch=s.bank=0; s.pitchRate=s.rollRate=s.yawRate=0;
       s.bodyRates_pitch=s.bodyRates_roll=s.bodyRates_yaw=0; up={0,1,0}; pos.y=ground(pos.x,pos.z)+f.groundClearance; setQuaternion();
       if(lift>G+0.15) { s.grounded=0; pos.y+=0.02; } else return;
     }
     double airX=vel.x-w.x, airZ=vel.z-w.z, drag=0.08+std::hypot(airX,airZ)*0.0012;
-    vel.x+=(up.x*lift-airX*drag)*dt; vel.z+=(up.z*lift-airZ*drag)*dt; vel.y+=(up.y*lift-G-vel.y*0.8+0.354*s.rotorSpeed*s.rotorSpeed*clamp(1-s.spool/(0.5*f.hoverCollective),0,1)*max(0.,-vel.y))*dt;
+    vel.x+=(up.x*lift-airX*drag)*dt; vel.z+=(up.z*lift-airZ*drag)*dt; vel.y+=(up.y*lift+extraLift-G-vel.y*0.8+0.354*s.rotorSpeed*s.rotorSpeed*clamp(1-s.spool/(0.5*f.hoverCollective),0,1)*max(0.,-vel.y))*dt;
     pos=pos+vel*dt; s.distance+=std::hypot(vel.x,vel.z)*dt; s.speed=(vel-w).length(); s.verticalSpeed=vel.y;
     V acceleration=(vel-previous)*(1/dt); acceleration.y+=G; s.gForce=acceleration.dot(up)/G;
     double surface=ground(pos.x,pos.z)+f.groundClearance;
