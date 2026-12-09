@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -137,6 +137,8 @@ export class FlightController {
       flaps: 0,
       // A transient vertical-speed change (m/s) from moving the flaps in flight; it fades (src/handling.js).
       flapBalloon: 0,
+      // A free-attitude spin's yaw rate (rad/s, positive = right); 0 when not spinning.
+      spin: 0,
       crashed: false,
       stalled: false,
       grounded: false,
@@ -459,6 +461,8 @@ export class FlightController {
     const nextSpeed = mix(s.speed, desiredSpeed, f.speedRate, dt);
     // A jet's acceleration is thrust-limited, so leaving the runway does not jump to the airborne target.
     s.speed = f.maxAcceleration ? Math.min(nextSpeed, s.speed + f.maxAcceleration * dt) : nextSpeed;
+    // A spinning wing stays stalled: the spin holds the airspeed below the stall until it is recovered.
+    if (s.spin) s.speed = mix(s.speed, stallSpeed(this.type, s.flaps, s) * SPIN_SPEED, 3 * Math.abs(s.spin) / SPIN_RATE, dt);
 
     const effectiveStall = stallSpeed(this.type, s.flaps, s);
     s.stalled = s.speed < effectiveStall;
@@ -469,6 +473,14 @@ export class FlightController {
     if (stallDt) {
       if (free) this.dropNose(1 - Math.exp(-(0.7 + stallAmount) * stallDt));
       else s.pitch = mix(s.pitch, -0.25, 0.7 + stallAmount, stallDt);
+    }
+    if (free) {
+      // Rudder held through a stall spins a free-attitude aircraft: it turns about the vertical with the nose well down.
+      s.spin = stepSpin(s.spin, s.stalled, controls.yaw, s.autopilot, dt);
+      if (s.spin) {
+        s.quaternion.premultiply(_q.setFromAxisAngle(WORLD_UP, -s.spin * dt)).normalize();
+        this.dropNose(1 - Math.exp(-2 * Math.abs(s.spin) / SPIN_RATE * dt), SPIN_PITCH);
+      }
     }
     if (s.stalled) s.autopilot = false;
 
@@ -557,6 +569,7 @@ export class FlightController {
   stepGround(dt, controls, burner = 0) {
     const s = this.state;
     s.flapBalloon = 0;
+    s.spin = 0;
     const f = this.type.flight;
     s.gForce = 1;
     this.resetLoadSample();
@@ -675,15 +688,15 @@ export class FlightController {
     s.quaternion.premultiply(_q.setFromAxisAngle(WORLD_UP, -turnRate * dt)).normalize();
   }
 
-  /** A stall lets the nose fall towards 14° below the horizon, whatever the attitude. */
-  dropNose(amount) {
+  /** A stall lets the nose fall towards 14° below the horizon (or a spin's deeper target), whatever the attitude. */
+  dropNose(amount, target = -0.25) {
     const s = this.state;
     const forward = _forward.set(0, 0, -1).applyQuaternion(s.quaternion);
     const pitch = Math.asin(clamp(forward.y, -1, 1));
-    if (pitch <= -0.25) return;
+    if (pitch <= target) return;
     _axis.crossVectors(forward, _up.set(0, -1, 0));
     if (_axis.lengthSq() < 1e-6) _axis.set(1, 0, 0).applyQuaternion(s.quaternion);
-    s.quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), (pitch + 0.25) * amount)).normalize();
+    s.quaternion.premultiply(_q.setFromAxisAngle(_axis.normalize(), (pitch - target) * amount)).normalize();
   }
 }
 

@@ -211,3 +211,31 @@ export function flapBalloon(type, from, to) {
   if (type.flight.rotorcraft || type.noFlaps) return 0;
   return FLAP_BALLOON_GAIN * (flapLift(type, to) - flapLift(type, from));
 }
+
+/** Yaw rate (rad/s) of a fully developed spin: about 2.9 s per turn. */
+export const SPIN_RATE = 2.2;
+/** Nose attitude (rad below the horizon) a developed spin settles to. */
+export const SPIN_PITCH = -0.75;
+/** A spin holds the airspeed at this fraction of the stall speed: the wing stays stalled until recovery. */
+export const SPIN_SPEED = 0.85;
+
+/**
+ * Where a free-attitude aircraft's spin rate (rad/s, positive = right) is heading, and how fast (per second).
+ * Entry: stalled with at least 60% rudder held. Pro-spin rudder keeps it going; opposite rudder recovers within about
+ * a turn; neutral rudder lets it wind down slowly; flight assist recovers it quickly.
+ */
+export function spinTarget(spin, stalled, yaw, autopilot) {
+  if (autopilot) return { target: 0, rate: 3 };
+  const direction = Math.sign(spin);
+  if (!direction) return stalled && Math.abs(yaw) >= 0.6 ? { target: Math.sign(yaw) * SPIN_RATE, rate: 1.2 } : { target: 0, rate: 0 };
+  if (yaw * direction <= -0.3) return { target: 0, rate: 1.6 };
+  if (yaw * direction >= 0.3 && stalled) return { target: direction * SPIN_RATE, rate: 1.2 };
+  return { target: 0, rate: 0.35 };
+}
+
+/** The next spin rate after dt seconds; it ends (exactly 0) once it has wound down below 0.05 rad/s. */
+export function stepSpin(spin, stalled, yaw, autopilot, dt) {
+  const { target, rate } = spinTarget(spin, stalled, yaw, autopilot);
+  const next = target + (spin - target) * Math.exp(-rate * dt);
+  return target === 0 && Math.abs(next) < 0.05 ? 0 : next;
+}
