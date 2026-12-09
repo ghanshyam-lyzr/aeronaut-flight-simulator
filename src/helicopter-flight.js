@@ -1,5 +1,5 @@
 import { Vector3, MathUtils } from 'three';
-import { angularResponse, translationalLift, translationalShare } from './handling.js';
+import { angularResponse, translationalLift, translationalShare, vortexRingLoss } from './handling.js';
 
 const { clamp, lerp } = MathUtils;
 const mix = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
@@ -94,7 +94,9 @@ export function stepHelicopter(flight, dt, controls) {
   s.rotorSpeed = mix(s.rotorSpeed, rotorTarget, rotorTarget >= s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown, dt);
   up.set(0, 1, 0).applyQuaternion(s.quaternion);
   // Modest tilt compensation keeps every helicopter accessible while translating.
-  const lift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 / Math.max(0.6, up.y);
+  // A powered rotor sinking straight down into its own downwash loses lift (vortex ring state).
+  const vortexRing = vortexRingLoss(-v.y, Math.hypot(v.x - w.x, v.z - w.z), s.spool, f.hoverCollective);
+  const lift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 / Math.max(0.6, up.y) * (1 - vortexRing);
   // Moving through clean air (translational lift; the tiltrotor's wing too) lifts the aircraft, never pushes it:
   // accelerating out of the hover climbs unless the collective comes down.
   const extraLift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 * (translation - 1);

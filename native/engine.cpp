@@ -326,7 +326,10 @@ class Flight {
     // Autorotation, matching src/helicopter-flight.js: a descent drives the rotor to flight RPM from 6 m/s.
     double rotorTarget=max(s.throttle>0.02 ? 1. : 0.,s.grounded ? 0. : clamp(-vel.y/6.,0,1));
     s.rotorSpeed=damp(s.rotorSpeed,rotorTarget,rotorTarget>=s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown,dt);
-    V up=q.apply({0,1,0}); double lift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed/max(0.6,up.y);
+    // Vortex ring state, matching src/handling.js vortexRingLoss.
+    auto smooth=[](double x){ double t=clamp(x,0,1); return t*t*(3-2*t); };
+    double vortexRing=0.3*smooth((-vel.y-3)/3)*(1-smooth((std::hypot(vel.x-w.x,vel.z-w.z)-5)/7))*smooth((s.spool/f.hoverCollective-0.3)/0.4);
+    V up=q.apply({0,1,0}); double lift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed/max(0.6,up.y)*(1-vortexRing);
     double extraLift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed*(translation-1);
     if(s.grounded) {
       vel={}; s.speed=s.verticalSpeed=0; s.gForce=1; s.pitch=s.bank=0; s.pitchRate=s.rollRate=s.yawRate=0;

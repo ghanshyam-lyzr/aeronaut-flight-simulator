@@ -58,7 +58,9 @@ test('raising the collective out of an autorotation arrests the descent at once,
 });
 
 test('a timely collective pull at the bottom of an autorotation lands or hovers safely; too late still crashes', () => {
-  const pull = { helicopter: 30, transport: 40, tandem: 40, tiltrotor: 35 };
+  // A straight-down recovery passes through vortex ring state (src/handling.js vortexRingLoss), so it needs about
+  // 10 m more height than before that was modelled.
+  const pull = { helicopter: 40, transport: 50, tandem: 50, tiltrotor: 45 };
   for (const id of ROTORCRAFT) {
     for (const [height, safe] of [[pull[id], true], [10, false]]) {
       const flight = helicopter(id, 150), s = flight.state, inputs = new FlightInputs(0), f = flight.type.flight;

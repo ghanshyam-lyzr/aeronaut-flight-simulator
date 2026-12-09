@@ -237,3 +237,17 @@ Longer time constants made the bumps stronger (2–2.5 s: trainer ±2–4 m) but
 A rotorcraft moving through clean air instead of its own downwash gains lift (`translationalLift` and `translationalShare` in `src/handling.js`, applied in `src/helicopter-flight.js` and mirrored in `native/engine.cpp`). The extra lift builds smoothly from 4 to 12 m/s (8–23 kt) of horizontal airspeed, by 12% for the Laret H4, 10% for the Sorna H8 and Lodra H20, and 30% for the Corvara V2, whose wing adds to its proprotors. It acts straight up: it never adds forward thrust, so top speeds are unchanged (the V2 still tops out near 115 kt). At the hover collective an accelerating rotorcraft now climbs unless the collective comes down, and at speed it holds height on less collective (hover ÷ (1 + gain)). Hover hold feeds the same factor forward, so assisted captures and hover hold in wind are unchanged.
 
 Eight seconds of full forward cyclic from the hover, at hover collective: the H4 climbs 6.8 m (59 kt), the H8 4.8 m, the H20 4.0 m and the V2 17 m (83 kt). Before, all held their height to the centimetre. In the browser (WebAssembly engine, Corvara V2, W held), it stayed level through 21 kt, then climbed 20 m by 89 kt. `tests/translational-lift.test.js` covers the law, the untouched hover, the climb while accelerating and the reduced collective at speed, on both engines. The H4 and H8 translation tests now expect that modest climb instead of a dead-level path.
+
+## Vortex ring state
+
+A powered rotor sinking straight down into its own downwash loses lift (`vortexRingLoss` in `src/handling.js`, applied in `src/helicopter-flight.js` and mirrored in `native/engine.cpp`). It takes up to 30% of the rotor's lift, and only when all three hold: a descent building from 3 to 6 m/s, horizontal airspeed under 5–12 m/s, and the collective above 30–70% of the hover setting. Gentle descents, the hover, forward flight and autorotation with the collective down are unaffected.
+
+| Steady descent | Before | Now |
+| --- | --- | --- |
+| 80% of hover collective, straight down | 2.5 m/s | 2.5 m/s |
+| 65% of hover collective, straight down | 4.3 m/s | 6.6 m/s |
+| 65% of hover collective, 15 m/s forward | — | 3.3 m/s |
+
+Recovering from a 50%-collective vertical descent by raising the collective to 1.15× hover now takes 2.9 s and 11 m in the H4 (was 2.2 s and 6 m). A straight-down recovery from an autorotation passes through the ring too, so it needs about 10 m more height: the safe pull heights in `tests/autorotation.test.js` rose from 30/40/40/35 m to 40/50/50/45 m (H4/H8/H20/V2). A 45% loss was tried and rejected: every hover-collective pull out of a vertical autorotation then crashed, even from 50 m.
+
+In the browser (WebAssembly engine, Laret H4, Ctrl to 50% of hover collective), the descent settled at 7.0 m/s, where the old model gives 6.1. `tests/vortex-ring.test.js` covers the law, the untouched hover and gentle descents, the faster steep settle, flying out with forward speed, and unchanged autorotation, on both engines.
