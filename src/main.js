@@ -5,7 +5,7 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/barlow-condensed/400.css';
 import '@fontsource/barlow-condensed/500.css';
 import * as THREE from 'three';
-import { createIcons, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText } from 'lucide';
+import { createIcons, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText, House } from 'lucide';
 import { createWorld } from './world.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { loadAircraftTheme } from './aircraft-theme-storage.js';
@@ -46,6 +46,7 @@ import { measure, formatMeasure, withUnit, unitLabel } from './units.js';
 import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wind.js';
 import { landingReport, landingGrade, runwayTouchdown, runwayTouchdownText } from './landing-rate.js';
 import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
+import { createMainMenu } from './main-menu.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
 import { FirstFlightCoach } from './first-flight.js';
@@ -63,7 +64,7 @@ await loadingStep('Starting the flight engine',25);
 try { await initNumerics(); }
 catch (error) { console.warn('Using JavaScript flight engine:', error); }
 
-const icons = {Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2,NotebookText};
+const icons = {Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2,NotebookText,House};
 const refreshIcons = () => createIcons({icons,attrs:{'stroke-width':1.6}});
 refreshIcons();
 const $ = id => document.getElementById(id);
@@ -201,7 +202,7 @@ function setWind(value,notify=true){
 function setQuality(value){settings.quality=value;contrails.setEnabled(value!=='low');renderer.setPixelRatio(Math.min(devicePixelRatio,value==='high'?1.75:value==='medium'?1.2:.85));renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
 setWeather(weatherData[settings.weather]?settings.weather:'clear',false);setQuality(settings.quality);
 applyDisplay();
-function toast(message,tone='',detail=''){$('toast').textContent=message;if(detail){const d=document.createElement('small');d.textContent=detail;$('toast').append(d);}$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
+function toast(message,tone='',detail=''){if(menuState.open)return;$('toast').textContent=message;if(detail){const d=document.createElement('small');d.textContent=detail;$('toast').append(d);}$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
 function iconButton(id,icon){$(id).innerHTML=`<i data-lucide="${icon}"></i>`;refreshIcons();}
 // Pause card: the flight so far (where, how long, how far, how high) and the keys that resume or restart it.
 function showPauseSummary(){const s=flight.state,p=s.position,u=settings.units,agl=Math.max(0,p.y-world.heightAt(p.x,p.z)),free=activities.kind==='free'&&landing.status==='idle'&&course.status==='idle';
@@ -221,7 +222,7 @@ function saveFlight(){const s=flight.state;if(s.flightTime<10)return;const entry
 let flightMaxAlt=flight.state.position.y,flightLandings=0,flightBestSink=null;
 // Personal-best landings per aircraft (src/landing-records.js), shown in Explore's roster.
 let landingRecords=loadRecords();
-function restart(notify=true){resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
+function restart(notify=true){if(notify)leaveMenuForFlight();resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
 // Every label that names the aircraft reads from the active fleet type.
 // Rotorcraft land on fixed skids unless their type has fixed wheels; hover collective is per type.
 const wheeled=t=>t.landingGear==='wheels',hoverPercent=t=>Math.round(t.flight.hoverCollective*100),capital=w=>w[0].toUpperCase()+w.slice(1);
@@ -255,15 +256,17 @@ const query=new URLSearchParams(location.search);
 if(query.has('airport'))selection.select(query.get('airport'),query.get('runway')||undefined);
 const surfaceName=f=>f.surface==='grass'?'grass':'paved';
 // A free-flight start on a 3° final, placed as the landing mission places it; no mission runs.
-function approachStart(field=selection.field){cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
+function approachStart(field=selection.field){leaveMenuForFlight();cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
 // A fresh departure: any aircraft may try any field in free flight; a poor fit is named, not refused.
 function runwayStart(field=selection.field){
+ leaveMenuForFlight();
  cancelLanding(false);restart(false);const p=runwayPoint(100,0,field);flight.runwayStart(p.x,world.heightAt(p.x,p.z)+(flight.type.groundClearance??2.8),p.z,field.heading);resetTouchdown();trailOrigin.copy(flight.state.position);updateAssist();initialCamera=true;sceneDirty=true;
  const fit=suitability(field,flight.type.id),hint=flight.type.runwayHint;
  toast(fit.rating==='unsuitable'?`${flight.type.name}: ${fit.reason.toLowerCase()} · ${field.name} has ${field.runwayLength.toLocaleString('en')} m ${surfaceName(field)}`:/^Runway \d+/.test(hint)?hint.replace(/^Runway \d+/,`${field.name} · runway ${field.runway}`):`${field.name} · ${hint}`);
 }
 // Starts a scored mission at a field (default: retry the current mission's field). Unsuited aircraft get the brief instead.
 function startLanding(field=landing.field){
+ leaveMenuForFlight();
  if(!missionAvailability(field,flight.type.id).available){cancelLanding(false);showDialog('landing');return false;}
  resetAltitudeReminder();saveFlight();activities.startLanding(flight,field);resetTouchdown();setMissionCues(field);flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();
@@ -280,6 +283,7 @@ function cancelLanding(fresh=false){
 }
 // Starts (or retries) the checkpoint course in the current aircraft; an aircraft the course is not built for gets the brief.
 function startCourse(){
+ leaveMenuForFlight();
  if(!courseAvailability(flight.type).available){cancelLanding(false);showDialog('course');return false;}
  resetAltitudeReminder();saveFlight();activities.startCourse(flight);flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;lastCourseEvent=null;clearControls();
@@ -292,6 +296,7 @@ function startCourse(){
 // Starts (or retries) crosswind practice in the current aircraft: the landing mission at Alpine Field 36 in its own wind.
 // The selected airport is untouched; an aircraft the practice is not built for gets the brief instead.
 function startCrosswind(){
+ leaveMenuForFlight();
  if(!practiceAvailability(flight.type).available){cancelLanding(false);showDialog('crosswind');return false;}
  resetAltitudeReminder();saveFlight();activities.startCrosswind(flight);resetTouchdown();setMissionCues(landing.field);flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();
@@ -304,6 +309,7 @@ function startCrosswind(){
 }
 // The Mira T2's manual stall-recovery attempt; unsupported aircraft stay selected until an explicit switch.
 function startRecovery(){
+ leaveMenuForFlight();
  if(!recoveryAvailability(flight.type).available){showDialog('recovery');return false;}
  resetAltitudeReminder();saveFlight();activities.startRecovery(flight);resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
  paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;missionResultShown=false;clearControls();closeHeadingSelect();
@@ -567,7 +573,7 @@ const paintEditor=createAircraftThemeEditor({renderer,getAircraft:()=>aircraft,g
  $('customize-aircraft').focus({preventScroll:true});
 }});
 // Native Escape, Done, close and backdrop all restore the launching control and the original pause state.
-dialog.addEventListener('close',()=>{chartReplay=null;paintEditor.unmount();dialogType='';sceneDirty=true;dialogReturnFocus?.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{if(menuState.open){if(!flight.state.grounded||menuState.parkedAt!==`${selection.id}|${selection.runway}|${flight.type.id}`)parkForMenu();mainMenu.refresh();}chartReplay=null;paintEditor.unmount();dialogType='';sceneDirty=true;dialogReturnFocus?.focus({preventScroll:true});});
 dialog.addEventListener('keydown',event=>{
  if(dialogType!=='appearance')return;
  event.stopPropagation();
@@ -767,6 +773,7 @@ function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(
 const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd'];
 window.addEventListener('keydown',e=>{
  if(dialog.open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
+ if(menuState.open){if(!e.repeat&&!e.target.closest?.('.main-menu button')&&mainMenu.key(e))e.preventDefault();else if(e.key==='Enter'&&e.target.closest?.('.main-menu button'))return;return;}
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
@@ -920,7 +927,39 @@ function showCrashDebrief(){const s=flight.state,t=s.touchdown,p=t?.position,d=c
  $('crash-eyebrow').textContent=`Flight ended · ${flight.type.name}`;$('crash-title').textContent=d.title;$('crash-advice').textContent=d.advice;
  const num=(v,u)=>u==='m/s'?v.toFixed(1):v.toLocaleString('en');$('crash-metrics').innerHTML=d.metrics.map(m=>`<div class="${m.over?'over':''}"><dt>${m.label}</dt><dd>${num(m.value,m.unit)}<small>${m.unit==='°'?'°':` ${m.unit}`}</small></dd><span>${m.over?'Over':'Limit'} ${num(m.limit,m.unit)}${m.unit==='°'?'°':''}</span></div>`).join('');
  $('crash-summary').textContent=`${formatTime(s.flightTime)} flown · ${(s.distance/1852).toFixed(1)} NM`;$('crash-practice').hidden=d.kind!=='landing';$('crash-overlay').hidden=false;}
+// Main menu (src/main-menu.js): the game opens here. The flight is held still with the selected aircraft parked on the
+// selected runway; the camera circles it slowly, framed beside the menu. Any flight start from elsewhere leaves the menu.
+const menuState={open:false,parking:false,angle:0.7,parkedAt:'',radius:{}};
+const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.type,airport:()=>({name:selection.airport.name,ident:selection.airport.ident,runway:selection.runway}),
+ units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
+ selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();},
+ takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
+ mission:kind=>{closeMainMenu();showDialog(kind);},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
+function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;sceneDirty=true;}
+function openMainMenu(){
+ if(menuState.open)return;if(dialog.open)dialog.close();closeHeadingSelect();altitudeControls?.close();
+ paused=false;$('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;missionResultShown=false;
+ menuState.open=true;parkForMenu();document.body.classList.add('in-menu');clearControls();resize();mainMenu.open();
+}
+function closeMainMenu(){if(!menuState.open)return;menuState.open=false;document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
+function leaveMenuForFlight(){if(menuState.open&&!menuState.parking)closeMainMenu();}
+const menuBox=new THREE.Box3(),menuSphere=new THREE.Sphere(),menuLook=new THREE.Vector3();
+function menuCamera(dt){
+ const s=flight.state,id=flight.type.id;
+ if(!menuState.radius[id]){menuBox.setFromObject(aircraft.group);menuState.radius[id]=Math.max(4,menuBox.getBoundingSphere(menuSphere).radius);}
+ // A slow swing behind the aircraft, so the valley it is about to fly up stays the backdrop (runways point along it).
+ const r=menuState.radius[id],portrait=camera.aspect<1,d=r*(portrait?3.6:2.75),a=-s.heading+.55+Math.sin(menuState.angle)*.25;
+ camera.up.set(0,1,0);camera.fov=portrait?46:34;
+ camera.position.set(s.position.x+Math.sin(a)*d,s.position.y+r*.55+2,s.position.z+Math.cos(a)*d);
+ camera.position.y=Math.max(camera.position.y,world.heightAt(camera.position.x,camera.position.z)+1.4);
+ menuLook.set(s.position.x,s.position.y+r*.15,s.position.z);camera.lookAt(menuLook);
+ const w=stageWidth,h=stageHeight;
+ // Desktop puts the aircraft right of the menu's type; a phone lifts it above the buttons.
+ if(portrait)camera.setViewOffset(w,h,0,h*.17,w,h);else camera.setViewOffset(w,h,-w*.2,h*.02,w,h);
+ camera.updateProjectionMatrix();
+}
 function updateCamera(dt){
+ if(menuState.open){menuCamera(dt);return;}
  // The touchdown settle is added after aiming and taken off again first, so lagging views never accumulate it.
  camera.position.sub(settleOffset);settleOffset.set(0,0,0);
  const s=flight.state,scale=flight.type.cameraScale??1;horizontalEuler.set(0,-s.heading,0);horizontalQuat.setFromEuler(horizontalEuler);
@@ -960,7 +999,8 @@ const windsockSample={};function windsockWind(){flight.sampleWind(windsockSample
 const clock=new THREE.Clock();
 function tick(){
  requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.25);frameTime+=dt;
- const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished;
+ const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
+ if(menuState.open&&!document.hidden){menuState.angle+=dt*.11;sceneDirty=true;}
  if(canFly){
   controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;flight.update(step,inputs);activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
@@ -981,3 +1021,7 @@ loadingStep('Ready',100);setTimeout(()=>{$('loading').classList.add('leaving');s
 // Expose read-only diagnostic snapshots for repeatable rendering and control checks.
 window.aeronaut={getEngine:()=>({backend:flight.backend,terrain:numerics()?'webassembly':'javascript'}),getState:()=>({...flight.state,position:flight.state.position.toArray(),quaternion:flight.state.quaternion.toArray(),windVelocity:flight.state.windVelocity.toArray(),groundVelocity:groundTrack(flight.state,flight.type),paused,view,quality:settings.quality,weather:settings.weather,wind:settings.wind}),getWind:()=>flight.windSnapshot(),getRunwayWind:()=>{const f=readoutField(selection,landing);return{advice:runwayAdvice(),readout:{field:f.id,...windReadout(flight.sampleWind(),f)}};},getWindsocks:()=>world.airports.map(a=>({id:a.id,yaw:a.windsock.rotation.y,parentYaw:a.windsock.parent.rotation.y,droop:a.windsock.rotation.z})),setWind:value=>setWind(value),getSettings:()=>structuredClone(settings),getMission:()=>landing.snapshot(),startLanding:()=>startLanding(selection.field),getCourse:()=>({...course.snapshot(),activity:activities.kind,gatesVisible:courseGates.group.visible}),startCourse,startCrosswind,startRecovery,getRecovery:()=>({...recovery.snapshot(),activity:activities.kind}),getPractice:()=>({...practice.snapshot(),activity:activities.kind,live:flight.windSnapshot()}),cancelActivity:()=>cancelLanding(true),getRendererInfo:()=>({...renderer.info.render}),getPaintResources:()=>({geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs.length,materials:(()=>{const m=new Set();aircraft.group.traverse(o=>{for(const v of Array.isArray(o.material)?o.material:o.material?[o.material]:[])m.add(v.uuid);});return [...m];})()}),getAircraftTheme:()=>({id:flight.type.id,...aircraft.paint.theme,roles:[...aircraft.paint.roles],colorsByRole:Object.fromEntries(aircraft.paint.roles.map(r=>[r,aircraft.paint.materials[r].map(m=>({color:m.color.toArray(),vertexColors:m.vertexColors}))]))}),getGlideLights:()=>({...glideLights.indication,field:glideLights.field?.id??null,runway:glideLights.field?.runway??null}),getFlightPath:()=>({...flightPathView,enabled:settings.showFlightPath}),getHeadingSelect:()=>({selected:flight.state.selectedHeading,active:flight.state.autopilot&&flight.state.headingHold,autopilot:flight.state.autopilot,recovering:flight.recovering,heading:flight.state.heading*180/Math.PI,open:!headingSelect.hidden}),getAltitudeReminder:()=>({...altitudeReminder.snapshot(),open:altitudeControls.isOpen(),notice:altitudeReminderNotice(altitudeReminder.snapshot())}),getTerrainAlert:()=>({...terrainView,samples:terrainAlert.samples,probes:terrainAlert.probes}),getWindscreenRain:()=>({active:windscreenRain.active}),getContrails:()=>({active:contrails.active,vapour:contrails.vapour}),getTouchdown:()=>({last:lastTouchdown&&{...lastTouchdown},smoke:tyreSmoke.active,smokeLook:tyreSmoke.look,downwash:tyreSmoke.downwashStrength,skim:tyreSmoke.skimStrength,settling:!!settle,offset:settleOffset.length(),reducedMotion:!!reducedMotion?.matches,audio:audio.context?.state??'locked',soundOn:audio.enabled}),reset:restart,setPaused, setQuality,setAircraft,runwayStart:(id,runway)=>runwayStart(id?resolveAirport(id,runway).field:selection.field),approachStart:(id,runway)=>approachStart(id?resolveAirport(id,runway).field:selection.field),airports:()=>world.airports.map(({position,windsock,...field})=>field),getAirport:airportState,getNavigation:()=>{const n=navReadout();return{destination:navigationDestination(airportState()),bearing:n.bearing===null?null:Number(n.bearingText),distance:n.distance,track:n.track,trackText:n.trackText,groundSpeed:n.groundSpeed,groundSpeedText:n.groundSpeedText,closingSpeed:n.closingSpeed,eteSeconds:n.eteSeconds,ete:n.ete,eteState:n.eteState,eteReason:n.eteReason,framing:{...miniFraming},scale:miniMap.scale?.label,pendingTiles:miniMap.pending,drawMs:mapDrawMs};},setMapFraming:(framing,zoom)=>setMapFraming({framing,...(zoom===undefined?{}:{zoom})}),selectAirport:(id,runway)=>selection.select(id,runway),getAircraft:()=>({id:flight.type.id,name:flight.type.name,gearPosition:aircraft.gearPosition,surfaces:aircraft.surfaces,afterburner:aircraft.afterburner,spoilers:aircraft.spoilers??null,reversers:aircraft.reversers??null})};
 if(query.get('start')==='runway')runwayStart();else if(query.get('start')==='approach')approachStart();
+// The game opens on the main menu; ?start=… and ?menu=off go straight to the flight (test and capture hooks).
+if(!query.has('start')&&query.get('menu')!=='off')openMainMenu();
+Object.assign(window.aeronaut,{openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open});
+$('pause-menu').onclick=()=>openMainMenu();document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();openMainMenu();});
