@@ -3,7 +3,7 @@
 // destination, the flight trail and the aircraft. The arithmetic lives in
 // navigation.js; this file only draws. One tile cache serves every map.
 import { WORLD } from './regions.js';
-import { mapAirports, mapPlaces, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
+import { mapAirports, mapPlaces, mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
 
 // ---- Tile cache ---------------------------------------------------------------
 
@@ -37,11 +37,40 @@ function textWidth(ctx, text) {
  * `options.compact` marks the small in-flight map (identifiers only, fewer
  * places, room kept for the north arrow).
  */
+
+const CABLE_RED = 'hsl(4 78% 62%)';
+
+/** A landmark's chart symbol, about 11 px across, centred on (x, y). */
+function drawSymbol(ctx, kind, x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (kind === 'lighthouse') {
+    // A star with a flash: the chart sign for a light.
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 2 : 5.2, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath();
+    ctx.fillStyle = 'hsl(48 96% 64%)';
+  } else if (kind === 'castle') {
+    // A keep with three merlons.
+    ctx.moveTo(-5, 4.5); ctx.lineTo(-5, -4.5); ctx.lineTo(-3, -4.5); ctx.lineTo(-3, -2.5); ctx.lineTo(-1, -2.5); ctx.lineTo(-1, -4.5); ctx.lineTo(1, -4.5);
+    ctx.lineTo(1, -2.5); ctx.lineTo(3, -2.5); ctx.lineTo(3, -4.5); ctx.lineTo(5, -4.5); ctx.lineTo(5, 4.5); ctx.closePath();
+    ctx.fillStyle = 'hsl(30 30% 78%)';
+  } else {
+    // An anchor: ring, shank and arms.
+    ctx.arc(0, -3.6, 1.6, 0, Math.PI * 2); ctx.moveTo(0, -2); ctx.lineTo(0, 4.6); ctx.moveTo(-2.6, -.6); ctx.lineTo(2.6, -.6);
+    ctx.moveTo(-4.4, 1.6); ctx.quadraticCurveTo(-3.6, 4.8, 0, 4.8); ctx.quadraticCurveTo(3.6, 4.8, 4.4, 1.6);
+    ctx.strokeStyle = 'hsl(210 8% 9% / .75)'; ctx.lineWidth = 3.4; ctx.stroke();
+    ctx.strokeStyle = 'hsl(199 70% 74%)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    return;
+  }
+  ctx.strokeStyle = 'hsl(210 8% 9% / .75)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
 export class NavigationMap {
   constructor(canvas, { heightAt, compact = false, quality = 'high' }) {
     cache.heightAt = heightAt;
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.compact = compact; this.view = null; this.pending = 0;
-    this.places = mapPlaces();
+    this.places = mapPlaces(); this.symbols = mapSymbols(); this.cables = cableHazards();
     this.colors = { accent: token('--accent'), ink: token('--background'), ivory: token('--foreground'), muted: token('--muted') };
     // The canvas's CSS size as the browser reports it after each layout. The HUD
     // has just rewritten its readouts when the map draws, so reading clientWidth
@@ -113,8 +142,38 @@ export class NavigationMap {
     if (trail.length) ctx.lineTo(...plane);
     ctx.stroke(); ctx.restore();
 
-    // Airports: each runway to scale (never shorter than 10 px) along its heading.
+    // Cable lines, as charts mark them: a line with a cross at every pylon and a bar
+    // at each station, in hazard red, from as far out as CABLE_SPAN.
     const labels = [], span = view.mpp * Math.min(width, height);
+    if (span <= CABLE_SPAN) for (const cable of this.cables) {
+      const points = cable.points.map(p => view.project(p.x, p.z));
+      if (points.every(([x, y]) => x < -20 || y < -20 || x > width + 20 || y > height + 20)) continue;
+      ctx.save(); ctx.lineCap = 'round';
+      for (const [w, style] of [[4, 'hsl(210 8% 9% / .6)'], [1.6, CABLE_RED]]) {
+        ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); points.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke();
+      }
+      const [a, b] = [points[0], points.at(-1)], length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / length, ny = (b[0] - a[0]) / length;
+      ctx.strokeStyle = CABLE_RED; ctx.lineWidth = 1.4;
+      for (const [i, q] of points.entries()) {
+        const station = i === 0 || i === points.length - 1, r = station ? 5 : 2.6;
+        if (!station && length / points.length < 7) continue;
+        ctx.beginPath();
+        if (station) { ctx.moveTo(q[0] - nx * r, q[1] - ny * r); ctx.lineTo(q[0] + nx * r, q[1] + ny * r); }
+        else { ctx.moveTo(q[0] - r, q[1] - r); ctx.lineTo(q[0] + r, q[1] + r); ctx.moveTo(q[0] + r, q[1] - r); ctx.lineTo(q[0] - r, q[1] + r); }
+        ctx.stroke();
+      }
+      ctx.restore();
+      for (const q of [a, b]) reserved.push({ x: q[0] - 5, y: q[1] - 5, w: 10, h: 10 });
+    }
+    // Lighthouses, castle and harbour: small chart symbols.
+    if (span <= SYMBOL_SPAN) for (const sym of this.symbols) {
+      const q = view.project(sym.x, sym.z);
+      if (q[0] < -10 || q[1] < -10 || q[0] > width + 10 || q[1] > height + 10) continue;
+      drawSymbol(ctx, sym.kind, q[0], q[1]);
+      reserved.push({ x: q[0] - 6, y: q[1] - 6, w: 12, h: 12 });
+    }
+
+    // Airports: each runway to scale (never shorter than 10 px) along its heading.
     for (const a of mapAirports(destination?.id)) {
       const p = view.project(a.x, a.z), dest = a.id === destination?.id, len = Math.max(10, a.runwayLength / view.mpp) / 2;
       if (p[0] < -40 || p[1] < -40 || p[0] > width + 40 || p[1] > height + 40) continue;
@@ -142,8 +201,9 @@ export class NavigationMap {
       if (count++ >= maxPlaces) break;
       const region = p.kind === 'region';
       ctx.font = region ? `500 11px 'DM Sans', sans-serif` : `400 11px 'DM Sans', sans-serif`;
-      labels.push({ id: p.name, text: p.name, font: ctx.font, w: textWidth(ctx, p.name) + 4, h: 13, x: q[0], y: q[1], priority: 2 + p.priority,
-        color: region ? 'hsl(60 9% 96% / .7)' : 'hsl(60 9% 96% / .85)', dot: !region, offsets: region ? [[-(textWidth(ctx, p.name) + 4) / 2, -6.5]] : undefined });
+      const symbol = SYMBOL_KINDS.includes(p.kind) || p.kind === 'cablecar' || p.kind === 'gondola';
+      labels.push({ id: p.name, text: p.name, font: ctx.font, w: textWidth(ctx, p.name) + 4, h: 13, x: q[0], y: q[1], priority: 2 + p.priority, gap: symbol ? 9 : undefined,
+        color: region ? 'hsl(60 9% 96% / .7)' : 'hsl(60 9% 96% / .85)', dot: !region && !symbol, offsets: region ? [[-(textWidth(ctx, p.name) + 4) / 2, -6.5]] : undefined });
     }
 
     // Pointers to a destination (and, once panned away, the aircraft) beyond the edge.

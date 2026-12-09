@@ -6,7 +6,7 @@ import { heightGrid } from './terrain.js';
 // Metres; +x is east, +z is south, north is up on the map. Bearings and headings
 // are radians clockwise from north, as flight.js and airports.js use them.
 import { WORLD, WATER_LEVEL, REGIONS, LANDMARKS } from './regions.js';
-import { STRUCTURES } from './landmarks.js';
+import { STRUCTURES, CABLEWAYS } from './landmarks.js';
 import { AIRPORTS } from './airports.js';
 
 export const METRES_PER_NM = 1852;
@@ -290,10 +290,22 @@ export function mapPlaces() {
   }
   const rank = { lake: 4, sea: 4, peak: 5, pass: 5, plateau: 4, valley: 4, glacier: 4, caldera: 4, fjord: 5, river: 5, escarpment: 5, island: 6, gorge: 5, butte: 6, cone: 6, village: 7, town: 6 };
   for (const l of LANDMARKS) if (l.type !== 'airport') add({ name: l.name, kind: l.type, x: l.x, z: l.z, priority: rank[l.type] ?? 6, minSpan: 0, maxSpan: l.type === 'village' ? 20000 : 45000 });
-  // Lighthouses and the castle, once the map is close enough to fly to them by sight.
+  // The built landmarks, once the map is close enough to fly to them by sight.
   for (const s of STRUCTURES) add({ name: s.name, kind: s.type, x: s.x, z: s.z, priority: 7, minSpan: 0, maxSpan: 20000 });
   return places;
 }
+
+// Chart symbols for built landmarks, drawn whether or not their names fit: a
+// lighthouse's star, the castle's battlements, the harbour's anchor. Cable lines
+// are marked as aviation charts mark them, as hazards to low flight.
+export const SYMBOL_KINDS = Object.freeze(['lighthouse', 'castle', 'harbour']);
+export const SYMBOL_SPAN = 30000, CABLE_SPAN = 45000;
+
+/** The point symbols: { kind, name, x, z } for each lighthouse, castle and harbour. */
+export const mapSymbols = () => STRUCTURES.filter(s => SYMBOL_KINDS.includes(s.type)).map(s => ({ kind: s.type, name: s.name, x: s.x, z: s.z }));
+
+/** Each cable line as a chart hazard: its name, kind, and stations and pylons in order ({ x, z }). */
+export const cableHazards = () => CABLEWAYS.map(way => ({ name: way.structure.name, kind: way.structure.type, points: way.supports.map(({ x, z }) => ({ x, z })) }));
 
 /** Airports in drawing order, the destination last so it sits on top. */
 export const mapAirports = destinationId => [...AIRPORTS].sort((a, b) => (a.id === destinationId) - (b.id === destinationId));
