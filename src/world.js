@@ -12,6 +12,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
+import { buildHub } from './hub-airport.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
@@ -1388,6 +1389,7 @@ const THRESHOLD_BARS = [[45, 12], [30, 8], [23, 6], [0, 4]];
 function networkField(scene, airport, materials) {
   const { runwayLength: L, runwayWidth: W, surface, kind } = airport, half = L / 2;
   const group = new THREE.Group(); group.position.set(airport.x, airport.elevation + .7, airport.z); group.rotation.y = -airport.heading; scene.add(group);
+  if (airport.parallel) return hubField(group, airport, materials);
   // Runway-local placement: `along` from the primary threshold, `cross` to its right.
   const at = along => half - along;
   function box(w, h, d, x, y, z, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; }
@@ -1530,6 +1532,22 @@ function networkField(scene, airport, materials) {
   // Until the first wind, every sock faces the same world direction as Alpine Field's (undoing the group's yaw).
   sock.rotation.y = airport.heading;
   batchStatic(group);
+  return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
+}
+
+/** A hub airport (src/hub-airport.js): its own runways, taxiways, terminal and traffic, with the main runway's edge lights and halos. */
+function hubField(group, airport, materials) {
+  const { runwayLength: L, runwayWidth: W } = airport, half = L / 2, edges = [];
+  for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, half - d); group.add(light);
+    edges.push(x * (W / 2 + 2.5), .9, half - d);
+  }
+  const extra = buildHub(group, airport, { materials, localGround, vaultGeometry });
+  const sock = windsock(group, -(W / 2 + 25), half - 160, materials);
+  sock.rotation.y = airport.heading;
+  batchStatic(group);
+  group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group)));
+  for (const { parent, object } of extra) parent.add(object);
   return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
 }
 
