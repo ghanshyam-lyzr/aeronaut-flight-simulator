@@ -79,7 +79,7 @@ test('actual full-detail road/terrain clearance agrees with independent Three pl
   const scene = new Scene(), terrain = tileGeometry(7, 2, 1);
   try {
     buildVillages(scene);
-    const roads = scene.children.find(m => !m.isInstancedMesh).geometry;
+    const roads = scene.getObjectByName('roads').geometry;
     const triangle = (geometry, offset) => [0, 1, 2].map(k => {
       const i = geometry.index.getX(offset + k), p = geometry.attributes.position;
       return [p.getX(i), p.getY(i), p.getZ(i)];
