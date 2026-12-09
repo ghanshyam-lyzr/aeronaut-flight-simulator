@@ -1857,7 +1857,8 @@ export function buildVillages(scene) {
     const rand = s.outer ? outerRandom : random, look = rand();
     for (let n = 0; n < 5; n++) rand();
     if (!s.clear) continue;
-    houses.push({ x: s.x, z: s.z, base: s.y - 1, top: s.y + s.h - 1, w: s.w, d: s.d, rot: s.rot, kind: 'house', look });
+    // The original houses were drawn up to 18 m tall: capped at three storeys, they are houses, not blocks.
+    houses.push({ x: s.x, z: s.z, base: s.y - 1, top: s.y - 1 + Math.min(s.h, 9.5), w: s.w, d: s.d, rot: s.rot, kind: 'house', look });
   }
   scene.add(buildHouses('villages', houses, houseMaterials()));
   // Quiet roads: ribbons follow the actual terrain rather than floating.
