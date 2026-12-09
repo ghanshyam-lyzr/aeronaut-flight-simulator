@@ -201,3 +201,18 @@ In flight on screens wider than 800 px, the instruments are frosted glass over t
   - the clock with round restart and pause buttons.
   Every button presses the classic control, which stays in the page.
 - Phones keep the touch layout for now.
+
+### Glass HUD: ladder, bank scale and H modes
+- **Pitch ladder** about the view's centre (the nose), rolled against the bank (right wing down tips it anticlockwise), lines every 5° within 12° of the nose:
+  - the horizon is a long chartreuse line with a 88 px gap for the aircraft;
+  - climb lines are solid ivory with tips toward the horizon and numbers at both ends; dive lines are dashed;
+  - lines fade toward the ladder's edge;
+  - the scale is the view height over the camera's vertical field of view, so from the cockpit it lies on the real horizon, and in the chase camera it reads as an attitude indicator.
+
+  `src/hud-ladder.js` (pure) holds `attitudeLadder`.
+- **Bank scale**: a fixed arc above the centre with marks at 10, 20, 30, 45 and 60° (long at 0, 30, 60), and a chartreuse sky pointer that turns against the bank (amber past 60°).
+- **H with the glass HUD** cycles full → minimal → clean, remembered in settings (`hudMode`). A glass chip at the top names the mode for two seconds ("Minimal HUD · H · clean view").
+  - Minimal keeps the tapes, ladder, heading, systems bar and warnings (and a mission card while an activity runs).
+  - Clean keeps only the warnings, for screenshots.
+  - The classic shell keeps the old H.
+- The tower's radio sits in the left column under the mission card, clear of the tapes.

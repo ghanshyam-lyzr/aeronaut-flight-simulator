@@ -8,6 +8,7 @@
 import './glass-hud.css';
 import { measure, unitLabel } from './units.js';
 import { TAPES, tapeTicks, vsPointer, machNumber } from './hud-tapes.js';
+import { attitudeLadder, BANK_MARKS, HUD_MODE_LABELS } from './hud-ladder.js';
 
 const CARDINAL = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -20,7 +21,7 @@ const SVG = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export function createGlassHud(root, api) {
   const el = document.createElement('div');
   el.className = 'ghud'; el.setAttribute('aria-hidden', 'false');
-  el.innerHTML = `
+  el.innerHTML = `<canvas class="ghud-ladder" aria-hidden="true"></canvas>
     <div class="ghud-tape ghud-speed" aria-label="Airspeed"><canvas></canvas><div class="ghud-readout"><b id="ghud-speed">0</b></div><span class="ghud-unit" id="ghud-speed-unit">KT</span>
       <span class="ghud-under"><span id="ghud-gs">GS 0</span><span id="ghud-mach"></span></span></div>
     <div class="ghud-tape ghud-alt" aria-label="Altitude"><canvas></canvas><button class="ghud-readout" id="ghud-alt-btn" aria-label="Altitude · set the altitude reminder"><b id="ghud-alt">0</b></button><span class="ghud-unit" id="ghud-alt-unit">FT</span>
@@ -39,6 +40,9 @@ export function createGlassHud(root, api) {
       <div class="ghud-clock"><span id="ghud-time">00:00</span><button id="ghud-reset" aria-label="Restart flight (R)" title="Restart flight (R)">${SVG('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}</button><button id="ghud-pause" aria-label="Pause flight (P)" title="Pause flight (P)">${SVG('<path d="M8 5v14M16 5v14"/>')}</button></div>
     </div>`;
   root.append(el);
+  // The mode chip lives outside the HUD so it still shows when H has hidden everything.
+  const chip = document.createElement('p'); chip.className = 'ghud-mode'; chip.setAttribute('role', 'status'); root.append(chip);
+  let chipTimer = 0;
   const $ = id => el.querySelector(`#${id}`), text = id => document.getElementById(id)?.textContent?.trim() ?? '';
   const canvases = { speed: el.querySelector('.ghud-speed canvas'), alt: el.querySelector('.ghud-alt canvas'), heading: el.querySelector('.ghud-heading canvas') };
   for (const [id, target] of [['ghud-alt-btn', 'altitude-bug'], ['ghud-hdg-btn', 'heading-bug'], ['ghud-gear', 'gear-btn'], ['ghud-flaps', 'flaps-btn'], ['ghud-trim', 'trim-btn'], ['ghud-reset', 'reset-btn'], ['ghud-pause', 'pause-btn']])
@@ -148,5 +152,47 @@ export function createGlassHud(root, api) {
     $('ghud-pause').classList.toggle('paused', /resume|play/i.test(document.getElementById('pause-btn')?.getAttribute('aria-label') ?? ''));
   }
 
-  return { update, element: el };
+  // Pitch ladder and bank scale over the view's centre.
+  const ladderCanvas = el.querySelector('.ghud-ladder');
+  function ladder(camera, w, h) {
+    const f = fit(ladderCanvas); if (!f) return;
+    const { c } = f, cx = w / 2, cy = h / 2, s = api.state();
+    // The ladder about the view's centre, rolled with the bank; lines fade toward the edge of the ladder.
+    const fov = camera.fov || 60, { lines, angle } = attitudeLadder(s.pitch ?? 0, s.bank ?? 0, h / fov), reach = Math.min(170, h * .24);
+    c.save(); c.beginPath(); c.rect(cx - 236, h * .1, 472, h * .8); c.clip();
+    c.translate(cx, cy); c.rotate(angle);
+    c.textAlign = 'center'; c.font = `500 12px 'Barlow Condensed', sans-serif`;
+    for (const line of lines) {
+      const alpha = Math.max(0, Math.min(1, 1 - (Math.abs(line.offset) - reach * .55) / (reach * .45)));
+      if (alpha <= 0) continue;
+      c.save(); c.translate(0, -line.offset); c.globalAlpha = alpha;
+      const horizon = line.pitch === 0, half = horizon ? 220 : 72, gap = horizon ? 44 : 30, tick = line.pitch > 0 ? 8 : -8;
+      const path = () => { c.beginPath(); c.moveTo(-half, horizon ? 0 : tick); c.lineTo(-half, 0); c.lineTo(-gap, 0); c.moveTo(gap, 0); c.lineTo(half, 0); c.lineTo(half, horizon ? 0 : tick); };
+      c.setLineDash(line.pitch < 0 ? [7, 5] : []);
+      path(); c.lineWidth = 3.4; c.strokeStyle = 'hsl(210 30% 4% / .45)'; c.stroke();
+      path(); c.lineWidth = 1.5; c.strokeStyle = horizon ? 'hsl(77 88% 67%)' : 'hsl(60 20% 97% / .92)'; c.stroke();
+      if (!horizon) { c.fillStyle = 'hsl(60 20% 97% / .92)'; c.fillText(String(Math.abs(line.pitch)), -half - 13, 0); c.fillText(String(Math.abs(line.pitch)), half + 13, 0); }
+      c.restore();
+    }
+    c.restore();
+    // Bank scale: fixed marks across the top of a circle round the centre; the pointer is the sky's, turning against the bank.
+    const r = Math.min(150, h * .21), mark = a => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+    c.save(); c.lineCap = 'round'; c.strokeStyle = 'hsl(60 20% 97% / .78)'; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2 - Math.PI / 3, -Math.PI / 2 + Math.PI / 3); c.stroke();
+    for (const m of BANK_MARKS) for (const side of m ? [-1, 1] : [1]) {
+      const a = side * m * Math.PI / 180, long = m % 30 === 0 ? 11 : 6, [x0, y0] = mark(a), x1 = cx + Math.sin(a) * (r + long), y1 = cy - Math.cos(a) * (r + long);
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    }
+    const bank = Math.max(-1.2, Math.min(1.2, s.bank ?? 0)), [px, py] = mark(-bank);
+    c.translate(px, py); c.rotate(-bank); c.beginPath(); c.moveTo(0, 2); c.lineTo(-6, 12); c.lineTo(6, 12); c.closePath();
+    c.fillStyle = Math.abs(bank) > 1.05 ? 'hsl(40 95% 58%)' : 'hsl(77 88% 67%)'; c.fill();
+    c.restore();
+  }
+  /** Name the HUD mode briefly after H changes it. */
+  function showMode(mode, hint) {
+    chip.innerHTML = `<b>${HUD_MODE_LABELS[mode]}</b>${hint ? `<span>${hint}</span>` : ''}`; chip.classList.add('show');
+    clearTimeout(chipTimer); chipTimer = setTimeout(() => chip.classList.remove('show'), 2200);
+  }
+
+  return { update, ladder, showMode, element: el };
 }

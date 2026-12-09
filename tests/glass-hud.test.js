@@ -46,3 +46,30 @@ test('the glass HUD is on by default, kept as a customization, and not a panel H
   assert.equal(normalizeSettings({ version: 1, quality: 'low' }).glassHud, true, 'older settings migrate with it on');
   assert.ok(CUSTOMIZATION_KEYS.includes('glassHud')); assert.ok(!DISPLAY.includes('glassHud'));
 });
+
+import { attitudeLadder, LADDER_PITCHES, HUD_MODES, HUD_MODE_LABELS, nextHudMode } from '../src/hud-ladder.js';
+
+test('the pitch ladder sits about the nose: horizon below it when climbing, rolled against the bank', () => {
+  const deg = Math.PI / 180, ppd = 720 / 60;
+  const level = attitudeLadder(0, 0, ppd);
+  assert.deepEqual(level.lines.map(l => l.pitch), [-10, -5, 0, 5, 10], 'within 12° of a level nose');
+  assert.equal(level.lines.find(l => l.pitch === 0).offset, 0, 'level: the horizon through the centre');
+  near(level.lines.find(l => l.pitch === 5).offset, 5 * ppd, 1e-9, '5° up sits 5° worth of pixels above');
+  const climb = attitudeLadder(10 * deg, 0, ppd);
+  near(climb.lines.find(l => l.pitch === 0).offset, -10 * ppd, 1e-9, 'nose 10° up: the horizon 10° below the centre');
+  assert.ok(climb.lines.some(l => l.pitch === 20) && !climb.lines.some(l => l.pitch === -5));
+  near(attitudeLadder(0, 30 * deg, ppd).angle, -30 * deg, 1e-12, 'right bank tips the ladder anticlockwise');
+  assert.equal(attitudeLadder(80 * deg, 0, ppd).lines.length, 0, 'nothing past the end of the ladder');
+  assert.deepEqual([LADDER_PITCHES[0], LADDER_PITCHES.at(-1), LADDER_PITCHES.length], [-30, 30, 13]);
+});
+
+test('H cycles the glass HUD through full, minimal and clean, remembered in settings', () => {
+  assert.deepEqual(HUD_MODES, ['full', 'minimal', 'clean']);
+  assert.equal(nextHudMode('full'), 'minimal'); assert.equal(nextHudMode('minimal'), 'clean'); assert.equal(nextHudMode('clean'), 'full');
+  assert.equal(nextHudMode('bogus'), 'full');
+  assert.ok(HUD_MODES.every(m => HUD_MODE_LABELS[m]));
+  assert.equal(defaultSettings().hudMode, 'full');
+  assert.equal(normalizeSettings({ hudMode: 'clean' }).hudMode, 'clean');
+  assert.equal(normalizeSettings({ hudMode: 'cinema' }).hudMode, 'full');
+  assert.ok(CUSTOMIZATION_KEYS.includes('hudMode'));
+});

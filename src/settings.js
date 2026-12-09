@@ -36,12 +36,14 @@ const DEFAULTS = Object.freeze({
   showFlightPath: false,
   // The glass HUD (src/glass-hud.js): tapes around the view and a systems bar instead of the classic instrument strip.
   glassHud: true,
+  // What H shows with the glass HUD: 'full', 'minimal' (instruments only) or 'clean' (nothing; src/hud-ladder.js).
+  hudMode: 'full',
   weather: 'clear', wind: 'calm', aircraft: 'jet', mapFraming: 'route', mapZoom: 3,
 });
 
 // Restore defaults resets these; aircraft, airfield/runway, weather, wind and map framing are choices
 // made elsewhere and survive, as do the logbook and the flight in progress.
-export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'units', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES]);
+export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'units', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES, 'hudMode']);
 
 export function defaultSettings() {
   return { ...DEFAULTS, response: { ...DEFAULTS.response }, version: SETTINGS_VERSION };
@@ -69,6 +71,7 @@ export function normalizeSettings(raw) {
     invertPitch: flag(s.invertPitch, d.invertPitch),
     mouseSteering: flag(s.mouseSteering, d.mouseSteering),
     units: oneOf(UNIT_SYSTEMS, s.units, d.units),
+    hudMode: oneOf(['full', 'minimal', 'clean'], s.hudMode, d.hudMode),
     response: Object.fromEntries(AXES.map(axis => [axis, bounded(response[axis], RESPONSE, 1)])),
     camera: oneOf(VIEWS, s.camera, d.camera),
     chaseDistance: bounded(s.chaseDistance, CHASE_DISTANCE, d.chaseDistance),

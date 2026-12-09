@@ -27,6 +27,7 @@ import { createPfd } from './pfd.js';
 import { createNd } from './nd.js';
 import { CloudDeck } from './imc.js';
 import { createGlassHud } from './glass-hud.js';
+import { nextHudMode } from './hud-ladder.js';
 import { AIRPORTS, suitability } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
 import { region } from './regions.js';
@@ -644,7 +645,7 @@ function toggleMap(){settings.showMap=!settings.showMap;applyDisplay();saveSetti
 // While any of them is hidden a restore button stays on screen; it and H show everything again (toggleDisplay).
 function applyDisplay(){
  if(!settings.showHud||!settings.showInstruments)altitudeControls?.close();
- const c=document.body.classList;if(c.contains('glass-hud')!==!!settings.glassHud){c.toggle('glass-hud',!!settings.glassHud);requestAnimationFrame(()=>resize());}c.toggle('hide-hud',!settings.showHud);c.toggle('hide-instruments',!settings.showInstruments);c.toggle('hide-hints',!settings.showHints);c.toggle('hide-crosshair',!settings.showCrosshair);
+ const c=document.body.classList;if(c.contains('glass-hud')!==!!settings.glassHud){c.toggle('glass-hud',!!settings.glassHud);requestAnimationFrame(()=>resize());}c.toggle('hud-minimal',!!settings.glassHud&&settings.hudMode==='minimal');c.toggle('hud-clean',!!settings.glassHud&&settings.hudMode==='clean');c.toggle('hide-hud',!settings.showHud);c.toggle('hide-instruments',!settings.showInstruments);c.toggle('hide-hints',!settings.showHints);c.toggle('hide-crosshair',!settings.showCrosshair);
  $('map-panel').hidden=!settings.showMap;$('restore-hud').hidden=!anyDisplayHidden(settings);$('restore-hud').classList.toggle('partial',settings.showHud);placeRightTools();placeRestore();sceneDirty=true;
 }
 // With the flight panels shown, the restore button sits beside the map and HUD tools, wherever the layout puts them.
@@ -654,6 +655,9 @@ function placeRestore(){
  r.style.top=`${tools.top-stage.top}px`;r.style.right=`${stage.right-tools.left+8}px`;
 }
 function toggleHud(){Object.assign(settings,toggleDisplay(settings));applyDisplay();saveSettings();drawMap();}
+// With the glass HUD on a desktop screen, H cycles full → minimal (instruments only) → clean (nothing, for photos).
+const glassScreen=()=>settings.glassHud&&globalThis.matchMedia?.('(min-width: 801px)').matches;
+function cycleHudMode(){settings.hudMode=nextHudMode(settings.hudMode);applyDisplay();saveSettings();drawMap();glassHud.showMode(settings.hudMode,{full:'H · minimal',minimal:'H · clean view',clean:'H · full HUD'}[settings.hudMode]);}
 function gear(){if(flight.type.flight.rotorcraft||flight.type.fixedGear){toast(flight.type.fixedGear?'Fixed landing gear · always down':wheeled(flight.type)?'Fixed wheeled landing gear · always down':'Fixed landing skids · always down');return;}sceneDirty=true;flight.toggleGear();toast(`Landing gear ${flight.state.gearDown?'down':'retracted'}`);}
 // Pitch trim survives pauses, dialogs and released keys; restarts, aircraft changes and new starts reset it (flight.reset).
 // Tenths of a degree; the flight deck signs it (+ nose up), the phone column and notices say it in words.
@@ -919,7 +923,7 @@ window.addEventListener('keydown',e=>{
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:toggleHud,KeyR:()=>restart(),KeyT:resetTrim,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
@@ -1201,6 +1205,7 @@ function updateFlightPath(){
  const m=flightPathView=flightPath.update(flight.state,flight.type,camera,stageWidth,stageHeight,flightPathShown(settings)&&!activities.finished);
  if(m.visible)flightPathMarker.style.transform=`translate(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px)`;
  if(flightPathMarker.hidden===m.visible)flightPathMarker.hidden=!m.visible;
+ if(settings.glassHud&&!menuState.open)glassHud.ladder(camera,stageWidth,stageHeight);
 }
 // Windsocks read the same sample the flight model uses, on the wind's own clock (frozen with the flight).
 const windsockSample={};function windsockWind(){flight.sampleWind(windsockSample);windsockSample.time=flight.wind.time;return windsockSample;}
