@@ -224,3 +224,15 @@ On phones (550 px and narrower) the glass HUD fits round the touch controls. Tab
 - **Edge tapes:** slim speed and altitude tapes (58 × 190 px) at the screen edges, at 52% of the height. Vertical speed sits on the altitude tape's inner side.
 - **Ladder:** the pitch ladder and bank scale shrink to 62%, and the ILS bars sit between the tapes.
 - **Systems bar:** a compact bar across the bottom (power arc, gear, flaps, a heading cell instead of the heading tape, G, clock and pause). The touch controls sit just above it.
+
+## Photo mode
+O, the camera button by the camera chip, or the camera in the glass systems bar opens photo mode (`src/photo-mode.js`, `src/photo-mode.css`; the maths is in `src/photo-look.js`). The flight holds still without the pause card, the whole interface steps away, and the world fills the screen.
+- **Camera.** Its own orbit round the aircraft: drag to orbit, scroll to move in (1–12 aircraft radii), Shift + scroll for the lens (14–200 mm, full-frame field of view). A tilt slider gives a Dutch angle. A pill at the top left says so.
+- **Panel.** Frosted glass on the right (a bottom sheet on phones): kicker "Photo mode", title "Frame your shot".
+  - Look presets as chips: Natural, Vivid, Golden, Cinema, Noir, Faded; the selected one is chartreuse.
+  - Sliders: Exposure in EV (the renderer's own exposure), Contrast, Saturation, Warmth (a soft-light amber or blue layer), Vignette and Focus blur (a blurred ring around a sharp centre).
+  - Camera: Lens, Distance and Tilt.
+  - Frame chips (Screen, 16:9, 2.39:1, 4:5, 1:1, letterboxed in near-black) and a thirds grid.
+- **Shutter bar** at the bottom centre: "Back to flight · Esc", a white 64 px shutter (chartreuse on hover, Enter) and "Hide panel · H".
+- **Taking a photo.** It renders at least at screen resolution and bakes the same look and crop into a PNG (`aeronaut-photo-<date>.png`). A white flash, then a glass thumbnail card at the bottom left: "Saved · name · w × h".
+- The photo layer must not be a stacking context (no z-index), so the warmth layer blends with the canvas exactly as the saved PNG does.
