@@ -650,3 +650,10 @@ body.in-menu .flight-stage{height:100%}
 .lesson-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:11px;color:var(--muted);white-space:nowrap}
 .menu-school strong{color:var(--accent)}
 @media(max-width:800px){.lesson{grid-template-columns:auto 1fr}.lesson-end{grid-column:2;align-items:flex-start}}
+
+/* Flight school, milestone 2: the instructor on the radio and the debrief on the result card. */
+.radio-log li.instructor b{color:hsl(48 96% 64%)}.radio-log li.instructor.latest b{color:hsl(48 96% 70%)}
+.debrief{list-style:none;margin:-10px 0 20px;padding:0;display:flex;flex-direction:column;gap:6px}
+.debrief li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:12px;color:var(--muted)}
+.debrief li svg{width:14px;height:14px;color:var(--accent)}.debrief li.failed svg{color:var(--danger)}.debrief li span{color:var(--foreground)}.debrief li.failed span{color:var(--danger)}
+.debrief li small{font-family:var(--numbers);font-size:12px;white-space:nowrap}

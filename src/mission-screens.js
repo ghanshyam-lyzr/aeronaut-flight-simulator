@@ -144,5 +144,8 @@ export function missionResultView(run, type, progress = {}) {
     ? [['Score', r.score.toLocaleString('en'), ''], ['Time', formatMissionTime(r.time), `par ${formatMissionTime(r.par)}`], ['Precision', String(r.precision), 'of 500'], ['Penalties', `−${r.penalties}`, '']]
     : [['Objectives', `${run.next}`, `of ${run.total}`], ['Time', formatMissionTime(run.elapsed), ''], ...(run.touchdown ? [['Touchdown sink', String(Math.round(run.touchdown.sink * 196.85)), 'fpm'], ['Centreline', run.touchdown.cross.toFixed(1), 'm']] : [['Hard pulls', String(run.rough), ''], ['Stalls', String(run.stalls), '']])];
   const next = nextMission(run.mission, progress);
-  return { status, title, reason, metrics, stars: done ? r.stars : 0, retryLabel: 'Retry the mission', next: next && { id: next.id, name: next.name, kind: MISSION_KINDS[next.kind].label, aircraft: next.aircraft.recommended } };
+  const debrief = run.report.map(e => ({ ...e, note: e.failed ? e.reason : e.resets ? `${e.resets} restart${e.resets === 1 ? '' : 's'}` : ['steady', 'turn', 'slow', 'hover'].includes(e.kind) ? 'clean' : '' }));
+  const lessonStatus = m.kind === 'lesson' ? (done ? `Lesson passed · ${r.stars === 3 ? 'distinction' : r.stars === 2 ? 'merit' : 'pass'}` : 'Lesson not passed') : null;
+  return { status: lessonStatus ?? status, title, reason, metrics, stars: done ? r.stars : 0, retryLabel: m.kind === 'lesson' ? 'Fly the lesson again' : 'Retry the mission', debrief,
+    next: next && { id: next.id, name: next.name, kind: MISSION_KINDS[next.kind].label, aircraft: next.aircraft.recommended, label: next.kind === 'lesson' ? `Lesson ${next.lesson} · ${next.name}` : next.name } };
 }

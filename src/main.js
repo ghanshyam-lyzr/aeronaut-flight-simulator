@@ -323,13 +323,16 @@ function approachStart(field=selection.field){systems.reset();cloudDeck.set(null
 // A fresh departure: any aircraft may try any field in free flight; a poor fit is named, not refused.
 // IMC approach: above an overcast (base 400 ft, tops 3,300 ft) 20 km out on the selected runway's localizer and glide
 // path, gear down, with the autopilot, autothrottle and APR flying the ILS down through the cloud.
-function imcApproach(field=selection.field){if(!field)return false;if(flight.type.flight.rotorcraft)setAircraft('airliner');restart(false);
+function imcApproach(field=selection.field){if(!field)return false;if(flight.type.flight.rotorcraft)setAircraft('airliner');restart(false);placeImc(field);
+ sceneDirty=true;toast(`IMC approach · ${field.ident??''} ${field.runway??''} · overcast 400 ft, tops 3,300 ft · the autopilot flies the ILS`);return true;}
+// In cloud 20 km out on the ILS with the autopilot coupled: the IMC start, and lesson 11's.
+function placeImc(field){
  const s=flight.state,t=runwayPoint(0,0,field),fx=Math.sin(field.heading),fz=-Math.cos(field.heading),dist=20000;
  s.position.set(t.x-fx*dist,field.elevation+(flight.type.groundClearance??2.8)+Math.tan(3*Math.PI/180)*(dist+300),t.z-fz*dist);
  Object.assign(s,{heading:field.heading,pitch:0,bank:0,gearDown:true,speed:(flight.type.landing?.speed||40)*1.25,throttle:0.6,spool:0.6});
  if(!flight.type.noFlaps&&!flight.type.flight.rotorcraft)s.flaps=1;flight.setQuaternion();flight.holdHeading=field.heading;
  cloudDeck.set(field);autopilotPanel.update();autopilot.engage(flight);if(!autopilot.autothrottle)autopilot.toggleAutothrottle(flight);autopilot.setApproach(flight);
- sceneDirty=true;toast(`IMC approach · ${field.ident??''} ${field.runway??''} · overcast 400 ft, tops 3,300 ft · the autopilot flies the ILS`);return true;}
+ sceneDirty=true;resetTouchdown();trailOrigin.copy(flight.state.position);initialCamera=true;}
 function runwayStart(field=selection.field){systems.reset();cloudDeck.set(null);autopilot.reset();
  leaveMenuForFlight();
  cancelLanding(false);restart(false);const p=runwayPoint(100,0,field);flight.runwayStart(p.x,world.heightAt(p.x,p.z)+(flight.type.groundClearance??2.8),p.z,field.heading);resetTouchdown();trailOrigin.copy(flight.state.position);updateAssist();initialCamera=true;sceneDirty=true;
@@ -350,7 +353,7 @@ function startLanding(field=landing.field){
 }
 // Ends whichever scored activity is underway; every caller wants free flight next.
 function cancelLanding(fresh=false){
- resetAltitudeReminder();activities.cancel();missionResultShown=false;$('landing-result').hidden=true;landingCues.show(false);
+ resetAltitudeReminder();activities.cancel();restoreMissionWind();missionResultShown=false;$('landing-result').hidden=true;landingCues.show(false);
  updateLandingUI();announceAirport();if(fresh){restart(false);toast('Free flight · a fresh start in the air');}
 }
 // Starts (or retries) the checkpoint course in the current aircraft; an aircraft the course is not built for gets the brief.
@@ -395,6 +398,11 @@ function startRecovery(){
 let briefMission=MISSIONS[0].id,missionProgress=loadProgress(),missionRecorded=false;
 // The career (src/career.js): rank from the mission bests, pay for missions flown in owned aircraft, the hangar.
 let career=loadCareer(),missionSettlement=null,missionPromotion=null;
+// A mission may hold a wind (lesson 9's gusts): the pilot's own returns when it ends.
+let missionWindPrevious=null;
+function restoreMissionWind(){if(missionWindPrevious===null)return;const w=missionWindPrevious;missionWindPrevious=null;setWind(w,false);}
+// The instructor speaks on the radio during a lesson: the tip of each objective as it begins, and a word on a restart.
+function instruct(text){if(!text||missionRun.mission?.kind!=='lesson')return;atc.say('instructor','Instructor',text,flight.state.flightTime);radioKey='';}
 // The daily challenge (src/daily-challenge.js): today's mission, aircraft, wind and light for everyone; local bests per day.
 const daily=dailyChallenge();let dailyRecords=loadDaily(),dailyRunning=false,dailyPrevious=null,dailyRecord=null;
 function startDaily(){
@@ -412,7 +420,11 @@ function startMission(id=missionRun.mission?.id){
  if(mm.kind==='lesson'&&flight.type.id!==mm.aircraft.recommended)setAircraft(mm.aircraft.recommended);
  if(!catalogAvailability(mm,flight.type).available){cancelLanding(false);showDialog('mission');return false;}
  resetAltitudeReminder();saveFlight();activities.startMission(flight,mm);if(missionRun.assist)flight.toggleAutopilot();resetTouchdown();
+ systems.reset();autopilot.reset();cloudDeck.set(null);for(const f of mm.failures??[])systems.fail(f,'failure');
+ if(mm.wind){if(missionWindPrevious===null)missionWindPrevious=settings.wind;setWind(mm.wind,false);}else restoreMissionWind();
  if(mm.start.kind==='stand')placeAtStand(resolveAirport(mm.start.airport).field);
+ if(mm.start.kind==='imc')placeImc(resolveAirport(mm.start.airport).field);
+ if(mm.kind==='lesson'){const o=mm.objectives[0];instruct(`Lesson ${mm.lesson}, ${mm.name}. ${o.tip?o.tip+'.':o.name+'.'}`);}
  const dest=missionDestination(mm);if(dest){const o=[...mm.objectives].reverse().find(x=>x.kind==='land');selection.select(dest.id,o.runway);}
  missionMarkers.show(mm);
  flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
@@ -520,7 +532,9 @@ let lastMissionEvent=null,missionEventUntil=0;
 function updateMissionUI(){
  const s=flight.state,g=missionRun.guidance(s),now=performance.now();
  if(missionRun.event&&missionRun.event!==lastMissionEvent){lastMissionEvent=missionRun.event;const e=missionRun.event;
-  if(e.type==='objective'&&missionRun.active)toast(`${e.name} · ${formatMissionTime(e.time)}`,'',`Next: ${missionRun.objective?.name??''}`);
+  if(e.type==='objective'&&missionRun.active){toast(`${e.name} · ${formatMissionTime(e.time)}`,'',`Next: ${missionRun.objective?.name??''}`);const o=missionRun.objective;if(o)instruct(`Good. Now: ${o.name.toLowerCase()}${o.tip?`. ${o.tip}`:''}.`);}
+  else if(e.type==='reset')instruct('Out of the band. Settle it and we go again.');
+  else if(e.type==='missed')instruct('Missed it. Line up again and fly through the opening.');
   missionEventUntil=['missed','backward','figure-reset'].includes(e.type)?now+3500:0;}
  if(now>=missionEventUntil)missionRun.eventShown=missionRun.event;
  const v=missionCardView(missionRun,g,s);
@@ -537,9 +551,12 @@ function updateMissionUI(){
  if(dailyRunning&&dailyRecord){const dv=dailyResultView(dailyView(dailyRecords,daily.key),dailyRecord);r.status=dv.status;r.reason+=` ${dv.text}`;}
  if(missionPromotion){r.status=`Promoted · ${missionPromotion.title}`;r.reason+=` Your rank is now ${missionPromotion.title}.`;}
  $('sim-status').textContent=missionRun.status==='complete'?'Mission complete':'Mission ended';
- const nx=$('landing-result-next');nx.hidden=!r.next;if(r.next){nx.innerHTML=`Next mission · ${r.next.name} <i data-lucide="arrow-up-right"></i>`;nx.onclick=()=>{const mm=missionById(r.next.id);if(!catalogAvailability(mm,flight.type).available)setAircraft(mm.aircraft.recommended);startMission(mm.id);};}
+ const nx=$('landing-result-next');nx.hidden=!r.next;if(r.next){nx.innerHTML=`Next ${r.next.kind==='Flight school lesson'?'lesson':'mission'} · ${r.next.label} <i data-lucide="arrow-up-right"></i>`;nx.onclick=()=>{const mm=missionById(r.next.id);if(!catalogAvailability(mm,flight.type).available)setAircraft(mm.aircraft.recommended);startMission(mm.id);};}
  $('landing-result-status').textContent=r.status;$('landing-result-title').innerHTML=`${r.title}${r.stars?` ${starsMarkup(r.stars)}`:''}`;$('landing-result-reason').textContent=r.reason;
  $('landing-result-metrics').innerHTML=r.metrics.map(([l,v,u])=>`<div><dt>${l}</dt><dd>${v}${u?` <small>${u}</small>`:''}</dd></div>`).join('');
+ const db=$('landing-result-debrief');db.hidden=!r.debrief?.length;if(r.debrief?.length)db.innerHTML=r.debrief.map(e=>`<li class="${e.failed?'failed':'done'}"><i data-lucide="${e.failed?'x':'check'}"></i><span>${e.name}</span><small>${formatMissionTime(e.time)}${e.note?` · ${e.note}`:''}</small></li>`).join('');
+ if(missionRun.mission.kind==='lesson')instruct(missionRun.status==='complete'?`${missionRun.result.stars===3?'A distinction':missionRun.result.stars===2?'A merit':'Passed'}. ${r.next?`Next time: ${r.next.label}.`:'That was the last lesson: you have graduated.'}`:`Not this time: ${missionRun.reason.toLowerCase()}. Fly it again when you are ready.`);
+ restoreMissionWind();
  $('landing-result-retry').innerHTML=`${r.retryLabel} <i data-lucide="rotate-ccw"></i>`;refreshIcons();
  $('landing-result').hidden=false;$('landing-result-retry').focus();sceneDirty=true;
 }
