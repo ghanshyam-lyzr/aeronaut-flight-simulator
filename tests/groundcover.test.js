@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COVER, BALES, TUFTS, coverCell, baleCell, baleGeometry, tuftGeometry, rockGeometry, sidesOnly } from '../src/groundcover.js';
+import { COVER, BALES, OUTCROPS, TUFTS, coverCell, baleCell, outcropCell, baleGeometry, tuftGeometry, rockGeometry, sidesOnly } from '../src/groundcover.js';
 import { cardTree, CARDS } from '../src/trees.js';
 import { classifyGround, onRoad } from '../src/world.js';
 import { groundHeight } from '../src/terrain.js';
@@ -111,4 +111,41 @@ test('a bale is a cylinder 1.5 m across lying on its side on the ground', () => 
   const s = g.boundingBox.getSize(new THREE.Vector3());
   assert.ok(Math.abs(s.x - 1.2) < .01 && Math.abs(s.y - 1.5) < .02 && Math.abs(s.z - 1.5) < .05, JSON.stringify(s));
   assert.ok(Math.abs(g.boundingBox.min.y + .03) < .02);
+});
+
+test('the woods are edged with ferns', () => {
+  const at = classifyGround(-22235, 3956);
+  assert.equal(at?.cover, 'edge');
+  let ferns = 0, all = 0;
+  for (let d = -1; d <= 1; d++) { const { tufts } = coverCell(...cellOf(-22235 + d * 32, 3956), classifyGround); all += tufts.length; ferns += tufts.filter(t => TUFTS[t[3]] === 'fern').length; }
+  assert.ok(ferns > all * .3, `${ferns} of ${all}`);
+});
+
+test('meadows in bloom grow more flowers', () => {
+  let blooming = [0, 0], plain = [0, 0];
+  for (let i = -40; i < 40; i++) for (let j = -40; j < 40; j += 8) {
+    const x = -20200 + i * 64, z = 5120 + j * 64, at = classifyGround(x, z);
+    if (at?.cover !== 'meadow') continue;
+    const { tufts } = coverCell(...cellOf(x, z), classifyGround), bucket = at.bloom > .8 ? blooming : at.bloom === 0 ? plain : null;
+    if (!bucket) continue;
+    bucket[0] += tufts.filter(t => TUFTS[t[3]] === 'flowers').length; bucket[1] += tufts.length;
+  }
+  assert.ok(blooming[1] > 0 && plain[1] > 0);
+  assert.ok(blooming[0] / blooming[1] > plain[0] / plain[1] * 1.8, `${blooming[0] / blooming[1]} against ${plain[0] / plain[1]}`);
+});
+
+test('rock outcrops break through the slopes above the valley floor, the same on every visit, half sunk', () => {
+  const [ci, cj] = [Math.floor(-23750 / OUTCROPS.cell), Math.floor(3391 / OUTCROPS.cell)];
+  assert.deepEqual(outcropCell(ci, cj, classifyGround), outcropCell(ci, cj, classifyGround));
+  let slabs = [];
+  for (let a = -6; a <= 6; a++) for (let b = -6; b <= 6; b++) slabs = slabs.concat(outcropCell(ci + a, cj + b, classifyGround));
+  assert.ok(slabs.length > 20, `${slabs.length} slabs`);
+  for (const [x, y, z, w, h] of slabs) {
+    const ground = groundHeight(x, z);
+    assert.ok(ground > 450, `${ground}`);
+    assert.ok(y < ground && y > ground - w, `${y} against ${ground}`);
+    assert.ok(h < w * 1.1);
+  }
+  // None on the flat valley floor.
+  for (let a = 0; a < 5; a++) assert.equal(outcropCell(Math.floor(-22200 / OUTCROPS.cell) + a, Math.floor(6300 / OUTCROPS.cell), classifyGround).length, 0);
 });

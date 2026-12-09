@@ -28,6 +28,7 @@ import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
 import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
+import { meadowShader, meadowBloom } from './meadows.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -152,7 +153,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + meadowShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -170,6 +171,10 @@ function makeTerrainMaterial() {
       // Vineyards on the sunny low slopes, under the woods and fields; the woods' cover is worked out once for both.
       float cover=canopyCover(p.xz,p.y,slope);
       meadow=vineyard(meadow,p,normalize(vAlpineNormal),slope,cover);
+      #ifdef FARMLAND_DETAIL
+        // Drifts of flowers across the open grass (meadows.js), under the woods and fields.
+        meadow=meadowFlowers(meadow,p.xz,p.y,slope,cover);
+      #endif
       meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture,cover);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
@@ -2363,6 +2368,12 @@ export function buildBirds(scene) {
 // airfields, farmyards, landmarks, ploughed or growing crops, vines or under woods.
 const coverSlopes = new Map();
 export function classifyGround(x, z) {
+  const at = classifyAt(x, z);
+  if (at) at.slope = lastCoverSlope;
+  return at;
+}
+let lastCoverSlope = 0;
+function classifyAt(x, z) {
   const y = groundHeight(x, z);
   if (y < WATER_LEVEL + 1.5) return null;
   // The slope is worked out once for each 32 m cell.
@@ -2374,16 +2385,20 @@ export function classifyGround(x, z) {
     if (coverSlopes.size > 20000) coverSlopes.clear();
     coverSlopes.set(key, slope);
   }
+  lastCoverSlope = slope;
   // Boulders on the steep ground below the high peaks and on the scree above the meadows; snow lies on the gentle ground higher up.
   if (slope > .4) return { y, cover: y < 2600 ? 'rock' : null };
   if (y > 1400 && slope > .12) return { y, cover: 'rock' };
   if (y > 1550) return null;
   if (onRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z)) return null;
   for (const a of AIRPORTS) if (Math.abs(x - a.x) < a.runwayLength + 400 && Math.abs(z - a.z) < a.runwayLength + 400 && onAirfield(a, x, z)) return null;
-  if (canopyAt(x, z, y, slope) > .5 || (mayBeVineyard(x, z, y) && inVineyard(x, z, y))) return null;
+  // Ferns and bracken along the woods' edges and under their outer trees; deeper in, the woods' own floor.
+  const wooded = canopyAt(x, z, y, slope);
+  if (wooded > .8 || (mayBeVineyard(x, z, y) && inVineyard(x, z, y))) return null;
+  if (wooded > .25) return { y, cover: 'edge' };
   const f = fieldAt(x, z);
   if (f.farmed && farmable(slope, y) > .5) {
-    if (f.crop < .16 || f.crop >= .88) return { y, cover: 'meadow' };
+    if (f.crop < .16 || f.crop >= .88) return { y, cover: 'meadow', bloom: meadowBloom(x, z, y, slope) };
     if (f.crop < .32) return { y, cover: 'wheat' };
     if (f.crop < .46) return { y, cover: 'young' };
     if (f.crop < .58) return { y, cover: 'maize' };
@@ -2391,7 +2406,7 @@ export function classifyGround(x, z) {
     if (f.crop >= .82) return { y, cover: 'rape' };
     return null;
   }
-  return { y, cover: y > 1150 && slope > .2 ? 'rock' : 'meadow' };
+  return y > 1150 && slope > .2 ? { y, cover: 'rock' } : { y, cover: 'meadow', bloom: meadowBloom(x, z, y, slope) };
 }
 
 function buildBoats(scene) {

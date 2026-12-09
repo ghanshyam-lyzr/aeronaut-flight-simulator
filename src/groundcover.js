@@ -5,7 +5,7 @@
 // same tuft is in the same place on every visit. What lies where comes from
 // the world (a `classify` function); this module scatters, paints and draws.
 import * as THREE from 'three';
-import { hash, noise } from './terrain.js';
+import { hash, noise, groundHeight } from './terrain.js';
 import { CARDS, bledTexture } from './trees.js';
 
 export const COVER = Object.freeze({
@@ -27,8 +27,8 @@ export const BALES = Object.freeze({
   perFrame: 1,
 });
 // The tuft atlas: a 256 square cell for each kind, side by side.
-export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry', 'maize', 'rape', 'young']);
-const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6], maize: [1.1, 2.3], rape: [1, 1.3], young: [.8, .32] };
+export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry', 'maize', 'rape', 'young', 'fern']);
+const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6], maize: [1.1, 2.3], rape: [1, 1.3], young: [.8, .32], fern: [1.5, .9] };
 // What each crop's ground grows (classifyGround's cover names).
 const CROP_TUFT = { wheat: 2, dry: 3, maize: 4, rape: 5, young: 6 };
 
@@ -47,7 +47,7 @@ export function coverCell(i, j, classify) {
     const near = grid[Math.round(v) * n1 + Math.round(u)];
     if (!near?.cover) return null;
     const ys = [grid[b * n1 + a], grid[b * n1 + a + 1], grid[(b + 1) * n1 + a], grid[(b + 1) * n1 + a + 1]].map(g => g?.y ?? near.y);
-    return { cover: near.cover, y: ys[0] * (1 - fu) * (1 - fv) + ys[1] * fu * (1 - fv) + ys[2] * (1 - fu) * fv + ys[3] * fu * fv };
+    return { cover: near.cover, bloom: near.bloom ?? 0, y: ys[0] * (1 - fu) * (1 - fv) + ys[1] * fu * (1 - fv) + ys[2] * (1 - fu) * fv + ys[3] * fu * fv };
   };
   for (let n = 0; n < COVER.tufts; n++) {
     const r = q => hash(i * 7919 + n * 13 + q, j * 6271 + n * 7 + q * 3);
@@ -55,9 +55,11 @@ export function coverCell(i, j, classify) {
     const at = sample(x, z);
     // Among the boulders, a thin alpine turf.
     if (!at || !at.cover || (at.cover === 'rock' && r(8) > .22)) continue;
-    let kind = CROP_TUFT[at.cover] ?? (at.cover === 'rock' ? (r(3) < .6 ? 3 : r(3) < .7 ? 1 : 0) : r(3) < .16 ? 1 : 0);
+    // Meadows flower more where they are in bloom (meadows.js); the woods' edges grow ferns.
+    let kind = CROP_TUFT[at.cover] ?? (at.cover === 'rock' ? (r(3) < .6 ? 3 : r(3) < .7 ? 1 : 0)
+      : at.cover === 'edge' ? (r(3) < .62 ? 7 : r(3) < .7 ? 1 : 0) : r(3) < .16 + at.bloom * .45 ? 1 : 0);
     if (kind === 0 && r(4) < .12) kind = 3;
-    tufts.push([x, at.y, z, kind, .7 + r(5) * .7, r(6) * Math.PI * 2, .8 + r(7) * .35]);
+    tufts.push([x, at.y, z, kind, .7 + r(5) * .7, r(6) * Math.PI * 2, kind === 7 ? .7 + r(7) * .3 : .8 + r(7) * .35]);
   }
   for (let n = 0; n < COVER.rocks; n++) {
     const r = q => hash(i * 4049 + n * 31 + q, j * 5101 + n * 17 + q * 5);
@@ -68,13 +70,48 @@ export function coverCell(i, j, classify) {
   for (let n = 0; n < COVER.bushes; n++) {
     const r = q => hash(i * 3001 + n * 37 + q, j * 2903 + n * 19 + q * 11);
     const x = x0 + r(1) * COVER.cell, z = z0 + r(2) * COVER.cell, at = sample(x, z);
-    if (!at || at.cover !== 'meadow' || r(3) > .35) continue;
+    if (!at || (at.cover !== 'meadow' && at.cover !== 'edge') || r(3) > (at.cover === 'edge' ? .8 : .35)) continue;
     bushes.push([x, at.y, z, .11 + r(4) * .1, r(5) * Math.PI * 2]);
   }
   return { tufts, rocks, bushes };
 }
 
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// Rock outcrops: clusters of big weathered slabs breaking through the grass of the slopes, seen from far off.
+export const OUTCROPS = Object.freeze({
+  cell: 220,
+  tries: 5,              // candidate outcrops per cell
+  range: { high: 2600, medium: 1700, low: 900 },
+  near: 600,             // within this the slabs are drawn with their full 80 faces
+  perFrame: 1,
+});
+
+/**
+ * One cell's rock outcrops, as their slabs: [[x, y, z, width, height, depth, turn, tiltX, tiltZ, shade]]
+ * each. Outcrops gather where a slow noise says the bedrock lies near the surface, on sloping
+ * meadow, scree and wood-edge ground above the valley floors; each is a big slab with smaller
+ * ones round it, half sunk into the slope and tilted with it.
+ */
+export function outcropCell(i, j, classify) {
+  const slabs = [], x0 = i * OUTCROPS.cell, z0 = j * OUTCROPS.cell;
+  for (let n = 0; n < OUTCROPS.tries; n++) {
+    const r = q => hash(i * 5333 + n * 53 + q, j * 4241 + n * 29 + q * 17);
+    const x = x0 + r(1) * OUTCROPS.cell, z = z0 + r(2) * OUTCROPS.cell, at = classify(x, z);
+    if (!at || !['meadow', 'rock', 'edge'].includes(at.cover) || at.y < 520 || (at.slope ?? 0) < .05) continue;
+    const bedrock = smooth(.5, .75, noise(x * .0035 + 211, z * .0035 + 97)) * smooth(520, 800, at.y) * smooth(.05, .14, at.slope);
+    if (r(3) > bedrock * .9) continue;
+    const count = 4 + Math.floor(r(4) * 6), main = 7 + r(5) ** 1.5 * 13, turn = r(6) * Math.PI * 2;
+    for (let k = 0; k < count; k++) {
+      const q = c => hash(i * 977 + n * 131 + k * 7 + c, j * 613 + c * 11 + n);
+      const size = k === 0 ? main : main * (.2 + q(1) * .5), d = k === 0 ? 0 : main * (.5 + q(2) * .9), a = turn + q(3) * Math.PI * 2;
+      const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d, ground = groundHeight(sx, sz);
+      // Half sunk, flatter than wide, and leaning with the slope's grain.
+      slabs.push([sx, ground - size * .32, sz, size * (1 + q(4) * .4), size * (.5 + q(5) * .3), size * (.8 + q(6) * .3), turn + (q(7) - .5) * .8, (q(8) - .5) * .5, (q(9) - .5) * .5, .8 + q(10) * .35]);
+    }
+  }
+  return slabs;
+}
 
 /**
  * One bale cell's bales: [[x, y, z, turn, wrap]] each, wrap 0 for straw or hay, 1 for white and 2 for
@@ -119,6 +156,7 @@ export function paintTuftAtlas() {
   TUFTS.forEach((kind, k) => {
     const rand = painter(4421 + k * 53), x0 = k * 256, base = 250;
     if (kind === 'maize' || kind === 'rape' || kind === 'young') { paintCrop(c, kind, x0, base, rand); return; }
+    if (kind === 'fern') { paintFern(c, x0, base, rand); return; }
     const color = { grass: [88, 130, 52], flowers: [90, 134, 54], wheat: [206, 172, 90], dry: [168, 158, 96] }[kind];
     const blades = kind === 'wheat' ? 70 : 150;
     for (let b = 0; b < blades; b++) {
@@ -146,6 +184,29 @@ export function paintTuftAtlas() {
     }
   });
   return canvas;
+}
+
+/** A fern: fronds arching up and out from one root, each a stalk with leaflets down both sides, shorter towards its tip. */
+function paintFern(c, x0, base, rand) {
+  for (let f = 0; f < 9; f++) {
+    const lean = (f / 8 - .5) * 2.2 + (rand() - .5) * .3, length = 150 + rand() * 80, curl = lean * .55;
+    const green = [62 + rand() * 30, 110 + rand() * 30, 38 + rand() * 12];
+    let x = x0 + 128 + (rand() - .5) * 10, y = base, angle = -Math.PI / 2 + lean * .5;
+    const steps = 16, step = length / steps;
+    for (let k = 0; k < steps; k++) {
+      const nx = x + Math.cos(angle) * step, ny = y + Math.sin(angle) * step;
+      c.strokeStyle = rgb(...green, .8); c.lineWidth = 2.4 - k * .1;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
+      // A pair of leaflets, longest a third of the way up.
+      const leaf = (k < 2 ? 0 : 1 - Math.abs(k / steps - .35) * 1.3) * 34;
+      if (leaf > 2) for (const side of [-1, 1]) {
+        const la = angle + side * 1.15;
+        c.strokeStyle = rgb(...green, 1 + (rand() - .5) * .2); c.lineWidth = 5.5 - k * .2;
+        c.beginPath(); c.moveTo(nx, ny); c.quadraticCurveTo(nx + Math.cos(la) * leaf * .6, ny + Math.sin(la) * leaf * .6 - 3, nx + Math.cos(la + side * .25) * leaf, ny + Math.sin(la + side * .25) * leaf + 4); c.stroke();
+      }
+      x = nx; y = ny; angle += curl / steps * 1.4;
+    }
+  }
 }
 
 /** A crop plant or two in its cell: maize stalks with arching leaves and tassels, rape in flower, young cereal. */
@@ -234,9 +295,14 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
   const texture = bledTexture(paintTuftAtlas(), TUFTS.map((_, k) => [k * 256, 0, 256, 256]));
   const tuftShape = tuftGeometry(), capacity = 60000, cellAttr = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
   tuftShape.setAttribute('tuftCell', cellAttr);
+  const tuftRange = { value: COVER.range.high.tufts };
   const tuftMaterial = new THREE.MeshStandardMaterial({ map: texture, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1 });
   tuftMaterial.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute float tuftCell;\n' + shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    // Tufts shrink into the ground towards the edge of their range, rather than stopping at a line.
+    shader.uniforms.tuftRange = tuftRange;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed *= 1. - smoothstep(tuftRange * .3, tuftRange, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz));`);
+    shader.vertexShader = 'attribute float tuftCell;\nuniform float tuftRange;\n' + shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       vMapUv.x = (uv.x + tuftCell) / ${TUFTS.length}.;`);
     // Both faces of a card are lit as its front, as the trees' are: tufts light like the ground they stand on.
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
@@ -281,6 +347,41 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
       dummy.matrix.toArray(out.bushes, k * 16); color.setHSL(.22, .3, .7).toArray(out.bushColors, k * 3);
     });
     return out;
+  }
+  // The outcrops: their own coarse cells out to OUTCROPS.range, full slabs near and plain ones far.
+  const slabs = new THREE.InstancedMesh(rockGeometry(), stone, 5000), farSlabs = new THREE.InstancedMesh(rockGeometry(0), stone, 12000);
+  for (const m of [slabs, farSlabs]) { Object.assign(m, { count: 0, frustumCulled: false, name: 'ground cover' }); scene.add(m); }
+  const outcropCells = new Map();
+  let outcropKey = null, outcropRange = OUTCROPS.range.high, outcropsWaiting = false;
+  function fillOutcrops(position) {
+    const ci = Math.floor(position.x / OUTCROPS.cell), cj = Math.floor(position.z / OUTCROPS.cell), reach = Math.ceil(outcropRange / OUTCROPS.cell), wanted = [];
+    for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
+      const d = Math.hypot((i + .5) * OUTCROPS.cell - position.x, (j + .5) * OUTCROPS.cell - position.z);
+      if (d < outcropRange + OUTCROPS.cell) wanted.push([d, i, j]);
+    }
+    wanted.sort((a, b) => a[0] - b[0]);
+    let made = 0, nn = 0, nf = 0;
+    outcropsWaiting = false;
+    for (const [d, i, j] of wanted) {
+      const key = i * 100003 + j;
+      let list = outcropCells.get(key);
+      if (!list) {
+        if (made >= OUTCROPS.perFrame) { outcropsWaiting = true; continue; }
+        list = outcropCell(i, j, classify); list.i = i; list.j = j; outcropCells.set(key, list); made++;
+      }
+      const near = d < OUTCROPS.near, mesh = near ? slabs : farSlabs;
+      for (const [x, y, z, w, h, dd, turn, tx, tz, shade] of list) {
+        const n = near ? nn : nf;
+        if (n >= mesh.instanceMatrix.count) break;
+        dummy.position.set(x, y, z); dummy.rotation.set(tx, turn, tz); dummy.scale.set(w, h, dd); dummy.updateMatrix();
+        mesh.setMatrixAt(n, dummy.matrix); mesh.setColorAt(n, color.setRGB(.33 * shade, .325 * shade, .3 * shade));
+        if (near) nn++; else nf++;
+      }
+    }
+    if (outcropCells.size > wanted.length * 2) for (const [key, list] of outcropCells) {
+      if (Math.hypot((list.i + .5) * OUTCROPS.cell - position.x, (list.j + .5) * OUTCROPS.cell - position.z) > outcropRange * 1.5 + OUTCROPS.cell) outcropCells.delete(key);
+    }
+    for (const [m, n] of [[slabs, nn], [farSlabs, nf]]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   // The bales: their own coarser cells, out to BALES.range.
   const bales = new THREE.InstancedMesh(baleGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, vertexColors: true }), 6000);
@@ -365,12 +466,16 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
       if (key !== lastKey || waiting) { lastKey = key; fill(position); }
       const bk = Math.floor(position.x / BALES.cell) * 100003 + Math.floor(position.z / BALES.cell);
       if (baleRange > 0 && (bk !== baleKey || balesWaiting)) { baleKey = bk; fillBales(position); }
+      const ok = Math.floor(position.x / OUTCROPS.cell) * 100003 + Math.floor(position.z / OUTCROPS.cell);
+      if (ok !== outcropKey || outcropsWaiting) { outcropKey = ok; fillOutcrops(position); }
     },
     setQuality(quality) {
       range = COVER.range[quality] ?? COVER.range.high; lastKey = null;
       baleRange = BALES.range[quality] ?? BALES.range.high; baleKey = null;
       if (!baleRange) bales.count = 0;
+      outcropRange = OUTCROPS.range[quality] ?? OUTCROPS.range.high; outcropKey = null;
+      tuftRange.value = Math.max(1, range.tufts);
     },
-    meshes: { tufts, rocks, farRocks, bushes, bales },
+    meshes: { tufts, rocks, farRocks, bushes, bales, slabs, farSlabs },
   };
 }
