@@ -102,7 +102,7 @@ export class NavigationMap {
    * { x, z, heading }, destination (navigationDestination) or null, trail [{x, z}],
    * budget (ms of terrain sampling allowed this call) }. Returns the view drawn.
    */
-  draw({ framing, aircraft, destination, trail = [], budget }) {
+  draw({ framing, aircraft, destination, trail = [], budget, replay = null }) {
     if (!this.fit()) return null;
     const { ctx, width, height, compact, colors } = this, low = this.quality === 'low';
     const view = this.view = frameView(framing, width, height, aircraft, destination, compact ? 20 : 34);
@@ -133,6 +133,17 @@ export class NavigationMap {
         const o = view.project(destination.threshold.x - Math.sin(destination.heading) * out, destination.threshold.z + Math.cos(destination.heading) * out);
         ctx.setLineDash([5, 4]); ctx.strokeStyle = 'hsl(77 88% 67% / .45)'; ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(...t); ctx.stroke();
       }
+      ctx.restore();
+    }
+
+    // A past flight from the flight log, when one is being shown: dotted ivory, a muted start and an end dot in its
+    // outcome's tone (replay = { points: [[x, z]], color }).
+    if (replay?.points?.length >= 2) {
+      const pts = replay.points.map(([x, z]) => view.project(x, z));
+      ctx.save(); ctx.strokeStyle = 'hsl(60 9% 96% / .78)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([1, 5]);
+      ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke(); ctx.setLineDash([]);
+      const dot = (q, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2); ctx.fill(); };
+      dot(pts[0], 3.5, colors.muted ?? 'hsl(210 5% 68%)'); dot(pts[pts.length - 1], 4.5, replay.color ?? 'hsl(60 9% 96%)');
       ctx.restore();
     }
 
