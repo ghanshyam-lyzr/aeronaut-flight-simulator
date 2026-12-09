@@ -24,6 +24,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
+import { buildNavaids } from './navaid-scenery.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
@@ -2598,6 +2599,8 @@ export function createWorld(scene, renderer, workers = null) {
     // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
     () => { city = buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }); },
     () => { built = buildLandmarks(scene); },
+    // The radio stations: VORs, NDBs and the ILS aerials (src/navaid-scenery.js).
+    () => buildNavaids(scene),
   ];
   // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
   const finish = () => {
