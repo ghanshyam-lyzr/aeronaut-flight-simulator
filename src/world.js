@@ -30,6 +30,7 @@ import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
+import { createGroundCover } from './groundcover.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -2345,6 +2346,40 @@ export function buildBirds(scene) {
   return { update, mesh };
 }
 
+// What covers the ground at (x, z), for the ground cover near the camera:
+// grass and flowers on meadow and pasture, stalks on the wheat, dry grass on
+// the hay, boulders on the high and steep ground; none on water, roads,
+// airfields, farmyards, landmarks, ploughed or growing crops, vines or under woods.
+const coverSlopes = new Map();
+export function classifyGround(x, z) {
+  const y = groundHeight(x, z);
+  if (y < WATER_LEVEL + 1.5) return null;
+  // The slope is worked out once for each 32 m cell.
+  const key = Math.floor(x / 32) * 100003 + Math.floor(z / 32);
+  let slope = coverSlopes.get(key);
+  if (slope === undefined) {
+    const cx = (Math.floor(x / 32) + .5) * 32, cz = (Math.floor(z / 32) + .5) * 32, h = groundHeight(cx, cz);
+    slope = 1 - 1 / Math.hypot(1, (groundHeight(cx + 12, cz) - h) / 12, (groundHeight(cx, cz + 12) - h) / 12);
+    if (coverSlopes.size > 20000) coverSlopes.clear();
+    coverSlopes.set(key, slope);
+  }
+  // Boulders on the steep ground below the high peaks and on the scree above the meadows; snow lies on the gentle ground higher up.
+  if (slope > .4) return { y, cover: y < 2600 ? 'rock' : null };
+  if (y > 1400 && slope > .12) return { y, cover: 'rock' };
+  if (y > 1550) return null;
+  if (onRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z)) return null;
+  for (const a of AIRPORTS) if (Math.abs(x - a.x) < a.runwayLength + 400 && Math.abs(z - a.z) < a.runwayLength + 400 && onAirfield(a, x, z)) return null;
+  if (canopyAt(x, z, y, slope) > .5 || (mayBeVineyard(x, z, y) && inVineyard(x, z, y))) return null;
+  const f = fieldAt(x, z);
+  if (f.farmed && farmable(slope, y) > .5) {
+    if (f.crop < .16 || f.crop >= .88) return { y, cover: 'meadow' };
+    if (f.crop < .32) return { y, cover: 'wheat' };
+    if (f.crop >= .7 && f.crop < .82) return { y, cover: 'dry' };
+    return null;
+  }
+  return { y, cover: y > 1150 && slope > .2 ? 'rock' : 'meadow' };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -2485,6 +2520,7 @@ export function createWorld(scene, renderer, workers = null) {
   };
   let compiled = false;
   const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
+  const cover = createGroundCover(scene, classifyGround, { bushGeometry: forest.geometries.broadleaf, bushMaterial: forest.material });
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -2546,6 +2582,7 @@ export function createWorld(scene, renderer, workers = null) {
   let wantTextures = false;
   function setQuality(value = 'high') {
     quality = value;
+    cover?.setQuality(value);
     forestMeshes.forEach(mesh => thinStand(mesh, density()));
     outerStands.forEach(mesh => { if (mesh) thinStand(mesh, density()); });
     const counts = CLOUD_COUNT[value] ?? CLOUD_COUNT.high;
@@ -2705,7 +2742,7 @@ export function createWorld(scene, renderer, workers = null) {
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
     turbines.update(time);
-    if (position) { grazing.update(position); birds.update(time, position); }
+    if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
     for (const field of fields) field.animate?.(time);
     built?.update(time);

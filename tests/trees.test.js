@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ATLAS, CARD, CARDS, CROWN, cardTree, speciesShader } from '../src/trees.js';
+import { ATLAS, CARD, CARDS, CROWN, cardTree, speciesShader, bleed, atlasCells } from '../src/trees.js';
 
 test('each card reads only its own part of the atlas and says which it is', () => {
   for (const kind of ['conifer', 'broadleaf']) for (const cards of [2, 3]) {
@@ -54,4 +54,19 @@ test('the shader picks a species cell per tree, by height, and keeps the rounded
   assert.match(shader.vertexShader, /attribute float card;/);
   assert.doesNotMatch(shader.fragmentShader, /normal \*= faceDirection/);
   assert.match(shader.fragmentShader, /vTreeTop > \.5/);
+});
+
+test('clear atlas pixels take their cell\'s leaf colour and stay clear', () => {
+  // Two 2x1 cells side by side: one with a green leaf pixel, one with a red one.
+  const data = new Uint8ClampedArray([0, 0, 0, 0, 40, 120, 30, 255, 200, 20, 10, 255, 0, 0, 0, 0]);
+  bleed(data, 4, [[0, 0, 2, 1], [2, 0, 2, 1]]);
+  assert.deepEqual([...data.slice(0, 4)], [40, 120, 30, 0]);
+  assert.deepEqual([...data.slice(12, 16)], [200, 20, 10, 0]);
+  assert.deepEqual([...data.slice(4, 8)], [40, 120, 30, 255]);
+});
+
+test('the atlas cells tile the atlas', () => {
+  const area = atlasCells().reduce((s, [, , w, h]) => s + w * h, 0);
+  assert.equal(area, ATLAS.width * ATLAS.height);
+  for (const [x, y, w, h] of atlasCells()) assert.ok(x + w <= ATLAS.width && y + h <= ATLAS.height);
 });

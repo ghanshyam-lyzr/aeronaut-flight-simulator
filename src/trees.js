@@ -233,12 +233,52 @@ export function paintTreeAtlas() {
   return canvas;
 }
 
+/** The atlas's cells, [x, y, width, height] each. */
+export const atlasCells = () => [
+  ...ATLAS.conifers.map((_, k) => [k * 256, 0, 256, 512]),
+  ...ATLAS.broadleaves.map((_, k) => [k * 512, 512, 512, 512]),
+  ...ATLAS.tops.map((_, k) => [k * 256, 1024, 256, 256]),
+];
+
+/**
+ * Gives the clear pixels of each cell of RGBA pixels the cell's average leaf
+ * colour, leaving them clear. Filtering and mipmaps then blend a leaf's edge
+ * with foliage rather than with black, which outlined cut-out leaves in dark
+ * and turned a whole tree seen edge-on or far off into a dark smudge.
+ */
+export function bleed(data, width, cells) {
+  for (const [x0, y0, w, h] of cells) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      const k = (y * width + x) * 4, a = data[k + 3] / 255;
+      r += data[k] * a; g += data[k + 1] * a; b += data[k + 2] * a; n += a;
+    }
+    if (!n) continue;
+    r /= n; g /= n; b /= n;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      const k = (y * width + x) * 4;
+      if (data[k + 3] === 0) { data[k] = r; data[k + 1] = g; data[k + 2] = b; }
+    }
+  }
+  return data;
+}
+
+/**
+ * A painted canvas as a mipmapped colour texture, its clear pixels bled (a
+ * canvas cannot keep colour in a clear pixel, so the pixels go up as data).
+ */
+export function bledTexture(canvas, cells, renderer) {
+  const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  const texture = new THREE.DataTexture(bleed(data, canvas.width, cells), canvas.width, canvas.height);
+  Object.assign(texture, { flipY: true, generateMipmaps: true, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace });
+  texture.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 1);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** The atlas as a texture for the tree material. */
 export function treeAtlasTexture(renderer) {
-  const texture = new THREE.CanvasTexture(paintTreeAtlas());
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 1);
-  return texture;
+  return bledTexture(paintTreeAtlas(), atlasCells(), renderer);
 }
 
 /**
