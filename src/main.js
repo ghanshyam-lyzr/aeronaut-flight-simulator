@@ -41,6 +41,7 @@ import { TouchdownDetector, touchdownResponse, touchdownOutputs, impulseShape } 
 import { NavigationMap } from './nav-map.js';
 import { crashDebrief } from './crash-debrief.js';
 import { measure, formatMeasure, withUnit, unitLabel } from './units.js';
+import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wind.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
 import { FirstFlightCoach } from './first-flight.js';
@@ -861,10 +862,16 @@ function updateTouchConfig(s){const warn=!!flight.gearWarning&&!activities.finis
  $('touch-gear-state').textContent=s.gearDown?'DOWN':'UP';$('touch-gear').classList.toggle('active',!!s.gearDown);$('touch-gear').classList.toggle('warn',warn&&!s.gearDown);$('touch-gear').setAttribute('aria-label',`Landing gear ${s.gearDown?'down':'up'}. Tap to ${s.gearDown?'raise':'lower'}`);
  $('touch-flaps-state').textContent=`${s.flaps*15}°`;$('touch-flaps').classList.toggle('active',s.flaps>0);$('touch-flaps').setAttribute('aria-label',`Flaps ${s.flaps*15}°. Tap for the next setting`);}
 // Instrument unit labels (src/units.js); values follow in updateUI.
-function applyUnits(){const u=settings.units;$('unit-speed').textContent=unitLabel('speed',u,true);$('unit-altitude').textContent=unitLabel('altitude',u,true);$('unit-climb').textContent=unitLabel('climb',u,true);$('agl-unit').textContent=unitLabel('altitude',u);altitudeControls?.applyUnits();lastNav='';}
+function applyUnits(){const u=settings.units;$('unit-speed').textContent=unitLabel('speed',u,true);$('unit-altitude').textContent=unitLabel('altitude',u,true);$('unit-climb').textContent=unitLabel('climb',u,true);$('agl-unit').textContent=unitLabel('altitude',u);$('unit-wind').textContent=unitLabel('speed',u,true);lastWindCell='';altitudeControls?.applyUnits();lastNav='';}
+// Wind instrument: the wind against the nose (src/relative-wind.js), so gusts and drift read without the map.
+let lastWindCell='',windArrowAngle=0;
+function updateWindCell(s){const u=settings.units,w=relativeWind(s.windVelocity,s.heading),text=relativeWindText(w,u),speed=w.calm?'0':String(measure('speed',w.speed,u));
+ // Unwrapped against the last angle so the eased arrow always turns the short way round.
+ if(!w.calm){windArrowAngle+=Math.atan2(Math.sin(w.arrow-windArrowAngle),Math.cos(w.arrow-windArrowAngle));$('wind-rel-arrow').style.transform=`rotate(${windArrowAngle}rad)`;}const key=`${speed}|${text}|${u}`;if(key===lastWindCell)return;lastWindCell=key;
+ $('wind-speed').textContent=speed;$('wind-parts').textContent=text.replace('Cross ','');$('wind-instrument').title=text;$('wind-rel-arrow').classList.toggle('calm',w.calm);$('wind-instrument').setAttribute('aria-label',relativeWindLabel(w,u));}
 function updateUI(time){
  const s=flight.state,h=!!flight.type.flight.rotorcraft;const speed=(s.airspeed??s.speed)*1.94384,alt=s.position.y*3.28084,heading=(s.heading*180/Math.PI+360)%360,vsi=Math.round(s.verticalSpeed*196.85/10)*10;
- $('g-force').textContent=(Math.abs(s.gForce)<0.05?0:s.gForce).toFixed(1);$('g-force-instrument').classList.toggle('overload',s.gForce>6);
+ updateWindCell(s);$('g-force').textContent=(Math.abs(s.gForce)<0.05?0:s.gForce).toFixed(1);$('g-force-instrument').classList.toggle('overload',s.gForce>6);
  const u=settings.units;$('speed').textContent=formatMeasure('speed',s.airspeed??s.speed,u);$('altitude').textContent=formatMeasure('altitude',s.position.y,u);$('agl').textContent=formatMeasure('altitude',s.position.y-world.heightAt(s.position.x,s.position.z),u);$('heading').textContent=String(Math.round(heading)%360).padStart(3,'0');$('vertical-speed').textContent=formatMeasure('climb',s.verticalSpeed,u,{sign:true});$('vertical-state').textContent=Math.abs(vsi)<50?(h&&(groundTrack(s,flight.type)?.speed??0)<.5?'Hovering':'Level flight'):vsi>0?'Climbing':'Descending';$('heading-cardinal').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8];$('throttle-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' · AB':''}`;$('touch-power-label').textContent=h?'Collective':'Power';$('touch-power-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' AB':''}`;$('throttle-slider').value=s.throttle*100;$('gear-state').textContent=h||flight.type.fixedGear?'FIXED':s.gearDown?'DOWN':'UP';$('gear-btn').classList.toggle('active',s.gearDown);$('flaps-state').textContent=h||flight.type.noFlaps?'N/A':`${s.flaps*15}°`;$('flaps-btn').classList.toggle('active',s.flaps>0);updateTouchConfig(s);updateTrim();$('flight-timer').textContent=formatTime(s.flightTime);$('map-distance').textContent=`${(s.distance/1852).toFixed(1)} NM`;$('attitude-inner').style.transform=`rotate(${-s.bank*180/Math.PI}deg) translateY(${s.pitch*45}px)`;
  if(lastAssist!==s.autopilot){lastAssist=s.autopilot;updateAssist();}
  updateHeadingBug();
