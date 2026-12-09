@@ -85,7 +85,7 @@ test('actual full-detail road/terrain clearance agrees with independent Three pl
       return [p.getX(i), p.getY(i), p.getZ(i)];
     });
     assert.deepEqual([...tileIndices(SEGMENTS, 1).array], [...terrain.index.array]);
-    const roadTriangle = triangle(roads, 5751 * 3), terrainTriangle = triangle(terrain, 28527);
+    const roadTriangle = triangle(roads, 5735 * 3), terrainTriangle = triangle(terrain, 28527);
     const result = measureTriangleClearance(roadTriangle, terrainTriangle);
     const planeHeight = t => {
       const plane = new Plane().setFromCoplanarPoints(...t.map(p => new Vector3(...p)));

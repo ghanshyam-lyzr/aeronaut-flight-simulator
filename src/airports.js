@@ -85,7 +85,9 @@ export const AIRPORTS = Object.freeze([
   field({
     id: 'calmeterre-international', ident: 'QACI', name: 'Calmeterre International', kind: 'international', region: 'eastern-lowlands',
     x: 58000, z: 4500, elevation: 110, headingDegrees: 5, runwayLength: 3200, runwayWidth: 45, surface: 'asphalt', lit: true,
-    apron: { along: [900, 2300], cross: [90, 480] },
+    // The hub (src/hub-airport.js): terminal, piers, cargo and hangars east of the main
+    // runway, and a parallel runway 1 km to the west, all graded flat.
+    apron: { along: [300, 2900], cross: [90, 700] }, parallel: { cross: -1000, along: [200, 3000], width: 45 },
     summary: 'The long international runway on the Calmeterre floodplain, with a terminal and cargo sheds for the widebodies.',
     caution: '',
   }),
@@ -145,8 +147,10 @@ export function runwayDirection(airport, runway = airport.runway) {
   if (runway === airport.runway) return airport;
   if (runway !== airport.reciprocal) throw new RangeError(`${airport.name} has no runway ${runway}`);
   const flip = d => ({ along: [airport.runwayLength - d.along[1], airport.runwayLength - d.along[0]], cross: [-d.cross[1], -d.cross[0]] });
+  const parallel = airport.parallel && Object.freeze({ ...airport.parallel, cross: -airport.parallel.cross,
+    along: [airport.runwayLength - airport.parallel.along[1], airport.runwayLength - airport.parallel.along[0]] });
   return Object.freeze({ ...airport, heading: (airport.heading + Math.PI) % (2 * Math.PI), runway: airport.reciprocal, reciprocal: airport.runway,
-    runways: Object.freeze([airport.runways[1], airport.runways[0]]), apron: Object.freeze(flip(airport.apron)) });
+    runways: Object.freeze([airport.runways[1], airport.runways[0]]), apron: Object.freeze(flip(airport.apron)), ...(parallel ? { parallel } : {}) });
 }
 
 /**
@@ -155,9 +159,11 @@ export function runwayDirection(airport, runway = airport.runway) {
  * end, its shoulders, and the apron with its buildings.
  */
 export function footprint(airport) {
-  const half = airport.runwayWidth / 2 + 15;
-  return { along: [Math.min(-60, airport.apron.along[0]), Math.max(airport.runwayLength + 60, airport.apron.along[1])],
-    cross: [Math.min(-half, airport.apron.cross[0]), Math.max(half, airport.apron.cross[1])] };
+  const half = airport.runwayWidth / 2 + 15, p = airport.parallel;
+  // A parallel runway (a hub's second) widens the footprint to take it and its overruns in.
+  const side = p ? [p.cross - p.width / 2 - 15, p.cross + p.width / 2 + 15] : [Infinity, -Infinity];
+  return { along: [Math.min(-60, airport.apron.along[0], p ? p.along[0] - 60 : Infinity), Math.max(airport.runwayLength + 60, airport.apron.along[1], p ? p.along[1] + 60 : -Infinity)],
+    cross: [Math.min(-half, airport.apron.cross[0], side[0]), Math.max(half, airport.apron.cross[1], side[1])] };
 }
 
 /** Runway-local coordinates of a world point (see airfield.js runwayCoordinates). */
