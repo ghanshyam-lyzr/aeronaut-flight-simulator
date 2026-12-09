@@ -88,3 +88,21 @@ test('fleet types batch inside their gear and surface pivots, but propellers kee
   assert.ok(blades.length >= 2 && blades.every(n => n >= 6), `propeller blades and tips: ${blades}`);
   cargo.dispose();
 });
+
+test('batchModel merges each moving frame but leaves rotors and propellers, and everything they hold, alone', async () => {
+  const { batchModel } = await import('../src/static-batch.js');
+  const root = new THREE.Group(), paint = new THREE.MeshStandardMaterial(), metal = new THREE.MeshStandardMaterial();
+  const flap = new THREE.Group(), rotor = new THREE.Group(), hub = new THREE.Group();
+  rotor.name = 'main rotor'; root.add(flap, rotor); rotor.add(hub);
+  box(paint, 0, root); box(paint, 2, root); box(metal, 0, flap); box(metal, 1, flap);
+  for (const parent of [rotor, hub]) { box(metal, 0, parent); box(metal, 1, parent); }
+  assert.equal(batchModel(root), 2, 'one merge at the root, one in the flap');
+  assert.equal(rotor.children.filter(o => o.isMesh).length, 2);
+  assert.equal(hub.children.filter(o => o.isMesh).length, 2);
+  for (const id of ['racer', 'utility', 'canard', 'pushpull', 'tandem']) {
+    const a = createAircraft(id), s = { grounded: false, gearDown: false, flightTime: 10, bank: 0, pitch: 0, heading: 0, speed: 60 };
+    for (let i = 0; i < 30; i++) { s.bank += .01; a.update(1 / 30, .8, s); }
+    if (a.surfaces) assert.ok(Object.values(a.surfaces).flat().some(x => Math.abs(x) > .005), `${id} surfaces still move`);
+    a.dispose?.();
+  }
+});
