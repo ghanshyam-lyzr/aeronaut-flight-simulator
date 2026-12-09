@@ -145,3 +145,11 @@ test('with everything visible, H hides only the flight panels and the next H bri
   assert.equal(anyDisplayHidden(back), false);
   assert.equal(anyDisplayHidden({ ...shown, showMap: 'no' }), false, 'only an actual false hides');
 });
+
+test('units default to aviation, keep a valid choice, and reset with the other customizations', () => {
+  assert.equal(defaultSettings().units, 'aviation');
+  assert.equal(normalizeSettings({ units: 'metric' }).units, 'metric');
+  for (const units of ['imperial', '', null, 3, ['metric']]) assert.equal(normalizeSettings({ units }).units, 'aviation');
+  assert.ok(CUSTOMIZATION_KEYS.includes('units'));
+  assert.equal(resetSettings({ ...defaultSettings(), units: 'metric' }).units, 'aviation');
+});
