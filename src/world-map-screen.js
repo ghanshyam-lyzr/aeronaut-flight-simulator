@@ -11,10 +11,11 @@ import { mapPlaces } from './navigation.js';
 import { measure, unitLabel } from './units.js';
 import { WORLD_BOUNDS, project, unproject, fitBounds, clampView, zoomAbout, blendView, mapAirports, mapRegions,
   regionBounds, previewBounds, airportDiagram, AIR_START_HEIGHTS, headingToward, airStartHeight, nearestPlace, compassWord, headingText,
-  missionRoutes, searchMap, MAP_WEATHER, CLOUD_TILE, cloudField } from './world-map.js';
+  missionRoutes, searchMap, MAP_WEATHER, CLOUD_TILE, cloudField, fanOut } from './world-map.js';
 import { airportById } from './airports.js';
 import { regionAt, inWorld } from './regions.js';
 import { MISSIONS, MISSION_KINDS, DIFFICULTY, missionLength } from './mission-catalog.js';
+import { createDiorama } from './world-map-diorama.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -82,7 +83,8 @@ export function createWorldMap(root, api) {
   </div>
   <ul class="wm-legend" aria-label="Legend"><li><i class="wm-dot recommended"></i>Good fit</li><li><i class="wm-dot suitable"></i>Tight fit</li><li><i class="wm-dot unsuitable"></i>Too small</li></ul>
   <aside class="wm-card" id="wm-card" aria-live="polite">
-    <div class="wm-preview"><canvas id="wm-preview" aria-hidden="true"></canvas><span class="wm-preview-note" id="wm-preview-note"></span></div>
+    <div class="wm-preview" id="wm-preview-box"><canvas id="wm-preview" aria-hidden="true"></canvas><canvas class="wm-diorama" id="wm-diorama" aria-hidden="true"></canvas><span class="wm-preview-note" id="wm-preview-note"></span>
+      <div class="wm-view" role="group" aria-label="Preview"><button data-view="3d" aria-pressed="true">3D</button><button data-view="chart" aria-pressed="false">Chart</button></div></div>
     <div class="wm-card-body">
       <p class="wm-card-kicker" id="wm-card-kicker"></p>
       <h2 id="wm-card-name"></h2>
@@ -98,6 +100,17 @@ export function createWorldMap(root, api) {
   root.append(section);
   const $ = id => section.querySelector(`#${id}`), canvas = $('wm-canvas'), ctx = canvas.getContext('2d'), pinsLayer = $('wm-pins');
   const preview = $('wm-preview'), pctx = preview.getContext('2d');
+  // The 3D preview, made on first use; without WebGL the card keeps the chart.
+  let diorama = null, view3d = true;
+  const previewView = () => {
+    if (view3d && !diorama) { diorama = createDiorama($('wm-diorama'), { reducedMotion }); if (!diorama) { view3d = false; section.querySelector('.wm-view').hidden = true; } }
+    $('wm-preview-box').dataset.view = view3d ? '3d' : 'chart';
+    return view3d ? '3d' : 'chart';
+  };
+  section.querySelectorAll('[data-view]').forEach(b => { b.onclick = () => {
+    view3d = b.dataset.view === '3d'; section.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (!view3d) diorama?.hide(); drawPreview();
+  }; });
   const regions = mapRegions(), places = mapPlaces().filter(p => p.kind !== 'station');
   let airports = [], pins = new Map(), selected = null, runway = null, open = false;
   // What the card shows: 'airport' (the selected field), 'air' (an air start at `drop`) or 'mission' (`mission`).
@@ -113,6 +126,7 @@ export function createWorldMap(root, api) {
     worker.onmessage ??= ({ data: { id, data } }) => { const w = waiting.get(id); waiting.delete(id); w?.(data); };
     return new Promise(resolve => {
       const id = ++requestId; waiting.set(id, data => {
+        if (options?.heights) { resolve({ data, bounds }); return; }
         const c = document.createElement('canvas'); c.width = cols; c.height = rows;
         c.getContext('2d').putImageData(new ImageData(data, cols, rows), 0, 0); resolve({ canvas: c, bounds });
       });
@@ -321,12 +335,12 @@ export function createWorldMap(root, api) {
     }
   }
   function placeBadges() {
-    const on = layers.missions || mode === 'mission';
-    for (const r of routes) {
-      const b = missionBadges.get(r.id), [x, y] = project(view, width, height, r.badge.x, r.badge.z), current = mode === 'mission' && mission?.id === r.id;
+    const on = layers.missions || mode === 'mission', spots = fanOut(routes.map(r => project(view, width, height, r.badge.x, r.badge.z)), 20, 30);
+    routes.forEach((r, i) => {
+      const b = missionBadges.get(r.id), [x, y] = spots[i], current = mode === 'mission' && mission?.id === r.id;
       b.hidden = !(layers.missions || current) || !on || x < -20 || y < -20 || x > width + 20 || y > height + 20 || (!current && covered(x, y, 22, 22));
       b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('selected', current);
-    }
+    });
     const d = $('wm-drop');
     d.hidden = !(mode === 'air' && drop);
     if (!d.hidden) { const [x, y] = project(view, width, height, drop.x, drop.z); d.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; d.querySelector('svg').style.transform = `rotate(${(drop.heading * 180 / Math.PI).toFixed(1)}deg)`; }
@@ -401,7 +415,7 @@ export function createWorldMap(root, api) {
       + `<p class="wm-summary">${rotor ? 'Hovering, ready to fly.' : 'At cruise speed, flight assist on.'} The track ahead is drawn on the map; turn it, or head for ${esc(near.airport.name)}.</p>`
       + `<div class="wm-row"><h3>Height</h3><div class="wm-chips" role="radiogroup" aria-label="Height above the ground">${AIR_START_HEIGHTS.map(h => `<button role="radio" data-agl="${h.agl}" aria-checked="${h.agl === drop.agl}">${h.label}</button>`).join('')}</div></div>`
       + `<div class="wm-row"><h3>Heading</h3><div class="wm-chips"><button data-turn="-15" aria-label="Turn left 15 degrees">${icon(ICONS.turnLeft)}</button><button data-toward aria-label="Head for ${esc(near.airport.name)}">${esc(near.airport.ident)}</button><button data-turn="15" aria-label="Turn right 15 degrees">${icon(ICONS.turnRight)}</button></div></div>`;
-    $('wm-details').querySelectorAll('[data-agl]').forEach(b => { b.onclick = () => { drop.agl = Number(b.dataset.agl); renderCard(); }; });
+    $('wm-details').querySelectorAll('[data-agl]').forEach(b => { b.onclick = () => { drop.agl = Number(b.dataset.agl); renderCard(); drawPreview(); }; });
     $('wm-details').querySelectorAll('[data-turn]').forEach(b => { b.onclick = () => { drop.heading = (drop.heading + Number(b.dataset.turn) * Math.PI / 180 + 2 * Math.PI) % (2 * Math.PI); renderCard(); draw(); drawPreview(); }; });
     $('wm-details').querySelector('[data-toward]').onclick = () => { drop.heading = headingToward(drop, near.airport); renderCard(); draw(); drawPreview(); };
     $('wm-fly').querySelector('strong').textContent = 'Start in the air';
@@ -423,16 +437,20 @@ export function createWorldMap(root, api) {
     $('wm-choose').textContent = 'Back to airports';
   }
 
-  // The preview chart: around the field (its runways, the departure end marked), around an air start (the aircraft
-  // and its track), or over a mission's route; tinted by the chosen conditions. Reliefs are painted in the worker.
+  // The preview: a live 3D diorama of the subject (src/world-map-diorama.js) or the flat chart: around the field
+  // (its runways, the departure end marked), around an air start (the aircraft and its track), or over a mission's
+  // route; tinted by the chosen conditions. Reliefs and heights come from the worker.
   async function drawPreview() {
     const w = preview.clientWidth || 380, h = preview.clientHeight || 214, r = Math.min(devicePixelRatio || 1, 2), clear = phone() ? .8 : .66;
-    preview.width = Math.round(w * r); preview.height = Math.round(h * r);
-    const kind = mode, a = selected, d = drop && { ...drop }, m = mission;
-    let b, key;
-    if (kind === 'air') { const half = 6000; b = [d.x - half, d.z - half, d.x + half, d.z + half]; key = `air|${Math.round(d.x / 200)}|${Math.round(d.z / 200)}`; }
+    const kind = mode, a = selected, d = drop && { ...drop }, m = mission, subject = { a, d, m };
+    let b, key, centre;
+    if (kind === 'air') { const half = 6000; b = [d.x - half, d.z - half, d.x + half, d.z + half]; key = `air|${Math.round(d.x / 200)}|${Math.round(d.z / 200)}`; centre = { x: d.x, z: d.z }; }
     else if (kind === 'mission') { const rt = routeById.get(m.id), xs = rt.points.map(p => p[0]), zs = rt.points.map(p => p[1]), pad = 2500; b = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad]; key = `mission|${m.id}`; }
-    else { b = previewBounds(airportById(a.id), w / (h * clear)); key = `airport|${a.id}`; }
+    else { b = previewBounds(airportById(a.id), w / (h * clear)); key = `airport|${a.id}`; centre = { x: a.x, z: a.z }; }
+    centre ??= { x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2 };
+    const stale = () => mode !== kind || (kind === 'airport' && selected !== a) || (kind === 'mission' && mission !== m) || (kind === 'air' && (drop?.x !== d.x || drop?.z !== d.z || drop?.heading !== d.heading || drop?.agl !== d.agl));
+    if (previewView() === '3d') { await drawDiorama(kind, b, centre, key, subject, stale); return; }
+    preview.width = Math.round(w * r); preview.height = Math.round(h * r);
     // Fit the subject into the clear top part of the preview, at the preview's aspect, clear of the title's fade.
     const cw = b[2] - b[0], ch = b[3] - b[1], aspect = w / (h * clear), fw = Math.max(cw, ch * aspect), fh = fw / aspect, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
     const bounds = [cx - fw / 2, cz - fh / 2, cx + fw / 2, cz - fh / 2 + fh / clear];
@@ -443,28 +461,58 @@ export function createWorldMap(root, api) {
       pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.fillStyle = '#1b2227'; pctx.fillRect(0, 0, preview.width, preview.height);
       img = await relief(bounds, Math.round(w * 1.25), Math.round(h * 1.25), { exaggeration: 1.6, contour: fw > 30000 ? 100 : fw > 12000 ? 50 : 20 });
       images.preview.set(key, img);
-      if (mode !== kind || (kind === 'airport' && selected !== a) || (kind === 'mission' && mission !== m) || (kind === 'air' && (drop?.x !== d.x || drop?.z !== d.z))) return;
+      if (stale() || previewView() !== 'chart') return;
     }
     $('wm-preview-note').textContent = '';
+    pctx.setTransform(r, 0, 0, r, 0, 0);
+    paintChart(pctx, w, h, bounds, img, kind, subject);
+  }
+  /** The chart over `bounds` on a w × h (CSS pixel) context: relief, weather grade and the subject's overlays. */
+  function paintChart(c, w, h, bounds, img, kind, { a, d, m }, { plane = true } = {}) {
     const pview = { x: (bounds[0] + bounds[2]) / 2, z: (bounds[1] + bounds[3]) / 2, mpp: (bounds[2] - bounds[0]) / w }, to = (x, z) => project(pview, w, h, x, z);
-    pctx.setTransform(r, 0, 0, r, 0, 0); pctx.imageSmoothingQuality = 'high';
-    pctx.drawImage(img.canvas, 0, 0, w, h);
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img.canvas, 0, 0, w, h);
     const grade = (MAP_WEATHER[api.weather()] ?? MAP_WEATHER.clear).grade;
-    if (grade) { pctx.globalCompositeOperation = 'soft-light'; pctx.globalAlpha = grade.alpha; pctx.fillStyle = grade.color; pctx.fillRect(0, 0, w, h); pctx.globalAlpha = 1; pctx.globalCompositeOperation = 'source-over'; }
-    if (kind === 'airport') drawDiagram(pctx, airportById(a.id), to, pview.mpp, true, runway);
+    if (grade) { c.globalCompositeOperation = 'soft-light'; c.globalAlpha = grade.alpha; c.fillStyle = grade.color; c.fillRect(0, 0, w, h); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+    if (kind === 'airport') drawDiagram(c, airportById(a.id), to, pview.mpp, true, runway);
     else if (kind === 'air') {
-      const [px, py] = to(drop.x, drop.z), reach = 3500 / pview.mpp, hd = drop.heading;
-      pctx.save(); pctx.setLineDash([6, 5]); pctx.lineWidth = 2; pctx.strokeStyle = 'hsl(77 88% 67%)'; pctx.beginPath(); pctx.moveTo(px, py); pctx.lineTo(px + Math.sin(hd) * reach, py - Math.cos(hd) * reach); pctx.stroke(); pctx.restore();
-      pctx.save(); pctx.translate(px, py); pctx.rotate(hd); pctx.fillStyle = 'hsl(77 88% 67%)'; pctx.strokeStyle = 'hsl(210 20% 6%)'; pctx.lineWidth = 1.5;
-      pctx.beginPath(); for (const [x, y] of [[0, -12], [2, -4], [11, 2], [11, 4], [2, 2], [1.5, 8], [5, 11], [5, 12.5], [0, 11], [-5, 12.5], [-5, 11], [-1.5, 8], [-2, 2], [-11, 4], [-11, 2], [-2, -4]]) pctx.lineTo(x, y);
-      pctx.closePath(); pctx.stroke(); pctx.fill(); pctx.restore();
+      const [px, py] = to(d.x, d.z), reach = 3500 / pview.mpp, hd = d.heading;
+      c.save(); c.setLineDash([6, 5]); c.lineWidth = 2; c.strokeStyle = 'hsl(77 88% 67%)'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.sin(hd) * reach, py - Math.cos(hd) * reach); c.stroke(); c.restore();
+      if (plane) {
+        c.save(); c.translate(px, py); c.rotate(hd); c.fillStyle = 'hsl(77 88% 67%)'; c.strokeStyle = 'hsl(210 20% 6%)'; c.lineWidth = 1.5;
+        c.beginPath(); for (const [x, y] of [[0, -12], [2, -4], [11, 2], [11, 4], [2, 2], [1.5, 8], [5, 11], [5, 12.5], [0, 11], [-5, 12.5], [-5, 11], [-1.5, 8], [-2, 2], [-11, 4], [-11, 2], [-2, -4]]) c.lineTo(x, y);
+        c.closePath(); c.stroke(); c.fill(); c.restore();
+      } else { c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fillStyle = 'hsl(77 88% 67%)'; c.fill(); }
     } else {
       const rt = routeById.get(m.id), colour = KIND_STYLE[m.kind][0];
-      pctx.save(); pctx.lineJoin = 'round'; pctx.lineCap = 'round'; pctx.beginPath(); rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); i ? pctx.lineTo(px, py) : pctx.moveTo(px, py); });
-      pctx.lineWidth = 5; pctx.strokeStyle = 'hsl(210 20% 6% / .55)'; pctx.stroke(); pctx.lineWidth = 2.5; pctx.strokeStyle = colour; pctx.stroke();
-      rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); pctx.beginPath(); pctx.arc(px, py, i ? 5 : 7, 0, Math.PI * 2); pctx.fillStyle = i ? colour : 'hsl(60 9% 96%)'; pctx.fill(); pctx.lineWidth = 2; pctx.strokeStyle = 'hsl(210 20% 6%)'; pctx.stroke(); });
-      pctx.restore();
+      c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); i ? c.lineTo(px, py) : c.moveTo(px, py); });
+      c.lineWidth = 5; c.strokeStyle = 'hsl(210 20% 6% / .55)'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = colour; c.stroke();
+      rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); c.beginPath(); c.arc(px, py, i ? 5 : 7, 0, Math.PI * 2); c.fillStyle = i ? colour : 'hsl(60 9% 96%)'; c.fill(); c.lineWidth = 2; c.strokeStyle = 'hsl(210 20% 6%)'; c.stroke(); });
+      c.restore();
     }
+  }
+  // The 3D preview: a square block of terrain around the subject (its preview bounds, a little more for routes and
+  // air starts, at least 6 km), its top the chart, an air start's aircraft hung at its altitude. Heights and the
+  // relief are cached per subject.
+  const DIORAMA_GRID = 97, TEXTURE_SIZE = 420, TEXTURE_SCALE = 2.4;
+  async function drawDiorama(kind, b, centre, key, subject, stale) {
+    const size = Math.max(6000, Math.max(b[2] - b[0], b[3] - b[1]) * (kind === 'airport' ? 1 : 1.3)), square = [centre.x - size / 2, centre.z - size / 2, centre.x + size / 2, centre.z + size / 2];
+    key += '|3d';
+    let assets = images.preview.get(key);
+    $('wm-preview-note').textContent = assets ? '' : 'Building the 3D view…';
+    if (!assets) {
+      const [img, heights] = await Promise.all([relief(square, 640, 640, { exaggeration: 1.4, contour: size > 30000 ? 100 : size > 12000 ? 50 : 20 }),
+        relief(square, DIORAMA_GRID, DIORAMA_GRID, { heights: true })]);
+      assets = { img, heights: heights.data };
+      images.preview.set(key, assets);
+      if (stale() || previewView() !== '3d') return;
+    }
+    $('wm-preview-note').textContent = '';
+    const texture = document.createElement('canvas'); texture.width = texture.height = Math.round(TEXTURE_SIZE * TEXTURE_SCALE);
+    const tctx = texture.getContext('2d'); tctx.scale(TEXTURE_SCALE, TEXTURE_SCALE);
+    paintChart(tctx, TEXTURE_SIZE, TEXTURE_SIZE, square, assets.img, kind, subject, { plane: false });
+    const d = subject.d, marker = kind === 'air' ? { x: d.x, z: d.z, heading: d.heading, y: airStartHeight(api.heightAt, d.x, d.z, d.heading, d.agl) } : null;
+    diorama.show({ heights: assets.heights, n: DIORAMA_GRID, bounds: square, texture, subject: centre, extent: size, marker, weather: api.weather() });
   }
 
   // ---- Interaction ----------------------------------------------------------------------------------------------
@@ -562,7 +610,7 @@ export function createWorldMap(root, api) {
 
   function close(notify = true) {
     if (!open) return;
-    open = false; section.hidden = true; cancelAnimationFrame(frame); clearTimeout(settle);
+    open = false; section.hidden = true; cancelAnimationFrame(frame); clearTimeout(settle); diorama?.hide();
     if (notify) api.closed?.();
   }
 

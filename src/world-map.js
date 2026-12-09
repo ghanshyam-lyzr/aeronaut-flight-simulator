@@ -297,3 +297,22 @@ export function cloudField(cover, size = 512, seed = 7) {
   for (let k = 0; k < values.length; k++) { const t = Math.min(1, Math.max(0, (values[k] - edge) / soft)); alpha[k] = Math.round(t * t * (3 - 2 * t) * 255); }
   return alpha;
 }
+
+/**
+ * Screen points spread so none sits within `gap` pixels of another: points that crowd together are gathered into a
+ * cluster and laid out evenly on a ring around their centre (wide enough for the cluster, and at least `hole` pixels
+ * out so whatever sits at the centre, an airport pin, stays clear), in their original order.
+ */
+export function fanOut(points, gap, hole = 0) {
+  const clusters = [];
+  points.forEach(([x, y], i) => {
+    const c = clusters.find(c => Math.hypot(c.x - x, c.y - y) < gap * (1 + c.members.length * .25));
+    if (c) { c.members.push(i); c.x += (x - c.x) / c.members.length; c.y += (y - c.y) / c.members.length; } else clusters.push({ x, y, members: [i] });
+  });
+  const out = points.map(p => [...p]);
+  for (const c of clusters) if (c.members.length > 1) {
+    const k = c.members.length, radius = Math.max(hole, gap * .75, gap * k / (2 * Math.PI) * 1.05);
+    c.members.forEach((i, n) => { const a = -Math.PI / 2 + n * 2 * Math.PI / k; out[i] = [c.x + Math.cos(a) * radius, c.y + Math.sin(a) * radius]; });
+  }
+  return out;
+}

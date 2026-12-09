@@ -162,3 +162,44 @@ test('cloud fields tile and cover what each weather asks', () => {
   }
   assert.ok(MAP_WEATHER.overcast.cover > MAP_WEATHER.golden.cover && MAP_WEATHER.golden.cover > MAP_WEATHER.clear.cover);
 });
+
+import { dioramaMesh, orbitPose, orbitElevation, DIORAMA_SKY } from '../src/world-map-diorama.js';
+import { fanOut } from '../src/world-map.js';
+
+test('the 3D preview block: a top over its bounds, water held flat, skirts down to the base', () => {
+  const n = 5, heights = Float32Array.from({ length: n * n }, (_, k) => k === 12 ? 900 : k === 0 ? -40 : 300), bounds = [0, 0, 4000, 4000];
+  const m = dioramaMesh(heights, n, bounds, 0, 1.5);
+  assert.equal(m.top, (n - 1) * (n - 1) * 6, 'two triangles per cell on top');
+  assert.equal(m.positions.length / 3, n * n + 4 * n * 2, 'top vertices plus two per edge sample on each side');
+  assert.equal(m.indices.length, m.top + 4 * (n - 1) * 6);
+  near(m.positions[12 * 3 + 1], 1350, 1e-9, 'heights raised about the base');
+  near(m.positions[1], WATER_LEVEL * 1.5, 1e-9, 'water held at its level');
+  assert.deepEqual([m.positions[0], m.positions[2]], [0, 0]); assert.deepEqual([m.positions[(n * n - 1) * 3], m.positions[(n * n - 1) * 3 + 2]], [4000, 4000], 'corners on the bounds');
+  assert.deepEqual([m.uvs[0], m.uvs[1]], [0, 1], 'north-west corner at the top of the texture');
+  const skirtBottoms = []; for (let v = n * n; v < m.positions.length / 3; v += 2) skirtBottoms.push(m.positions[(v + 1) * 3 + 1]);
+  assert.ok(skirtBottoms.every(y => y === 0), 'skirts reach the base');
+  assert.ok(m.shade.slice(n * n).every(s => s < 1), 'skirts are shaded darker than the top');
+  assert.ok(m.indices.every(i => i < m.positions.length / 3));
+});
+
+test('the 3D preview camera circles above its subject and looks down steeply enough over mountains', () => {
+  const subject = { x: 100, y: 500, z: -200 };
+  for (const t of [0, 15, 30, 45]) {
+    const p = orbitPose(t, subject, 1000);
+    near(Math.hypot(p.position.x - subject.x, p.position.y - subject.y, p.position.z - subject.z), 1000, 1e-6, `distance at ${t} s`);
+    near(p.position.y - subject.y, 500, 1e-6, '30° above');
+  }
+  assert.deepEqual(orbitPose(0, subject, 1000, true), orbitPose(42, subject, 1000, true), 'reduced motion holds still');
+  near(orbitElevation(0, 6000) * 180 / Math.PI, 30, 1e-9, 'flat country: 30°');
+  // A ridge 2 km above a saddle in a 6 km block: the sight line clears it 45% of the block out.
+  const e = orbitElevation(2000, 6000);
+  assert.ok(Math.tan(e) * 6000 * .45 >= 2000 && e <= 70 * Math.PI / 180);
+  for (const sky of Object.values(DIORAMA_SKY)) assert.match(sky.zenith + sky.horizon, /^#[0-9a-f]{6}#[0-9a-f]{6}$/);
+});
+
+test('crowded badges fan out in a ring around their centre; lone ones stay put', () => {
+  const pts = [[100, 100], [102, 101], [99, 98], [101, 103], [300, 300]], out = fanOut(pts, 20, 30);
+  assert.deepEqual(out[4], [300, 300], 'a lone badge stays');
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(Math.hypot(out[i][0] - out[j][0], out[i][1] - out[j][1]) >= 20, `${i} and ${j} apart`);
+  for (let i = 0; i < 4; i++) assert.ok(Math.hypot(out[i][0] - 100.5, out[i][1] - 100.5) >= 29, `${i} clear of the centre`);
+});
