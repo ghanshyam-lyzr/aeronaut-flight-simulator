@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME, controlAuthority } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -402,10 +402,12 @@ export class FlightController {
     if (controls.trim && hasPitchTrim(this.type)) s.pitchTrim = clamp(s.pitchTrim + controls.trim * TRIM_RATE * dt, -TRIM_LIMIT, TRIM_LIMIT);
     const burner = s.afterburner ? clamp((s.spool - f.afterburnerFrom + 0.05) / (1.05 - f.afterburnerFrom), 0, 1) * f.afterburnerSpeed : 0;
 
-    const pitch = angularResponse(this.pitchRate, controls.pitch * f.pitchRate, f.pitchResponse, dt);
-    const roll = angularResponse(this.rollRate, controls.roll * f.rollRate, f.rollResponse, dt);
+    // Control surfaces need airflow: in slow flight near the stall the commanded rates go mushy.
+    const authority = s.grounded ? 1 : controlAuthority(s.speed, stallSpeed(this.type, s.flaps, s));
+    const pitch = angularResponse(this.pitchRate, controls.pitch * f.pitchRate * authority, f.pitchResponse, dt);
+    const roll = angularResponse(this.rollRate, controls.roll * f.rollRate * authority, f.rollResponse, dt);
     // Rudder response follows the airframe's inertia, like elevator and ailerons.
-    const yaw = angularResponse(this.yawRate, controls.yaw * f.yawRate, f.yawResponse ?? f.pitchResponse, dt);
+    const yaw = angularResponse(this.yawRate, controls.yaw * f.yawRate * authority, f.yawResponse ?? f.pitchResponse, dt);
     this.pitchRate = pitch.rate;
     this.rollRate = roll.rate;
     this.yawRate = yaw.rate;
