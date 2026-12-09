@@ -883,6 +883,51 @@ function cloudTexture() {
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
 
+// Two more kinds of cloud, drawn from their own sequence so nothing else in the
+// world moves: towering cumulus (a broad base with a column of puffs rising
+// from it) and flat stratus (long, thin overlapping sheets). Every kind keeps
+// its puffs in the same part of the texture as the original cumulus, centred
+// across and a little above the middle, so the cloud lighting reads them alike.
+function cloudSheet(draw) {
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 512;
+  let seed = 90127;
+  const next = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+  const c = canvas.getContext('2d');
+  const puff = (x, y, r, a, flat = 1) => {
+    c.save(); c.translate(x, y); c.scale(1, flat);
+    const gradient = c.createRadialGradient(-r * .2, -r * .35, r * .04, 0, 0, r);
+    gradient.addColorStop(0, `rgba(255,255,255,${a})`); gradient.addColorStop(.4, `rgba(248,251,255,${a * .66})`); gradient.addColorStop(.75, `rgba(225,237,247,${a * .24})`); gradient.addColorStop(1, 'rgba(221,232,245,0)');
+    c.fillStyle = gradient; c.fillRect(-r, -r, r * 2, r * 2); c.restore();
+  };
+  draw(puff, next);
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+const toweringTexture = () => cloudSheet((puff, next) => {
+  // A flat-bottomed base, then rising, narrowing tiers up to a rounded top.
+  for (let i = 0; i < 30; i++) puff(240 + next() * 540, 400 + (next() - .5) * 40, 60 + next() * 60, .36, .8);
+  for (let tier = 1; tier <= 6; tier++) {
+    const y = 400 - tier * 52, half = 230 - tier * 24;
+    for (let i = 0; i < 9; i++) puff(512 + (next() - .5) * 2 * half, y + (next() - .5) * 40, 55 + next() * 55, .34);
+  }
+});
+const stratusTexture = () => cloudSheet((puff, next) => {
+  for (let i = 0; i < 80; i++) puff(110 + next() * 804, 230 + (next() - .5) * 130, 70 + next() * 110, .2, .38);
+});
+
+/** Sprite height over width for each kind of cloud. */
+export const CLOUD_SHAPES = Object.freeze({ cumulus: .4, towering: .62, stratus: .2 });
+/** Share of towering and stratus clouds by weather: clear days build towers, overcast spreads sheets. */
+export const CLOUD_MIX = Object.freeze({
+  clear: Object.freeze({ towering: .22, stratus: .1 }),
+  golden: Object.freeze({ towering: .15, stratus: .25 }),
+  overcast: Object.freeze({ towering: .06, stratus: .55 }),
+});
+/** The kind of cloud `index` (0–109) is in `weather`: the same every time, and a cloud changes kind only with the weather. */
+export function cloudKind(index, weather = 'clear') {
+  const mix = CLOUD_MIX[weather] ?? CLOUD_MIX.clear, h = ((Math.imul(index + 1, 2654435761) >>> 0) % 10007) / 10007;
+  return h < mix.towering ? 'towering' : h >= 1 - mix.stratus ? 'stratus' : 'cumulus';
+}
+
 // The original 46 clouds over the valley, 24 over the first regions, then a
 // sparser field over the outer regions. Counts per quality: [valley, regions, outer].
 const CLOUDS = 110, CLOUD_COUNT = { low: [22, 8, 10], medium: [34, 14, 20], high: [46, 24, 40] };
@@ -891,6 +936,7 @@ const CLOUDS = 110, CLOUD_COUNT = { low: [22, 8, 10], medium: [34, 14, 20], high
 const CLOUD_RANGE = 48000;
 function buildClouds(scene) {
   const texture = cloudTexture(), clouds = [];
+  clouds.textures = { cumulus: texture, towering: toweringTexture(), stratus: stratusTexture() };
   for (let i = 0; i < CLOUDS; i++) {
     const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: .86, depthWrite: false, fog: true, color: 0xffffff });
     const sprite = new THREE.Sprite(mat);
@@ -899,7 +945,7 @@ function buildClouds(scene) {
     else if (i < 70) { do { x = (regionRandom() - .5) * CORE.size; z = (regionRandom() - .5) * CORE.size; } while (Math.abs(x) < 18500 && Math.abs(z) < 21500); y = 3000 + regionRandom() * 1100; size = 3200 + regionRandom() * 3000; tier = 1; }
     else { do { x = (outerRandom() - .5) * WORLD.size; z = (outerRandom() - .5) * WORLD.size; } while (Math.abs(x) < CORE.maxX && Math.abs(z) < CORE.maxZ); y = 3100 + outerRandom() * 1300; size = 3400 + outerRandom() * 3400; tier = 2; }
     sprite.position.set(x, y, z); sprite.scale.set(size, size * .40, 1);
-    sprite.userData.baseX = x; sprite.userData.index = i; sprite.userData.tier = tier; sprite.userData.rank = i - [0, 46, 70][tier];
+    sprite.userData.baseX = x; sprite.userData.size = size; sprite.userData.index = i; sprite.userData.tier = tier; sprite.userData.rank = i - [0, 46, 70][tier];
     scene.add(sprite); clouds.push(sprite);
   }
   return clouds;
@@ -1657,7 +1703,11 @@ export function createWorld(scene, renderer) {
     runwayLights.uniforms.intensity.value = GLOW_INTENSITY[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     lake.material.uniforms.waterColor.value.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
     lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
-    for (const cloud of clouds) { cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86; }
+    for (const cloud of clouds) {
+      cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86;
+      const kind = cloudKind(cloud.userData.index, golden ? 'golden' : overcast ? 'overcast' : 'clear');
+      cloud.material.map = clouds.textures[kind]; cloud.userData.kind = kind; cloud.scale.y = cloud.userData.size * CLOUD_SHAPES[kind];
+    }
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
