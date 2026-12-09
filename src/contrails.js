@@ -16,6 +16,7 @@ export const CONTRAIL = Object.freeze({ from: 3000, full: 3900, life: 36, sample
 export const EXHAUSTS = Object.freeze({
   jet: [[-1.62, 0.66, 5.4], [1.62, 0.66, 5.4]],
   fighter: [[0, 0.1, 7.6]],
+  jettrainer: [[0, 0.12, 5.8]],
   interceptor: [[-0.6, 0, 8.3], [0.6, 0, 8.3]],
   airliner: [[-4.85, -2.05, -2.6], [4.85, -2.05, -2.6]],
   regional: [[-2.45, 0.65, 10.6], [2.45, 0.65, 10.6]],
