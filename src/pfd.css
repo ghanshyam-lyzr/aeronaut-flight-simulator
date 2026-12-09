@@ -1,0 +1,7 @@
+/* The primary flight display sits bottom-left above the instrument strip, where the mission panel steps aside for it. */
+.pfd{position:absolute;left:24px;bottom:164px;z-index:6;padding:6px;border-radius:10px;background:hsl(210 8% 7%);border:1px solid hsl(210 5% 26%);box-shadow:0 8px 24px hsl(0 0% 0% / .4);pointer-events:none}
+.pfd[hidden]{display:none}
+.pfd canvas{display:block}
+body.pfd-open .mission-panel{display:none}
+@media(max-width:1150px){.pfd{transform:scale(.85);transform-origin:bottom left}}
+@media(max-width:800px){.pfd{display:none}}
