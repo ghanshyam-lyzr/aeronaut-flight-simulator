@@ -115,7 +115,7 @@ export class NavigationMap {
    * { x, z, heading }, destination (navigationDestination) or null, trail [{x, z}],
    * budget (ms of terrain sampling allowed this call) }. Returns the view drawn.
    */
-  draw({ framing, aircraft, destination, trail = [], budget, replay = null }) {
+  draw({ framing, aircraft, destination, trail = [], budget, replay = null, mission = null }) {
     if (!this.fit()) return null;
     const { ctx, width, height, compact, colors } = this, low = this.quality === 'low';
     const view = this.view = frameView(framing, width, height, aircraft, destination, compact ? 20 : 34);
@@ -249,6 +249,37 @@ export class NavigationMap {
       const tw = textWidth(ctx, text) + 4;
       labels.push({ id: a.id, text, font: ctx.font, w: tw, h: 14, x: p[0], y: p[1], offsets: airportLabelOffsets(tw, 14, r + 3, Math.max(r, len) + 6), priority: dest ? 0 : 1,
         color: dest ? colors.accent : colors.ivory });
+    }
+
+    // The mission underway (src/mission-map.js): its route as a quiet dotted line through every objective, each drawn as
+    // a numbered beacon (waypoints, hover and set-down spots) or a gate bar across its heading. The next objective is
+    // chartreuse with a halo, passed ones fade, later ones are ivory; landing objectives are their airports, drawn above.
+    if (mission) {
+      const pts = mission.route.map(([x, z]) => view.project(x, z));
+      ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.setLineDash([2, 5]); ctx.lineWidth = 1.25; ctx.strokeStyle = 'hsl(60 9% 96% / .45)';
+      ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke(); ctx.setLineDash([]);
+      for (const o of mission.objectives) {
+        if (o.airport) continue;
+        const q = view.project(o.x, o.z);
+        if (q[0] < -20 || q[1] < -20 || q[0] > width + 20 || q[1] > height + 20) continue;
+        const next = o.state === 'next', done = o.state === 'done', color = next ? colors.accent : done ? 'hsl(210 5% 55%)' : colors.ivory;
+        if (o.kind === 'gate') {
+          const half = Math.max(5, (o.width ?? 140) / view.mpp / 2), dx = Math.cos(o.heading) * half, dy = Math.sin(o.heading) * half;
+          ctx.strokeStyle = colors.ink; ctx.lineWidth = next ? 6 : 5; ctx.beginPath(); ctx.moveTo(q[0] - dx, q[1] - dy); ctx.lineTo(q[0] + dx, q[1] + dy); ctx.stroke();
+          ctx.strokeStyle = color; ctx.lineWidth = next ? 3 : 2; ctx.beginPath(); ctx.moveTo(q[0] - dx, q[1] - dy); ctx.lineTo(q[0] + dx, q[1] + dy); ctx.stroke();
+        } else {
+          const r = next ? 6 : 4.5;
+          ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, Math.PI * 2); ctx.fillStyle = done ? color : colors.ink; ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+          if (!done) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(q[0], q[1], 1.8, 0, Math.PI * 2); ctx.fill(); }
+        }
+        if (next) { ctx.strokeStyle = 'hsl(77 88% 67% / .45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q[0], q[1], 11, 0, Math.PI * 2); ctx.stroke(); }
+        reserved.push({ x: q[0] - 12, y: q[1] - 12, w: 24, h: 24 });
+        if (done && compact) continue;
+        const text = compact ? String(o.number) : `${o.number} · ${o.name}`;
+        ctx.font = `500 ${compact ? 12 : 11}px 'Barlow Condensed', sans-serif`;
+        labels.push({ id: `objective-${o.index}`, text, font: ctx.font, w: textWidth(ctx, text) + 4, h: 13, x: q[0], y: q[1], priority: next ? -1 : done ? 4 : 1, gap: 12, color });
+      }
+      ctx.restore();
     }
 
     // Named places, by priority and only at the spans where they help.

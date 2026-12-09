@@ -1,6 +1,6 @@
 # Mission system
 
-Free flight alone gets old. The mission system gives every flight a goal: a catalog of 29 scored missions of six
+Free flight alone gets old. The mission system gives every flight a goal: a catalog of 34 scored missions of six
 kinds across the whole world, each with a briefing, objectives shown on the card and in the world, a score out of
 1,500 with stars, and a result card. Bests are kept on this browser.
 
@@ -13,6 +13,7 @@ kinds across the whole world, each with a briefing, objectives shown on the card
 | --- | --- |
 | `src/mission-catalog.js` | The missions as data: kinds, briefings, aircraft, starts, objectives, par times and limits. Heights come from the terrain function at build time. |
 | `src/mission.js` | `MissionRun`: judges the objectives in order from the flight state, enforces the limits, scores a finished run. |
+| `src/mission-map.js` | The mission as the navigation map and chart see it: the route through every positioned objective with its state, and the readout's target (the next objective, or the destination field with its runway). |
 | `src/mission-markers.js` | three.js markers: a beacon (ring and beam of light) per waypoint, gate frames, landing circles. The next objective is chartreuse. |
 | `src/mission-progress.js` | Bests per mission in `localStorage` (`aeronaut-missions`), and the totals the Missions screen shows. |
 | `src/mission-screens.js` | The words and markup: the Missions screen, a brief, the in-flight card and the result. DOM-free. |
@@ -21,16 +22,18 @@ kinds across the whole world, each with a briefing, objectives shown on the card
 
 ## Kinds and missions
 
-- **Cargo runs** (6): runway departure, beacons along the route, a landing at the destination. Plateau freight,
-  Down the Rampe, Grass strip supplies, Coast express, Glacier mail, Highland run.
-- **Sightseeing tours** (6): beacons past landmarks, some under a ceiling. Lake Azure loop, Serein lighthouse tour,
-  Aurin coast, Val Verdance heritage, Glacier flight, Observatory flight.
-- **Races** (4): gates in order, front to back, as the checkpoint course judges them. Azure sprint (8 low gates),
-  Serein circuit (a ring of 8), Calme river run (fighter, 7 gates), Tableland slalom (6).
-- **Landing challenges** (5): a short final onto the hardest strips. Pic Blanc, Col de Brume, Col de Vauclair,
-  Over the water (Aurin Estuary 09), Big jet short shore (a 737 at Serein Lakeside).
-- **Helicopter rescues** (5): a beacon, a held hover or a set-down on a ledge, and a set-down on the apron.
-  Mont Argent, the Northern Pass refuge, Lighthouse supply, Gorge extraction, Three Sisters tiltrotor.
+- **Cargo runs** (7): runway departure, beacons along the route, a landing at the destination. Plateau freight,
+  Down the Rampe, Grass strip supplies, Coast express, Glacier mail, Express to the lake (a five-minute deadline in
+  the Vela J8), Highland run.
+- **Sightseeing tours** (7): beacons past landmarks, some under a ceiling. Lake Azure loop, Serein lighthouse tour,
+  Aurin coast, Val Verdance heritage, Glacier flight, Observatory flight, Calmeterre by air.
+- **Races** (5): gates in order, front to back, as the checkpoint course judges them. Azure sprint (8 low gates),
+  Serein circuit (a ring of 8), Calme river run (fighter, 7 gates), Tableland slalom (6), Vauclair trough dash (7
+  gates down the glacial valley).
+- **Landing challenges** (6): a short final onto the hardest strips. Pic Blanc, Col de Brume, Col de Vauclair,
+  Over the water (Aurin Estuary 09), Big jet short shore (a 737 at Serein Lakeside), Farm strip in an ultralight.
+- **Helicopter rescues** (6): a beacon, a held hover or a set-down on a ledge, and a set-down on the apron.
+  Mont Argent, the Northern Pass refuge, Lighthouse supply, Gorge extraction, Three Sisters tiltrotor, Pic Ferrand airlift.
 - **Aerobatic routines** (3): figures judged from attitude (roll: past 75°, through inverted, level; loop: past 60°
   nose up, over the top, down the back, level), a climb, and a landing. Silex routine, Victory roll, Interceptor climb.
 
@@ -55,7 +58,21 @@ kinds across the whole world, each with a briefing, objectives shown on the card
 - World markers: beacons are a ring at the waypoint's height with a beam of light to the ground; gates are frames;
   hover and set-down spots are rings on the ground with a pole. The next one is chartreuse, later ones ivory,
   passed ones disappear.
-- A mission that lands somewhere selects that field, so the navigation map and the glide-path lights point at it.
+- **On the navigation map and chart**, the mission is drawn as a route: a dotted line from the start through every
+  objective, each a numbered beacon (waypoints, hover and set-down spots) or a gate bar across its heading. The next
+  objective is chartreuse with a halo, passed ones fade, later ones are ivory; landing objectives are their airports.
+  The map's readout points at the next objective (*WP 2 · 349° · 5.9 NM*, *GATE 3*, *HOVER 2*), then at the
+  destination runway with its extended centreline; the chart names the mission and its objective count.
+
+  ![The map during a tour: before](mission-system/before-map-1280.png)
+  ![The map during a tour: after](mission-system/after-map-1280.png)
+  ![The chart during a tour](mission-system/after-chart-1280.png)
+- A mission that lands somewhere selects that field, so the glide-path lights point at it.
+- The result card offers **Next mission**: the next unflown mission of the same kind, else the next unflown of any
+  kind, switching to its aircraft when the current one cannot fly it.
+- The **flight log** has a Missions section: every mission completed, newest first, with its kind, date, runs, best
+  time, score and stars, under the totals.
+- On phones (≤550 px) the mission card uses the course's compact layout, so the first beacon stays in view.
 - Limits end an attempt: a crash; the ceiling (8 s above it) on the low tours; the safety floor (3 s below 300 m
   AGL) in aerobatics; landing before the objective; out of time (three times par). Changing aircraft cancels.
 - Landing judgement is the landing mission's, loosened for the destination: anywhere on the runway, gear down,

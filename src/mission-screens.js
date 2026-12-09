@@ -1,6 +1,6 @@
 // The words and markup of the mission screens: the Missions list, a mission's brief, the in-flight card and the
 // result. Pure functions of the catalog, the progress and a run: no DOM, so main.js only places the strings.
-import { MISSION_KINDS, DIFFICULTY, missionsOfKind, missionDestination, missionLength } from './mission-catalog.js';
+import { MISSION_KINDS, DIFFICULTY, missionsOfKind, missionDestination, missionLength, missionById, nextMission } from './mission-catalog.js';
 import { missionTotals } from './mission-progress.js';
 import { aircraftType } from './fleet.js';
 import { region } from './regions.js';
@@ -108,8 +108,18 @@ export function missionCardView(run, g, state) {
   return { phase, pips, time: formatMissionTime(run.elapsed), nextLabel, nextValue, cue: ceiling || cue, objective, title: m.name, mode: MISSION_KINDS[m.kind].label };
 }
 
-/** The result card for a finished run. */
-export function missionResultView(run, type) {
+/** The flight log's Missions section: every mission completed, best first by date, with its stars, score and time. */
+export function missionLogMarkup(progress, { limit = 8, formatDate = d => d } = {}) {
+  const rows = Object.entries(progress).map(([id, r]) => ({ id, mission: missionById(id), ...r })).filter(r => r.mission)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  const totals = missionTotals(progress);
+  if (!rows.length) return `<div class="empty-log">No missions flown yet. Missions in the top bar opens the catalog: ${totals.total} to fly.</div>`;
+  return `<p class="log-highlights">${totals.completed} of ${totals.total} missions flown · ${totals.stars} of ${totals.maxStars} stars · ${totals.score.toLocaleString('en')} career points</p>`
+    + rows.slice(0, limit).map(r => `<div class="log-row mission-log-row"><span class="log-route mission-log-kind" aria-hidden="true"><i data-lucide="${MISSION_KINDS[r.mission.kind].icon}"></i></span><div class="log-main"><strong>${escape(r.mission.name)}</strong><span>${MISSION_KINDS[r.mission.kind].label}${r.date ? ` · ${escape(formatDate(r.date))}` : ''} · ${r.completions} ${r.completions === 1 ? 'run' : 'runs'}${r.time !== null ? ` · best ${formatMissionTime(r.time)}` : ''}</span></div><div class="log-end"><strong>${r.score.toLocaleString('en')}</strong>${starsMarkup(r.stars)}</div></div>`).join('');
+}
+
+/** The result card for a finished run; `progress` chooses the next mission to offer. */
+export function missionResultView(run, type, progress = {}) {
   const m = run.mission, done = run.status === 'complete', r = run.result;
   const status = done ? (r.newBest ? `${MISSION_KINDS[m.kind].label} · new best` : `${MISSION_KINDS[m.kind].label} complete`) : MISSION_KINDS[m.kind].label;
   const title = done ? `${m.name}: ${r.score.toLocaleString('en')} points.` : `${m.name} not completed.`;
@@ -118,5 +128,6 @@ export function missionResultView(run, type) {
   const metrics = done
     ? [['Score', r.score.toLocaleString('en'), ''], ['Time', formatMissionTime(r.time), `par ${formatMissionTime(r.par)}`], ['Precision', String(r.precision), 'of 500'], ['Penalties', `−${r.penalties}`, '']]
     : [['Objectives', `${run.next}`, `of ${run.total}`], ['Time', formatMissionTime(run.elapsed), ''], ...(run.touchdown ? [['Touchdown sink', String(Math.round(run.touchdown.sink * 196.85)), 'fpm'], ['Centreline', run.touchdown.cross.toFixed(1), 'm']] : [['Hard pulls', String(run.rough), ''], ['Stalls', String(run.stalls), '']])];
-  return { status, title, reason, metrics, stars: done ? r.stars : 0, retryLabel: 'Retry the mission' };
+  const next = nextMission(run.mission, progress);
+  return { status, title, reason, metrics, stars: done ? r.stars : 0, retryLabel: 'Retry the mission', next: next && { id: next.id, name: next.name, kind: MISSION_KINDS[next.kind].label, aircraft: next.aircraft.recommended } };
 }
