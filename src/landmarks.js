@@ -90,8 +90,6 @@ export function churchSites() {
 
 export const CHURCHES = churchSites();
 
-/** True when (x, z) lies within CHURCH.clear of a church, where no house is built. */
-export const nearChurch = (x, z) => CHURCHES.some(c => Math.hypot(x - c.x, z - c.z) < CHURCH.clear);
 
 // A cable car's cable hangs CABLE.station metres above the ground at each station
 // and sags CABLE.sag of each span's length between supports. Wherever it would come
@@ -180,6 +178,25 @@ for (const [lx, lz, r] of LANDMARK_DISCS) {
       if (!landmarkCells.has(key)) landmarkCells.set(key, []);
       landmarkCells.get(key).push([lx, lz, r]);
     }
+}
+
+// nearChurch is asked of every house, farmstead and grove tree, so churches are
+// listed by cell too: each under every cell its CHURCH.clear square touches.
+const churchCells = new Map();
+for (const { x: cx, z: cz } of CHURCHES) {
+  const r = CHURCH.clear;
+  for (let i = Math.floor((cx - r) / LANDMARK_CELL); i <= Math.floor((cx + r) / LANDMARK_CELL); i++)
+    for (let j = Math.floor((cz - r) / LANDMARK_CELL); j <= Math.floor((cz + r) / LANDMARK_CELL); j++) {
+      const key = landmarkKey(i, j);
+      if (!churchCells.has(key)) churchCells.set(key, []);
+      churchCells.get(key).push([cx, cz]);
+    }
+}
+/** True when (x, z) lies within CHURCH.clear of a church, where no house is built. */
+export function nearChurch(x, z) {
+  const near = churchCells.get(landmarkKey(Math.floor(x / LANDMARK_CELL), Math.floor(z / LANDMARK_CELL)));
+  if (near) for (const [cx, cz] of near) if (Math.hypot(x - cx, z - cz) < CHURCH.clear) return true;
+  return false;
 }
 
 /** True when a tree at (x, z) would stand in a church (26 m) or one of STRUCTURES (its radius). */

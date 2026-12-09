@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onLandmark, LANDMARK_DISCS } from '../src/landmarks.js';
+import { onLandmark, nearChurch, LANDMARK_DISCS, CHURCHES, CHURCH } from '../src/landmarks.js';
 import { regionAt, REGIONS, WORLD } from '../src/regions.js';
 import { regionIdAt } from '../src/world.js';
 
@@ -38,4 +38,17 @@ test("the forest's regionIdAt matches regionAt, including region edges and outsi
   for (const x of xs) for (const z of zs) assert.equal(regionIdAt(x, z), regionAt(x, z)?.id, `${x}, ${z}`);
   for (let x = WORLD.minX - 2000; x <= WORLD.maxX + 2000; x += 977) for (let z = WORLD.minZ - 2000; z <= WORLD.maxZ + 2000; z += 983)
     assert.equal(regionIdAt(x, z), regionAt(x, z)?.id, `${x}, ${z}`);
+});
+
+test('nearChurch answers exactly as before, around every church and across the world', () => {
+  const before = (x, z) => CHURCHES.some(c => Math.hypot(x - c.x, z - c.z) < CHURCH.clear);
+  let near = 0, checked = 0;
+  for (const c of CHURCHES) for (let u = -1.4; u <= 1.4; u += .02) for (let v = -1.4; v <= 1.4; v += .02) {
+    const x = c.x + u * CHURCH.clear, z = c.z + v * CHURCH.clear, got = nearChurch(x, z);
+    assert.equal(got, before(x, z), `${x}, ${z}`); near += got; checked++;
+  }
+  let seed = 11;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let k = 0; k < 100000; k++) { const x = (random() - .5) * 150000, z = (random() - .5) * 150000; assert.equal(nearChurch(x, z), before(x, z)); checked++; }
+  assert.ok(CHURCHES.length > 10 && near > 5000, `${near} of ${checked} points near a church`);
 });
