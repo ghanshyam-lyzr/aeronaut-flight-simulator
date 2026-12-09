@@ -943,13 +943,12 @@ function alpineField(scene, materials) {
   for (let z = -475; z <= 475; z += 65) box(1.25, .1, 31, 0, .36, z, materials.stripe);
   for (const x of [-23, 23]) box(.8, .1, 1075, x, .36, 0, materials.stripe);
   for (const end of [-1, 1]) for (const x of [-18, -12, -6, 6, 12, 18]) box(3.1, .1, 42, x, .37, end * 502, materials.stripe);
-  const edges = [], thresholds = [];
+  const edges = [];
   for (let z = -525; z < 550; z += 55) for (const x of [-28, 28]) {
     const light = new THREE.Mesh(new THREE.SphereGeometry(.7, 5, 4), materials.light); light.position.set(x, .9, z); group.add(light);
     edges.push(x, .9, z);
   }
-  for (const z of [-553, 553]) for (let x = -24; x <= 24; x += 6) thresholds.push(x, .9, z);
-  group.add(runwayGlow(edges, thresholds, materials.glow));
+  group.add(runwayGlow({ edges, half: AIRFIELD.runwayLength / 2, width: AIRFIELD.runwayWidth, length: AIRFIELD.runwayLength }, materials.glow, localGround(group)));
   for (let i = 0; i < 3; i++) {
     box(48, 16, 43, 142, 8, -310 + i * 58, materials.wall);
     const roof = new THREE.Mesh(vaultGeometry(50, 45, 7.5, 16), materials.roof); roof.position.set(142, 16, -310 + i * 58); group.add(roof);
@@ -964,6 +963,13 @@ function alpineField(scene, materials) {
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
   batchStatic(group);
   return { ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock };
+}
+
+/** Height in an airport group's local frame of the ground (or lake) under its local (x, z): approach lights stand on it. */
+function localGround(group) {
+  const point = new THREE.Vector3();
+  group.updateMatrixWorld(true);
+  return (x, z) => { point.set(x, 0, z).applyMatrix4(group.matrixWorld); return surfaceHeight(point.x, point.z) - group.position.y; };
 }
 
 // Threshold bars by runway width, as painted on real runways.
@@ -1017,14 +1023,12 @@ function networkField(scene, airport, materials) {
     for (const end of [0, L]) for (let x = -W / 2 + 3; x <= W / 2 - 3; x += 6) box(3, .5, 1.1, x, .4, at(end), materials.stripe);
   }
   if (airport.lit) {
-    const edges = [], thresholds = [];
+    const edges = [];
     for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) {
       const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, at(d)); group.add(light);
       edges.push(x * (W / 2 + 2.5), .9, at(d));
     }
-    const across = Math.max(4, Math.round(W / 6));
-    for (const end of [-3, L + 3]) for (let i = 0; i <= across; i++) thresholds.push(-W / 2 + 2 + (W - 4) * i / across, .9, at(end));
-    group.add(runwayGlow(edges, thresholds, materials.glow));
+    group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group)));
   }
   // Buildings stand along the apron's far edge, facing the runway.
   const row = far - side * 22, along = t => at(apron.along[0] + apronLength * t);
@@ -1547,7 +1551,7 @@ export function createWorld(scene, renderer) {
     if (position) {
       sun.target.position.copy(position); sun.position.copy(position).addScaledVector(sunDirection, 7000);
       sunFlare.update(position, sunDirection, renderer.getDrawingBufferSize(viewSize).y);
-      runwayLights.uniforms.viewHeight.value = viewSize.y; runwayLights.uniforms.haze.value = scene.fog.density;
+      runwayLights.uniforms.time.value = time; runwayLights.uniforms.viewHeight.value = viewSize.y; runwayLights.uniforms.haze.value = scene.fog.density;
       if (Math.hypot(position.x - lastLodX, position.z - lastLodZ) > 500) updateDetail(position);
       if (pendingTiles.length || pendingStands.length) grow();
     }
