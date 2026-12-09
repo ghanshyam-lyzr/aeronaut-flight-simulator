@@ -32,13 +32,13 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: fourteen distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 14);
+test('the registry: fifteen distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 15);
   assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
     'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'plan-de-vauclair', 'sorre-meadow', 'pic-blanc',
-    'ile-haute', 'ile-aux-phoques']);
+    'ile-haute', 'ile-aux-phoques', 'mille-lacs']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'alpage', 'farm', 'altiport', 'island', 'islet']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'alpage', 'farm', 'altiport', 'island', 'islet', 'lakeland']));
   assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);

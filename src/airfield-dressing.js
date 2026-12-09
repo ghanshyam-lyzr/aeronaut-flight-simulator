@@ -30,6 +30,7 @@ export const PARKED = Object.freeze({
   alpage: ['bush', 'biplane'],
   island: ['commuter', 'trainer', 'utility', 'bush', 'commuter'],
   islet: ['bush', 'ultralight'],
+  lakeland: ['bush', 'utility', 'trainer', 'bush'],
 });
 // Fields whose buildings stand off the usual row: Alpine Field's terminal is near the runway, so its aircraft park in front of it.
 const ROW = { 'alpine-field': 72 };

@@ -79,6 +79,13 @@ export const SHAPES = Object.freeze({
   // close in again `edge` metres from the world's centre, and each field in
   // the isles (airports.js) stands on an island of its own.
   isles: { x: -49000, z: 56000, rx: 20000, rz: 11500, scale: .0006, floor: -55, land: .6, rise: 1000, cliff: [6, 70], edge: 66000 },
+  // Les Mille Lacs: a lowland scoured by the ice north of Lac Long. Inside a noisy
+  // ellipse the ranges give way to low rock knolls and lakes, long in the way the
+  // ice flowed (`flow`, radians from +x toward +z): wherever the lake noise falls
+  // below `water` the ground dips under the lake level, down to `floor`, and above
+  // it the knolls rise `relief` metres per unit of noise. The walls close in again
+  // `edge` metres from the world's centre.
+  lakes: { x: 50000, z: -52500, rx: 15500, rz: 13000, flow: 1.2, scale: .0007, water: .47, relief: 500, floor: -25, edge: 66000 },
 });
 
 // Low corridors between regions, flyable below the ridgelines (and by
@@ -109,6 +116,8 @@ export const ROUTES = Object.freeze([
     points: [[180, 30500, -15], [300, 35000, -15], [900, 40000, -15], [1500, 46500, -15]] },
   { id: 'fjord-de-lisse', name: 'Fjord de Lisse', from: 'southern-coast', to: 'western-highlands', width: 520, outer: true,
     points: [[-25500, 51000, -60], [-31500, 47800, -55], [-35800, 43200, -45], [-41000, 40000, -30], [-44000, 37000, 180], [-46000, 34500, 700]] },
+  { id: 'pas-des-lacs', name: 'Pas des Lacs', from: 'northern-glaciers', to: 'lake-district', width: 650, outer: true,
+    points: [[44500, -40400, -20], [47500, -42800, -20], [49000, -45500, -15]] },
   { id: 'pas-de-cendre', name: 'Pas de Cendre', from: 'western-valley', to: 'western-highlands', width: 560, outer: true,
     points: [[-26800, -12500, 640], [-31500, -13500, 900], [-36000, -14000, 1050], [-40500, -14500, 820]] },
   // The Mer d'Aurin opens west into the Baie de Kervenn: open water already.
@@ -147,6 +156,8 @@ export const REGIONS = Object.freeze([
     summary: "The Mer d'Aurin: an inland sea with a rocky archipelago, a coastal plain on its north shore and the Fjord de Lisse." },
   { id: 'western-highlands', name: 'Cendre Highlands', kind: 'volcanic tableland', bounds: [-66000, -40000, -37000, 37000], elevation: [550, 1400],
     summary: 'A lava tableland near 760 m: a caldera with its crater lake, lava tongues and cinder cones.' },
+  { id: 'lake-district', name: 'Les Mille Lacs', kind: 'lake district', bounds: [40000, -68000, 68000, -43000], elevation: [10, 300],
+    summary: 'A lowland scoured by the ice north of Lac Long: hundreds of long lakes between knolls of smoothed rock and forest, walled in by the high ranges.' },
   { id: 'northern-glaciers', name: 'Vauclair Glaciers', kind: 'glacial valley', bounds: [-46000, -66000, 46000, -39000], elevation: [10, 2400],
     summary: 'A U-shaped glacial trough from snowbound cirques down to the finger lake Lac Long.' },
   { id: 'outer-ranges', name: 'Outer Ranges', kind: 'mountains', bounds: [WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ], elevation: [900, 4500],
@@ -210,6 +221,11 @@ export const LANDMARKS = Object.freeze([
   { name: 'Grande Île', type: 'island', region: 'western-isles', x: -59800, z: 58800 },
   { name: 'Les Aiguilles', type: 'island', region: 'western-isles', x: -56850, z: 50230 },
   { name: 'Port-Kervenn', type: 'village', region: 'western-isles', x: -29250, z: 51600 },
+  { name: 'Lac Profond', type: 'lake', region: 'lake-district', x: 42500, z: -58500 },
+  { name: 'Lac des Pins', type: 'lake', region: 'lake-district', x: 51000, z: -61500 },
+  { name: 'Roc Poli', type: 'butte', region: 'lake-district', x: 50750, z: -50000 },
+  { name: 'Saint-Ours-des-Lacs', type: 'village', region: 'lake-district', x: 52500, z: -48500 },
+  { name: 'Pas des Lacs', type: 'gorge', region: 'outer-ranges', x: 47500, z: -42800, y: 500 },
 ]);
 
 // Villages: [x, z, spread in metres, houses attempted]. The first four are the
@@ -227,6 +243,8 @@ export const VILLAGES = Object.freeze([
   [-47000, -15500, 800, 36], [-51500, 21000, 700, 30], [-60000, -20000, 600, 22],
   // Port-Kervenn, on an island in the mouth of the Baie de Kervenn.
   [-29250, 51600, 500, 24],
+  // Saint-Ours-des-Lacs, on the knolls above the head of the Pas des Lacs.
+  [52500, -48500, 450, 22],
 ]);
 
 // Flat, open ground surveyed for future airfields: centre, heading (radians, 0 =

@@ -15,7 +15,9 @@ export function noise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx =
 export function fbm(x, z) { return noise(x, z) * .55 + noise(x * 2.03 + 17, z * 2.03 + 31) * .27 + noise(x * 4.13 + 51, z * 4.13 + 11) * .12 + noise(x * 8.17, z * 8.17) * .06; }
 function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
 
-const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K } = SHAPES;
+const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K, lakes: M } = SHAPES;
+// The way the ice flowed across the lake district, for its long lakes.
+const FLOW_C = Math.cos(M.flow), FLOW_S = Math.sin(M.flow);
 // Four widths (plus the wobble of up to 370 m) from its line a corridor has
 // handed the ground back to the mountainside, so points outside this box skip it.
 const boxed = r => {
@@ -256,6 +258,18 @@ function outerHeight(x, z, h) {
         isle = mix(own, Math.max(own, mix(Math.min(isle, g.airport.elevation - 1), isle, smooth(1.1, 1.7, r))), smooth(1.1, 1.25, r));
       }
       h = mix(h, isle, weight);
+    }
+  }
+  // Les Mille Lacs: rock knolls and long lakes where the ice scoured the ground.
+  if (x > 34000 && z < -38000) {
+    const e = Math.sqrt(((x - M.x) / M.rx) ** 2 + ((z - M.z) / M.rz) ** 2) + (noise(x * .0003 + 211, z * .0003 + 223) - .5) * .3;
+    const weight = (1 - smooth(.8, 1.05, e)) * (1 - smooth(M.edge - 2500, M.edge + 2500, Math.max(x, -z) + (noise(x * .0005 + 227, z * .0005 + 229) - .5) * 3000));
+    if (weight > 0) {
+      const u = x * FLOW_C + z * FLOW_S, w = z * FLOW_C - x * FLOW_S;
+      const k = fbm(u * M.scale * .45 + 301, w * M.scale + 307) * .75 + fbm(x * .0021 + 311, z * .0021 + 313) * .25 - M.water;
+      // Bare knolls of ice-smoothed rock, up to twenty metres, on the higher ground.
+      const knolls = (fbm(x * .004 + 317, z * .004 + 331) - .5) * 40 * smooth(0, .06, k);
+      h = mix(h, k < 0 ? Math.max(M.floor, 11 + k * M.relief * 1.5) : 11 + k * M.relief + knolls, weight);
     }
   }
   // Vauclair: the glacial trough and the cirques in its walls.
@@ -519,6 +533,16 @@ ${ISLE_FIELDS.map(g => `      {
         }
       }`).join('\n')}
       h = mix(h, isle, weight);
+    }
+  }
+  if (x > 34000. && z < -38000.) {
+    float e = length(vec2((x - ${v(M.x)}) / ${v(M.rx)}, (z - ${v(M.z)}) / ${v(M.rz)})) + (groundNoise(x * .0003 + 211., z * .0003 + 223.) - .5) * .3;
+    float weight = (1. - groundSmooth(.8, 1.05, e)) * (1. - groundSmooth(${v(M.edge - 2500)}, ${v(M.edge + 2500)}, max(x, -z) + (groundNoise(x * .0005 + 227., z * .0005 + 229.) - .5) * 3000.));
+    if (weight > 0.) {
+      float u = x * ${v(FLOW_C)} + z * ${v(FLOW_S)}, w = z * ${v(FLOW_C)} - x * ${v(FLOW_S)};
+      float k = groundFbm(u * ${v(M.scale * .45)} + 301., w * ${v(M.scale)} + 307.) * .75 + groundFbm(x * .0021 + 311., z * .0021 + 313.) * .25 - ${v(M.water)};
+      float knolls = (groundFbm(x * .004 + 317., z * .004 + 331.) - .5) * 40. * groundSmooth(0., .06, k);
+      h = mix(h, k < 0. ? max(${v(M.floor)}, 11. + k * ${v(M.relief * 1.5)}) : 11. + k * ${v(M.relief)} + knolls, weight);
     }
   }
   if (x > ${v(TROUGH_BOX[0])} && x < ${v(TROUGH_BOX[2])} && z > ${v(TROUGH_BOX[1])} && z < ${v(TROUGH_BOX[3])}) {
