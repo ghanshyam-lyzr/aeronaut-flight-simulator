@@ -21,3 +21,23 @@ On final at golden hour:
 
 ![Before](runway-glow/before-golden-final.png)
 ![After: edge lights and the green threshold row](runway-glow/after-golden-final.png)
+
+## Approach lights, flashers and red runway ends
+
+Each end of a lit runway now has the lights a pilot looks for on a real approach:
+
+- **Approach lights:** white bars of five lights every 30 m before each threshold, 420 m out on runways of 2,000 m and more and 240 m on shorter ones. They stand on the ground or the lake under them (`localGround()` in `src/world.js`).
+- **The rabbit:** a bright flasher on each bar fires in turn, twice a second, from the farthest bar in to the threshold.
+- **Directional threshold and end lights:** on the same spots, green lights face the approach and red lights face back down the runway. Coming in you see green at your end and red at the far end; rolling out you see red ahead. A light is drawn only when you are in front of it (`facing`); hidden and dark flashers get zero point size.
+
+`runwayLightLayout()` lays them out in each field's local frame and is unit-tested. Still one point draw per lit field: Alpine Field went from 58 to 176 points.
+
+Debug renders of the real `createWorld` at golden hour. On final, 1 km out at 62 m, the approach bars and a flash lead to the runway:
+
+![Before](runway-glow/before-golden-final-0.25.png)
+![After](runway-glow/after-golden-final-0.25.png)
+
+Rolling out: the far end was green; it is now red, as on a real runway.
+
+![Before](runway-glow/before-golden-rollout-0.png)
+![After](runway-glow/after-golden-rollout-0.png)
