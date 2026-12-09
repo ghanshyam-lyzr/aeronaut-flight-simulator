@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { createCockpit } from '../src/aircraft.js';
-import { createGlassCockpit, glassReadout, glassControlPose, GLASS_TRAVEL, GLASS_DISPLAYS } from '../src/glass-cockpit.js';
+import { createGlassCockpit, glassReadout, glassControlPose, GLASS_TRAVEL, GLASS_DISPLAYS, GLASS_LAYOUTS } from '../src/glass-cockpit.js';
 import { FlightController } from '../src/flight.js';
 import { Autopilot } from '../src/autopilot.js';
 import { Systems } from '../src/systems.js';
@@ -64,7 +64,8 @@ test('controls move with the pilot: linked yokes, thrust levers, flap, gear and 
 });
 
 test('every part stays beyond the 1 m near plane at every control extreme; the displays sit in a row under the glareshield', () => {
-  const deck = createGlassCockpit('jet'), box = new Box3();
+  for (const id of ['jet', 'airliner']) {
+  const deck = createGlassCockpit(id), box = new Box3();
   for (const inputs of [{ pitch: 1, roll: 1, yaw: 1 }, { pitch: -1, roll: -1, yaw: -1 }, {}]) {
     deck.userData.update({ throttle: 0, flaps: 2, gearDown: true, pitchTrim: 1 }, inputs, {});
     deck.updateMatrixWorld(true);
@@ -74,10 +75,23 @@ test('every part stays beyond the 1 m near plane at every control extreme; the d
       assert.ok(box.max.z < -1, `${o.name || 'part'} reaches z=${box.max.z.toFixed(2)} with ${JSON.stringify(inputs)}`);
     });
   }
-  assert.deepEqual(GLASS_DISPLAYS.x.map(Math.sign), [-1, -1, 1, 1]);
-  assert.ok(GLASS_DISPLAYS.y + GLASS_DISPLAYS.height / 2 < 0, 'the displays hang below the glareshield edge');
   assert.ok(deck.userData.eyePitch < 0, 'the resting head looks a little down at the displays');
   disposeObject(deck);
+  }
+  assert.deepEqual(GLASS_DISPLAYS.x.map(Math.sign), [-1, -1, 1, 1]);
+  assert.ok(GLASS_DISPLAYS.y + GLASS_DISPLAYS.height / 2 < 0, 'the displays hang below the glareshield edge');
+});
+
+test('the 737 deck sits to the right of the captain\'s eye with five displays, a centre post and the pedestal on the centreline', () => {
+  const deck = createCockpit('airliner'), L = GLASS_LAYOUTS.airliner;
+  assert.equal(deck.name, 'Boeing 737-800 — cockpit');
+  assert.equal(deck.userData.panel.position.x, L.centre, 'the panel is centred on the aircraft, 0.65 m right of the captain');
+  assert.equal(named(deck, 'display bezel').length, 5); assert.equal(named(deck, 'centre post').length, 1);
+  assert.ok(L.displays.x[0] + L.centre < 0 && L.displays.x[1] + L.centre >= 0, 'the captain\'s PFD is a little left of straight ahead and the ND dead ahead');
+  assert.equal(named(deck, 'pilot yoke')[0].position.x + L.centre, 0, 'the captain\'s yoke is straight ahead of the eye');
+  const vela = createCockpit('jet');
+  assert.equal(named(vela, 'centre post').length, 0, 'the Vela keeps its one-piece windshield'); assert.equal(named(vela, 'display bezel').length, 4);
+  disposeObject(deck); disposeObject(vela);
 });
 
 test('jet and unknown saved aircraft dispatch to the glass deck; fit narrows and raises the panel on phones', () => {

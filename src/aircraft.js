@@ -499,7 +499,8 @@ export function createCockpit(type = 'jet') {
   if (type === 'interceptor') return createInterceptorCockpit();
   if (type === 'helicopter') return createHelicopterCockpit();
   if (type === 'transport') return createTransportCockpit();
-  if (type !== 'fighter' && type !== 'airliner') return createGlassCockpit('jet');
+  if (type === 'airliner') return createGlassCockpit('airliner');
+  if (type !== 'fighter') return createGlassCockpit('jet');
   const fighter = type === 'fighter', airliner = type === 'airliner';
   const info = aircraftType(type);
   const cockpit = new THREE.Group();
