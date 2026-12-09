@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
-import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, lampLevel, cabinPositions } from './landmarks.js';
+import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, lampLevel, cabinPositions, gondolaPositions } from './landmarks.js';
 import { WATER_LEVEL } from './regions.js';
 
 // Foundations run this far below the lowest ground under a part, so nothing
@@ -184,29 +184,36 @@ function harbour(parts, m, s) {
   add(new THREE.BoxGeometry(4, 3, 4), m.iron, 200, deck + 18.5, 98);
 }
 
-// The Vauclair cable car: a station at each end, its cable housing facing along
-// the line, a lattice pylon wherever the route needs one, and two track cables.
-// The cabins are built separately (cableCabins) because they move.
+// A cable line (the Vauclair cable car, the Mont Argent gondola): a station at each
+// end, its cable housing facing along the line, and its pylons. The cabins and
+// cables are added in buildLandmarks because the cabins move.
 function cablecar(parts, m, way) {
-  const { structure: s, supports } = way, [top, bottom] = [supports.at(-1), supports[0]];
+  const { structure: s, supports, spec } = way, [top, bottom] = [supports.at(-1), supports[0]], gondola = s.type === 'gondola';
   const yaw = Math.atan2(top.x - bottom.x, -(top.z - bottom.z));
   for (const [p, facing] of [[bottom, yaw], [top, yaw + Math.PI]]) {
     const base = lowest(p.x, p.z, 14), origin = { x: p.x, y: base, z: p.z }, lift = p.ground - base;
     const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, facing, x, y, z, r);
     // The cable housing where the cables end, the docked cabin inside it, open toward
     // the line; the hall behind, set into the slope.
-    const roof = lift + CABLE.station + 2.5;
+    const roof = lift + spec.station + 2.5;
     add(new THREE.BoxGeometry(18, roof + FOOTING, 14), m.white, 0, (roof - FOOTING) / 2, 2);
     add(new THREE.BoxGeometry(19, 1, 15), m.slate, 0, roof + .5, 2);
-    add(new THREE.BoxGeometry(12, 13, .4), m.iron, 0, lift + CABLE.station - 6, -5.1);
+    add(new THREE.BoxGeometry(12, spec.station - 3, .4), m.iron, 0, lift + spec.station / 2 + 1, -5.1);
     add(new THREE.BoxGeometry(20, lift + 10 + FOOTING, 22), m.stone, 0, (lift + 10 - FOOTING) / 2, 20);
     add(new THREE.CylinderGeometry(1, 1, 22.4, 3).rotateX(-Math.PI / 2).scale(21.5 / Math.sqrt(3), 2, 1).translate(0, 1, 0), m.slate, 0, lift + 10, 20);
     add(new THREE.BoxGeometry(14, 3, .4), m.glass, 0, lift + 4, 8.8);
   }
-  // Pylons: a tapering lattice of four legs braced every 8 m, with a crossarm for the two cables.
+  // Pylons: a gondola's are single steel masts with a crossarm; a cable car's a
+  // tapering lattice of four legs braced every 8 m.
   for (const p of supports.slice(1, -1)) {
     const origin = { x: p.x, y: p.ground, z: p.z }, height = p.y - p.ground;
     const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, yaw, x, y, z, r);
+    if (gondola) {
+      add(new THREE.CylinderGeometry(.7, 1, height + 3, 8), m.iron, 0, height / 2 - 1.5, 0);
+      add(new THREE.BoxGeometry(spec.gauge * 2 + 2, .8, 1.2), m.iron, 0, height, 0);
+      for (const k of [-1, 1]) add(new THREE.BoxGeometry(.6, .6, 6), m.iron, k * spec.gauge, height + .2, 0);
+      continue;
+    }
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.CylinderGeometry(.35, .45, height + 4, 5), m.iron, sx * 2.2, height / 2 - 2, sz * 2.2);
     for (let h = 6; h < height; h += 8) for (const r of [0, Math.PI / 2]) add(new THREE.BoxGeometry(4.8, .3, .3), m.iron, 0, h, 0, new THREE.Euler(0, r, 0));
     add(new THREE.BoxGeometry(12, 1.2, 2), m.iron, 0, height, 0);
@@ -222,6 +229,19 @@ function cabinGeometry() {
     paint(new THREE.BoxGeometry(4.2, 3.4, 7.4).translate(0, -CABLE.hang - 1.7, 0), PAINT.scarlet),
     paint(new THREE.BoxGeometry(4.3, 1.1, 7.5).translate(0, -CABLE.hang - 1.1, 0), 0x9fc3cc),
     paint(new THREE.BoxGeometry(4.6, .4, 7.8).translate(0, -CABLE.hang + .1, 0), 0xd9d6cc),
+  ];
+  const geometry = mergeGeometries(parts); parts.forEach(g => g.dispose());
+  return geometry;
+}
+
+/** A gondola cabin for six: a yellow body with a glazed band on a short hanger, in one geometry. */
+function gondolaGeometry(hang) {
+  const parts = [
+    paint(new THREE.BoxGeometry(.25, hang, .25).translate(0, -hang / 2, 0), 0x2f3436),
+    paint(new THREE.BoxGeometry(.6, .5, 1.6).translate(0, .1, 0), 0x2f3436),
+    paint(new THREE.BoxGeometry(2.2, 2.3, 2.2).translate(0, -hang - 1.15, 0), 0xe0b12f),
+    paint(new THREE.BoxGeometry(2.25, .8, 2.25).translate(0, -hang - .75, 0), 0x9fc3cc),
+    paint(new THREE.BoxGeometry(2.4, .25, 2.4).translate(0, -hang + .1, 0), 0xd9d6cc),
   ];
   const geometry = mergeGeometries(parts); parts.forEach(g => g.dispose());
   return geometry;
@@ -291,15 +311,22 @@ export function buildLandmarks(scene) {
     group.add(core, halo);
     return { core, halo };
   });
-  // Each cable car's two track cables, 8 m apart, and its two cabins, one on each.
-  const cabinShape = cabinGeometry(), cabins = [];
+  // Each line's two cables, 2 × gauge apart. A cable car has a cabin on each; a
+  // gondola's many cabins circle the loop, one instanced draw for all of them.
+  const cabinShape = cabinGeometry(), cabins = [], gondolas = [], spot = new THREE.Vector3(), unit = new THREE.Vector3(1, 1, 1), place = new THREE.Matrix4();
   for (const { way, yaw } of ways) {
-    const side = [Math.cos(yaw) * 4, Math.sin(yaw) * 4], points = [];
+    const gauge = way.spec.gauge, side = [Math.cos(yaw) * gauge, Math.sin(yaw) * gauge], points = [];
     for (const k of [-1, 1]) for (let i = 0; i < 160; i++) for (const u of [i / 160, (i + 1) / 160]) {
       const p = way.at(u); points.push(p.x + side[0] * k, p.y, p.z + side[1] * k);
     }
     const cables = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), new THREE.LineBasicMaterial({ color: 0x2a2d2e }));
     group.add(cables);
+    if (way.structure.type === 'gondola') {
+      const fleet = new THREE.InstancedMesh(gondolaGeometry(way.spec.hang), m.painted, way.spec.cabins);
+      fleet.frustumCulled = false; fleet.name = 'gondola cabins'; group.add(fleet);
+      gondolas.push({ fleet, way, side, rotation: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw) });
+      continue;
+    }
     for (const k of [-1, 1]) {
       const cabin = new THREE.Mesh(cabinShape, m.painted); cabin.rotation.y = -yaw; group.add(cabin);
       cabins.push({ cabin, way, offset: [side[0] * k, side[1] * k], k });
@@ -318,7 +345,15 @@ export function buildLandmarks(scene) {
       const p = way.at(k < 0 ? up : down);
       cabin.position.set(p.x + offset[0], p.y, p.z + offset[1]);
     }
+    for (const { fleet, way, side, rotation } of gondolas) {
+      gondolaPositions(way, time).forEach(({ u, side: k }, i) => {
+        const p = way.at(u);
+        place.compose(spot.set(p.x + side[0] * k, p.y, p.z + side[1] * k), rotation, unit);
+        fleet.setMatrixAt(i, place);
+      });
+      fleet.instanceMatrix.needsUpdate = true;
+    }
   }
   update(0);
-  return { group, lamps, cabins: cabins.map(c => c.cabin), update };
+  return { group, lamps, cabins: cabins.map(c => c.cabin), gondolas: gondolas.map(g => g.fleet), update };
 }

@@ -1,6 +1,6 @@
 # Built landmarks
 
-Lighthouses, a harbour, a cable car, a castle and village churches give pilots things to find and fly to by sight.
+Lighthouses, a harbour, a cable car, a gondola, a castle and village churches give pilots things to find and fly to by sight.
 They are defined in `src/landmarks.js` (pure data, no three.js) and built by `src/landmark-scenery.js`.
 
 | Name | Kind | Where |
@@ -10,6 +10,7 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
 | Phare d'Aurin | lighthouse | The shore below Aurin, near the mouth of the Gorges d'Aurin |
 | Vieux-Port d'Aurin | harbour | The shore below Aurin, 800 m east of its lighthouse |
 | Téléphérique de Vauclair | cable car | Vauclair village, up the trough's south wall to a summit station at 2,330 m |
+| Télécabine du Mont Argent | gondola | From the Lake Azure shore near Alpine Field up Mont Argent's shoulder to 1,405 m |
 | Phare des Écueils | lighthouse | The southern cliff of Les Écueils, in the Mer d'Aurin |
 | Phare de Lisse | lighthouse | The shore below Lisse, where the way into the Fjord de Lisse starts |
 
@@ -26,6 +27,12 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **The cabins**: two red cabins, one on each of the two track cables, shuttle in opposite directions. A round trip takes 5 minutes; they ease in and out of the stations and pass halfway.
   - **Cost**: the cables are one line draw, and each cabin is one mesh that only moves each frame.
   - Trees keep off both stations.
+- **Télécabine du Mont Argent**: a circulating gondola beside Alpine Field (`cable` numbers on its `STRUCTURES` entry, `gondolaPositions`).
+  - **The line**: from the Lake Azure shore (47 m) to a shoulder of Mont Argent (1,405 m), 2.7 km long.
+  - **Pylons**: steel masts at most 320 m apart (`maxSpan`), with more where the slope bulges. There are 20 in all, and the cable keeps 12 m clear of the ground.
+  - **Cabins**: 36 yellow cabins circle continuously at 5 m/s, up one cable and down the other, as one instanced draw.
+  - **Trees** keep off a 14 m corridor under every cable line (the cable car's too), as a lift line is cleared.
+  - **Shared numbers**: `cableSpec` merges a line's own numbers (station height, sag, clearance, pylon height, gauge) over `CABLE`.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -54,6 +61,9 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![The Mont Argent gondola from the valley](landmarks/telecabine-mont-argent.png)
+![A pylon and cabins](landmarks/telecabine-pylon.png)
 
 ![The cable car's cabins passing halfway](landmarks/telepherique-passing.png)
 ![A cabin over Val Vauclair](landmarks/telepherique-cabin.png)

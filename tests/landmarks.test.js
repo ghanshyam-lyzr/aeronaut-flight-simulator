@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Box3, Vector3, Matrix4 } from 'three';
-import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions } from '../src/landmarks.js';
+import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions, gondolaPositions } from '../src/landmarks.js';
 import { buildLandmarks, HARBOUR } from '../src/landmark-scenery.js';
 import { buildVillages, groundHeight, outerTrees } from '../src/world.js';
 import { WORLD } from '../src/regions.js';
@@ -42,8 +42,8 @@ test("Aurin's harbour: quay on the shore, basin and moorings afloat", () => {
 });
 
 test('the Vauclair cable car climbs from the valley to its summit station, clear of the slope', () => {
-  assert.equal(CABLEWAYS.length, 1);
-  const way = CABLEWAYS[0], s = way.structure, [bottom, top] = [way.supports[0], way.supports.at(-1)];
+  assert.equal(CABLEWAYS.length, 2);
+  const way = CABLEWAYS.find(w => w.structure.type === 'cablecar'), s = way.structure, [bottom, top] = [way.supports[0], way.supports.at(-1)];
   assert.equal(regionAt(...s.to).id, s.region);
   assert.ok(clearOfFields(...s.to) && groundHeight(...s.to) > WATER_LEVEL + 1);
   assert.ok(top.ground - bottom.ground > 1000, `climbs ${(top.ground - bottom.ground).toFixed(0)} m`);
@@ -60,6 +60,34 @@ test('the Vauclair cable car climbs from the valley to its summit station, clear
   assert.deepEqual(cabinPositions(CABLE.period / 2), [1, 0]);
   for (let t = 0; t < CABLE.period; t += 3.7) { const [a, b] = cabinPositions(t); assert.ok(a >= 0 && a <= 1 && Math.abs(a + b - 1) < 1e-9); }
   assert.deepEqual(cabinPositions(42), cabinPositions(42 + CABLE.period * 2));
+});
+
+test('the Mont Argent gondola climbs from Lake Azure on short spans, its cabins circling the loop', () => {
+  const way = CABLEWAYS.find(w => w.structure.type === 'gondola'), s = way.structure, c = way.spec;
+  assert.equal(s.region, 'central-valley');
+  for (const [x, z] of [[s.x, s.z], s.to]) {
+    assert.equal(regionAt(x, z).id, s.region);
+    assert.ok(clearOfFields(x, z) && groundHeight(x, z) > WATER_LEVEL + 20);
+  }
+  const [bottom, top] = [way.supports[0], way.supports.at(-1)];
+  assert.ok(top.ground - bottom.ground > 1200, `climbs ${(top.ground - bottom.ground).toFixed(0)} m`);
+  // Pylons at most c.maxSpan apart, each c.pylon tall, and the cable at least c.clearance off the slope between stations.
+  for (let k = 1; k < way.supports.length; k++) assert.ok((way.supports[k].u - way.supports[k - 1].u) * way.plan <= c.maxSpan + 1e-6);
+  assert.ok(way.supports.slice(1, -1).every(p => Math.abs(p.y - p.ground - c.pylon) < 1e-9) && way.supports.length >= 10);
+  for (let u = 0; u <= 1; u += .0005) {
+    const p = way.at(u), clear = p.y - groundHeight(p.x, p.z), fromStation = Math.min(u, 1 - u) * way.plan;
+    // The route checks clearance every few metres; between its samples the cable may pass half a metre closer.
+    assert.ok(clear >= (fromStation > 60 ? c.clearance - .5 : c.station - 4), `${clear.toFixed(1)} m at u=${u.toFixed(4)}`);
+  }
+  // Trees keep off the corridor under the cables.
+  for (let u = 0; u <= 1; u += .01) { const p = way.at(u); assert.ok(onLandmark(p.x + 6, p.z) && onLandmark(p.x - 6, p.z)); }
+  // Cabins: evenly spaced round the loop, half going up and half coming down, moving at c.speed.
+  const at = gondolaPositions(way, 0), later = gondolaPositions(way, 10);
+  assert.equal(at.length, c.cabins);
+  assert.equal(at.filter(p => p.side < 0).length, c.cabins / 2);
+  for (const p of at) assert.ok(p.u >= 0 && p.u <= 1);
+  const moved = (later[3].u - at[3].u) * way.plan * (at[3].side < 0 ? 1 : -1);
+  assert.ok(Math.abs(moved - c.speed * 10) < 1e-6, `moved ${moved} m in 10 s`);
 });
 
 test('nearly every village has one church, near its centre on flat dry ground', () => {
@@ -133,7 +161,7 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
       }
       const ground = groundHeight(s.x, s.z);
       assert.ok(box.max.y - ground < 45, `${s.name} top ${(box.max.y - ground).toFixed(1)} m`);
-      assert.ok(box.max.y - ground > 20, `${s.name} rises`);
+      assert.ok(box.max.y - ground > (s.type === 'gondola' ? 8 : 20), `${s.name} rises`);
     }
     // Churches: every nave and tower reaches down into the ground and spires stay low.
     const towers = meshes.filter(m => m.isInstancedMesh)[2], spires = meshes.filter(m => m.isInstancedMesh)[4], matrix = new Matrix4(), p = new Vector3();
@@ -146,13 +174,25 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
     });
     built.update(.1);
     assert.ok(built.group.children.some(m => m.material?.opacity > 0), 'a lamp flashes');
+    // The gondola's cabins ride its cables, clear of the slope away from the stations.
+    const [fleet] = built.gondolas, gondola = CABLEWAYS.find(w => w.structure.type === 'gondola');
+    assert.equal(fleet.count, gondola.spec.cabins);
+    for (const t of [0, 37, 400]) {
+      built.update(t);
+      const m = new Matrix4(), p = new Vector3();
+      gondolaPositions(gondola, t).forEach(({ u }, i) => {
+        fleet.getMatrixAt(i, m); p.setFromMatrixPosition(m);
+        assert.ok(Math.abs(p.y - gondola.at(u).y) < 1e-3);
+        if (Math.min(u, 1 - u) * gondola.plan > 60) assert.ok(p.y - gondola.spec.hang - 2.3 > groundHeight(p.x, p.z) + 4, `gondola cabin ${i} at t=${t}`);
+      });
+    }
     // The cabins ride their cables and their floors stay well above the slope.
     assert.equal(built.cabins.length, 2);
     for (let t = 0; t < CABLE.period; t += 11) {
       built.update(t);
       const [up, down] = cabinPositions(t);
       built.cabins.forEach((cabin, i) => {
-        const p = CABLEWAYS[0].at(i ? down : up);
+        const p = CABLEWAYS.find(w => w.structure.type === 'cablecar').at(i ? down : up);
         assert.ok(Math.abs(cabin.position.y - p.y) < 1e-6);
         assert.ok(cabin.position.y - CABLE.hang - 3.4 > groundHeight(cabin.position.x, cabin.position.z) + 4, `cabin ${i} at t=${t}`);
       });
