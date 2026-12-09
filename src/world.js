@@ -1233,7 +1233,7 @@ function alpineField(scene, materials) {
   const sock = windsock(group, -60, 335, materials);
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
   batchStatic(group);
-  return { ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock };
+  return withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group);
 }
 
 /** Height in an airport group's local frame of the ground (or lake) under its local (x, z): approach lights stand on it. */
@@ -1392,7 +1392,20 @@ function networkField(scene, airport, materials) {
   // Until the first wind, every sock faces the same world direction as Alpine Field's (undoing the group's yaw).
   sock.rotation.y = airport.heading;
   batchStatic(group);
-  return { ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock };
+  return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
+}
+
+// A field's buildings, surfaces and markings are left undrawn beyond AIRPORT_DRAWN,
+// where the haze hides about 95% of them even in clear air: in clear weather the fog
+// factor at 40 km is about 1 - e^-(40,000 × 0.000043)² ≈ 0.95. Its runway lights
+// (the glow points) still draw, so a lit field reads from afar as before.
+export const AIRPORT_DRAWN = 40000;
+/** The field with its scene group attached, not enumerable, so copies of the field never carry it. */
+function withGroup(field, group) { return Object.defineProperty(field, 'group', { value: group }); }
+/** Shows or hides a field's meshes by its distance from `position` (its lights always draw). */
+function airportDetail(field, position) {
+  const near = Math.hypot(position.x - field.position.x, position.y - field.position.y, position.z - field.position.z) - field.runwayLength / 2 < AIRPORT_DRAWN;
+  for (const child of field.group.children) if (!child.isPoints) child.visible = near;
 }
 
 function airports(scene, glow, prepare = () => {}) {
@@ -2036,6 +2049,7 @@ export function createWorld(scene, renderer) {
     { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2, wanted: () => true, plant: plantGroves, far: GROVE_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => GROVE_RANGE[quality] ?? GROVE_RANGE.high },
   ];
   function updateDetail(position) {
+    for (const field of fields) airportDetail(field, position);
     const forestRange = FOREST_RANGE[quality] ?? FOREST_RANGE.high, full = FULL_RANGE[quality] ?? FULL_RANGE.high;
     pendingTiles.length = 0;
     for (const mesh of terrainMeshes) {
