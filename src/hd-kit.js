@@ -133,7 +133,52 @@ export function createHdKit(group, stations) {
     const disc = part(new THREE.CircleGeometry(radius, 40), materials.disc, prop, 'prop disc'); disc.castShadow = false; disc.renderOrder = 2;
     return prop;
   }
-  return { surfaces, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller };
+  /** A rounded (squircle) window or panel on the hull, centred at `z`/`angle`, `halfZ` metres long and `halfAngle` radians tall. */
+  function porthole(z, angle, halfZ, halfAngle, lift, roundness = 4, rows = 2, cols = 16) {
+    const e = 2 / roundness;
+    return grid(rows, cols, (u, v) => {
+      const a = v * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      return hull(z + Math.sign(c) * Math.abs(c) ** e * halfZ * u, angle + Math.sign(s) * Math.abs(s) ** e * halfAngle * u, lift);
+    });
+  }
+  /** A cheat line on both flanks: `angleAt(z)` is its height as a hull angle on the right side (0 the side, π/2 the roof). */
+  function stripe(z0, z1, angleAt, width, lift, material, rows = 60) {
+    for (const side of [-1, 1]) part(grid(rows, 2, (u, v) => {
+      const z = mix(z0, z1, u), a = angleAt(z) + (v - 0.5) * width;
+      return hull(z, side > 0 ? a : Math.PI - a, lift);
+    }, side < 0), material);
+  }
+  /**
+   * A streamlined pod (an engine nacelle or fairing) from z0 to z1: a superellipse section `w` wide, `top` above and
+   * `bottom` below its axis, opening to `open` of full size at the front for a spinner, tapering over the last `tail`
+   * of its length while its axis rises by `rise` (a nacelle's tail fairing into the wing).
+   */
+  function pod({ x = 0, y = 0, z0, z1, w, top, bottom, nose = 0.2, tail = 0.35, open = 0.3, rise = 0, n = 2.2, rows = 32, cols = 24 }, material, parent = group) {
+    const shape = u => u < nose ? open + (1 - open) * Math.sin(Math.PI / 2 * u / nose) : u > 1 - tail ? Math.max(0.05, Math.cos(Math.PI / 2 * (u - 1 + tail) / tail)) : 1;
+    return part(grid(rows, cols, (u, v) => {
+      const s = shape(u), a = v * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a), e = 2 / n;
+      const cy = y + (u > 1 - tail ? rise * (1 - s) : 0);
+      return new THREE.Vector3(x + Math.sign(c) * Math.abs(c) ** e * w * s, cy + Math.sign(sn) * Math.abs(sn) ** e * (sn >= 0 ? top : bottom) * s, mix(z0, z1, u));
+    }), material, parent);
+  }
+  /**
+   * A left-side airstair door from z0 to z1, between `upper` radians above and `lower` below the side line, hinged along
+   * its bottom edge (lowerAirstair folds it out and down). A dark doorway sits behind it, three treads on its inner face,
+   * and `trim` ([a0, a1, material] in left-side hull angles) carries the cheat lines across it.
+   */
+  function airstair({ z0, z1, upper, lower, lift = 0.03, trim = [] }, materials) {
+    const a0 = Math.PI - upper, a1 = Math.PI + lower, zm = (z0 + z1) / 2, hinge = hull(zm, a1, lift);
+    part(skin(z0, z1, a0, a1, 0.012, 4, 8), materials.dark);
+    const stair = new THREE.Group(); stair.name = 'airstair door'; stair.position.copy(hinge); group.add(stair);
+    part(skin(z0, z1, a0, a1, lift, 4, 10).translate(-hinge.x, -hinge.y, -hinge.z), materials.paint, stair);
+    for (const [t0, t1, material] of trim) part(skin(z0, z1, t0, t1, lift + 0.004, 2, 3).translate(-hinge.x, -hinge.y, -hinge.z), material, stair);
+    for (let i = 1; i <= 3; i++) {
+      const p = hull(zm, mix(a0, a1, i / 4), lift).sub(hinge);
+      const tread = part(new THREE.BoxGeometry(0.16, 0.03, (z1 - z0) * 0.8), materials.dark, stair, 'airstair tread'); tread.position.set(p.x + 0.08, p.y, 0);
+    }
+    return stair;
+  }
+  return { surfaces, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair };
 }
 
 /**
