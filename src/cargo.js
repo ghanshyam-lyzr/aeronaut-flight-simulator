@@ -1,12 +1,13 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cargo as type } from './cargo-type.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
+import { batchStaticMeshes } from './static-batch.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
 
 const clamp = THREE.MathUtils.clamp;
-const mix = THREE.MathUtils.lerp;
+const mix = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
 const TAU = Math.PI * 2;
 
 // Montis C90, modelled in metres; the nose points down local -Z. Original geometry, not a real type.
@@ -31,133 +32,94 @@ export function cargoSection(z) {
   const a = STATIONS[i], b = STATIONS[i + 1], u = clamp((z - a[0]) / (b[0] - a[0]), 0, 1);
   return { hw: mix(a[1], b[1], u), hh: mix(a[2], b[2], u), cy: mix(a[3], b[3], u), n: 2 + 0.6 * clamp((z + 15) / 5, 0, 1) };
 }
-function hullPoint(z, angle, offset = 0) {
-  const s = cargoSection(z), c = Math.cos(angle), n = Math.sin(angle), e = 2 / s.n;
-  return [Math.sign(c) * Math.abs(c) ** e * (s.hw + offset), s.cy + Math.sign(n) * Math.abs(n) ** e * (s.hh + offset), z];
-}
 
 /** Procedural airframe: four propellers, moving surfaces, sponson-retracting tandem main gear and twin nose wheels. */
 export function createCargo() {
   const group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
-  const standard = (color, roughness = 0.35, metalness = 0.2) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
-  const materials = {
-    paint: new THREE.MeshPhysicalMaterial({ color: 'hsl(48, 20%, 90%)', roughness: 0.34, metalness: 0.1, clearcoat: 0.6, side: THREE.DoubleSide }),
-    accent: standard('hsl(84, 22%, 30%)'), stripe: standard('hsl(44, 62%, 64%)'), rubber: standard('hsl(210, 15%, 9%)', 0.88),
-    metal: standard('hsl(200, 12%, 62%)', 0.3, 0.8), dark: standard('hsl(205, 18%, 15%)', 0.55, 0.4),
-    glass: new THREE.MeshPhysicalMaterial({ color: 'hsl(201, 37%, 19%)', roughness: 0.1, metalness: 0.5, clearcoat: 1 }),
+  const hd = hdMaterials({ white: 'hsl(80, 8%, 90%)', accent: 'hsl(84, 24%, 29%)', stripe: 'hsl(44, 62%, 60%)', tips: 'hsl(48, 92%, 56%)' });
+  const materials = { paint: hd.paint, accent: hd.accent, stripe: hd.stripe, rubber: hd.rubber, metal: hd.metal, dark: hd.dark, glass: hd.glass, blades: hd.blades, tips: hd.tips };
+  hd.disc.dispose();
+  // The kit lofts the same hold the cargoSection stations describe: top and bottom equal, boxier aft of the nose.
+  const kit = createHdKit(group, STATIONS.map(([z, hw, hh, cy]) => [z, hw, hh, hh, cy, cargoSection(z).n]));
+  const { surfaces, part, skin, rod, ellipsoid, porthole, surfaceGeometry, liftingSurface } = kit;
+
+  // ── Hull: light grey loft, an olive band with a gold edge sweeping up the tail, a darker belly, flight deck ──────────
+  kit.fuselage(materials.paint, 80, 40);
+  const belly = new THREE.MeshPhysicalMaterial({ color: 'hsl(85, 8%, 62%)', roughness: 0.45, metalness: 0.2, clearcoat: 0.4, side: THREE.DoubleSide });
+  part(skin(-14.2, 14.4, Math.PI + 0.42, Math.PI * 2 - 0.42, 0.006, 60, 10), belly);
+  const band = z => -0.18 + smooth(z, 4, 14) * 0.5;
+  kit.stripe(-12.6, 14.6, band, 0.11, 0.008, materials.accent, 90);
+  kit.stripe(-12.6, 14.6, z => band(z) - 0.09, 0.028, 0.008, materials.stripe, 90);
+  part(skin(-14.0, -12.75, 0.32, Math.PI - 0.32, 0.014, 10, 24), materials.glass);
+  for (const a of [0.32, 0.78, 1.2, Math.PI / 2, Math.PI - 1.2, Math.PI - 0.78, Math.PI - 0.32]) part(skin(-14.02, -12.73, a - 0.025, a + 0.025, 0.022, 4, 2), materials.dark);
+  part(skin(-14.6, -14.05, 0.95, Math.PI - 0.95, 0.01, 4, 8), materials.dark); // anti-glare panel
+  rod([0.5, 0.2, -14.2], [0.6, 0.35, -15.6], 0.05, materials.metal); // refuelling probe
+  const outline = (z0, z1, a0, a1, at) => {
+    for (const [s0, s1, b0, b1] of [[z0, z0 + 0.05, a0, a1], [z1 - 0.05, z1, a0, a1], [z0, z1, a1 - 0.03, a1], [z0, z1, a0, a0 + 0.03]]) {
+      part(skin(s0, s1, Math.min(at(b0), at(b1)), Math.max(at(b0), at(b1)), 0.01, 2, 2), materials.dark);
+    }
   };
-  const propTips = materials.stripe.clone(); // Preserve blade safety markings when exterior paint changes.
-  const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] }, gears = [], rotors = [], lights = [];
-  function part(geometry, material, parent = group, name = '') {
-    const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
-    mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
-  }
-  function ellipsoid(x, y, z, sx, sy, sz, material, parent = group) {
-    const m = part(new THREE.SphereGeometry(1, 20, 12), material, parent);
-    m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m;
-  }
-  function rod(a, b, radius, material = materials.metal, parent = group) {
-    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
-    const m = part(new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 8), material, parent);
-    m.position.copy(start).add(end).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize()); return m;
-  }
-  function grid(rows, cols, vertex) {
-    const positions = [], indices = [];
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) positions.push(...vertex(i / rows, j / cols));
-    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-      const a = i * (cols + 1) + j, b = a + cols + 1; indices.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    g.setIndex(indices); g.computeVertexNormals(); return g;
-  }
-  // A patch laid just proud of the hull, between two stations and two section angles.
-  const patch = (z0, z1, a0, a1, material, offset = 0.02, rows = 4) =>
-    part(grid(rows, 6, (u, v) => hullPoint(mix(z0, z1, u), mix(a0, a1, v) * Math.PI, offset)), material);
-
-  part(grid(96, 40, (t, v) => hullPoint(-15 + 30 * t, v * TAU)), materials.paint);
-  for (const mirror of [false, true]) {
-    const side = a => mirror ? 1 - a : a; // reflects a section angle (in π) across the vertical plane
-    const strip = (z0, z1, a0, a1, material, offset, rows) => patch(z0, z1, side(a0), side(a1), material, offset, rows);
-    // Small flight-deck panes: two windscreen panes, a side pane and an eyebrow window each side.
-    for (const [a0, a1] of [[0.31, 0.395], [0.405, 0.492]]) strip(-13.95, -13.05, a0, a1, materials.glass, 0.03);
-    strip(-13, -12.15, 0.16, 0.27, materials.glass, 0.03); strip(-12.75, -12.25, 0.4, 0.47, materials.glass, 0.03);
-    // Accent cheatline with a gold pinstripe, crew door, paratroop door and portholes.
-    strip(-12, 8.5, -0.035, 0.035, materials.accent, 0.015, 40); strip(-12, 8.5, -0.07, -0.055, materials.stripe, 0.015, 40);
-    strip(-10.2, -9.1, -0.3, -0.1, materials.dark, 0.012); strip(4.2, 5.2, -0.28, -0.08, materials.dark, 0.012);
-    for (const z of [-6.5, -3.4, -0.3, 2.8]) {
-      const [x, y] = hullPoint(z, 0.06 * Math.PI, 0.02); ellipsoid(mirror ? -x : x, y, z, 0.03, 0.2, 0.2, materials.glass);
-    }
-    // Rear loading ramp: longitudinal seams along the lower corners, hinge line and upper door edge.
-    strip(6, 12.8, -0.205, -0.19, materials.dark, 0.022, 24);
-  }
-  patch(6, 6.12, -0.81, -0.19, materials.dark, 0.022, 1); patch(12.7, 12.82, -0.8, -0.2, materials.dark, 0.022, 1);
-  patch(-10.4, 8, -0.56, -0.44, materials.accent, 0.012, 40); // belly keel stripe
-
-  function wingSection(t, side) {
-    return { x: side * mix(1.4, D.span / 2, t), y: D.wingY + 0.1 * t, z: mix(D.rootLE, D.tipLE, t), chord: mix(D.rootChord, D.tipChord, t) };
-  }
-  function tailSection(t, side) {
-    return { x: side * mix(0.5, 8, t), y: 1.85 + 0.05 * t, z: mix(11.2, 12.6, t), chord: mix(3.6, 2, t) };
-  }
-  const finSection = t => ({ x: 0, y: mix(2.1, 9, t), z: mix(8.2, 12, t), chord: mix(6.2, 3.2, t) });
-  function surface(sectionAt, from, to, chordFrom, chordTo, material, side = 1, vertical = false, moving = null) {
-    const geometry = grid(12, 24, (u, v) => {
-      const sec = sectionAt(mix(from, to, u)), angle = v * TAU;
-      const c = mix(chordFrom, chordTo, (1 - Math.cos(angle)) / 2), thickness = sec.chord * 0.06 * Math.sin(angle);
-      return vertical ? [sec.x + thickness, sec.y, sec.z + c * sec.chord] : [sec.x, sec.y + thickness, sec.z + c * sec.chord];
-    });
-    if (!moving) return part(geometry, material);
-    const start = sectionAt(from), end = sectionAt(to);
-    const hinge = new THREE.Vector3(start.x, start.y, start.z + start.chord * chordFrom);
-    const axis = new THREE.Vector3(end.x, end.y, end.z + end.chord * chordFrom).sub(hinge).normalize();
-    if (!vertical && axis.x < 0) axis.negate(); // +X hinge on both sides keeps opposite aileron signs physical
-    const pivot = new THREE.Group(); pivot.position.copy(hinge); pivot.name = `${moving} hinge`; group.add(pivot);
-    geometry.translate(-hinge.x, -hinge.y, -hinge.z); part(geometry, material, pivot);
-    surfaces[moving].push({ pivot, axis, side, angle: 0 });
-  }
   for (const side of [-1, 1]) {
-    const wing = t => wingSection(t, side), tail = t => tailSection(t, side);
-    surface(wing, 0, 1, 0, 0.72, materials.paint, side);
-    surface(wing, 0, 0.6, 0.72, 1, materials.paint, side, false, 'flaps');
-    surface(wing, 0.6, 0.96, 0.72, 1, materials.accent, side, false, 'ailerons');
-    surface(wing, 0.96, 1, 0.72, 1, materials.paint, side);
-    surface(tail, 0, 1, 0, 0.64, materials.paint, side);
-    surface(tail, 0, 1, 0.64, 1, materials.accent, side, false, 'elevators');
-    const tip = wingSection(1, side);
-    lights.push(ellipsoid(tip.x, tip.y, tip.z + tip.chord * 0.3, 0.09, 0.09, 0.14,
-      new THREE.MeshBasicMaterial({ color: side < 0 ? 'hsl(0, 80%, 58%)' : 'hsl(130, 70%, 52%)' })));
+    const at = a => side > 0 ? a : Math.PI - a;
+    part(porthole(-12.35, at(0.3), 0.32, 0.16, 0.014, 3), materials.glass); // flight-deck side window
+    part(porthole(-12.9, at(0.82), 0.22, 0.08, 0.014, 3), materials.glass); // eyebrow window
+    for (const z of [-7.2, -4.6, -2.0, 0.6, 3.2]) { part(porthole(z, at(0.16), 0.17, 0.08, 0.012, 2.2), materials.glass); part(porthole(z, at(0.16), 0.22, 0.105, 0.006, 2.2), materials.dark); }
+    outline(4.3, 5.3, -0.42, 0.3, at); // paratroop door
+    if (side < 0) outline(-10.3, -9.3, -0.5, 0.35, at); // crew door
+    part(skin(6.0, 12.9, at(-0.66) - 0.012, at(-0.66) + 0.012, 0.012, 30, 2), materials.dark); // ramp seams
+    // Main-gear sponsons along the lower hull.
+    kit.pod({ x: side * 1.95, y: -1.55, z0: -4.4, z1: 5.4, w: 0.86, top: 0.82, bottom: 0.84, nose: 0.2, tail: 0.3, open: 0.2, rows: 30, cols: 24 }, materials.paint);
   }
-  surface(finSection, 0, 1, 0, 0.68, materials.accent, 1, true);
-  surface(finSection, 0.82, 1, 0.68, 1, materials.accent, 1, true);
-  surface(finSection, 0.05, 0.82, 0.68, 1, materials.stripe, 1, true, 'rudder');
-  ellipsoid(0, 2.25, -1, 1.55, 0.42, 4.3, materials.paint); // wing-root fairing above the hold
-  ellipsoid(0, 2.25, 7.4, 0.28, 0.55, 2.8, materials.accent); // dorsal fillet into the fin
-  for (const side of [-1, 1]) ellipsoid(side * 1.95, -1.5, D.mainZ, 0.82, 0.8, 4.4, materials.paint); // main-gear sponsons
+  part(skin(5.95, 6.05, Math.PI + 0.66, Math.PI * 2 - 0.66, 0.012, 2, 12), materials.dark); // ramp hinge
+  part(skin(12.85, 12.95, Math.PI + 0.66, Math.PI * 2 - 0.66, 0.012, 2, 12), materials.dark);
+  ellipsoid([0, 2.3, -1.0], [1.6, 0.55, 4.6], materials.paint, group, [32, 14]); // wing-root fairing above the hold
 
-  // Four separate turboprop nacelles hang below the wing, propellers well ahead of the leading edge.
-  for (const side of [-1, 1]) for (const x of D.engineX) {
-    const t = (x - 1.4) / (D.span / 2 - 1.4), le = mix(D.rootLE, D.tipLE, t), y = D.engineY;
-    ellipsoid(side * x, y, le - 0.6, 0.68, 0.82, 3.4, materials.paint);
-    ellipsoid(side * x, y - 0.5, le - 3.1, 0.32, 0.2, 0.55, materials.dark); // chin intake
-    rod([side * (x + 0.45), y + 0.45, le + 0.6], [side * (x + 0.55), y + 0.4, le + 1.6], 0.16, materials.dark); // exhaust stack
-    const rotor = new THREE.Group(); rotor.name = 'propeller'; rotor.position.set(side * x, y, le - 3.95); group.add(rotor); rotors.push(rotor);
-    for (let i = 0; i < D.blades; i++) {
-      const a = i * TAU / D.blades, r = D.propRadius;
-      const blade = part(new THREE.BoxGeometry(r * 0.17, r * 0.9, 0.06), materials.dark, rotor);
-      blade.position.set(-Math.sin(a) * r * 0.53, Math.cos(a) * r * 0.53, 0); blade.rotation.set(0, 0.3, a);
-      const bladeTip = part(new THREE.BoxGeometry(r * 0.17, r * 0.1, 0.065), propTips, rotor);
-      bladeTip.position.set(-Math.sin(a) * r * 0.93, Math.cos(a) * r * 0.93, 0); bladeTip.rotation.z = a;
+  // ── High wing: flaps and ailerons, de-icing boots, olive tips; four nacelles slung under it ────────────────────────
+  const half = D.span / 2, rotors = [];
+  for (const side of [-1, 1]) {
+    const wing = { thick: 0.15, camber: 0.02, side, section: t => ({ x: mix(0, half, t), y: D.wingY + 0.1 * t, z: D.rootLE + t * (D.tipLE - D.rootLE), chord: mix(D.rootChord, D.tipChord, t) }) };
+    liftingSurface(wing, [['flap', 0.07, 0.6], ['aileron', 0.62, 0.96, side]], materials.paint, materials.paint, 0.72);
+    part(surfaceGeometry({ ...wing, thick: 0.156 }, 0.07, 1, 0, 0.08, 16, 12), materials.metal);
+    part(surfaceGeometry({ ...wing, thick: 0.157 }, 0.965, 1, 0, 1, 2, 24), materials.accent);
+    for (const x of D.engineX) {
+      const t = x / half, le = D.rootLE + t * (D.tipLE - D.rootLE), y = D.engineY, nx = side * x;
+      kit.pod({ x: nx, y, z0: le - 3.75, z1: le + 3.9, w: 0.7, top: 0.86, bottom: 0.86, nose: 0.15, tail: 0.35, open: 0.45, rise: 0.6, rows: 22, cols: 24 }, materials.paint);
+      kit.pod({ x: nx, y: y + 0.004, z0: le - 3.76, z1: le - 2.9, w: 0.706, top: 0.866, bottom: 0.866, nose: 0.6, tail: 0.02, open: 0.455, rows: 6, cols: 24 }, materials.accent);
+      ellipsoid([nx, y - 0.62, le - 3.0], [0.34, 0.2, 0.6], materials.paint, group, [14, 8]); // chin intake lip
+      ellipsoid([nx, y - 0.64, le - 3.45], [0.24, 0.11, 0.08], materials.dark, group, [12, 6]);
+      ellipsoid([nx + side * 0.62, y + 0.3, le + 0.6], [0.14, 0.2, 0.7], materials.dark, group, [12, 8]); // exhaust
+      // Six scimitar blades (tapered, swept boxes) with yellow tips around an olive spinner.
+      const rotor = new THREE.Group(); rotor.name = 'propeller'; rotor.position.set(nx, y, le - 3.95); group.add(rotor); rotors.push(rotor);
+      const r = D.propRadius;
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6, g = new THREE.BoxGeometry(r * 0.2, r * 0.8, 0.06, 1, 6, 1), p = g.attributes.position;
+        for (let k = 0; k < p.count; k++) { const s = p.getY(k) / (r * 0.8) + 0.5; p.setX(k, p.getX(k) * mix(1, 0.45, s) + r * 0.1 * s * s); }
+        g.computeVertexNormals();
+        const blade = part(g, materials.blades, rotor);
+        blade.position.set(-Math.sin(a) * r * 0.5, Math.cos(a) * r * 0.5, 0); blade.rotation.set(0, 0.35, a);
+        const tip = part(new THREE.BoxGeometry(r * 0.1, r * 0.08, 0.065), materials.tips, rotor);
+        tip.position.set(-Math.sin(a) * r * 0.9 + Math.cos(a) * r * 0.1, Math.cos(a) * r * 0.9 + Math.sin(a) * r * 0.1, 0); tip.rotation.z = a;
+      }
+      part(new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => { const u = i / 8; return new THREE.Vector2(0.46 * Math.sqrt(Math.max(0, 1 - u * u)) + 0.0005, -u * 0.95); }), 24).rotateX(Math.PI / 2), materials.accent, rotor);
     }
-    ellipsoid(0, 0, -0.25, 0.42, 0.42, 0.7, materials.accent, rotor);
   }
 
-  const tyreDatum = 0.925 - type.groundClearance;
+  // ── T-tail: olive fin with a gold band, rudder, dorsal fillet, a tailplane with elevators on top ───────────────────
+  const fin = { thick: 0.12, vertical: true, side: 1, section: t => ({ x: 0, y: mix(1.9, 9, t), z: mix(8.2, 12, t), chord: mix(6.2, 3.2, t) }) };
+  liftingSurface(fin, [['rudder', 0.06, 0.94]], materials.accent, materials.accent, 0.68);
+  part(surfaceGeometry({ ...fin, thick: 0.125 }, 0.3, 0.36, 0, 0.68, 2, 24), materials.stripe);
+  part(surfaceGeometry({ thick: 0.14, vertical: true, side: 1, section: t => ({ x: 0, y: 1.9 + t * 0.9, z: mix(4.4, 8.6, t), chord: mix(4.4, 1.0, t) }) }, 0, 1, 0, 1, 6, 20), materials.accent);
+  for (const side of [-1, 1]) {
+    const stab = { thick: 0.11, side, section: t => ({ x: mix(0.05, 8, t), y: 9.06 + t * 0.05, z: 11.8 + t * 1.5, chord: mix(3.2, 1.8, t) }) };
+    liftingSurface(stab, [['elevator', 0.03, 1, side]], materials.paint, materials.paint, 0.64);
+  }
+  ellipsoid([0, 9.06, 13.3], [0.32, 0.3, 2.0], materials.accent, group, [16, 10]);
+
+  // ── Gear: tandem main wheels rise straight up into the sponsons, twin nose wheels fold forward ──────────────────────
+  const tyreDatum = 0.925 - type.groundClearance, gears = [];
   function wheel(x, y, z, radius, parent) {
-    const tyre = part(new THREE.CylinderGeometry(radius, radius, radius * 0.72, 16), materials.rubber, parent, 'tyre');
-    tyre.rotation.z = Math.PI / 2; tyre.position.set(x, y, z);
-    const hub = part(new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, radius * 0.75, 12), materials.metal, parent);
-    hub.rotation.z = Math.PI / 2; hub.position.copy(tyre.position);
+    part(new THREE.CylinderGeometry(radius, radius, radius * 0.72, 24).rotateZ(Math.PI / 2).translate(x, y, z), materials.rubber, parent, 'tyre');
+    part(new THREE.CylinderGeometry(radius * 0.52, radius * 0.52, radius * 0.76, 16).rotateZ(Math.PI / 2).translate(x, y, z), materials.metal, parent);
   }
   const mainY = tyreDatum + D.mainWheel; // axle height with the gear down
   for (const side of [-1, 1]) {
@@ -165,6 +127,7 @@ export function createCargo() {
     for (const z of [-D.tandem, D.tandem]) wheel(0, 0, z, D.mainWheel, pivot);
     rod([0, 0, -D.tandem], [0, 0, D.tandem], 0.09, materials.dark, pivot);
     rod([0, 0, 0], [0, 1.35, 0], 0.11, materials.metal, pivot);
+    batchStaticMeshes(pivot);
     gears.push({ pivot, side, y: mainY });
   }
   const nose = new THREE.Group(); nose.name = 'retractable nose gear'; nose.position.set(0, -1.45, D.noseZ); group.add(nose);
@@ -172,23 +135,22 @@ export function createCargo() {
   rod([0, 0, 0], [0, noseY, 0], 0.08, materials.metal, nose);
   rod([-0.32, noseY, 0], [0.32, noseY, 0], 0.06, materials.dark, nose);
   for (const x of [-0.32, 0.32]) wheel(x, noseY, 0, D.noseWheel, nose);
+  batchStaticMeshes(nose);
   gears.push({ pivot: nose, side: 0 });
 
-  // Batch the immutable root meshes. Propellers, gear and surfaces keep their own pivots.
-  const batches = new Map(); group.updateMatrixWorld(true);
-  // The coloured bulbs glow; wingtip strobes and any red centreline beacon flash.
-  const rig = createLightRig(group, 2 * Math.max(...lights.map(l => Math.abs(l.position.x)))); rig.fromBulbs(lights);
-  for (const mesh of [...group.children]) if (mesh.isMesh && !lights.includes(mesh)) {
-    const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-    const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
-    flat.deleteAttribute('uv');
-    const list = batches.get(mesh.material) ?? []; list.push(flat); batches.set(mesh.material, list);
-    group.remove(mesh); mesh.geometry.dispose();
+  // ── Lights: wingtip position lights with strobes beside them, a white tail light, beacons above and below ───────────
+  const rig = createLightRig(group, D.span), tipZ = D.tipLE + 0.6, tipY = D.wingY + 0.12;
+  for (const side of [-1, 1]) {
+    rig.light('nav', side < 0 ? '#ff4534' : '#56ff8a', side * (half + 0.05), tipY, tipZ);
+    rig.light('strobe', '#f4fbff', side * (half + 0.05), tipY, tipZ + 1.2, 2.2);
   }
-  for (const [material, geometries] of batches) { part(mergeGeometries(geometries), material); geometries.forEach(g => g.dispose()); }
+  rig.light('nav', '#fff6df', 0, 1.95, 15.05, 0.8);
+  rig.light('beacon', '#ff3a2a', 0, 2.88, 1.5, 1.5);
+  rig.light('beacon', '#ff3a2a', 0, -2.3, -6, 1);
 
-  let gearPosition = 0, flapAngle = 0, previous = null;
-  const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
+  batchStaticMeshes(group);
+  const animate = createSurfaceAnimator(surfaces);
+  let gearPosition = 0;
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
@@ -204,21 +166,7 @@ export function createCargo() {
         if (g.side) g.pivot.position.y = g.y + (1 - gearPosition) * D.gearTravel;
         else g.pivot.rotation.x = (1 - gearPosition) * 1.6; // nose leg folds forward into the nose
       }
-      if (dt > 0) {
-        previous ??= { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
-        const delta = key => Math.atan2(Math.sin((state[key] ?? 0) - previous[key]), Math.cos((state[key] ?? 0) - previous[key])) / dt;
-        const active = state.grounded || state.crashed ? 0 : 1, smooth = (a, b) => mix(a, b, 1 - Math.exp(-6 * dt));
-        deflection.ailerons = smooth(deflection.ailerons, clamp(delta('bank') * 0.6, -0.35, 0.35) * active);
-        deflection.elevators = smooth(deflection.elevators, clamp(-delta('pitch') * 1.6, -0.35, 0.35) * active);
-        deflection.rudder = smooth(deflection.rudder, clamp((delta('heading') - 9.81 * Math.tan(state.bank ?? 0) / Math.max(state.speed ?? 0, 24)) * 2.4, -0.3, 0.3) * active);
-        previous = { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
-        // Big Fowler-style flaps travel slowly: 15° per stage.
-        flapAngle += clamp((state.flaps ?? 0) * Math.PI / 12 - flapAngle, -dt * 0.18, dt * 0.18);
-      }
-      for (const [name, list] of Object.entries(surfaces)) for (const s of list) {
-        s.angle = name === 'flaps' ? flapAngle : name === 'ailerons' ? -deflection.ailerons * s.side : deflection[name];
-        s.pivot.quaternion.setFromAxisAngle(s.axis, s.angle);
-      }
+      animate(dt, state);
     },
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
