@@ -36,10 +36,10 @@ export function vineyardAt(x, z, height, nx, ny, nz) {
 
 const g = n => Number.isInteger(n) ? `${n}.` : String(n);
 
-// The GLSL twin; it needs farmHash and farmNoise from farmland.js's shader and canopyCover
-// from canopy.js's, spliced in before it.
+// The GLSL twin; it needs farmHash and farmNoise from farmland.js's shader spliced in before it,
+// and `cover`, canopy.js's canopyCover at the pixel.
 export const vineyardShader = /* glsl */`
-vec3 vineyard(vec3 ground, vec3 p, vec3 n, float slope) {
+vec3 vineyard(vec3 ground, vec3 p, vec3 n, float slope, float cover) {
   float tilt = max(length(n.xz), 1e-4);
   float lie = smoothstep(${g(VINES.slope[0])}, ${g(VINES.slope[1])}, slope) * (1. - smoothstep(${g(VINES.slope[2])}, ${g(VINES.slope[3])}, slope))
     * smoothstep(${g(VINES.altitude[0])}, ${g(VINES.altitude[1])}, p.y) * (1. - smoothstep(${g(VINES.altitude[2])}, ${g(VINES.altitude[3])}, p.y))
@@ -49,7 +49,7 @@ vec3 vineyard(vec3 ground, vec3 p, vec3 n, float slope) {
   vec2 size = vec2(${g(VINES.parcel[0])}, ${g(VINES.parcel[1])}), cell = floor(p.xz / size), at = fract(p.xz / size);
   float mask = lie * patchy * step(${g(VINES.planted)}, farmHash(cell.x + 401., cell.y + 977.));
   if (mask <= 0.) return ground;
-  mask *= 1. - smoothstep(.05, .3, canopyCover(p.xz, p.y, slope));
+  mask *= 1. - smoothstep(.05, .3, cover);
   // Rows along the contour, which on these south-facing slopes runs about east-west: each parcel's
   // rows cross it from its own corner, a little turned, and fade to their average before they shimmer.
   float turn = (farmHash(cell.x + 7., cell.y + 3.) - .5) * .4;
