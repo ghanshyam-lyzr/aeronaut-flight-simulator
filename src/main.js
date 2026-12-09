@@ -24,6 +24,7 @@ import { Autopilot } from './autopilot.js';
 import { createAutopilotPanel } from './autopilot-panel.js';
 import { createPfd } from './pfd.js';
 import { createNd } from './nd.js';
+import { createGlassHud } from './glass-hud.js';
 import { AIRPORTS, suitability } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
 import { region } from './regions.js';
@@ -65,7 +66,7 @@ import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
 import { createMainMenu } from './main-menu.js';
 import { createWorldMap } from './world-map-screen.js';
 import { createMenuHangar, menuShot, MENU_SHOTS } from './menu-hangar.js';
-import { rosterFilters, matchesFilter } from './fleet-filter.js';
+import { rosterFilters, matchesFilter, aircraftFamily } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
 import { FirstFlightCoach } from './first-flight.js';
 import { navigationDestination, navigationReadout, bearingDistance, degrees, formatNM, zoomFrom, nearestZoom, FRAMINGS, FRAMING_LABELS, ZOOM_SPANS } from './navigation.js';
@@ -103,6 +104,10 @@ document.getElementById('hud')?.append(autopilotPanel.element);
 // The primary flight display (I): attitude, tapes, heading, ILS and flight director (src/pfd.js).
 const nd = createNd({ autopilot, flight: () => flight, airports: () => AIRPORTS });
 const pfd = createPfd({ autopilot, flight: () => flight, runway: () => autopilot.runway, extras: [nd] });
+// The glass HUD (src/glass-hud.js): tapes and a systems bar in place of the classic strip (Settings → Glass HUD).
+const glassHud = createGlassHud(document.getElementById('hud'), { state: () => flight.state, type: () => flight.type, family: () => aircraftFamily(flight.type), units: () => settings.units,
+  agl: () => flight.state.position.y - world.heightAt(flight.state.position.x, flight.state.position.z), envelope: () => airspeedEnvelope(flight.type, flight.state.flaps, flight.state),
+  reminder: () => altitudeReminder.snapshot().target ?? null, groundTrack: () => groundTrack(flight.state, flight.type), press: id => document.getElementById(id)?.click() });
 document.getElementById('hud')?.append(pfd.element);
 settings.airport = selection.id; settings.runway = selection.runway;
 let savedFlights = loadFlights();
@@ -615,7 +620,7 @@ function toggleMap(){settings.showMap=!settings.showMap;applyDisplay();saveSetti
 // While any of them is hidden a restore button stays on screen; it and H show everything again (toggleDisplay).
 function applyDisplay(){
  if(!settings.showHud||!settings.showInstruments)altitudeControls?.close();
- const c=document.body.classList;c.toggle('hide-hud',!settings.showHud);c.toggle('hide-instruments',!settings.showInstruments);c.toggle('hide-hints',!settings.showHints);c.toggle('hide-crosshair',!settings.showCrosshair);
+ const c=document.body.classList;if(c.contains('glass-hud')!==!!settings.glassHud){c.toggle('glass-hud',!!settings.glassHud);requestAnimationFrame(()=>resize());}c.toggle('hide-hud',!settings.showHud);c.toggle('hide-instruments',!settings.showInstruments);c.toggle('hide-hints',!settings.showHints);c.toggle('hide-crosshair',!settings.showCrosshair);
  $('map-panel').hidden=!settings.showMap;$('restore-hud').hidden=!anyDisplayHidden(settings);$('restore-hud').classList.toggle('partial',settings.showHud);placeRightTools();placeRestore();sceneDirty=true;
 }
 // With the flight panels shown, the restore button sits beside the map and HUD tools, wherever the layout puts them.
@@ -784,7 +789,7 @@ function showDialog(type){
  +`<h3 class="dialog-section-title">Control response</h3><p class="settings-help">How quickly keys, mouse and touch reach full deflection. Holding always gives full travel; 100% is the gentle default.</p><div class="settings-sliders">${['pitch','roll','yaw','throttle'].map((axis,i)=>sliderMarkup(`response-${axis}`,responseLabels[i],settings.response[axis],RESPONSE)).join('')}</div>`
  +`<h3 class="dialog-section-title">Camera</h3><div class="settings-row"><div><strong>View</strong><p>Saved for your next flight; C cycles it.</p></div><div class="segmented" role="radiogroup" aria-label="Camera view">${[['chase','Chase'],['cockpit','Cockpit'],['orbit','Orbit']].map(([id,label])=>`<button role="radio" data-view="${id}" aria-checked="${view===id}" tabindex="${view===id?0:-1}">${label}</button>`).join('')}</div></div><div class="settings-sliders single">${sliderMarkup('chase-distance','Chase distance',settings.chaseDistance,CHASE_DISTANCE)}</div>`
  +`<h3 class="dialog-section-title">Sound</h3>${toggleMarkup('setting-sound','Flight sound','Engines, wind and warning horns.',!settings.muted)}<div class="settings-sliders single">${sliderMarkup('master-volume','Master volume',settings.volume,VOLUME)}</div>`
- +`<h3 class="dialog-section-title">Display</h3>${toggleMarkup('setting-hud','Flight panels','Mission, weather and camera panels. Warnings stay visible; H shows everything.',settings.showHud)}${toggleMarkup('setting-instruments','Instrument strip','Airspeed, altitude, attitude, throttle and pause.',settings.showInstruments)}${toggleMarkup('setting-hints','Key hints','Keyboard reminders and frame rate.',settings.showHints)}${toggleMarkup('setting-crosshair','Crosshair','The centre marker ahead of the aircraft.',settings.showCrosshair)}${toggleMarkup('setting-flight-path','Flight path marker','Where the aircraft is actually travelling, not where the nose points. Off by default; hidden with the flight panels.',settings.showFlightPath)}${toggleMarkup('setting-map','Navigation map','Show your position above the valley.',settings.showMap)}`
+ +`<h3 class="dialog-section-title">Display</h3>${toggleMarkup('setting-hud','Flight panels','Mission, weather and camera panels. Warnings stay visible; H shows everything.',settings.showHud)}${toggleMarkup('setting-glass','Glass HUD','Speed and altitude tapes around the view and a compact systems bar. Off brings back the classic instrument strip and top bar.',settings.glassHud)}${toggleMarkup('setting-instruments','Instrument strip','Airspeed, altitude, attitude, throttle and pause.',settings.showInstruments)}${toggleMarkup('setting-hints','Key hints','Keyboard reminders and frame rate.',settings.showHints)}${toggleMarkup('setting-crosshair','Crosshair','The centre marker ahead of the aircraft.',settings.showCrosshair)}${toggleMarkup('setting-flight-path','Flight path marker','Where the aircraft is actually travelling, not where the nose points. Off by default; hidden with the flight panels.',settings.showFlightPath)}${toggleMarkup('setting-map','Navigation map','Show your position above the valley.',settings.showMap)}`
  +`<div class="settings-actions"><button class="secondary-btn" id="restore-defaults"><i data-lucide="rotate-ccw"></i>Restore defaults</button><button class="primary-btn" data-close>Back to the skies <i data-lucide="arrow-up-right"></i></button></div><p class="dialog-note">Restoring defaults keeps your aircraft, airfield, flight log and the flight in progress.</p></div>`;
  }else if(type==='controls'){
  const controls=[[heli?'Cyclic forward / backward':'Pitch down / up',['W','S']],[heli?'Cyclic left / right':'Bank left / right',['A','D']],['Alternate flight controls',['←','↑','↓','→']],[heli?'Yaw left / right':'Rudder left / right',['Q','E']],[heli?'Raise / lower collective':'Increase / decrease throttle',['Shift','Ctrl']],...(heli?[]:[['Wheel brakes · hold on the ground',['B']]]),...(hasPitchTrim(flight.type)?[['Trim nose down / up · hold to adjust',['[',']']],['Neutral trim',['T']]]:[]),['Change camera',['C']],...(heli?[]:[['Autopilot on / off',['Z']],['Primary flight display',['I']]]),['Pause / resume',['P']],[heli?'Hover hold':'Flight assist',['Space']],...(!heli&&!flight.type.fixedGear?[['Landing gear',['G']]]:[]),...(!heli&&!flight.type.noFlaps?[['Cycle flaps',['F']]]:[]),['Navigation map',['M']],['Map zoom out / in',['−','+']],['Map framing',['V']],['Navigation chart',['N']],['Hide instruments',['H']],['Restart flight',['R']]];
@@ -844,7 +849,7 @@ function showDialog(type){
  $('setting-assist').onclick=e=>{flight.toggleAutopilot();e.currentTarget.setAttribute('aria-checked',flight.state.autopilot);updateAssist();};
  for(const [id,key] of [['setting-invert','invertPitch'],['setting-mouse','mouseSteering']])$(id).onclick=e=>{settings[key]=!settings[key];clearControls();e.currentTarget.setAttribute('aria-checked',settings[key]);saveSettings();};
  $('setting-map').onclick=e=>{toggleMap();e.currentTarget.setAttribute('aria-checked',settings.showMap);};
- for(const [id,key] of [['setting-hud','showHud'],['setting-instruments','showInstruments'],['setting-hints','showHints'],['setting-crosshair','showCrosshair'],['setting-flight-path','showFlightPath']])$(id).onclick=e=>{settings[key]=!settings[key];applyDisplay();saveSettings();e.currentTarget.setAttribute('aria-checked',settings[key]);};
+ for(const [id,key] of [['setting-hud','showHud'],['setting-instruments','showInstruments'],['setting-hints','showHints'],['setting-crosshair','showCrosshair'],['setting-flight-path','showFlightPath'],['setting-glass','glassHud']])$(id).onclick=e=>{settings[key]=!settings[key];applyDisplay();saveSettings();e.currentTarget.setAttribute('aria-checked',settings[key]);};
  for(const axis of ['pitch','roll','yaw','throttle'])bindSlider(`response-${axis}`,v=>{settings.response[axis]=v;controls.setResponse(settings.response);});
  bindSlider('chase-distance',v=>{settings.chaseDistance=v;sceneDirty=true;});
  bindSlider('master-volume',v=>{settings.volume=v;audio.setVolume(v);});
@@ -1017,7 +1022,7 @@ function updateWindCell(s){const u=settings.units,w=relativeWind(s.windVelocity,
  if(!w.calm){windArrowAngle+=Math.atan2(Math.sin(w.arrow-windArrowAngle),Math.cos(w.arrow-windArrowAngle));$('wind-rel-arrow').style.transform=`rotate(${windArrowAngle}rad)`;}const key=`${speed}|${text}|${u}`;if(key===lastWindCell)return;lastWindCell=key;
  $('wind-speed').textContent=speed;$('wind-parts').textContent=text.replace('Cross ','');$('wind-instrument').title=text;$('wind-rel-arrow').classList.toggle('calm',w.calm);$('wind-instrument').setAttribute('aria-label',relativeWindLabel(w,u));}
 function updateUI(time){
- autopilotPanel.update();pfd.update();
+ autopilotPanel.update();pfd.update();if(settings.glassHud)glassHud.update();
  const s=flight.state,h=!!flight.type.flight.rotorcraft;const speed=(s.airspeed??s.speed)*1.94384,alt=s.position.y*3.28084,heading=(s.heading*180/Math.PI+360)%360,vsi=Math.round(s.verticalSpeed*196.85/10)*10;
  updateWindCell(s);$('g-force').textContent=(Math.abs(s.gForce)<0.05?0:s.gForce).toFixed(1);$('g-force-instrument').classList.toggle('overload',s.gForce>6);
  const u=settings.units;$('speed').textContent=formatMeasure('speed',s.airspeed??s.speed,u);$('altitude').textContent=formatMeasure('altitude',s.position.y,u);$('agl').textContent=formatMeasure('altitude',s.position.y-world.heightAt(s.position.x,s.position.z),u);$('heading').textContent=String(Math.round(heading)%360).padStart(3,'0');$('vertical-speed').textContent=formatMeasure('climb',s.verticalSpeed,u,{sign:true});$('vertical-state').textContent=Math.abs(vsi)<50?(h&&(groundTrack(s,flight.type)?.speed??0)<.5?'Hovering':'Level flight'):vsi>0?'Climbing':'Descending';$('heading-cardinal').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8];$('throttle-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' · AB':''}`;$('touch-power-label').textContent=h?'Collective':'Power';$('touch-power-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' AB':''}`;$('throttle-slider').value=s.throttle*100;$('gear-state').textContent=h||flight.type.fixedGear?'FIXED':s.gearDown?'DOWN':'UP';$('gear-btn').classList.toggle('active',s.gearDown);$('flaps-state').textContent=h||flight.type.noFlaps?'N/A':`${s.flaps*15}°`;$('flaps-btn').classList.toggle('active',s.flaps>0);updateTouchConfig(s);updateTrim();$('flight-timer').textContent=formatTime(s.flightTime);$('map-distance').textContent=`${(s.distance/1852).toFixed(1)} NM`;$('attitude-inner').style.transform=`rotate(${-s.bank*180/Math.PI}deg) translateY(${s.pitch*45}px)`;

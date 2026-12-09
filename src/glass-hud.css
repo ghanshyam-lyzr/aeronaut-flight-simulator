@@ -1,0 +1,81 @@
+/* Glass HUD (src/glass-hud.js). With body.glass-hud on a desktop-sized screen the flight view drops its chrome: the top
+   bar floats over the world without its navigation, the instrument strip and key hints give way to glass tapes and a
+   systems bar, the weather card and the scene label go, and the remaining panels turn to frosted glass. The classic
+   strip stays in the page, invisible, so its selectors (altitude reminder, selected heading) still open from the tapes. */
+.ghud{display:none}
+@media(min-width:801px){
+  body.glass-hud .topbar{position:absolute;inset:0 0 auto;z-index:20;height:64px;background:linear-gradient(hsl(210 25% 4% / .5),transparent);border:0;box-shadow:none}
+  body.glass-hud .topbar nav,body.glass-hud .live-label,body.glass-hud .header-divider,body.glass-hud .brand-sub{display:none}
+  body.glass-hud .brand>span{font-size:15px;letter-spacing:3px}
+  body.glass-hud .header-right .icon-btn{width:36px;height:36px;border-radius:50%;background:hsl(210 20% 8% / .42);border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(10px)}
+  body.glass-hud .flight-stage{height:100%}
+  body.glass-hud .control-strip,body.glass-hud .environment-panel,body.glass-hud .scene-label,body.glass-hud .mission-panel .mission-entry{display:none!important}
+  body.glass-hud .instruments{visibility:hidden;pointer-events:none;background:none;border-color:transparent;box-shadow:none}
+  body.glass-hud .instruments .heading-select{visibility:visible;pointer-events:auto}
+  /* The selectors open beside the tape that opened them: altitude left of the altitude tape, heading above its tape. */
+  body.glass-hud #altitude-select{position:fixed;left:calc(50% + 230px)!important;top:calc(50% - 96px);bottom:auto;right:auto;transform:translateX(-100%)}
+  body.glass-hud #heading-select{position:fixed;left:50%!important;bottom:160px;top:auto;right:auto;transform:translateX(-50%)}
+  body.glass-hud .mission-panel,body.glass-hud .map-panel,body.glass-hud .view-tools,body.glass-hud .autopilot-panel,body.glass-hud .restore-hud{background:hsl(210 18% 8% / .48);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px) saturate(1.25);box-shadow:0 10px 30px hsl(210 30% 2% / .25)}
+  body.glass-hud .mission-panel{top:80px}
+  body.glass-hud .map-panel{bottom:24px}
+  body.glass-hud .pfd{bottom:130px}
+  body.glass-hud .view-tools{top:auto!important;bottom:24px!important;left:24px!important}
+  body.glass-hud .ghud{display:block}
+  body.glass-hud.hide-instruments .ghud{display:none}
+  /* The PFD carries its own speed and altitude tapes: the glass ones step aside while it is open. */
+  body.glass-hud.pfd-open .ghud-tape{display:none}
+}
+
+.ghud{position:absolute;inset:0;z-index:4;pointer-events:none;font-family:var(--numbers);color:hsl(60 20% 97%);text-shadow:0 1px 3px hsl(210 30% 2% / .6)}
+.ghud svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ghud button{font:inherit;color:inherit;cursor:pointer;pointer-events:auto}
+.ghud-tape,.ghud-heading,.ghud-bar{background:linear-gradient(hsl(210 22% 7% / .34),hsl(210 22% 7% / .22));border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(8px) saturate(1.2);box-shadow:inset 0 1px 0 hsl(0 0% 100% / .08)}
+
+/* Speed (left) and altitude (right) tapes either side of the view's centre. */
+.ghud-tape{position:absolute;top:calc(50% - 140px);width:84px;height:250px;border-radius:14px}
+.ghud-speed{left:calc(50% - 330px)}.ghud-alt{left:calc(50% + 246px)}
+.ghud-tape canvas{position:absolute;inset:0;width:100%;height:100%;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.ghud-readout{position:absolute;top:50%;height:42px;margin-top:-21px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:hsl(210 25% 5% / .84);border:1px solid hsl(60 20% 97% / .55);padding:0}
+.ghud-readout b{font-size:27px;font-weight:500;letter-spacing:.3px}
+.ghud-speed .ghud-readout{left:4px;right:14px}.ghud-alt .ghud-readout{left:14px;right:4px}
+button.ghud-readout:hover{border-color:var(--accent)}
+.ghud-unit{position:absolute;top:-21px;font-size:13px;letter-spacing:1px;color:hsl(60 20% 97% / .7)}
+.ghud-speed .ghud-unit{right:8px}.ghud-alt .ghud-unit{left:8px}
+.ghud-under{position:absolute;top:calc(100% + 6px);left:0;right:0;display:flex;flex-direction:column;gap:1px;font-size:15px;color:hsl(60 20% 97% / .82)}
+.ghud-speed .ghud-under{align-items:flex-end;padding-right:6px}.ghud-alt .ghud-under{align-items:flex-start;padding-left:6px}
+#ghud-agl{color:hsl(140 60% 72%)}#ghud-agl.low{color:hsl(40 95% 62%)}
+/* Vertical speed: a scale beside the altitude tape with a pointer from its middle. */
+.ghud-alt:before{content:"";position:absolute;right:-13px;top:25px;bottom:25px;width:4px;border-radius:2px;background:hsl(60 20% 97% / .18)}
+.ghud-alt:after{content:"";position:absolute;right:-15px;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px hsl(210 25% 5% / .6);transform:translateY(calc(var(--vs, 0) * -100px));transition:transform .2s linear}
+
+/* Heading tape above the systems bar. */
+.ghud-heading{position:absolute;left:50%;bottom:110px;width:380px;height:36px;margin-left:-190px;border-radius:12px}
+.ghud-heading canvas{position:absolute;inset:0;width:100%;height:100%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.ghud-hdg{position:absolute;left:50%;top:-15px;width:62px;height:30px;margin-left:-31px;border-radius:8px;background:hsl(210 25% 5% / .86);border:1px solid hsl(60 20% 97% / .55);padding:0}
+.ghud-hdg b{font-size:20px;font-weight:500}.ghud-hdg:hover{border-color:var(--accent)}
+
+/* Systems bar: power, gear, flaps, trim, G, wind and the clock. */
+.ghud-bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:stretch;gap:2px;padding:7px 8px;border-radius:18px;pointer-events:auto;font-family:var(--numbers)}
+.ghud-bar small{display:block;font-family:var(--font);font-size:11px;color:hsl(60 20% 97% / .62);text-shadow:none}
+.ghud-bar b{font-size:21px;font-weight:500;line-height:1.1}
+.ghud-cell{display:flex;flex-direction:column;justify-content:center;min-width:58px;padding:4px 12px;border:0;border-radius:12px;background:none;text-align:left}
+button.ghud-cell:hover{background:hsl(0 0% 100% / .08)}
+.ghud-cell[hidden]{display:none}
+.ghud-power{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;border-right:1px solid hsl(0 0% 100% / .12)}
+.ghud-arc{width:58px;height:38px}.ghud-arc .track{stroke:hsl(0 0% 100% / .16);stroke-width:5}.ghud-arc .fill{stroke:var(--accent);stroke-width:5;stroke-dasharray:0 200;transition:stroke-dasharray .15s}
+.ghud-power>span{display:flex;flex-direction:column;min-width:52px}.ghud-power b{font-size:24px}
+.ghud-power em{font-style:normal;font-size:12px;font-weight:600;color:hsl(24 95% 62%);letter-spacing:1px}
+.ghud[data-family=rotor] .ghud-arc .fill{stroke:hsl(178 60% 60%)}
+.ghud-lights{display:flex;gap:3px;margin-top:3px}.ghud-lights s{width:6px;height:6px;border-radius:50%;background:hsl(0 0% 100% / .18)}
+#ghud-gear.down .ghud-lights s{background:hsl(130 70% 58%);box-shadow:0 0 6px hsl(130 70% 58% / .7)}
+#ghud-gear.warn b{color:var(--danger)}
+#ghud-g.over{color:var(--overload,hsl(0 90% 69%))}
+.ghud-wind b{display:flex;align-items:center;gap:4px}.ghud-wind svg{width:15px;height:15px;transition:transform .3s}
+.ghud-hover svg{width:30px;height:30px;margin-top:2px}.ghud-hover circle{stroke:hsl(0 0% 100% / .3);stroke-width:1.4}.ghud-hover line{stroke:hsl(178 60% 60%);stroke-width:2.4}
+.ghud-clock{display:flex;align-items:center;gap:6px;padding-left:12px;margin-left:4px;border-left:1px solid hsl(0 0% 100% / .12);font-size:17px}
+.ghud-clock span{min-width:46px}
+.ghud-clock button{width:32px;height:32px;display:grid;place-items:center;padding:0;border-radius:50%;background:hsl(0 0% 100% / .08);border:1px solid hsl(0 0% 100% / .14)}
+.ghud-clock button svg{width:15px;height:15px}.ghud-clock button:hover{border-color:var(--accent)}
+.ghud-clock button.paused{background:var(--accent);color:var(--background)}
+@media(max-width:1100px){.ghud-speed{left:calc(50% - 290px)}.ghud-alt{left:calc(50% + 206px)}.ghud-bar .ghud-cell{min-width:50px;padding:4px 8px}}
+@media(max-height:700px){.ghud-tape{height:210px;top:calc(50% - 120px)}}
