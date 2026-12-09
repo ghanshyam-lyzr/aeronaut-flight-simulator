@@ -176,3 +176,21 @@ Heading drift over 10 s from 1.3 × stall at full power, nose 7° up, hands-off:
 | Ardea G2 | −0.7° |
 
 Twins and jets: 0. In the browser (WebAssembly engine), a full-power Strale W4 pulled up from 240 kt drifted 2.15° left in 12 s. `tests/climb-pfactor.test.js` covers the law, undisturbed cruise for every type, and the climb drift and its rudder correction, on both engines.
+
+## Flap ballooning and retraction sink
+
+Moving the flaps in flight now changes the lift at once (`flapBalloon` in `src/handling.js`, applied by `cycleFlaps` and mirrored in `native/engine.cpp`). Extending them balloons the aircraft upward unless the nose is lowered. Retracting them, from full flaps on a go-around for instance, sinks it.
+
+The kick is 6 m/s per unit of extra lift, (clean stall ÷ flapped stall)², at the same speed and attitude. It adds to the vertical-speed target as `state.flapBalloon` and fades at 0.5/s. One notch is about +1.7 m/s in the Mira T2, +2.3 in the Brenta B6 and +1.3 in the 737. Retracting both notches is about −4.4 m/s in the T2.
+
+Height change over 6 s at 1.15 × landing speed, hands-off, against the same flight without the flap change:
+
+| Aircraft | Extend 0 → 1 | Retract 2 → 0 |
+| --- | --- | --- |
+| Mira T2 | +3.3 m | −8.2 m |
+| Brenta B6 | +4.3 m | −11.7 m |
+| 737 | +2.4 m | −5.6 m |
+| Aven W280 | +2.2 m | −5.1 m |
+| Varen G18 | +2.0 m | −4.6 m |
+
+Flaps set on the ground, or by a mission or approach start, carry no balloon, and touching down ends any balloon in progress. In the browser (WebAssembly engine, Mira T2 at cruise), pressing F climbed it briefly at up to 0.5 m/s, gaining 1.7 m. `tests/flap-balloon.test.js` covers the law, the balloon and sink for every flapped type, the fade, and no balloon from the ground or a reset, on both engines.
