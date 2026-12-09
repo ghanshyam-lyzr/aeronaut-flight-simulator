@@ -31,6 +31,15 @@ function facadeTexture(kind) {
       if (mullion || transom) { r = 222; g = 226; b = 230; }
       else if (y < 18) { r = 150; g = 156; b = 164; }
       else { const t = (y - 20) / 44; r = 112 + t * 50; g = 140 + t * 50; b = 170 + t * 45; }
+    } else if (kind === 'timber') {
+      // Horizontal planks (the tint is the wood), a small window with a white frame and a dark pane.
+      const plank = (y >> 3) & 1, edge = (y & 7) === 0; r = g = b = edge ? 150 : plank ? 255 : 228;
+      if (x >= 20 && x < 44 && y >= 22 && y < 46) { if (x < 23 || x >= 41 || y < 25 || y >= 43 || x === 31 || x === 32) { r = g = b = 250; } else { r = 48; g = 52; b = 60; } }
+    } else if (kind === 'stone') {
+      // Coursed stone blocks with dark mortar, a window with a stone surround.
+      const course = y >> 3, shift = (course & 1) * 8, mortar = ((x + shift) & 15) === 0 || (y & 7) === 0;
+      const block = 232 + (((x + shift) >> 4) * 37 + course * 53) % 23; r = g = b = mortar ? 150 : block;
+      if (x >= 18 && x < 46 && y >= 20 && y < 48) { if (x < 21 || x >= 43 || y < 23 || y >= 45 || x === 31 || x === 32) { r = g = b = 245; } else { r = 52; g = 58; b = 68; } }
     } else {
       const light = (x >> 2) & 1; r = g = b = light ? 236 : 212;
       if (y < 6) r = g = b = 118; else if (y >= 44 && y < 54) { r = 96; g = 106; b = 118; }
@@ -45,7 +54,7 @@ function facadeTexture(kind) {
 }
 
 /** A standard material whose map repeats per window: `facade` = (bays along x, floors, bays along z) for each instance. */
-function facadeMaterial(kind, options = {}) {
+export function facadeMaterial(kind, options = {}) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, map: facadeTexture(kind), ...options });
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader

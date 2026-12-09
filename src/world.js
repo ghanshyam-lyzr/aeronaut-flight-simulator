@@ -5,6 +5,10 @@ import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve,
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { inCity, cityShader } from './city.js';
 import { buildCity } from './city-scenery.js';
+import { buildHouses, kitMaterials } from './house-kit.js';
+// The house kit's materials, shared by the villages, their streets, the hamlets and the farms.
+let houseKit = null;
+const houseMaterials = () => (houseKit ??= kitMaterials());
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
 import { synthesiseSurfaces, surfaceShader, SURFACE_TILE, MOUNTAIN } from './terrain-surfaces.js';
@@ -1144,24 +1148,9 @@ export function hamlets() {
   return hamletList;
 }
 function buildHamlets(scene) {
-  const houses = hamlets().flatMap(h => h.houses);
-  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .92 }), Math.max(1, houses.length));
-  const roofs = new THREE.InstancedMesh(gableRoof(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .88, side: THREE.DoubleSide }), Math.max(1, houses.length));
-  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
-  houses.forEach((o, i) => {
-    // Cream, white, ochre or pale pink render; terracotta, slate or weathered brown roofs.
-    const k = o.look, t = hash(Math.floor(o.x), Math.floor(o.z));
-    if (k < .45) wall.setHSL(.11 + t * .03, .2 + t * .15, .74 + t * .1); else if (k < .7) wall.setHSL(.1, .05, .88);
-    else if (k < .88) wall.setHSL(.09 + t * .02, .42, .6); else wall.setHSL(.03, .35, .76);
-    if (t < .55) roof.setHSL(.025 + t * .03, .45, .3 + t * .06); else if (t < .8) roof.setHSL(.6, .06, .24); else roof.setHSL(.07, .25, .22);
-    // The ridge runs along the house, across the road.
-    dummy.rotation.set(0, Math.PI / 2 - o.angle - Math.PI / 2, 0);
-    dummy.position.set(o.x, (o.base + o.top) / 2, o.z); dummy.scale.set(o.d, o.top - o.base, o.w); dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
-    dummy.position.y = o.top; dummy.scale.set(o.d, o.d * .5, o.w); dummy.updateMatrix();
-    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
-  });
-  for (const mesh of [bodies, roofs]) { mesh.count = houses.length; mesh.computeBoundingSphere(); mesh.name = 'hamlets'; scene.add(mesh); }
+  // Each house fronts the road: its ridge runs along the house, across the road (house-kit.js draws the kit by region).
+  const houses = hamlets().flatMap(h => h.houses).map(o => ({ x: o.x, z: o.z, base: o.base, top: o.top, w: o.d, d: o.w, rot: -o.angle, kind: 'house', look: o.look }));
+  scene.add(buildHouses('hamlets', houses, houseMaterials()));
 }
 
 /** True within a few metres of a farmstead's or a hamlet's buildings, where no tree stands. */
@@ -1181,32 +1170,16 @@ function buildFarmsteads(scene) {
   const silo = mergeGeometries([new THREE.CylinderGeometry(1, 1, .93, 10, 1, true).translate(0, .465, 0),
     new THREE.SphereGeometry(1, 10, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .07, 1).translate(0, .93, 0)].map(g => g.deleteAttribute('uv')));
   const material = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 });
-  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(), buildings.length);
-  const roofs = new THREE.InstancedMesh(gableRoof(), Object.assign(material(), { side: THREE.DoubleSide }), buildings.length);
   const towers = new THREE.InstancedMesh(silo, material(), Math.max(1, silos.length));
   towers.count = silos.length;
-  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
-  buildings.forEach((p, i) => {
-    // Each farm's own colours: a pale house under terracotta or slate, a red, timber or white barn under grey or rust.
-    const k = n => hash(Math.floor(p.farm.x) + n, Math.floor(p.farm.z) + n * 7);
-    if (p.kind === 'house') { wall.setHSL(.1 + k(1) * .03, .12 + k(2) * .18, .66 + k(3) * .16); roof.setHSL(k(4) < .6 ? .03 + k(5) * .02 : .6, k(4) < .6 ? .42 : .05, k(4) < .6 ? .3 : .24); }
-    else {
-      const look = k(6);
-      if (look < .4) wall.setHSL(.995 + k(7) * .02, .45, .27 + k(8) * .06); else if (look < .8) wall.setHSL(.07, .3, .24 + k(8) * .06); else wall.setHSL(.1, .06, .62);
-      if (p.kind === 'shed') wall.offsetHSL(0, -.05, .05);
-      roof.setHSL(k(9) < .5 ? .6 : .04, k(9) < .5 ? .05 : .38, k(9) < .5 ? .22 : .24);
-    }
-    dummy.rotation.set(0, Math.PI / 2 - p.farm.angle, 0);
-    dummy.position.set(p.x, (p.base + p.top) / 2, p.z); dummy.scale.set(p.w, p.top - p.base, p.d); dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
-    dummy.position.y = p.top; dummy.scale.set(p.w, p.w * .6, p.d); dummy.updateMatrix();
-    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
-  });
+  const dummy = new THREE.Object3D(), wall = new THREE.Color();
+  // The house and barns squared to the fields, each in its region's kit: a chalet or a stone or rendered farmhouse, timber barns, clad sheds.
+  scene.add(buildHouses('farmsteads', buildings.map(p => ({ x: p.x, z: p.z, base: p.base, top: p.top, w: p.w, d: p.d, rot: Math.PI / 2 - p.farm.angle, kind: p.kind, look: hash(Math.floor(p.farm.x) + 6, Math.floor(p.farm.z) + 42) })), houseMaterials()));
   silos.forEach((p, i) => {
     dummy.rotation.set(0, 0, 0); dummy.position.set(p.x, p.base, p.z); dummy.scale.set(p.w / 2, p.top - p.base, p.w / 2); dummy.updateMatrix();
     towers.setMatrixAt(i, dummy.matrix); towers.setColorAt(i, wall.setHSL(.55, .04, .7 + hash(Math.floor(p.x), Math.floor(p.z)) * .1));
   });
-  for (const mesh of [bodies, roofs, towers]) { mesh.computeBoundingSphere(); mesh.name = 'farmsteads'; scene.add(mesh); }
+  towers.computeBoundingSphere(); towers.name = 'farmsteads'; scene.add(towers);
 }
 
 function cloudTexture() {
@@ -1796,22 +1769,8 @@ export function villageStreets(existing = []) {
 }
 function buildStreets(scene, existing, bodyGeo, roofGeo) {
   const streets = villageStreets(existing), houses = streets.flatMap(s => s.houses);
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), Math.max(1, houses.length));
-  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), Math.max(1, houses.length));
-  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
-  houses.forEach((o, i) => {
-    // Render in cream, white, ochre or pale green-grey; roofs terracotta, slate or brown, like the villages'.
-    const k = o.look, t = hash(Math.floor(o.x * 3), Math.floor(o.z * 3));
-    if (k < .4) wall.setHSL(.1 + t * .04, .18 + t * .14, .7 + t * .12); else if (k < .65) wall.setHSL(.1, .05, .86);
-    else if (k < .85) wall.setHSL(.09, .4, .58 + t * .08); else wall.setHSL(.25, .08, .7);
-    roof.setHSL(t < .6 ? .025 + t * .03 : t < .85 ? .6 : .07, t < .6 ? .4 : t < .85 ? .06 : .25, t < .6 ? .27 + t * .08 : .23);
-    // Each house fronts the street: its ridge runs along it.
-    dummy.rotation.set(0, Math.PI / 2 - o.angle, 0);
-    dummy.position.set(o.x, (o.base + o.top) / 2, o.z); dummy.scale.set(o.w, o.top - o.base, o.d); dummy.updateMatrix();
-    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
-    dummy.position.y = o.top; dummy.scale.set(o.w, o.w * .55, o.d); dummy.updateMatrix();
-    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
-  });
+  // Each house fronts the street, its ridge along it, in its region's kit (house-kit.js).
+  const kit = buildHouses('village streets', houses.map(o => ({ x: o.x, z: o.z, base: o.base, top: o.top, w: o.w, d: o.d, rot: Math.PI / 2 - o.angle, kind: 'house', look: o.look })), houseMaterials());
   // The streets: narrow paved ribbons a touch below the roads, so a road crossing one draws over it.
   const positions = [], indices = [], half = STREETS.width / 2;
   for (const { points } of streets) points.forEach(([x, z], k) => {
@@ -1822,9 +1781,8 @@ function buildStreets(scene, existing, bodyGeo, roofGeo) {
   });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geo.setIndex(indices); geo.computeVertexNormals();
   const paving = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x86857c, roughness: 1, side: THREE.DoubleSide }));
-  for (const mesh of [bodies, roofs]) { mesh.count = houses.length; mesh.computeBoundingSphere(); }
-  paving.name = bodies.name = roofs.name = 'village streets';
-  scene.add(bodies, roofs, paving);
+  paving.name = 'village streets';
+  scene.add(kit, paving);
 }
 
 export function buildVillages(scene) {
@@ -1841,22 +1799,16 @@ export function buildVillages(scene) {
         clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) && !inCity(x, z) });
     }
   });
-  // A house on an airfield or a church's ground is left out after its colours are drawn, so every other house keeps its own.
-  const built = spots.filter(s => s.clear).length;
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), built);
-  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), built);
-  const dummy = new THREE.Object3D(), color = new THREE.Color(), roofColor = new THREE.Color();
-  let i = 0;
+  // Every house draws its colours, so the sequence stays as it was; one on an airfield,
+  // a church's ground or in the city is then left out. The kit builds the rest by region.
+  const houses = [];
   for (const s of spots) {
-    const rand = s.outer ? outerRandom : random;
-    color.setHSL(.10 + rand() * .04, .10 + rand() * .10, .53 + rand() * .25);
-    roofColor.setHSL(.025 + rand() * .035, .15 + rand() * .13, .20 + rand() * .12);
+    const rand = s.outer ? outerRandom : random, look = rand();
+    for (let n = 0; n < 5; n++) rand();
     if (!s.clear) continue;
-    dummy.position.set(s.x, s.y + s.h / 2 - 1, s.z); dummy.rotation.y = s.rot; dummy.scale.set(s.w, s.h, s.d); dummy.updateMatrix(); bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, color);
-    dummy.position.y = s.y + s.h - 1; dummy.scale.set(s.w, s.w * .6, s.d); dummy.updateMatrix(); roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roofColor);
-    i++;
+    houses.push({ x: s.x, z: s.z, base: s.y - 1, top: s.y + s.h - 1, w: s.w, d: s.d, rot: s.rot, kind: 'house', look });
   }
-  scene.add(bodies, roofs);
+  scene.add(buildHouses('villages', houses, houseMaterials()));
   // Quiet roads: ribbons follow the actual terrain rather than floating.
   // Where a road meets water a bridge carries it from bank to bank; the ribbon stops at each bank.
   const { roads, bridges } = builtRoads(), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), across = new Map(bridges.map(b => [b.path[0], b.path.at(-1)]));

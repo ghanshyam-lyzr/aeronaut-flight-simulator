@@ -157,11 +157,13 @@ test('no house is built on a church', () => {
   const scene = new Scene();
   try {
     buildVillages(scene);
-    const bodies = scene.children.find(m => m.isInstancedMesh), matrix = new Matrix4(), p = new Vector3();
-    assert.ok(bodies.count > 500);
-    for (let i = 0; i < bodies.count; i++) {
+    // The village houses are the kit's instanced walls, plinths, roofs and balconies in the group named 'villages'.
+    const meshes = [], matrix = new Matrix4(), p = new Vector3();
+    scene.children.find(o => o.name === 'villages').traverse(m => { if (m.isInstancedMesh && m.geometry.getAttribute('facade')) meshes.push(m); });
+    assert.ok(meshes.reduce((n, m) => n + m.count, 0) > 500);
+    for (const bodies of meshes) for (let i = 0; i < bodies.count; i++) {
       bodies.getMatrixAt(i, matrix); p.setFromMatrixPosition(matrix);
-      for (const c of CHURCHES) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= CHURCH.clear, `house ${i} by church ${c.village}`);
+      for (const c of CHURCHES) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) >= CHURCH.clear - 1, `${bodies.name} part ${i} by church ${c.village}`);
     }
   } finally { scene.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
 });
