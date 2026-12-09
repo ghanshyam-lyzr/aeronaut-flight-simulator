@@ -1,0 +1,46 @@
+/* Replays (src/replay-mode.js): the world and the recorded flight, a REPLAY badge, camera chips at the top and a
+   glass timeline at the bottom. Photo mode can open over it (and hides it while open). */
+body.replay-mode .topbar{display:none!important}
+body.replay-mode .flight-stage{height:100%!important}
+body.replay-mode .flight-stage>:not(#world):not(.replay-root):not(.photo-mode-root):not(.scene-vignette){display:none!important}
+body.photo-mode .replay-root{display:none!important}
+.replay-root{position:absolute;inset:0;color:var(--foreground);font-family:var(--font);pointer-events:none}
+.replay-root[hidden]{display:none}
+.replay-root svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.replay-drag{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:none}.replay-drag:active{cursor:grabbing}
+.replay-head,.replay-cams,.replay-bar,.replay-readout{pointer-events:auto;background:hsl(210 18% 8% / .55);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(16px) saturate(1.2)}
+.replay-head{position:absolute;left:20px;top:20px;display:flex;align-items:center;gap:12px;padding:8px 16px 8px 10px;border-radius:14px}
+.replay-head b{display:block;font-size:15px;font-weight:500}.replay-head small{display:block;font-size:12px;color:var(--muted)}
+.replay-badge{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:hsl(4 78% 52%);color:#fff;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase}
+.replay-badge i{width:8px;height:8px;border-radius:50%;background:#fff;animation:replay-rec 1.4s ease-in-out infinite}
+@keyframes replay-rec{50%{opacity:.25}}
+.replay-cams{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:999px}
+.replay-cams button,.replay-speeds button{display:flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
+.replay-cams button:hover,.replay-speeds button:hover{background:hsl(0 0% 100% / .08)}
+.replay-cams button[aria-checked=true],.replay-speeds button[aria-checked=true]{background:var(--foreground);color:var(--background)}
+.replay-cams kbd{min-width:18px;padding:0 4px;border-radius:4px;border:1px solid hsl(0 0% 100% / .22);background:none;box-shadow:none;font-family:var(--numbers);font-size:11px;line-height:16px;text-align:center;color:var(--muted)}.replay-cams button[aria-checked=true] kbd{color:hsl(210 8% 40%)}
+.replay-readout{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);margin:0;display:flex;align-items:baseline;gap:6px;padding:6px 14px;border-radius:999px;font-size:12px;color:var(--muted);white-space:nowrap}
+.replay-readout b{font-family:var(--numbers);font-size:17px;font-weight:500;color:var(--foreground)}
+.replay-readout i{width:1px;height:12px;margin:0 6px;background:hsl(0 0% 100% / .18);align-self:center}
+.replay-bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(980px,calc(100% - 40px));display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:18px}
+.replay-play{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;border:0;background:var(--foreground);color:var(--background);cursor:pointer}
+.replay-play svg{width:18px;height:18px;fill:currentColor}.replay-play:hover{background:var(--accent)}
+.replay-time{font-family:var(--numbers);font-size:15px;min-width:38px;text-align:center}
+.replay-scrub{flex:1;min-width:120px;height:6px;appearance:none;-webkit-appearance:none;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--progress,0%),hsl(0 0% 100% / .18) var(--progress,0%));cursor:pointer}
+.replay-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--foreground);border:3px solid var(--accent)}
+.replay-scrub::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--foreground);border:3px solid var(--accent)}
+.replay-speeds{display:flex;gap:1px;padding:2px;border-radius:999px;background:hsl(0 0% 100% / .05)}
+.replay-speeds button{height:28px;padding:0 9px;font-family:var(--numbers);font-size:14px}
+.replay-tool{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid hsl(0 0% 100% / .14);background:none;color:var(--foreground);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.replay-tool:hover{border-color:var(--accent)}.replay-tool[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.replay-tool kbd{font-family:var(--numbers);font-size:11px;padding:0 5px;border-radius:4px;border:1px solid hsl(0 0% 100% / .25);color:var(--muted)}
+/* Pause and crash cards: the entry. */
+.replay-entry kbd{margin-left:auto}
+@media(max-width:900px){.replay-speeds button:first-child,.replay-tool kbd{display:none}}
+@media(max-width:640px){
+  .replay-head{left:10px;top:10px;padding:6px 10px 6px 6px}.replay-head small{display:none}
+  .replay-cams{top:64px}.replay-cams kbd{display:none}.replay-cams button{padding:0 11px}
+  .replay-bar{flex-wrap:wrap;bottom:10px;width:calc(100% - 20px);justify-content:center}.replay-scrub{flex-basis:100%;order:-1}.replay-speeds{display:none}
+  .replay-readout{bottom:132px}
+}
+@media(prefers-reduced-motion:reduce){.replay-badge i{animation:none}}
