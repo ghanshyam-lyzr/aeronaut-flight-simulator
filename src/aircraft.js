@@ -25,6 +25,7 @@ import { createUltralight, createUltralightCockpit } from './ultralight.js';
 import { createGyro, createGyroCockpit } from './gyro.js';
 import { createMiraT2 } from './mira-t2.js';
 import { createBrentaB6 } from './brenta-b6.js';
+import { createSilexA3 } from './silex-a3.js';
 import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createLightRig } from './aircraft-lights.js';
@@ -40,6 +41,7 @@ export function createAircraft(type = 'jet') {
   if (type === 'gyro') return createGyro();
   if (type === 'trainer') return createMiraT2();
   if (type === 'bush') return createBrentaB6();
+  if (type === 'aerobatic') return createSilexA3();
   if (type === 'tiltrotor') return createTiltrotor();
   if (EXPANDED_AIRCRAFT.includes(type)) return createFleetAircraft(type);
   if (type === 'canard') return createCanard();
