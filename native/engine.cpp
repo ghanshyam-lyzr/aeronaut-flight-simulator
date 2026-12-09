@@ -33,6 +33,17 @@ inline double groundEffect(double target, double height, double span) {
   double near=clamp(1-height/(span*0.25),0,1);
   return target*(1-0.35*near*near);
 }
+// Spins, matching src/handling.js stepSpin: 2.2 rad/s developed; opposite rudder recovers, neutral winds down.
+inline double stepSpin(double spin, bool stalled, double yaw, bool autopilot, double dt) {
+  double target=0, rate=0, direction=spin>0 ? 1 : spin<0 ? -1 : 0;
+  if(autopilot) { target=0; rate=3; }
+  else if(!direction) { if(stalled && abs(yaw)>=0.6) { target=(yaw>0 ? 1 : -1)*2.2; rate=1.2; } }
+  else if(yaw*direction<=-0.3) { target=0; rate=1.6; }
+  else if(yaw*direction>=0.3 && stalled) { target=direction*2.2; rate=1.2; }
+  else { target=0; rate=0.35; }
+  double next=target+(spin-target)*exp(-rate*dt);
+  return target==0 && abs(next)<0.05 ? 0 : next;
+}
 struct vec2 { double x, y; vec2(double x, double y): x(x), y(y) {} };
 inline double length(vec2 v) { return sqrt(v.x * v.x + v.y * v.y); }
 #include "generated/terrain.h"
@@ -160,10 +171,10 @@ class Flight {
     s.bodyRates_pitch=delta.x*sign; s.bodyRates_yaw=-delta.y*sign; s.bodyRates_roll=-delta.z*sign;
     readAttitude();
   }
-  void dropNose(double amount) {
-    V forward=q.apply({0,0,-1}); double pitch=std::asin(clamp(forward.y,-1,1)); if(pitch<=-0.25) return;
+  void dropNose(double amount, double target=-0.25) {
+    V forward=q.apply({0,0,-1}); double pitch=std::asin(clamp(forward.y,-1,1)); if(pitch<=target) return;
     V axis=forward.cross({0,-1,0}); if(axis.dot(axis)<1e-6) axis=q.apply({1,0,0});
-    q=(Q::axisAngle(axis.normalized(),(pitch+0.25)*amount)*q).normalized();
+    q=(Q::axisAngle(axis.normalized(),(pitch-target)*amount)*q).normalized();
   }
   void turnFree(double dt) {
     V up=q.apply({0,1,0}); double side=-q.apply({1,0,0}).y;
@@ -173,6 +184,7 @@ class Flight {
   }
   void stepGround(double dt, double burner) {
     s.flapBalloon=0;
+    s.spin=0;
     s.gForce=1; s.loadElapsed=s.loadPreviousElapsed=0;
     double speedBefore=s.speed;
     double target=s.spool>0.2 ? (s.spool-0.2)*f.groundThrust+burner : 0;
@@ -236,10 +248,15 @@ class Flight {
     double thrust=f.idleSpeed+s.spool*f.thrustSpeed+burner;
     double target=clamp(thrust-s.flaps*f.flapDrag-(s.gearDown?f.gearDrag:0)-abs(sin(s.bank))*f.bankDrag-max(0.,sin(s.pitch))*f.climbDrag+max(0.,-sin(s.pitch))*f.diveGain,f.minSpeed,f.maxSpeed);
     double next=damp(s.speed,target,f.speedRate,dt); s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
+    if(s.spin) s.speed=damp(s.speed,stallSpeed()*0.85,3*abs(s.spin)/2.2,dt);
     double stall=stallSpeed();
     s.stalled=s.speed<stall; double amount=clamp((stall+4-s.speed)/12,0,1);
     double stallDt=dt*belowStallFraction(stallMarginBefore,s.speed-stall);
     if(stallDt) { if(free) dropNose(1-exp(-(0.7+amount)*stallDt)); else s.pitch=damp(s.pitch,-0.25,0.7+amount,stallDt); }
+    if(free) {
+      s.spin=stepSpin(s.spin,s.stalled,c.yaw,s.autopilot,dt);
+      if(s.spin) { q=(Q::axisAngle({0,1,0},-s.spin*dt)*q).normalized(); dropNose(1-exp(-2*abs(s.spin)/2.2*dt),-0.75); }
+    }
     if(s.stalled) s.autopilot=0;
     double idleSink=max(0.,0.32-s.spool)*f.idleSink, lowSink=amount*amount*8, turnSink=abs(sin(s.bank))*0.9;
     double wheelHeight=pos.y-ground(pos.x,pos.z)-f.groundClearance;

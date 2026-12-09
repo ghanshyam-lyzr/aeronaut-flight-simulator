@@ -194,3 +194,23 @@ Height change over 6 s at 1.15 × landing speed, hands-off, against the same fli
 | Varen G18 | +2.0 m | −4.6 m |
 
 Flaps set on the ground, or by a mission or approach start, carry no balloon, and touching down ends any balloon in progress. In the browser (WebAssembly engine, Mira T2 at cruise), pressing F climbed it briefly at up to 0.5 m/s, gaining 1.7 m. `tests/flap-balloon.test.js` covers the law, the balloon and sink for every flapped type, the fade, and no balloon from the ground or a reset, on both engines.
+
+## Spins
+
+The free-attitude types (Silex A3, Strale W4, Arolla F7, Taris F12) now spin when the rudder is held through a stall (`stepSpin` in `src/handling.js`, applied in `stepFixedWing` and mirrored in `native/engine.cpp`).
+
+- **Entry:** stalled with at least 60% rudder held. The spin builds towards 2.2 rad/s (about 2.9 s a turn) in the rudder's direction.
+- **In the spin:** the aircraft turns about the vertical, the nose is pulled towards 43° below the horizon (held back stick keeps it flatter), and the airspeed is held at 85% of the stall speed, so the wing stays stalled and the aircraft descends fast.
+- **Recovery:** opposite rudder stops the rotation in about a turn; neutral rudder lets it wind down slowly. Then release the stick and dive out.
+
+A stall without rudder behaves exactly as before (a nose drop), and conventional types never spin. The spin rate is `state.spin`, a new field in the WebAssembly state.
+
+At idle from 3,000 m, stall with back stick, full rudder for 8 s, then opposite rudder:
+
+| Aircraft | Descent in the spin | Speed in the spin | Opposite rudder stops it in | Height lost |
+| --- | --- | --- | --- | --- |
+| Silex A3 | 13.8 m/s | 26.7 m/s (stall 32) | 2.8 s | 201 m |
+| Strale W4 | 19.8 m/s | 36.2 m/s (stall 42) | 2.4 s | 179 m |
+| Arolla F7 | 24.9 m/s | 48.8 m/s (stall 56) | 2.4 s | 305 m |
+
+In the browser (WebAssembly engine, Silex A3, real keys), S held to the stall with E entered a spin that reached 2.17 rad/s at 27 m/s and −13.4 m/s. With the rudder released it wound down and dived back to flying speed. `tests/spin.test.js` covers the law, both spin directions for every free type, the opposite-rudder recovery and dive-out, and no spin without rudder or in conventional types, on both engines.
