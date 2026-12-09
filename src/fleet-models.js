@@ -5,6 +5,7 @@ import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createLightRig } from './aircraft-lights.js';
+import { slideCanopy } from './sliding-canopy.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -112,8 +113,11 @@ export function createFleetAircraft(id) {
       rod([side * 0.65, 0.3, -1.65], [side * 0.61, d.wingY, -0.7], 0.035, materials.dark);
     }
   }
-  if (id === 'aerobatic') ellipsoid(0, 0.68, -0.15, 0.5, 0.6, 1, materials.glass);
-  if (id === 'warbird') { ellipsoid(0, 0.74, 0.05, 0.46, 0.5, 1.05, materials.glass); ellipsoid(0, 0.62, 1.2, 0.22, 0.2, 1.5, materials.paint); }
+  // Bubble canopies ride on their own node so they can slide back over the spine when parked.
+  const canopy = new THREE.Group(); canopy.name = 'sliding canopy'; group.add(canopy);
+  if (id === 'aerobatic') ellipsoid(0, 0.68, -0.15, 0.5, 0.6, 1, materials.glass, canopy);
+  if (id === 'warbird') { ellipsoid(0, 0.74, 0.05, 0.46, 0.5, 1.05, materials.glass, canopy); ellipsoid(0, 0.62, 1.2, 0.22, 0.2, 1.5, materials.paint); }
+  const canopySlide = { aerobatic: 0.8, warbird: 0.9 }[id] ?? 0;
 
   function wingSection(t, side, tail = false) {
     const half = (tail ? d.tailSpan : d.span) / 2;
@@ -297,7 +301,7 @@ export function createFleetAircraft(id) {
     }
     for (const [material, geometries] of within) { part(mergeGeometries(geometries), material, rotor); geometries.forEach(g => g.dispose()); }
   }
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
   const stance = mountTailSit(group, axleY, d.gearZ), root = stance.root;
@@ -306,6 +310,7 @@ export function createFleetAircraft(id) {
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       if (d.tailwheel) stance.update(dt, type, state);
+      if (canopySlide) canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, canopySlide);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
       if (reversers.length) {
         reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
@@ -342,6 +347,7 @@ export function createFleetAircraft(id) {
     get reversers() { return reversers.length ? reverserOpen : null; },
     get lights() { return rig.lights; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
+    get canopy() { return canopySlide ? canopyOpening : null; },
     get sit() { return d.tailwheel ? stance.sit : 0; },
     setCockpit(enabled) { root.visible = !enabled; },
     dispose() { disposeObject(root); },
