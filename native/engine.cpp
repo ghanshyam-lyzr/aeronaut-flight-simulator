@@ -185,6 +185,7 @@ class Flight {
   void stepGround(double dt, double burner) {
     s.flapBalloon=0;
     s.spin=0;
+    s.gustLift=0;
     s.gForce=1; s.loadElapsed=s.loadPreviousElapsed=0;
     double speedBefore=s.speed;
     double target=s.spool>0.2 ? (s.spool-0.2)*f.groundThrust+burner : 0;
@@ -213,7 +214,7 @@ class Flight {
     double stallMarginBefore=s.speed-stallSpeed();
     previous=q.apply({0,0,-s.speed}); previous.y=s.verticalSpeed; previous.x+=endpoint.x; previous.z+=endpoint.z;
     V before=advanceWind(dt);
-    if(!s.grounded) { double change=((endpoint.x-before.x)*sin(s.heading)-(endpoint.z-before.z)*cos(s.heading))*cos(s.pitch); if(change) s.speed=max(0.,s.speed-change); }
+    if(!s.grounded) { double change=((endpoint.x-before.x)*sin(s.heading)-(endpoint.z-before.z)*cos(s.heading))*cos(s.pitch); if(change) { s.gustLift+=2*9.81*(-change)/max(10.,s.speed)*1.5; s.speed=max(0.,s.speed-change); } }
     s.flightTime+=dt; s.brake=0; s.throttle=clamp(s.throttle+c.throttle*dt*f.throttleRate,0,1);
     s.spool=damp(s.spool,s.throttle,s.spool<0.35 ? f.spoolUp : f.spoolCruise,dt);
     s.afterburner=f.afterburnerFrom>=0 && s.throttle>=f.afterburnerFrom && s.spool>f.afterburnerFrom-0.05;
@@ -262,7 +263,7 @@ class Flight {
     double wheelHeight=pos.y-ground(pos.x,pos.z)-f.groundClearance;
     if(free) {
       turnFree(dt); V forward=q.apply({0,0,-1});
-      double targetVerticalSpeed=groundEffect(forward.y*s.speed-idleSink-lowSink+s.flapBalloon-turnSink,wheelHeight,f.wingspan);
+      double targetVerticalSpeed=groundEffect(forward.y*s.speed-idleSink-lowSink+s.flapBalloon+s.gustLift-turnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,8,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,8,dt);
@@ -274,7 +275,7 @@ class Flight {
       s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yawAngle);
       // Steep turns, matching src/handling.js turnSink: 3 m/s of sink per extra g a level turn would need.
       double levelTurnSink=turnSink+3*(1/max(0.2,cos(s.bank))-1);
-      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink+s.flapBalloon-levelTurnSink,wheelHeight,f.wingspan);
+      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink+s.flapBalloon+s.gustLift-levelTurnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
@@ -284,6 +285,7 @@ class Flight {
       setQuaternion();
     }
     s.flapBalloon*=exp(-0.5*dt); // matching src/handling.js FLAP_BALLOON_RATE
+    s.gustLift*=exp(-dt/1.5); // matching src/handling.js gustLift, GUST_LIFT_TIME 1.5 s
     V acceleration=q.apply({0,0,-s.speed}); acceleration.y=s.verticalSpeed; acceleration.x+=endpoint.x; acceleration.z+=endpoint.z;
     sampleLoad(dt,acceleration);
     double surface=ground(pos.x,pos.z)+f.groundClearance;

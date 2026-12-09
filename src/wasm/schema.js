@@ -19,6 +19,7 @@ export const STATE = [
   'state.verticalTravelEndpoint',
   'state.flapBalloon',
   'state.spin',
+  'state.gustLift',
 ];
 export const PARAMS = [
   'rotorcraft', 'aerobatic', 'throttleRate', 'spoolUp', 'spoolCruise', 'afterburnerFrom', 'afterburnerSpeed',

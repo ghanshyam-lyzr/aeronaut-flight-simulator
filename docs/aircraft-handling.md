@@ -214,3 +214,20 @@ At idle from 3,000 m, stall with back stick, full rudder for 8 s, then opposite 
 | Arolla F7 | 24.9 m/s | 48.8 m/s (stall 56) | 2.4 s | 305 m |
 
 In the browser (WebAssembly engine, Silex A3, real keys), S held to the stall with E entered a spin that reached 2.17 rad/s at 27 m/s and −13.4 m/s. With the rudder released it wound down and dived back to flying speed. `tests/spin.test.js` covers the law, both spin directions for every free type, the opposite-rudder recovery and dive-out, and no spin without rudder or in conventional types, on both engines.
+
+## Gusts move the aircraft up and down
+
+A gust along the flight path changes the airspeed, and lift goes with airspeed², so it also changes the lift: by 2 × change ÷ airspeed of the aircraft's weight. That now becomes a vertical-speed kick (`gustLift` in `src/handling.js`, the new `state.gustLift`, mirrored in `native/engine.cpp`) that fades over 1.5 s. A rising gust lifts the aircraft and a lull drops it. Because the kick scales as 1 ÷ airspeed, slow, light aircraft bounce most and fast jets ride through. The wind itself stays horizontal; calm air and a steady wind are exactly as smooth as before. The wheels clear the kick.
+
+Sixty seconds hands-off at cruise in the Gusts preset (14 kt gusting 24); before, every type flew perfectly level:
+
+| Aircraft | Vertical speed spread (SD) | Altitude range |
+| --- | --- | --- |
+| Sova U1 | 0.65 m/s | 3.8 m |
+| Varen G18 | 0.58 m/s | 3.3 m |
+| Mira T2 | 0.39 m/s | 2.2 m |
+| Merla D4 | 0.20 m/s | 1.1 m |
+| 737 | 0.16 m/s | 0.8 m |
+| Aven W280 | 0.14 m/s | 0.8 m |
+
+Longer time constants made the bumps stronger (2–2.5 s: trainer ±2–4 m) but pushed the gusty-landing load bound below 0.8 g and the crosswind-cue pilot past its 6 m centreline limit, so 1.5 s was kept. In the browser (WebAssembly engine, Sova U1, Gusts), the ultralight rose and fell 3 m in 12 s with vertical speed between −1.3 and +0.5 m/s. `tests/gust-lift.test.js` covers the law, smooth calm and steady wind for every type, the ordering by type in gusts, the fade and the ground reset, on both engines.
