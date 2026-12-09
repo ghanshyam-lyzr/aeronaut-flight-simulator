@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, hash } from './terrain.js';
 import { CITY, cityPlan } from './city.js';
+import { cityFurniture } from './city-furniture.js';
+import { instanced, lampGeometry, benchShape, shelterShape, fountain } from './village-scenery.js';
 
 const TILE = 64;
 
@@ -404,6 +406,17 @@ export function buildCity(scene, { blocked = () => false, plant = null } = {}) {
   // The mast's beacon: a red glow that pulses once a second.
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff3b2f, transparent: true, opacity: 1, depthWrite: false, fog: false }));
   glow.position.set(...beacon); glow.scale.setScalar(6); glow.name = 'city beacon'; group.add(glow);
+  // The city's furniture (city-furniture.js), in the villages' kit: lamps, benches, bus shelters, a kiosk and the fountain.
+  const furniture = cityFurniture(plan);
+  group.add(instanced('city lamps', furniture.lamps, lampGeometry(), plain({ color: 0x2f3a30, roughness: .6, metalness: .3 }), (p, d) => { d.position.y = p.y; }));
+  group.add(instanced('city benches', furniture.benches, benchShape(), plain({ color: 0x5a4630, roughness: .8 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
+  group.add(instanced('city shelters', furniture.shelters, shelterShape(), plain({ color: 0x7f9398, roughness: .4, metalness: .4 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
+  const kiosk = mergeGeometries([new THREE.CylinderGeometry(2.2, 2.2, 2.8, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(2.9, 1.4, 8).translate(0, 3.5, 0), new THREE.CylinderGeometry(.18, .18, .8, 6).translate(0, 4.5, 0)].map(g => g.toNonIndexed().deleteAttribute('uv')));
+  group.add(instanced('city kiosks', furniture.kiosks, kiosk, plain({ color: 0x3f6b4f, roughness: .7 }), (p, d) => { d.position.y = p.y; }));
+  const square = batch();
+  fountain(square, { stone: m.stone, water: new THREE.MeshStandardMaterial({ color: 0x3c8f9e, roughness: .2, metalness: .3 }) }, furniture.fountain);
+  group.add(...square.meshes('city fountain'));
+  plan.trees.push(...furniture.trees);
   if (plant && plan.trees.length) { const stand = plant(plan.trees); stand.name = 'city trees'; group.add(stand); }
   scene.add(group);
   const update = time => { const pulse = Math.max(0, Math.sin(time * Math.PI * 2)) ** 3; glow.material.opacity = .25 + pulse * .75; glow.scale.setScalar(5 + pulse * 5); };
