@@ -7,7 +7,7 @@ import { inCity } from './city.js';
 import { buildCity } from './city-scenery.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
-import { synthesiseSurfaces, surfaceShader, SURFACE_TILE } from './terrain-surfaces.js';
+import { synthesiseSurfaces, surfaceShader, SURFACE_TILE, MOUNTAIN } from './terrain-surfaces.js';
 import { createRainShafts } from './rain-shafts.js';
 import { makeWettable, setWet, WETNESS } from './wet-surfaces.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
@@ -141,6 +141,7 @@ function makeTerrainMaterial() {
       float cliff=smoothstep(.15,.52,slope);
       cliff=max(cliff,smoothstep(1050.,1750.,p.y)*.65);
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
+      float gully=0.,band=0.;
       #ifdef TERRAIN_TEXTURES
         // Real surfaces: grass and dry-grass detail over the meadow colour (which carries the fields, woods and
         // vineyards), rock projected from three sides on cliffs, loose scree on the high slopes.
@@ -148,9 +149,20 @@ function makeTerrainMaterial() {
         vec3 surfaceN=normalize(vAlpineNormal);
         vec3 rockW=pow(abs(surfaceN),vec3(4.)); rockW/=rockW.x+rockW.y+rockW.z;
         float dryW=smoothstep(.45,.85,pasture);
+        // Mountains read as rock: above the alpine meadows open slopes turn to rock and scree, rock bands step across
+        // the slopes and gullies run down them; where rock meets grass the rock's own relief decides the edge, so it
+        // breaks through in outcrops rather than fading in.
+        gully=alpineGully(p.xz,slope);
+        band=alpineBand(p,slope);
+        float alpine=smoothstep(${MOUNTAIN.alpineFrom}.,${MOUNTAIN.alpineTo}.,p.y+(broad-.5)*260.);
+        float rocky=max(cliff,smoothstep(.08,.3,slope)*max(alpine*.95,band*.6));
+        rocky=max(rocky,gully*.6);
+        if(rocky>.01&&rocky<.99)rocky=smoothstep(.3,.7,rocky+(rockRelief(p.xz)-.5)*.55);
+        cliff=clamp(rocky,0.,1.);
+        scree*=1.-band*.6;
         // The texture's tufts and hollows, exaggerated a little so they still read from cruise height.
         meadow*=pow(mix(surfaceAlbedo(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)*GRASS_DETAIL,surfaceAlbedo(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)*DRY_DETAIL,dryW),vec3(1.6))*.9;
-        if(cliff>.01)rock=rockAlbedo(p,rockW)*(.92+strata*.16);
+        if(cliff>.01)rock=rockAlbedo(p,rockW)*(.92+strata*.16)*(1.-gully*.3)*(1.-band*.12);
         vec3 ground=mix(meadow,rock,cliff);
         if(scree>.01)ground=mix(ground,surfaceAlbedo(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.),scree);
       #else
@@ -166,6 +178,8 @@ function makeTerrainMaterial() {
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
       float beach=1.-smoothstep(12.,38.,p.y);
       #ifdef TERRAIN_TEXTURES
+        // Steep faces shed their snow: dark rock walls stand between the snowfields.
+        snow*=1.-smoothstep(.26,.52,slope)*.88;
         if(snow>.01){snowColor=surfaceAlbedo(SNOW_LAYER,p.xz,${SURFACE_TILE.snow}.)*mix(vec3(.86,.9,.95),vec3(1.06),max(vAlpineNormal.y,0.));ground=mix(ground,snowColor,snow);}
         if(beach>.01)ground=mix(ground,surfaceAlbedo(SAND_LAYER,p.xz,${SURFACE_TILE.sand}.),beach*.72);
       #else
@@ -176,7 +190,7 @@ function makeTerrainMaterial() {
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
       #include <normal_fragment_maps>
-      float alpineBump = grain * 1.4 + detail * .19 + strata * cliff * .45;
+      float alpineBump = grain * 1.4 + detail * .19 + strata * cliff * .45 - gully * 1.2 + band * 1.4;
       vec3 alpineDx = dFdx(-vViewPosition), alpineDy = dFdy(-vViewPosition);
       vec3 alpineR1 = cross(alpineDy,normal), alpineR2 = cross(normal,alpineDx);
       float alpineDet = dot(alpineDx,alpineR1);

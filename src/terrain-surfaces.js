@@ -10,6 +10,12 @@ import * as THREE from 'three';
  * Everything is generated from seeded, periodic noise, so the textures need no assets and tile seamlessly.
  */
 
+/**
+ * How the mountains are built up from the surfaces (metres): gully spacing across the slope and length down it, the
+ * height between rock bands, and the band of altitude where open slopes turn from alpine meadow to rock and scree.
+ */
+export const MOUNTAIN = Object.freeze({ gullySpacing: 60, gullyLength: 420, bandSpacing: 130, alpineFrom: 1100, alpineTo: 1650 });
+
 export const SURFACES = Object.freeze(['grass', 'dry', 'rock', 'scree', 'snow', 'sand']);
 export const SURFACE_SIZE = 512;
 /**
@@ -213,9 +219,32 @@ vec3 rockBend(vec3 p, vec3 w) {
   return vec3(0., nx.y, nx.x) * w.x + vec3(ny.x, 0., ny.y) * w.y + vec3(nz.x, nz.y, 0.) * w.z;
 }
 vec3 flatBend(vec3 n) { return vec3(n.x, 0., n.y); }
+// The rock's own relief (0–1), to let rock break through grass where its texture stands proud.
+float rockRelief(vec2 p) { return surfaceTap(terrainNormal, ${layer('rock')}, p, ${SURFACE_TILE.rock}.).a; }
+// Alpine structure, in world metres. A hash that stays exact at large coordinates (sin-based hashes break up into
+// blocks there), and value noise on it.
+float stableHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float stableNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(stableHash(i), stableHash(i + vec2(1, 0)), f.x), mix(stableHash(i + vec2(0, 1)), stableHash(i + 1.), f.x), f.y);
+}
+// Gullies: a network of narrow creases (ridged, domain-warped noise) cut into the steeper slopes, tens of metres apart.
+float alpineGully(vec2 p, float slope) {
+  vec2 q = p / ${MOUNTAIN.gullySpacing}.;
+  q += vec2(stableNoise(q * .23 + 7.), stableNoise(q * .23 + 19.)) * 2.4;
+  float g = 1. - abs(stableNoise(q) * 2. - 1.), h = 1. - abs(stableNoise(q * 2.1 + 5.) * 2. - 1.);
+  return smoothstep(.62, .97, max(g, h * .8)) * smoothstep(.12, .35, slope);
+}
+// Bands: soft ledges of rock at irregular heights across the slopes.
+float alpineBand(vec3 p, float slope) {
+  float f = fract(p.y / ${MOUNTAIN.bandSpacing}. + stableNoise(p.xz / 480.) * .9);
+  // Broken into lengths, not continuous terraces.
+  float run = smoothstep(.45, .7, stableNoise(p.xz / 260. + 3.));
+  return smoothstep(.35, .58, f) * (1. - smoothstep(.72, .95, f)) * smoothstep(.12, .3, slope) * run;
+}
 const vec3 GRASS_DETAIL = ${inverse('grass')};
 const vec3 DRY_DETAIL = ${inverse('dry')};
-const float GRASS_LAYER = ${layer('grass')}, DRY_LAYER = ${layer('dry')}, SCREE_LAYER = ${layer('scree')}, SNOW_LAYER = ${layer('snow')}, SAND_LAYER = ${layer('sand')};
+const float ROCK_LAYER = ${layer('rock')}, GRASS_LAYER = ${layer('grass')}, DRY_LAYER = ${layer('dry')}, SCREE_LAYER = ${layer('scree')}, SNOW_LAYER = ${layer('snow')}, SAND_LAYER = ${layer('sand')};
 #endif
 `;
 }

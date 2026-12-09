@@ -36,6 +36,31 @@ Default start, orbit camera:
 ![Before](real-terrain-surfaces/before-orbit.png)
 ![After](real-terrain-surfaces/after-orbit.png)
 
+## Milestone 2: mountains that read as rock
+
+The mountains were snow-blanketed hills with grass up their sides. Now:
+
+- **Rock above the meadows.** Above the alpine meadows (from about 1,100 m to 1,650 m) open slopes turn to rock and scree. Where rock meets grass, the rock texture's own relief decides the edge, so it breaks through in outcrops rather than fading in.
+- **Rock bands and gullies.** Broken ledges of rock step across the slopes, and a network of gullies is cut into them. Both darken the rock and shape its lighting.
+- **Snow-free walls.** Steep faces shed their snow, so dark rock walls stand between the snowfields, as on real Alpine peaks.
+
+The new structure noise uses a hash that stays exact at large world coordinates. A first attempt with the existing sin-based hash broke up into blocky "camouflage" patterns, and snow-filled gullies read as squiggles, so both were changed. All of it is in the textured path: Performance is unchanged.
+
+From 2.7 km over the peaks (debug render of the real `createWorld`):
+
+![Before](real-terrain-surfaces/m2-before-peaks.png)
+![After: rock walls between snowfields](real-terrain-surfaces/m2-after-peaks.png)
+
+A mountain flank from 2.2 km:
+
+![Before](real-terrain-surfaces/m2-before-flank.png)
+![After](real-terrain-surfaces/m2-after-flank.png)
+
+In the game, default start, orbit camera:
+
+![Before](real-terrain-surfaces/m2-before-game.png)
+![After](real-terrain-surfaces/m2-after-game.png)
+
 ## Next milestones
 
-Larger rock structure on the mountains (cliff bands and gullies in geometry or parallax), textured fields and forest floor, and blending the surfaces by height maps instead of linear fades.
+Parallax or geometry relief on rock near the camera, textured fields and forest floor, and a dirt surface for paths and field edges.
