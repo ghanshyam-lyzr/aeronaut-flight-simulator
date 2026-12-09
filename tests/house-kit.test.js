@@ -28,11 +28,14 @@ test('a thousand houses are a handful of instanced draws, every wall with its wi
   for (const [name, list] of [['village streets', street], ['hamlets', hamlet], ['farmsteads', farm]]) {
     const group = buildHouses(name, list, materials), meshes = []; group.traverse(m => { if (m.isInstancedMesh) meshes.push(m); });
     assert.ok(meshes.length >= 4 && meshes.length <= 8, `${name}: ${meshes.length} draws`);
-    const walls = meshes.filter(m => m.geometry.getAttribute('facade')), roofs = meshes.find(m => !m.geometry.getAttribute('facade') && m.count === list.length);
-    assert.equal(walls.reduce((n, m) => n + m.count, 0), list.length, `${name}: every house has walls`);
-    assert.ok(roofs, `${name}: every house has a roof`);
+    const part = p => meshes.filter(m => m.userData.part === p), walls = part('walls'), count = p => part(p).reduce((n, m) => n + m.count, 0);
+    assert.equal(count('walls'), list.length, `${name}: every house has walls`);
+    assert.equal(count('roof'), list.length, `${name}: every house has a roof, gable or hipped`);
+    if (name !== 'farmsteads') assert.ok(part('roof').length === 2, `${name}: some roofs are hipped`);
+    assert.equal(count('chimney'), list.filter(h => h.kind === 'house').length, `${name}: every house (not barn or shed) has a chimney`);
     for (const m of walls) { const f = m.geometry.getAttribute('facade'); for (let i = 0; i < m.count; i++) assert.ok(f.getX(i) >= 1 && f.getY(i) >= 1 && f.getZ(i) >= 1); }
-    for (const m of walls) assert.ok(m.material.map && m.material.map.image.width === 64, `${name}: ${m.name} textured`);
+    // The houses' tiles are two high: a door on the ground floor, shutters above; a shed's is one.
+    for (const m of walls) assert.ok(m.material.map && m.material.map.image.width === 64 && m.material.map.image.height === (m.material === materials.shed ? 64 : 128), `${name}: ${m.name} textured`);
   }
   // Chalets alone carry balconies and plinths: the alpine hamlets have them, a lowland village street has none.
   const alpine = hamlet.filter(h => regionStyle(h.x, h.z) === 'alpine'), lowland = street.filter(h => regionStyle(h.x, h.z) === 'render');

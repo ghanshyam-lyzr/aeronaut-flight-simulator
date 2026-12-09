@@ -16,46 +16,59 @@ const TILE = 64;
 // building), a curtain-wall bay with its spandrel and mullions, or corrugated
 // cladding with a clerestory band. The wall is white, so the instance colour is
 // the render; the glass stays dark whatever the tint.
-function facadeTexture(kind) {
-  const data = new Uint8Array(TILE * TILE * 4);
-  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+function facadeTexture(kind, ground = false) {
+  // With `ground`, the tile is two high: a ground floor with a door below the upper floors' tile,
+  // which carries shutters either side of its window (the fragment shader picks the row).
+  const rows = ground ? 2 : 1, data = new Uint8Array(TILE * TILE * rows * 4);
+  for (let y = 0; y < TILE * rows; y++) for (let x = 0; x < TILE; x++) {
+    const floor = ground && y < TILE ? 'ground' : 'upper', yy = y % TILE, xx = floor === 'ground' && x >= 28 ? x - 12 : x;
     let r = 255, g = 255, b = 255;
+    const door = floor === 'ground' && x >= 6 && x < 22 && yy >= 2 && yy < 38;
+    const shutters = floor === 'upper' && (kind === 'punched' || kind === 'timber') && ((x >= 9 && x < 15) || (x >= 49 && x < 55));
     if (kind === 'punched') {
-      if (x >= 16 && x < 48 && y >= 18 && y < 50) {
-        const sky = y >= 43; r = sky ? 128 : 56; g = sky ? 146 : 64; b = sky ? 166 : 78;
-        if (x === 31 || x === 32) { r += 70; g += 70; b += 70; }
-      } else if (x >= 14 && x < 50 && y >= 16 && y < 52) r = g = b = 206;
-      else if (y >= 12 && y < 16 && x >= 12 && x < 52) r = g = b = 188;
+      if (xx >= 16 && xx < 48 && yy >= 18 && yy < 50) {
+        const sky = yy >= 43; r = sky ? 128 : 56; g = sky ? 146 : 64; b = sky ? 166 : 78;
+        if (xx === 31 || xx === 32) { r += 70; g += 70; b += 70; }
+      } else if (xx >= 14 && xx < 50 && yy >= 16 && yy < 52) r = g = b = 206;
+      else if (yy >= 12 && yy < 16 && xx >= 12 && xx < 52) r = g = b = 188;
+      if (shutters && yy >= 18 && yy < 50) { r = 70; g = 96; b = 66; }
     } else if (kind === 'glass') {
-      const mullion = x < 2 || x >= 62 || x === 31 || x === 32, transom = y >= 18 && y < 20;
+      const mullion = x < 2 || x >= 62 || x === 31 || x === 32, transom = yy >= 18 && yy < 20;
       if (mullion || transom) { r = 222; g = 226; b = 230; }
-      else if (y < 18) { r = 150; g = 156; b = 164; }
-      else { const t = (y - 20) / 44; r = 112 + t * 50; g = 140 + t * 50; b = 170 + t * 45; }
+      else if (yy < 18) { r = 150; g = 156; b = 164; }
+      else { const t = (yy - 20) / 44; r = 112 + t * 50; g = 140 + t * 50; b = 170 + t * 45; }
     } else if (kind === 'timber') {
       // Horizontal planks (the tint is the wood), a small window with a white frame and a dark pane.
-      const plank = (y >> 3) & 1, edge = (y & 7) === 0; r = g = b = edge ? 150 : plank ? 255 : 228;
-      if (x >= 20 && x < 44 && y >= 22 && y < 46) { if (x < 23 || x >= 41 || y < 25 || y >= 43 || x === 31 || x === 32) { r = g = b = 250; } else { r = 48; g = 52; b = 60; } }
+      const plank = (yy >> 3) & 1, edge = (yy & 7) === 0; r = g = b = edge ? 150 : plank ? 255 : 228;
+      if (xx >= 20 && xx < 44 && yy >= 22 && yy < 46) { if (xx < 23 || xx >= 41 || yy < 25 || yy >= 43 || xx === 31 || xx === 32) { r = g = b = 250; } else { r = 48; g = 52; b = 60; } }
+      if (shutters && yy >= 22 && yy < 46) { r = g = b = 92; }
     } else if (kind === 'stone') {
       // Coursed stone blocks with dark mortar, a window with a stone surround.
-      const course = y >> 3, shift = (course & 1) * 8, mortar = ((x + shift) & 15) === 0 || (y & 7) === 0;
+      const course = yy >> 3, shift = (course & 1) * 8, mortar = ((x + shift) & 15) === 0 || (yy & 7) === 0;
       const block = 232 + (((x + shift) >> 4) * 37 + course * 53) % 23; r = g = b = mortar ? 150 : block;
-      if (x >= 18 && x < 46 && y >= 20 && y < 48) { if (x < 21 || x >= 43 || y < 23 || y >= 45 || x === 31 || x === 32) { r = g = b = 245; } else { r = 52; g = 58; b = 68; } }
+      if (xx >= 18 && xx < 46 && yy >= 20 && yy < 48) { if (xx < 21 || xx >= 43 || yy < 23 || yy >= 45 || xx === 31 || xx === 32) { r = g = b = 245; } else { r = 52; g = 58; b = 68; } }
     } else {
       const light = (x >> 2) & 1; r = g = b = light ? 236 : 212;
-      if (y < 6) r = g = b = 118; else if (y >= 44 && y < 54) { r = 96; g = 106; b = 118; }
+      if (yy < 6) r = g = b = 118; else if (yy >= 44 && yy < 54) { r = 96; g = 106; b = 118; }
     }
+    // A plank door in a pale frame, with a step below it.
+    if (door) { if (x < 8 || x >= 20 || yy >= 36) { r = g = b = 205; } else if (yy < 4) { r = g = b = 120; } else { const grain = (x & 3) === 0; r = grain ? 96 : 76; g = grain ? 66 : 50; b = grain ? 44 : 32; } }
     const k = (y * TILE + x) * 4; data[k] = r; data[k + 1] = g; data[k + 2] = b; data[k + 3] = 255;
   }
-  const texture = new THREE.DataTexture(data, TILE, TILE);
+  const texture = new THREE.DataTexture(data, TILE, TILE * rows);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter; texture.magFilter = THREE.LinearFilter; texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   return texture;
 }
 
-/** A standard material whose map repeats per window: `facade` = (bays along x, floors, bays along z) for each instance. */
-export function facadeMaterial(kind, options = {}) {
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, map: facadeTexture(kind), ...options });
+/**
+ * A standard material whose map repeats per window: `facade` = (bays along x,
+ * floors, bays along z) for each instance. With `ground`, the map's lower half
+ * is the ground floor (a door) and its upper half every floor above.
+ */
+export function facadeMaterial(kind, options = {}, ground = false) {
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, map: facadeTexture(kind, ground), ...options });
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 facade;')
@@ -64,8 +77,15 @@ export function facadeMaterial(kind, options = {}) {
           vec3 an = abs(normal);
           vMapUv = an.y > .5 ? vec2(.03) : uv * vec2(an.x > .5 ? facade.z : facade.x, facade.y);
         }`);
+    if (ground) shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+      {
+        vec2 fuv = vMapUv; fuv.y = fuv.y < 1. ? fuv.y * .5 : .5 + fract(fuv.y) * .5;
+        diffuseColor *= texture2D( map, fuv );
+      }
+      #endif`);
   };
-  material.customProgramCacheKey = () => `facade-${kind}`;
+  material.customProgramCacheKey = () => `facade-${kind}-${ground ? 'ground' : 'plain'}`;
   return material;
 }
 
