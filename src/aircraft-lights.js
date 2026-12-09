@@ -46,7 +46,7 @@ export function createLightRig(group, span) {
         if (Math.abs(x) > 0.5) {
           light('nav', x < 0 ? NAV.left : NAV.right, x, y, z);
           if (strobes) light('strobe', STROBE, x, y, z + 0.15, 2.2);
-        } else if (red) light('beacon', BEACON, x, y + 0.03, z, 1.5);
+        } else if (red) light('beacon', BEACON, x, y + Math.sign(y || 1) * 0.03, z, 1.5);
         else light('nav', NAV.tail, x, y, z + 0.03, 0.8);
       }
     },
@@ -55,5 +55,7 @@ export function createLightRig(group, span) {
       for (const { kind, sprite } of list) sprite.material.opacity = state.crashed ? 0 : kind === 'nav' ? 0.85 : lightPulse(kind, time);
     },
     get lights() { return list.map(({ kind, sprite }) => ({ kind, opacity: sprite.material.opacity })); },
+    /** Seconds the rig has run: lets an airframe blink a bulb in step with its beacon halos. */
+    get time() { return time; },
   };
 }

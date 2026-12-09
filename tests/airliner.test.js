@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3 } from 'three';
 import { FLEET } from '../src/fleet.js';
 import { FlightController, airlinerSound, jetSound, FlightAudio } from '../src/flight.js';
 import { FlightInputs } from '../src/controls.js';
 import { disposeObject } from '../src/helicopter.js';
 import { createAircraft, createCockpit } from '../src/aircraft.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const f = FLEET.airliner.flight, knots = v => v * 1.94384;
 const airliner = () => new FlightController(() => 78, 'airliner');
@@ -133,7 +133,7 @@ test('737 geometry follows the wingleted proportions, has two fans, and ground w
   assert.ok(a.materials.glass.color.getHex() < a.materials.paint.color.getHex());
   const s = { gearDown: true, grounded: true, flaps: 0, flightTime: 0, bank: 0, pitch: 0, heading: 0 };
   a.update(0.01, 0, s); a.group.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(a.group);
+  const box = airframeBounds(a.group);
   assert.ok(Math.abs(box.max.z - box.min.z - 39.47) < 0.2);
   assert.ok(Math.abs(box.max.x - box.min.x - 35.79) < 0.2);
   assert.ok(Math.abs(box.max.y - box.min.y - 12.55) < 0.2);

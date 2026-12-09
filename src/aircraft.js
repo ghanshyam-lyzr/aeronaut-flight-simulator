@@ -23,6 +23,7 @@ import { createVelaCockpit } from './vela-cockpit.js';
 import { createUltralight, createUltralightCockpit } from './ultralight.js';
 import { createGyro, createGyroCockpit } from './gyro.js';
 import { batchStaticMeshes } from './static-batch.js';
+import { createLightRig } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -385,29 +386,17 @@ function createVela() {
   rod([0, 0.98, -1.2], [0, 1.4, -0.95], 0.02, graphite);
   rod([0, -0.9, -2.4], [0, -1.22, -2.2], 0.016, paint);
 
-  const haloTexture = canvasTexture(128, 128, (ctx, w, h) => {
-    const gradient = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.15, 'rgba(255,255,255,.75)');
-    gradient.addColorStop(0.4, 'rgba(255,255,255,.18)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
-  });
-  function nav(x, y, z, color, flash = false) {
-    const material = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    const bulb = ellipsoid(x, y, z, 0.07, 0.06, 0.09, material);
-    bulb.castShadow = false;
-    if (haloTexture) {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.8 }));
-      sprite.position.set(x, y, z); sprite.scale.setScalar(flash ? 0.55 : 0.37);
-      group.add(sprite); navigation.push({ sprite, flash });
-    }
+  // Wingtip, tail and beacon bulbs glow through the shared light rig, which adds white wingtip strobes.
+  function nav(x, y, z, color) {
+    const bulb = ellipsoid(x, y, z, 0.07, 0.06, 0.09, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    bulb.castShadow = false; navigation.push(bulb);
   }
   nav(-6.92, -0.17, 1.62, '#ff4534');
   nav(6.92, -0.17, 1.62, '#56ffbb');
   nav(0, 0.66, 7.6, '#fff6df');
-  nav(0, 3.58, 6.6, '#ff583d', true);
-  nav(0, -1.0, -0.6, '#ff583d', true);
+  nav(0, 3.58, 6.6, '#ff583d');
+  nav(0, -1.0, -0.6, '#ff583d');
+  const rig = createLightRig(group, 13.84); rig.fromBulbs(navigation);
 
   // Parts fixed to the airframe or to one moving pivot (a control surface or gear leg) draw once per
   // material there; the fans spin, so they stay apart.
@@ -458,13 +447,11 @@ function createVela() {
         surface.pivot.quaternion.copy(turn.setFromAxisAngle(surface.axis, surface.angle));
       }
 
-      for (const { sprite, flash } of navigation) if (flash) {
-        const phase = clock % 1.7;
-        sprite.material.opacity = phase < 0.08 || (phase > 0.17 && phase < 0.23) ? 1 : 0.08;
-      }
+      rig.update(dt, state);
     },
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, list.map(s => s.angle)])); },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() {
       group.traverse(o => { if (o.isMesh || o.isSprite) { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); } });

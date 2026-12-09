@@ -16,7 +16,8 @@ test('Vela construction preserves its complete geometry and initial transforms',
   const aircraft = createAircraft('jet'), hash = createHash('sha256');
   try {
     aircraft.group.traverse(o => {
-      if (!o.geometry) return;
+      // Light halos are sprites on a shared plane, not airframe geometry; tests/fleet-lights.test.js covers them.
+      if (!o.geometry || o.isSprite) return;
       const g = o.geometry;
       hash.update(JSON.stringify({ name: o.name, position: o.position.toArray(), quaternion: o.quaternion.toArray(),
         scale: o.scale.toArray(), visible: o.visible, groups: g.groups, drawRange: g.drawRange }));
