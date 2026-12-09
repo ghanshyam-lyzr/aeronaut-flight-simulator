@@ -34,13 +34,14 @@ export const canopyShader = /* glsl */`
 float canopyBroad(vec2 p) { return (farmNoise(p) * .55 + farmNoise(p * 2.03 + vec2(17., 31.)) * .27) / .82; }
 float canopyCover(vec2 p, float height, float slope) {
   bool core = abs(p.x) < ${g(CANOPY.box[0])} && abs(p.y) < ${g(CANOPY.box[1])};
-  float n = core ? canopyBroad(p * .001) : canopyBroad(p * .0011 + vec2(3., 7.));
+  // One noise call on whichever coordinates apply: shader compilers may run both sides of a ternary of calls.
+  float n = canopyBroad(core ? p * .001 : p * .0011 + vec2(3., 7.));
   vec2 band = core ? vec2(${g(CANOPY.core[0])}, ${g(CANOPY.core[1])}) : vec2(${g(CANOPY.regions[0])}, ${g(CANOPY.regions[1])});
   return smoothstep(band.x, band.y, n) * smoothstep(${g(CANOPY.altitude[0])}, ${g(CANOPY.altitude[0] + 12)}, height)
     * (1. - smoothstep(${g(CANOPY.altitude[1])}, ${g(CANOPY.altitude[2])}, height)) * (1. - smoothstep(${g(CANOPY.slope[0])}, ${g(CANOPY.slope[1])}, slope));
 }
-vec3 canopy(vec3 ground, vec2 p, float height, float slope, float grain, float broad, float pasture) {
-  float cover = canopyCover(p, height, slope);
+// cover is canopyCover(p, height, slope), worked out once per pixel for the vineyards too.
+vec3 canopy(vec3 ground, vec2 p, float height, float slope, float grain, float broad, float pasture, float cover) {
   if (cover <= 0.) return ground;
   // Fresher, yellower broadleaf greens low down; dark conifer greens higher up; patches of each mixed in.
   vec3 leaf = mix(vec3(.085, .14, .045), vec3(.045, .088, .04), clamp(smoothstep(420., 1150., height) + (broad - .5) * .9, 0., 1.));

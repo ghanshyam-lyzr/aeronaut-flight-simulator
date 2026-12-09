@@ -115,9 +115,10 @@ function makeTerrainMaterial() {
       meadow=mix(meadow,vec3(.33,.33,.16),smoothstep(.55,.9,pasture)*.45);
       meadow*=.86+grain*.25+detail*.055;
       // Under the forest stands, the dappled floor of the woods; the open lowland is farmed in a patchwork of fields and hedgerows.
-      // Vineyards on the sunny low slopes, under the woods and fields.
-      meadow=vineyard(meadow,p,normalize(vAlpineNormal),slope);
-      meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture);
+      // Vineyards on the sunny low slopes, under the woods and fields; the woods' cover is worked out once for both.
+      float cover=canopyCover(p.xz,p.y,slope);
+      meadow=vineyard(meadow,p,normalize(vAlpineNormal),slope,cover);
+      meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture,cover);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
