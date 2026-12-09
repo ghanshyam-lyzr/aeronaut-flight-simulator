@@ -402,6 +402,8 @@ test('the map draws each railway from its first station to its last', () => {
     assert.deepEqual(rail.points[0], [samples[0].x, samples[0].z]);
     assert.deepEqual(rail.points.at(-1), [samples.at(-1).x, samples.at(-1).z]);
     for (let k = 1; k < rail.points.length; k++) assert.ok(Math.hypot(rail.points[k][0] - rail.points[k - 1][0], rail.points[k][1] - rail.points[k - 1][1]) <= 51);
+    assert.equal(rail.stations.length, RAIL_ROUTES[i].stops.length, 'a mark at every station');
+    assert.ok(Math.hypot(rail.stations[0][0] - rail.points[0][0], rail.stations[0][1] - rail.points[0][1]) < RAIL_ROUTES[i].stops[0], 'the first station by the line\'s start');
   }
 });
 

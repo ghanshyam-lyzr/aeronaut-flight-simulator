@@ -92,3 +92,7 @@ The chart draws the road network the world builds (`chartRoads` in `world.js`), 
 The Ligne de la Calme is drawn as charts draw railways: a dark line broken by pale dashes, at spans of 80 km and under (`chartRails`, `RAIL_SPAN`).
 
 ![The Ligne de la Calme on the chart](navigation-map-symbols/railway-calme.png)
+
+Stations, at each end and at every halt, are marked with a small pale square on the line.
+
+![The Ligne de la Côte's stations on the chart](navigation-map-symbols/railway-stations.png)

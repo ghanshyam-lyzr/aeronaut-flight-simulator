@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Box3, Vector3, Matrix4 } from 'three';
-import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions, gondolaPositions, RAIL, RAILWAYS, RAIL_ROUTES, trainDistance } from '../src/landmarks.js';
+import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions, gondolaPositions, RAIL, RAILWAYS, RAIL_ROUTES, trainDistance, timetable } from '../src/landmarks.js';
 import { buildLandmarks, HARBOUR } from '../src/landmark-scenery.js';
 import { buildVillages, groundHeight, outerTrees } from '../src/world.js';
 import { WORLD } from '../src/regions.js';
@@ -117,14 +117,27 @@ test('each railway runs between its stations on dry ground, at a gentle grade, o
       assert.ok(!VILLAGES.some(([x, z, spread]) => Math.hypot(p.x - x, p.z - z) < spread / 2), `${line.name} outside the villages`);
       assert.ok(onLandmark(p.x + 4, p.z) && onLandmark(p.x, p.z - 4));
     }
-    // The train shuttles: waiting at the first station, then out to the last, waiting, and back.
-    const run = route.length / RAIL.speed + 20, period = 2 * (run + RAIL.dwell);
-    assert.equal(trainDistance(route, 0), 0);
-    assert.equal(trainDistance(route, RAIL.dwell - 1), 0);
-    assert.ok(Math.abs(trainDistance(route, RAIL.dwell + run) - route.length) < 1e-6);
-    assert.ok(Math.abs(trainDistance(route, period / 2 + RAIL.dwell / 2) - route.length) < 1e-6);
-    assert.equal(trainDistance(route, period), 0);
-    assert.ok(Math.abs(trainDistance(route, RAIL.dwell + run / 2) - route.length / 2) < 1e-6, 'halfway at half time');
+    // The train runs a timetable: waiting at the first station, stopping at every halt
+    // on the way out and back, waiting at the last, and home again each period.
+    assert.equal(route.stops.length, 2 + line.halts.length);
+    assert.ok(route.stops.every((d, i) => i === 0 || d > route.stops[i - 1] + 1000), 'stops in order, well apart');
+    // The train stands centred on each halt, and whole on the line at each end.
+    for (const h of line.halts) { const p = route.at(route.stops[1] - RAIL.train / 2); assert.ok(Math.hypot(p.x - h.at[0], p.z - h.at[1]) < RAIL.step, `${h.name} on the line`); }
+    assert.equal(route.stops[0], RAIL.train); assert.equal(route.stops.at(-1), route.length);
+    const { legs, period } = timetable(route);
+    assert.equal(trainDistance(route, 0), route.stops[0]);
+    assert.equal(trainDistance(route, RAIL.dwell - 1), route.stops[0]);
+    assert.ok(Math.abs(trainDistance(route, period) - route.stops[0]) < 1e-9);
+    const standing = legs.filter(l => l.from === l.to);
+    assert.equal(standing.length, 2 * route.stops.length - 2, 'a stand at every stop each way, ends once each');
+    for (const l of standing) for (const f of [.1, .5, .9]) assert.ok(Math.abs(trainDistance(route, l.start + (l.end - l.start) * f) - l.from) < 1e-9, 'standing still at a stop');
+    for (const l of legs.filter(l => l.from !== l.to)) {
+      assert.ok(Math.abs(trainDistance(route, l.end - 1e-9) - l.to) < 1e-3 && Math.abs(trainDistance(route, l.start) - l.from) < 1e-9, 'each run goes stop to stop');
+      const mid = trainDistance(route, (l.start + l.end) / 2);
+      assert.ok(Math.abs(mid - (l.from + l.to) / 2) < 1e-6, 'halfway at half time');
+      assert.ok(Math.abs(l.to - l.from) / (l.end - l.start) <= RAIL.speed, 'no faster than the line speed on average');
+    }
+    assert.ok(legs.some(l => l.from === route.length && l.to === route.length), 'reaches the last station');
   }
 });
 
@@ -237,6 +250,7 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
         const near = route.samples.reduce((best, p) => Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(best.x - q.x, best.z - q.z) ? p : best);
         assert.ok(Math.hypot(near.x - q.x, near.z - q.z) < RAIL.step && Math.abs(near.y - q.y) < 1, `car ${k} on the track at t=${t}`);
         assert.ok(mat.elements.every(Number.isFinite), `car ${k} has a finite transform at t=${t}`);
+        if (k % 5) { const prev = new Matrix4(), r = new Vector3(); cars.getMatrixAt(k - 1, prev); r.setFromMatrixPosition(prev); assert.ok(Math.hypot(r.x - q.x, r.z - q.z) > 19, `cars ${k - 1} and ${k} apart at t=${t}`); }
       }
     }
     // The cabins ride their cables and their floors stay well above the slope.

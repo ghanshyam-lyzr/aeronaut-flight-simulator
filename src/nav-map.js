@@ -173,6 +173,9 @@ export class NavigationMap {
       const trace = () => { ctx.beginPath(); rail.points.forEach(([x, z], i) => { const q = view.project(x, z); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke(); };
       ctx.strokeStyle = 'hsl(210 8% 9% / .85)'; ctx.lineWidth = 3.2; trace();
       ctx.strokeStyle = 'hsl(38 30% 92%)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); trace();
+      // Stations: a small pale square on the line.
+      ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'hsl(210 8% 9% / .85)'; ctx.fillStyle = 'hsl(38 30% 92%)';
+      for (const [x, z] of rail.stations) { const q = view.project(x, z); ctx.fillRect(q[0] - 3, q[1] - 3, 6, 6); ctx.strokeRect(q[0] - 3, q[1] - 3, 6, 6); }
       ctx.restore();
     }
 

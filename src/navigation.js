@@ -6,7 +6,7 @@ import { heightGrid } from './terrain.js';
 // Metres; +x is east, +z is south, north is up on the map. Bearings and headings
 // are radians clockwise from north, as flight.js and airports.js use them.
 import { WORLD, WATER_LEVEL, REGIONS, LANDMARKS } from './regions.js';
-import { STRUCTURES, CABLEWAYS, RAIL_ROUTES } from './landmarks.js';
+import { STRUCTURES, CABLEWAYS, RAIL_ROUTES, RAIL } from './landmarks.js';
 import { AIRPORTS } from './airports.js';
 
 export const METRES_PER_NM = 1852;
@@ -307,8 +307,9 @@ export const mapSymbols = () => STRUCTURES.filter(s => SYMBOL_KINDS.includes(s.t
 /** Each cable line as a chart hazard: its name, kind, and stations and pylons in order ({ x, z }). */
 export const cableHazards = () => CABLEWAYS.map(way => ({ name: way.structure.name, kind: way.structure.type, points: way.supports.map(({ x, z }) => ({ x, z })) }));
 
-/** Each railway as the chart draws it: its name and its track as [x, z] points every 50 m. */
-export const chartRails = () => RAIL_ROUTES.map(r => ({ name: r.line.name, points: r.samples.filter((_, i) => i % 5 === 0 || i === r.samples.length - 1).map(p => [p.x, p.z]) }));
+/** Each railway as the chart draws it: its name, its track as [x, z] points every 50 m, and its stations in order. */
+export const chartRails = () => RAIL_ROUTES.map(r => ({ name: r.line.name, points: r.samples.filter((_, i) => i % 5 === 0 || i === r.samples.length - 1).map(p => [p.x, p.z]),
+  stations: r.stops.map(d => { const p = r.at(d - RAIL.train / 2); return [p.x, p.z]; }) }));
 export const RAIL_SPAN = 80000;
 
 /** Airports in drawing order, the destination last so it sits on top. */

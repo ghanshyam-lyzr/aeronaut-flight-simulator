@@ -44,6 +44,10 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **The route**: from Aurin Côte airport, routed north of runway 28's approach funnel, along the coastal plain behind Aurin, and over the mouth of the Gorges d'Aurin to the west coast (Aurin-Ouest).
   - **The viaduct**: 2.06 km over the gorge mouth, up to 69 m high, descending at 3% from each bank toward the middle.
   - **The train**: a blue power car and cream coaches. Every line's train shares one instanced draw, each in its line's `livery`.
+- **Halts and timetables**: each line now has intermediate halts. The Calme line has Calmeterre-Aéroport, 1.6 km west of the airport's runway; the Côte line has Aurin.
+  - **The timetable** (`timetable` in `landmarks.js`): the train waits 40 s at each terminus and 25 s at each halt, easing out of and into every stop, on the way out and on the way back.
+  - **Stops**: each stop is where the front of the train stands. That is a train's length (`RAIL.train`, 110 m) out from the first station and half a train past each halt, so the whole train stands beside its platform. Before this, the cars bunched up at the start of the line while the train waited there.
+  - **Stations**: every stop gets a platform and a station house beside where the train stands. The chart marks every station with a small pale square on the line.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -72,6 +76,8 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![The coast train standing at Aurin](landmarks/aurin-halt.png)
 
 ![The Ligne de la Côte's viaduct over the mouth of the Gorges d'Aurin](landmarks/ligne-de-la-cote-viaduct.png)
 
