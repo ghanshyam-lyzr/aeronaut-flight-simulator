@@ -6,6 +6,7 @@ import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITE
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
 import { createRainShafts } from './rain-shafts.js';
+import { makeWettable, setWet, WETNESS } from './wet-surfaces.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
@@ -1315,8 +1316,9 @@ function networkField(scene, airport, materials) {
   return { ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock };
 }
 
-function airports(scene, glow) {
+function airports(scene, glow, prepare = () => {}) {
   const materials = { ...airportMaterials(), glow };
+  prepare(materials);
   return AIRPORTS.map(a => a === ALPINE_FIELD ? alpineField(scene, materials) : networkField(scene, a, materials));
 }
 
@@ -1830,8 +1832,12 @@ export function createWorld(scene, renderer) {
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
-  const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
+  // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
+  const wet = { wetness: { value: 0 }, wetSky: { value: scene.fog.color } }, wettable = [];
+  const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet)))), airfield = fields[0];
   buildVillages(scene);
+  const roadSurface = scene.getObjectByName('roads')?.material;
+  if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
   buildFarmsteads(scene);
   const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
@@ -1884,6 +1890,7 @@ export function createWorld(scene, renderer) {
       cloud.material.map = clouds.textures[kind]; cloud.userData.kind = kind; cloud.scale.y = cloud.userData.size * CLOUD_SHAPES[kind];
     }
     rain.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
+    wet.wetness.value = WETNESS[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
@@ -1896,6 +1903,7 @@ export function createWorld(scene, renderer) {
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
     // Rain falls only from the clouds this quality draws; Performance draws none.
     rain.setEnabled(value !== 'low');
+    setWet(wettable, value !== 'low');
     // Shadows only under the clouds this quality draws; Performance has none.
     const shaded = value !== 'low';
     if (shaded) shadowMap.draw(clouds);
