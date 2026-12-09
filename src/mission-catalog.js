@@ -5,6 +5,7 @@
 // height above the ground beneath it. No DOM, clock, rendering or persistence (src/mission.js runs them).
 import { surfaceHeight } from './terrain.js';
 import { airportById } from './airports.js';
+import { runwayPoint } from './airfield.js';
 
 const bearing = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -18,6 +19,7 @@ export const MISSION_KINDS = Object.freeze({
   landing: Object.freeze({ label: 'Landing challenge', icon: 'plane-landing', summary: 'A short final onto the hardest strips.' }),
   rescue: Object.freeze({ label: 'Helicopter rescue', icon: 'life-buoy', summary: 'Hover over the casualty, then bring them home.' }),
   aerobatic: Object.freeze({ label: 'Aerobatic routine', icon: 'rotate-cw', summary: 'Figures flown and judged in the air.' }),
+  lesson: Object.freeze({ label: 'Flight school lesson', icon: 'graduation-cap', summary: 'Graded lessons, one unlocking the next.' }),
 });
 
 export const DIFFICULTY = Object.freeze(['', 'Easy', 'Moderate', 'Demanding']);
@@ -43,7 +45,19 @@ const setdown = (name, x, z, { radius = 45 } = {}) => ({ kind: 'setdown', name, 
 const apron = (airportId, name) => { const a = airportById(airportId); const s = Math.sin(a.heading), c = Math.cos(a.heading);
   const along = (a.apron.along[0] + a.apron.along[1]) / 2 - a.runwayLength / 2, cross = (a.apron.cross[0] + a.apron.cross[1]) / 2;
   return setdown(name ?? `Set down on the ${a.name} apron`, Math.round(a.x + along * s + cross * c), Math.round(a.z - along * c + cross * s), { radius: 60 }); };
-const altitude = (name, above) => ({ kind: 'altitude', name, above });
+const altitude = (name, above, tip = null) => ({ kind: 'altitude', name, above, tip });
+const descend = (name, below, tip = null) => ({ kind: 'descend', name, below, tip });
+/** Hold altitude within `altitude` metres and heading within `heading` degrees of where they are when it begins, for `seconds`. */
+const steady = (name, { seconds = 30, altitude = 30, heading = 10, tip = null } = {}) => ({ kind: 'steady', name, seconds, altitude, heading, tip });
+/** Turn through `degrees` to the `direction` with the bank kept between `bankMin` and `bankMax` degrees. */
+const turn = (name, direction, { degrees: deg = 360, bankMin = 15, bankMax = 45, tip = null } = {}) => ({ kind: 'turn', name, direction, degrees: deg, bankMin, bankMax, tip });
+/** Fly slower than `below` m/s for `seconds` without stalling. */
+const slow = (name, below, seconds, tip = null) => ({ kind: 'slow', name, below, seconds, tip });
+/** Something the tower must have given: the radio's `flag` (taxiCleared, atHold, clearedTakeoff, calledInbound, clearedLand). */
+const clearance = (name, flag, tip = null) => ({ kind: 'clearance', name, flag, tip });
+/** A circuit waypoint in a field's runway frame: `along` from the primary threshold, `cross` to its right. */
+const circuitPoint = (name, airportId, along, cross, agl = 300, radius = 400) => { const a = airportById(airportId), p = runwayPoint(along, cross, a); return waypoint(name, Math.round(p.x), Math.round(p.z), { agl, radius }); };
+const standStart = airport => ({ kind: 'stand', airport });
 const figure = (name, figureId) => ({ kind: 'figure', name, figure: figureId });
 
 const runwayStart = (airport, runway = null) => ({ kind: 'runway', airport, runway });
@@ -278,6 +292,56 @@ export const MISSIONS = Object.freeze([
       'The warbird rolls fast: centre the stick as the wings come level, and stay above 300 m over the ground.'],
     aircraft: aerobatic('warbird'), start: runwayStart('alpine-field'), par: 420, limits: { floor: 300 },
     objectives: [takeoff(), altitude('Climb to 1,000 m', 1000), figure('First roll', 'roll'), figure('Second roll', 'roll'), land('alpine-field')] }),
+  // ---- Flight school -----------------------------------------------------------------------------------------------------
+  mission({ id: 'lesson-1-taxi-and-take-off', kind: 'lesson', lesson: 1, name: 'Taxi and take-off', region: 'central-valley', difficulty: 1,
+    tagline: 'Call Ground, taxi to the holding point, call Tower, and climb away from runway 18.',
+    briefing: ['You start parked on the Alpine Field apron. Press X to transmit each radio call when the panel offers it: Ground clears you to taxi, and the route is drawn on the ground. Follow it to the holding point and stop short of the runway.',
+      'Call Tower when the panel offers the ready call. With the clearance, line up, full power, rotate at 60 kt and climb straight ahead to 600 m.'],
+    aircraft: fixedWing('trainer'), start: standStart('alpine-field'), par: 300,
+    objectives: [clearance('Call Ground for taxi', 'taxiCleared', 'Press X when the Transmit row appears'), clearance('Taxi to the holding point', 'atHold', 'Follow the chartreuse studs; stop at the yellow bar'), clearance('Get take-off clearance from Tower', 'clearedTakeoff', 'Transmit the ready call; wait if told to hold'), takeoff('Take off'), altitude('Climb to 600 m', 600, 'Full power, 70 kt in the climb')] }),
+  mission({ id: 'lesson-2-straight-and-level', kind: 'lesson', lesson: 2, name: 'Straight and level', region: 'central-valley', difficulty: 1,
+    tagline: 'Hold your height within 30 m and your heading within 10° for 40 seconds, twice.',
+    briefing: ['You start in the air over Lake Azure with flight assist off. Trim for level flight: small corrections with W and S, wings level with A and D. The card shows how far you are from the height and heading you must hold.',
+      'The clock restarts whenever you drift out of the band; two steady spells of 40 seconds finish the lesson.'],
+    aircraft: fixedWing('trainer'), start: airStart(0, 5000, 0, 500), par: 150,
+    objectives: [steady('Hold height and heading, 40 s', { seconds: 40, tip: 'Trim, then tiny corrections' }), steady('Hold again, 40 s', { seconds: 40, tip: 'Look at the horizon, not the gauges' })] }),
+  mission({ id: 'lesson-3-turns', kind: 'lesson', lesson: 3, name: 'Turns', region: 'central-valley', difficulty: 1,
+    tagline: 'A full turn to the left and one to the right, banked between 15° and 45°, then straight and level.',
+    briefing: ['Roll into the turn with A or D and hold the bank with the bank scale between 15° and 45°; a little back pressure keeps the nose up. The turn counts the degrees you go round; two seconds outside the bank band starts it again.',
+      'Roll out, then hold straight and level for 20 seconds to finish.'],
+    aircraft: fixedWing('trainer'), start: airStart(0, 4000, 0, 500), par: 180,
+    objectives: [turn('Turn 360° to the left', 'left', { tip: 'Bank 15–45°, a touch of back pressure' }), turn('Turn 360° to the right', 'right', { tip: 'Roll smoothly through level' }), steady('Straight and level, 20 s', { seconds: 20 })] }),
+  mission({ id: 'lesson-4-climb-and-descend', kind: 'lesson', lesson: 4, name: 'Climb and descend', region: 'central-valley', difficulty: 1,
+    tagline: 'Climb to 1,200 m, hold it, descend to 800 m, hold it.',
+    briefing: ['Power sets the climb: full power and 70 kt takes you up; ease the power back and the nose down to come down at a steady 500 ft/min. Hold each height steady before the next leg.',
+      'Keep the speed in the green on the tape all the way.'],
+    aircraft: fixedWing('trainer'), start: airStart(0, 3000, 0, 500), par: 300,
+    objectives: [altitude('Climb to 1,200 m', 1200, 'Full power, nose up a little'), steady('Hold 1,200 m, 20 s', { seconds: 20 }), descend('Descend to 800 m', 800, 'Power back, nose down a little'), steady('Hold 800 m, 20 s', { seconds: 20 })] }),
+  mission({ id: 'lesson-5-the-circuit', kind: 'lesson', lesson: 5, name: 'The circuit', region: 'central-valley', difficulty: 2,
+    tagline: 'Take off from runway 36, fly the left-hand circuit through crosswind, downwind and base, and land.',
+    briefing: ['Take off and climb straight ahead to 300 m, turn left crosswind, then left again onto downwind, parallel to the runway a kilometre to its west. Abeam the threshold, power back; turn base, then final, and land on runway 36.',
+      'The beacons mark each leg. Gear is fixed and flaps help on final: F for the next setting.'],
+    aircraft: fixedWing('trainer'), start: runwayStart('alpine-field'), par: 420,
+    objectives: [takeoff('Take off'), circuitPoint('Crosswind', 'alpine-field', 2600, -300, 280, 350), circuitPoint('Downwind', 'alpine-field', 600, -1000, 300, 350), circuitPoint('Base', 'alpine-field', -1600, -700, 220, 350), land('alpine-field')] }),
+  mission({ id: 'lesson-6-the-radio-arrival', kind: 'lesson', lesson: 6, name: 'The radio arrival', region: 'central-valley', difficulty: 2,
+    tagline: 'Inbound from the south: call the tower, report final, get cleared and land.',
+    briefing: ['You start 8 km south of Alpine Field at 600 m. When the panel offers the inbound call, transmit it; the tower gives the wind, the runway and the join. Report final when offered, and land only with the clearance.',
+      'Landing without one is noticed by the tower and by your instructor.'],
+    aircraft: fixedWing('trainer'), start: airStart(0, 6500, 0, 560), par: 300,
+    objectives: [clearance('Call inbound', 'calledInbound', 'Press X when the inbound call appears'), clearance('Report final and get landing clearance', 'clearedLand', 'Line up with runway 36 and transmit'), land('alpine-field')] }),
+  mission({ id: 'lesson-7-slow-flight', kind: 'lesson', lesson: 7, name: 'Slow flight', region: 'central-valley', difficulty: 2,
+    tagline: 'Fly below 55 kt for 30 seconds without stalling, then recover to cruise.',
+    briefing: ['Power back and hold the nose up as the speed bleeds off; add power to stop the descent. Below 55 kt the aircraft is mushy and the stall warning is close: keep the wings level with rudder and small aileron.',
+      'Thirty seconds slow, then power up, nose down, and hold straight and level at cruise for 20 seconds.'],
+    aircraft: fixedWing('trainer'), start: airStart(0, 2000, 0, 900), par: 240, limits: { floor: 250 },
+    objectives: [slow('Hold below 55 kt for 30 s', 28.3, 30, 'Power to hold height, nose up to hold speed'), steady('Recover: straight and level, 20 s', { seconds: 20, heading: 15 })] }),
+  mission({ id: 'lesson-8-navigation', kind: 'lesson', lesson: 8, name: 'Navigation flight', region: 'southern-basin', difficulty: 2,
+    tagline: 'Alpine Field to Serein Lakeside through the Narrows, and a landing on the shore runway.',
+    briefing: ['Depart runway 18 and fly south down Lake Azure. The Narrows lead into the Serein Basin; Serein Lakeside is the shore runway ahead. Use the map and the beacon on the chart; the tower there will talk you down.',
+      'Pass this and you graduate: a career rating, and every mission in the catalog is yours.'],
+    aircraft: fixedWing('trainer'), start: runwayStart('alpine-field', '18'), par: 720,
+    objectives: [takeoff('Take off'), waypoint('The Narrows', 100, 11500, { agl: 350, radius: 600 }), overhead('serein-lakeside'), land('serein-lakeside')] }),
+
   mission({ id: 'aerobatic-interceptor-climb', kind: 'aerobatic', name: 'Interceptor climb', region: 'central-valley', difficulty: 3,
     tagline: 'The Taris F12: a zoom climb to 4,000 m, a loop over the Divide and a return to Alpine Field.',
     briefing: ['Start in the air over the valley at 1,000 m in the interceptor. Light the afterburner and climb to 4,000 m above the peaks, fly a loop in the thin air, then descend and land on runway 36 at Alpine Field.',
@@ -287,6 +351,8 @@ export const MISSIONS = Object.freeze([
 ]);
 
 export const missionById = id => MISSIONS.find(m => m.id === id);
+/** The missions a random pick (the daily challenge) draws from: never a lesson. */
+export const MISSION_POOL = Object.freeze(MISSIONS.filter(m => m.kind !== 'lesson'));
 
 /** The mission to offer after `current`: the next of its kind not yet completed, else the next unflown of any kind, else the next in order. */
 export function nextMission(current, progress = {}) {

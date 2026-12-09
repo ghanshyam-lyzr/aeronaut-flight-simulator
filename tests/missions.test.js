@@ -236,7 +236,7 @@ test('progress survives storage, keeps the best score and the most stars, and to
 
 test('the screens name every mission, the brief its objectives, and the card and result read the run', () => {
   const list = missionsScreenMarkup({ missions: MISSIONS, progress: { 'race-azure-sprint': { score: 1400, stars: 3, completions: 1, time: 150, date: null } }, typeId: 'trainer' });
-  for (const m of MISSIONS) assert.ok(list.includes(`data-mission="${m.id}"`), m.id);
+  for (const m of MISSIONS) assert.equal(list.includes(`data-mission="${m.id}"`), m.kind !== 'lesson', `${m.id} (lessons live on the school screen)`);
   assert.ok(list.includes('Best 1,400') && list.includes('1 <small>of'));
   const brief = missionBriefMarkup({ mission: missionById('cargo-plateau-freight'), type: FLEET.trainer, progress: {}, availability: { available: true, reason: '' } });
   assert.ok(brief.includes('id="start-mission"') && brief.includes('data-mission-aircraft="cargo"') && brief.includes('Lanz Gorge'));

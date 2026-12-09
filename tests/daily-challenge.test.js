@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLEET } from '../src/fleet.js';
-import { MISSIONS, MISSION_KINDS, missionAvailability } from '../src/mission-catalog.js';
+import { MISSIONS, MISSION_POOL, MISSION_KINDS, missionAvailability } from '../src/mission-catalog.js';
 import { dayKey, dayNumber, keyOfDay, hashDay, dailyChallenge, normalizeDaily, loadDaily, saveDaily, recordDaily, streak, history, dailyView, WINDS, WEATHERS, DAILY_KEY, validDay } from '../src/daily-challenge.js';
 import { dailyCardMarkup, dailyEntryText, dailySetupText, dailyResultView, historyMarkup } from '../src/daily-screens.js';
 
@@ -22,7 +22,7 @@ test('the day key is the UTC day and the challenge is a pure function of it', ()
 
 test('the kinds take turns, every day is flyable in its aircraft, and rescues and aerobatics never get gusts', () => {
   const week = days('2026-12-07', 14).map(k => dailyChallenge(k));
-  const kinds = Object.keys(MISSION_KINDS);
+  const kinds = Object.keys(MISSION_KINDS).filter(k => k !== 'lesson');
   for (let i = 1; i < week.length; i++) assert.notEqual(week[i].kind, week[i - 1].kind, 'consecutive days differ in kind');
   assert.equal(new Set(week.slice(0, kinds.length).map(c => c.kind)).size, kinds.length, 'a full week covers every kind');
   for (const c of days('2026-01-01', 400).map(k => dailyChallenge(k))) {
@@ -31,7 +31,7 @@ test('the kinds take turns, every day is flyable in its aircraft, and rescues an
     if (c.kind === 'rescue' || c.kind === 'aerobatic') assert.notEqual(c.wind, 'gusts');
   }
   const year = days('2026-01-01', 365).map(k => dailyChallenge(k));
-  assert.ok(new Set(year.map(c => c.mission.id)).size >= MISSIONS.length - 2, 'a year reaches nearly every mission');
+  assert.ok(new Set(year.map(c => c.mission.id)).size >= MISSION_POOL.length - 2, 'a year reaches nearly every mission');
   assert.ok(new Set(year.map(c => c.wind)).size === 3 && new Set(year.map(c => c.weather)).size === 3);
 });
 

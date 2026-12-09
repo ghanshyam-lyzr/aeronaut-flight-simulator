@@ -32,7 +32,7 @@ test('rank climbs with career points and ratings are earned by what was flown', 
   const earned = Object.fromEntries(ratingsFor(p).map(x => [x.id, x.earned]));
   assert.ok(earned.mountain && earned.helicopter && earned.racing && earned.cargo && !earned.aerobatic && !earned.instrument && !earned['tour-guide'] && !earned.ace);
   assert.equal(ratingsFor(done(['landing-pic-blanc'], 1, 900)).find(x => x.id === 'mountain').earned, false, 'the mountain rating needs two stars');
-  assert.equal(RATINGS.length, 8);
+  assert.equal(RATINGS.length, 9);
 });
 
 test('a career settles missions: pay in owned aircraft, familiarisation otherwise, fields visited, a ledger', () => {

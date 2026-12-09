@@ -634,3 +634,19 @@ body.in-menu .flight-stage{height:100%}
 .radio-transmit em{font-style:normal;font-weight:400;color:hsl(77 65% 18%);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes radio-pulse{50%{box-shadow:0 0 0 4px hsl(77 88% 67% / .35)}}.radio-transmit{animation:radio-pulse 1.6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.radio-transmit{animation:none}}
+
+/* Flight school (src/flight-school.js): the lesson ladder and its entry on the Missions screen and the menu. */
+.school-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;margin:0 0 14px;border:1px solid var(--accent);border-radius:8px;background:linear-gradient(135deg,hsl(77 65% 12% / .9),var(--surface-raised) 60%);text-align:left}
+.school-entry:hover{border-color:var(--foreground)}.school-entry-main{display:flex;align-items:center;gap:12px;min-width:0}.school-entry-main>svg{width:24px;height:24px;color:var(--accent);flex-shrink:0}
+.school-entry-main strong{display:block;font-size:15px;font-weight:500}.school-entry-main span span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.school-totals{grid-template-columns:repeat(3,1fr)}.school-status{font-family:var(--font)!important;font-size:18px!important}
+.lessons{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.lesson{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised);text-align:left}
+.lesson:not(:disabled):hover{border-color:var(--accent)}.lesson.next{border-color:var(--accent);background:linear-gradient(135deg,hsl(77 65% 12% / .7),var(--surface-raised) 50%)}.lesson.passed{border-color:hsl(77 40% 35%)}
+.lesson.locked{opacity:.55;cursor:default}
+.lesson-number{display:flex;flex-direction:column;align-items:center;gap:2px;width:36px;color:var(--muted)}.lesson-number svg{width:16px;height:16px}.lesson.next .lesson-number,.lesson.passed .lesson-number{color:var(--accent)}
+.lesson-number b{font-family:var(--numbers);font-size:18px;font-weight:500;color:var(--foreground)}
+.lesson-main{min-width:0}.lesson-main strong{display:block;font-size:15px;font-weight:500}.lesson-main span{display:block;font-size:12px;color:var(--muted);line-height:1.45}.lesson-main small{display:block;font-size:11px;color:var(--subtle);margin-top:4px}
+.lesson-end{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:11px;color:var(--muted);white-space:nowrap}
+.menu-school strong{color:var(--accent)}
+@media(max-width:800px){.lesson{grid-template-columns:auto 1fr}.lesson-end{grid-column:2;align-items:flex-start}}
