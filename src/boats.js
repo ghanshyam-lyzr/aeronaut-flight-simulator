@@ -16,6 +16,9 @@ export const FLEET = Object.freeze({
   shore: 45,             // metres kept from the shore all round
 });
 
+// The ring's points in the order they are tried, in 24ths of a turn.
+const RING = [0, 12, 6, 18, 2, 4, 8, 10, 14, 16, 20, 22, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23];
+
 /** Water at least `depth` metres deep at (x, z). */
 const deep = (x, z, depth) => groundHeight(x, z) < WATER_LEVEL - depth;
 
@@ -36,11 +39,17 @@ export function* planBoats(routes = [], clear = () => true) {
     const [base, extra] = FLEET.speed[route.sail ? 'sail' : 'motor'];
     route.speed = (base + r(10) * extra) * (r(11) < .5 ? 1 : -1);
     // A ring FLEET.shore outside the loop must be water all round, so the loop
-    // inside it is open water. The loop's ends first: most misses fail there.
+    // inside it is open water. The loop's ends first: most misses fail there;
+    // then between those twelve, where a small island could slip through.
     let open = true;
-    for (const k of [0, 6, 3, 9, 1, 2, 4, 5, 7, 8, 10, 11]) {
-      const [px, pz] = loopPoint(route, k / 12 * Math.PI * 2, FLEET.shore);
+    for (const k of RING) {
+      const [px, pz] = loopPoint(route, k / 24 * Math.PI * 2, FLEET.shore);
       if (!deep(px, pz, FLEET.depth) || !clear(px, pz)) { open = false; break; }
+    }
+    // And the loop itself every 30 m, for a rock standing within the ring (the archipelagos have them).
+    for (let k = 0, n = Math.ceil(Math.PI * (route.rx + route.rz) / 30); open && k < n; k++) {
+      const [px, pz] = loopPoint(route, k / n * Math.PI * 2);
+      if (!deep(px, pz, FLEET.depth)) open = false;
     }
     if (open) routes.push(route);
   }

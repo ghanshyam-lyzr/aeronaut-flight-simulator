@@ -92,10 +92,10 @@ test('scored missions need a suitable aircraft; unsuited pairings name the reaso
   for (const a of AIRPORTS) for (const id of ['helicopter', 'transport']) assert.equal(missionAvailability(a, id).rating, 'recommended');
   assert.equal(missionAvailability(ALPINE_FIELD, 'airliner').available, true);
   assert.equal(missionAvailability(ALPINE_FIELD, 'airliner').rating, 'suitable');
-  assert.deepEqual(missionAvailability(airportById('brume-col'), 'jet').alternatives, ['alpine-field', 'orvane-regional', 'serein-lakeside', 'calmeterre-international', 'aurin-estuary', 'aurin-cote']);
+  assert.deepEqual(missionAvailability(airportById('brume-col'), 'jet').alternatives, ['alpine-field', 'orvane-regional', 'serein-lakeside', 'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'ile-haute']);
   assert.match(missionAvailability(airportById('verdance-meadow'), 'jet').reason, /paved/);
   assert.deepEqual(missionAvailability(airportById('serein-lakeside'), 'widebody').alternatives, ['alpine-field', 'orvane-regional', 'calmeterre-international', 'aurin-cote']);
-  assert.deepEqual(missionAvailability(airportById('pic-blanc'), 'airliner').alternatives, ['alpine-field', 'orvane-regional', 'serein-lakeside', 'calmeterre-international', 'aurin-estuary', 'aurin-cote']);
+  assert.deepEqual(missionAvailability(airportById('pic-blanc'), 'airliner').alternatives, ['alpine-field', 'orvane-regional', 'serein-lakeside', 'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'ile-haute']);
   assert.match(missionAvailability(airportById('sorre-meadow'), 'jet').reason, /paved/);
 });
 

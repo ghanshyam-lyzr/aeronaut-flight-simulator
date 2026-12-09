@@ -32,12 +32,13 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: twelve distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 12);
+test('the registry: fourteen distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 14);
   assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
-    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'plan-de-vauclair', 'sorre-meadow', 'pic-blanc']);
+    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'plan-de-vauclair', 'sorre-meadow', 'pic-blanc',
+    'ile-haute', 'ile-aux-phoques']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'alpage', 'farm', 'altiport']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'alpage', 'farm', 'altiport', 'island', 'islet']));
   assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);
@@ -93,6 +94,41 @@ test('the outer regions each get a field of their own character', () => {
   assert.ok(alti.elevation > 1600 && alti.runwayLength <= 800 && alti.runwayWidth < 23);
   assert.ok(AIRPORTS.every(a => a === alti || a === col || a.elevation < alti.elevation));
   assert.ok(AIRPORTS.every(a => a === col || a.elevation < col.elevation) && col.region === 'northern-range');
+});
+
+test('the Îles de Kervenn: two island fields, each on a cliff-girt island of its own', () => {
+  const isles = AIRPORTS.filter(a => a.region === 'western-isles');
+  assert.deepEqual(isles.map(a => a.id), ['ile-haute', 'ile-aux-phoques']);
+  assert.ok(airportById('ile-haute').surface === 'asphalt' && airportById('ile-haute').lit);
+  assert.equal(airportById('ile-aux-phoques').surface, 'grass');
+  for (const a of isles) {
+    // An island: its land, on a 100 m grid, never reaches the mainland's walls 8 km away.
+    const S = 100, N = 160, seen = new Set([`${N / 2},${N / 2}`]), queue = [[N / 2, N / 2]];
+    while (queue.length) {
+      const [i, j] = queue.pop();
+      assert.ok(i > 0 && j > 0 && i < N && j < N, `${a.id} is on an island`);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${i + di},${j + dj}`;
+        if (seen.has(key) || groundHeight(a.x + (i + di - N / 2) * S, a.z + (j + dj - N / 2) * S) < WATER_LEVEL) continue;
+        seen.add(key); queue.push([i + di, j + dj]);
+      }
+    }
+    // Its own end of the island stops at cliffs: from the runway's middle, the shore
+    // beyond each end drops 20 m or more within 30 m either side of the water's edge.
+    for (const end of [-1, 1]) {
+      const at = d => { const p = runwayPoint(a.runwayLength / 2 + end * d, 0, a); return groundHeight(p.x, p.z); };
+      let shore = a.runwayLength / 2;
+      while (shore < 3000 && at(shore) >= WATER_LEVEL) shore += 10;
+      assert.ok(shore < 3000 && at(shore - 30) - at(shore + 30) > 20, `${a.id}: a cliff beyond the ${end < 0 ? 'primary' : 'far'} end`);
+    }
+    // Both finals cross the island's end and then open water, 1.5 km or more of the 4 km before the threshold.
+    for (const rw of [a.runway, a.reciprocal]) {
+      const d = runwayDirection(a, rw);
+      let water = 0;
+      for (let distance = 300; distance <= 4000; distance += 50) { const p = runwayPoint(-distance, 0, d); if (groundHeight(p.x, p.z) < WATER_LEVEL) water += 50; }
+      assert.ok(water >= 1500, `${a.id} ${rw}: ${water} m of sea`);
+    }
+  }
 });
 
 test('Alpine Field keeps its numbers, AIRFIELD and its default runway behaviour', () => {

@@ -133,6 +133,21 @@ export const AIRPORTS = Object.freeze([
     summary: 'The highest field: a short strip on the Vauclair trough floor below the glacier, walled in on both sides.',
     caution: 'Short and narrow at 1,718 m in a glacial trough: approaches along the valley only, light and short-field aircraft.',
   }),
+  // The Îles de Kervenn: terrain.js raises each of these on an island of its own, cliffs all round.
+  field({
+    id: 'ile-haute', ident: 'QAIH', name: 'Île Haute', kind: 'island', region: 'western-isles',
+    x: -56500, z: 56500, elevation: 48, headingDegrees: 110, runwayLength: 1400, runwayWidth: 30, surface: 'asphalt', lit: true,
+    apron: { along: [480, 820], cross: [60, 190] },
+    summary: 'The island airport of the Îles de Kervenn: a paved strip along the top of Île Haute, 48 m above the sea on its cliffs.',
+    caution: 'Cliffs at both ends of a 1,400 m runway: the ground drops away 40 m beyond each overrun. Finals over open water.',
+  }),
+  field({
+    id: 'ile-aux-phoques', ident: 'QAIP', name: 'Île aux Phoques', kind: 'islet', region: 'western-isles',
+    x: -38000, z: 52000, elevation: 38, headingDegrees: 100, runwayLength: 800, runwayWidth: 23, surface: 'grass', lit: false,
+    apron: { along: [260, 440], cross: [35, 100] },
+    summary: 'A grass strip on a cliff-girt island at the mouth of the bay, where the Mer d\'Aurin opens into the Îles de Kervenn.',
+    caution: 'Short grass 38 m above the sea, unlit, with cliffs beyond both ends: light aircraft only, in daylight.',
+  }),
 ]);
 
 /** A field by id, or undefined. */

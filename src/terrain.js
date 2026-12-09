@@ -15,7 +15,7 @@ export function noise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx =
 export function fbm(x, z) { return noise(x, z) * .55 + noise(x * 2.03 + 17, z * 2.03 + 31) * .27 + noise(x * 4.13 + 51, z * 4.13 + 11) * .12 + noise(x * 8.17, z * 8.17) * .06; }
 function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
 
-const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H } = SHAPES;
+const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K } = SHAPES;
 // Four widths (plus the wobble of up to 370 m) from its line a corridor has
 // handed the ground back to the mountainside, so points outside this box skip it.
 const boxed = r => {
@@ -30,6 +30,8 @@ const TROUGH_BOX = (() => {
   return [Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach];
 })();
 const { x: airportX, z: airportZ, elevation: airportY } = AIRFIELD;
+// Kervenn's fields, each raised on an island of its own round its graded box.
+const ISLE_FIELDS = GRADED_AIRPORTS.filter(g => g.airport.region === 'western-isles');
 // Oxbow lakes: [x, z, radius, ux, uz], a ring left open toward (ux, uz).
 const OXBOWS = L.oxbows.map(([x, z, r, open]) => [x, z, r, Math.sin(open), -Math.cos(open)]);
 // Lava flows: [ux, uz, length, half-width, thickness], (ux, uz) along the bearing.
@@ -147,6 +149,37 @@ function outerHeight(x, z, h) {
       let islands = 0;
       for (let i = 0; i < S.islands.length; i++) { const k = S.islands[i]; islands += k[3] * smooth(k[2], k[2] * .15, Math.sqrt((x - k[0]) ** 2 + (z - k[1]) ** 2) * islandNoise); }
       h = mix(h, Math.min(bed, h) + islands, (1 - smooth(1.04, 1.25, e)) * north);
+    }
+  }
+  // Kervenn: islands standing out of a drowned coast, cliffs where the coast is hard.
+  if (x < -24500 && z > 42000) {
+    const e = Math.sqrt(((x - K.x) / K.rx) ** 2 + ((z - K.z) / K.rz) ** 2) + (noise(x * .0003 + 131, z * .0003 + 137) - .5) * .3;
+    const weight = (1 - smooth(.82, 1.06, e)) * (1 - smooth(K.edge - 2500, K.edge + 2500, Math.max(-x, z) + (noise(x * .0005 + 5, z * .0005 + 9) - .5) * 3000));
+    if (weight > 0) {
+      // More land toward the walls (headlands and coves along the bay's rim, open water in
+      // its heart), but none across its mouth, where it opens into the Mer d'Aurin.
+      const land = fbm(x * K.scale + 101, z * K.scale + 211) * .8 + fbm(x * .0011 + 7, z * .0011 + 13) * .2 + smooth(.55, 1.05, e) * smooth(-29000, -36000, x) * .12 - K.land;
+      const sheer = noise(x * .0007 + 41, z * .0007 + 43);
+      const top = mix(K.cliff[0], K.cliff[1], sheer) + Math.max(land, 0) * K.rise + (fbm(x * .002 + 3, z * .002 + 5) - .5) * 24;
+      const bed = mix(K.floor + (fbm(x * .0009 + 17, z * .0009 + 19) - .5) * 20, -6, smooth(-.09, 0, land));
+      let isle = mix(bed, top, smooth(-.002, mix(.03, .006, sheer), land));
+      // A field's island: its graded box (airports.js gradingBox) and the blend round it
+      // in a squarish ring r (8-norm, 1 at the blend's edge), its top falling gently
+      // outward to cliffs beyond the blend. Nothing else stands within the blend, and
+      // the land round it rises no higher than the field until well beyond it.
+      for (let i = 0; i < ISLE_FIELDS.length; i++) {
+        const g = ISLE_FIELDS[i], dx = x - g.airport.x, dz = z - g.airport.z;
+        const along = Math.abs(dx * g.sin - dz * g.cos - g.along) - g.halfAlong, across = Math.abs(dx * g.cos + dz * g.sin - g.cross) - g.halfCross;
+        const ea = Math.max(along, 0) / g.blendAlong, ec = Math.max(across, 0) / g.blendCross;
+        const a2 = ea * ea, c2 = ec * ec, r = Math.sqrt(Math.sqrt(Math.sqrt(a2 * a2 * a2 * a2 + c2 * c2 * c2 * c2)));
+        if (r > 1.7) continue;
+        // The cliff: within 30 m (and a wobble of up to 40) of a ring a tenth of the blend beyond it.
+        const pa = Math.max(along - g.blendAlong * 1.1, 0), pc = Math.max(across - g.blendCross * 1.1, 0), p2 = pa * pa, q2 = pc * pc;
+        const beyond = Math.sqrt(Math.sqrt(Math.sqrt(p2 * p2 * p2 * p2 + q2 * q2 * q2 * q2))) - noise(x * .0015 + 11, z * .0015 + 17) * 40;
+        const own = mix(bed, g.airport.elevation - 1 - 12 * r * r + (fbm(x * .003 + 7, z * .003 + 3) - .5) * 6 * smooth(0, .4, r), smooth(30, 0, beyond));
+        isle = mix(own, Math.max(own, mix(Math.min(isle, g.airport.elevation - 1), isle, smooth(1.1, 1.7, r))), smooth(1.1, 1.25, r));
+      }
+      h = mix(h, isle, weight);
     }
   }
   // Vauclair: the glacial trough and the cirques in its walls.
@@ -338,6 +371,30 @@ ${FLOWS.map(([ux, uz, length, width, thick]) => `      {
       float islandNoise = .88 + groundNoise(x * .005 + 3., z * .005 + 1.) * .24, islands = 0.;
 ${S.islands.map(([ix, iz, r, rise]) => `      islands += ${v(rise)} * groundSmooth(${v(r)}, ${v(r * .15)}, length(vec2(x - ${v(ix)}, z - ${v(iz)})) * islandNoise);`).join('\n')}
       h = mix(h, min(bed, h) + islands, (1. - groundSmooth(1.04, 1.25, e)) * north);
+    }
+  }
+  if (x < -24500. && z > 42000.) {
+    float e = length(vec2((x - ${v(K.x)}) / ${v(K.rx)}, (z - ${v(K.z)}) / ${v(K.rz)})) + (groundNoise(x * .0003 + 131., z * .0003 + 137.) - .5) * .3;
+    float weight = (1. - groundSmooth(.82, 1.06, e)) * (1. - groundSmooth(${v(K.edge - 2500)}, ${v(K.edge + 2500)}, max(-x, z) + (groundNoise(x * .0005 + 5., z * .0005 + 9.) - .5) * 3000.));
+    if (weight > 0.) {
+      float land = groundFbm(x * ${v(K.scale)} + 101., z * ${v(K.scale)} + 211.) * .8 + groundFbm(x * .0011 + 7., z * .0011 + 13.) * .2 + groundSmooth(.55, 1.05, e) * groundSmooth(-29000., -36000., x) * .12 - ${v(K.land)};
+      float sheer = groundNoise(x * .0007 + 41., z * .0007 + 43.);
+      float top = mix(${v(K.cliff[0])}, ${v(K.cliff[1])}, sheer) + max(land, 0.) * ${v(K.rise)} + (groundFbm(x * .002 + 3., z * .002 + 5.) - .5) * 24.;
+      float bed = mix(${v(K.floor)} + (groundFbm(x * .0009 + 17., z * .0009 + 19.) - .5) * 20., -6., groundSmooth(-.09, 0., land));
+      float isle = mix(bed, top, groundSmooth(-.002, mix(.03, .006, sheer), land));
+${ISLE_FIELDS.map(g => `      {
+        float dx = x - ${v(g.airport.x)}, dz = z - ${v(g.airport.z)};
+        float along = abs(dx * ${v(g.sin)} - dz * ${v(g.cos)} - ${v(g.along)}) - ${v(g.halfAlong)}, across = abs(dx * ${v(g.cos)} + dz * ${v(g.sin)} - ${v(g.cross)}) - ${v(g.halfCross)};
+        float ea = max(along, 0.) / ${v(g.blendAlong)}, ec = max(across, 0.) / ${v(g.blendCross)};
+        float a2 = ea * ea, c2 = ec * ec, r = sqrt(sqrt(sqrt(a2 * a2 * a2 * a2 + c2 * c2 * c2 * c2)));
+        if (r <= 1.7) {
+          float pa = max(along - ${v(g.blendAlong * 1.1)}, 0.), pc = max(across - ${v(g.blendCross * 1.1)}, 0.), p2 = pa * pa, q2 = pc * pc;
+          float beyond = sqrt(sqrt(sqrt(p2 * p2 * p2 * p2 + q2 * q2 * q2 * q2))) - groundNoise(x * .0015 + 11., z * .0015 + 17.) * 40.;
+          float own = mix(bed, ${v(g.airport.elevation - 1)} - 12. * r * r + (groundFbm(x * .003 + 7., z * .003 + 3.) - .5) * 6. * groundSmooth(0., .4, r), groundSmooth(30., 0., beyond));
+          isle = mix(own, max(own, mix(min(isle, ${v(g.airport.elevation - 1)}), isle, groundSmooth(1.1, 1.7, r))), groundSmooth(1.1, 1.25, r));
+        }
+      }`).join('\n')}
+      h = mix(h, isle, weight);
     }
   }
   if (x > ${v(TROUGH_BOX[0])} && x < ${v(TROUGH_BOX[2])} && z > ${v(TROUGH_BOX[1])} && z < ${v(TROUGH_BOX[3])}) {
