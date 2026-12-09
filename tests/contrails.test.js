@@ -24,3 +24,23 @@ test('only the jets draw contrails, from behind their wings or tails', () => {
   }
   for (const type of Object.values(FLEET)) if (jets.includes(type.engine)) assert.ok(EXHAUSTS[type.id], `${type.id} has exhausts`);
 });
+
+test('wingtips trail vapour only in a hard, fast pull, most readily in humid air', async () => {
+  const { vapourStrength, VAPOUR } = await import('../src/contrails.js');
+  assert.equal(vapourStrength(1, 120), 0, 'level flight');
+  assert.equal(vapourStrength(5, 30), 0, 'too slow');
+  assert.ok(vapourStrength(5, 120) > vapourStrength(3, 120) && vapourStrength(3, 120) > 0);
+  assert.ok(vapourStrength(4, 120, 'overcast') > vapourStrength(4, 120, 'clear'));
+  assert.ok(VAPOUR.life < 5, 'vapour vanishes within seconds');
+});
+
+test('wingtips are the model vertices farthest out on each side', async () => {
+  const THREE = await import('three');
+  const { wingtips } = await import('../src/contrails.js');
+  const model = new THREE.Group(), wing = new THREE.Mesh(new THREE.BoxGeometry(10, .2, 2)), body = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 8));
+  wing.position.set(0, .5, -1); model.add(wing, body);
+  model.position.set(100, 50, 20); model.rotation.y = 1;
+  const [left, right] = wingtips(model);
+  assert.ok(Math.abs(left[0] + 5) < 1e-6 && Math.abs(right[0] - 5) < 1e-6);
+  assert.ok(Math.abs(left[1] - .5) < 1e-6 && Math.abs(right[2] + 1) < 1e-6, 'the middle of the tip, in the model frame');
+});

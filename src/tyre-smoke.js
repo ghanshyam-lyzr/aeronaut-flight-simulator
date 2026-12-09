@@ -214,7 +214,8 @@ export function createTyreSmoke(scene) {
     for (const p of burst.puffs) {
       const i = cursor; cursor = (cursor + 1) % SMOKE.pool;
       point.copy(state.position).addScaledVector(right, p.x).addScaledVector(back, p.z);
-      point.y = heightAt(point.x, point.z) + p.size * .35;
+      // Runway decks stand ~0.7 m above the terrain height: keep puffs clear of the pavement there.
+      point.y = heightAt(point.x, point.z) + p.size * .45 + (burst.surface === 'paved' ? .8 : .1);
       origin.setXYZ(i, point.x, point.y, point.z);
       drift.setXYZ(i, velocity.x * p.carry + right.x * p.spread, 0, velocity.z * p.carry + right.z * p.spread);
       shape.setXYZW(i, now + p.delay, p.life, p.size, p.grow);
