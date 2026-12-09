@@ -1539,31 +1539,38 @@ function buildFleet(scene) {
   let planned = 0;
   function launch(route) {
     // Hulls mostly white, some navy, deep red or varnished wood; most sails white or cream, a few bright.
-    const k = route.look, kind = route.sail ? 'rigs' : 'cabins', mesh = meshes[kind], top = mesh.count++;
-    kinds.push([kind, top]);
-    meshes.hulls.setColorAt(meshes.hulls.count++, k < .6 ? color.setHSL(.12, .15, .88) : k < .8 ? color.setHSL(.62, .55, .22) : k < .9 ? color.setHSL(.99, .6, .3) : color.setHSL(.07, .55, .32));
-    const s = hash(Math.floor(route.x), Math.floor(route.z));
-    mesh.setColorAt(top, route.sail ? (s < .7 ? color.setHSL(.13, .3, .92 + s * .05) : color.setHSL(s * 3 % 1, .7, .55)) : color.setHSL(.12, .1, .9));
-    meshes.wakes.count++;
-    for (const m of Object.values(meshes)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    const k = route.look, s = hash(Math.floor(route.x), Math.floor(route.z));
+    kinds.push({
+      kind: route.sail ? 'rigs' : 'cabins',
+      hull: (k < .6 ? color.setHSL(.12, .15, .88) : k < .8 ? color.setHSL(.62, .55, .22) : k < .9 ? color.setHSL(.99, .6, .3) : color.setHSL(.07, .55, .32)).clone(),
+      top: (route.sail ? (s < .7 ? color.setHSL(.13, .3, .92 + s * .05) : color.setHSL(s * 3 % 1, .7, .55)) : color.setHSL(.12, .1, .9)).clone(),
+    });
   }
-  function update(time, budget) {
+  // Only boats near enough to be drawn are posed and drawn, packed to the front of each mesh; see SMALLEST_DRAWN.
+  function update(time, budget, eye) {
     if (planned < FLEET.boats && budget > 0) {
       const start = performance.now();
       while (performance.now() - start < budget && !planning.next().done);
       while (planned < routes.length) launch(routes[planned++]);
     }
+    let n = 0;
+    const tops = { rigs: 0, cabins: 0 };
     routes.forEach((route, i) => {
-      const { x, z, heading } = boatPose(route, time), size = route.size, [kind, top] = kinds[i];
-      const bob = Math.sin(time * .9 + i) * .12, roll = (route.sail ? .1 * Math.sign(route.speed) : 0) + Math.sin(time * .72 + i) * .03;
+      const size = route.size, range = BOAT_LENGTH * size / SMALLEST_DRAWN, { kind, hull, top: topColor } = kinds[i];
+      if (eye && Math.hypot(eye.x - route.x, eye.y - WATER_LEVEL, eye.z - route.z) - route.rx > range) return;
+      const { x, z, heading } = boatPose(route, time);
+      if (eye && Math.hypot(eye.x - x, eye.y - WATER_LEVEL, eye.z - z) > range) return;
+      const bob = Math.sin(time * .9 + i) * .12, roll = (route.sail ? .1 * Math.sign(route.speed) : 0) + Math.sin(time * .72 + i) * .03, top = tops[kind]++;
       dummy.position.set(x, WATER_LEVEL + .4 + bob, z); dummy.rotation.set(0, Math.PI / 2 - heading, roll, 'YXZ'); dummy.scale.setScalar(size); dummy.updateMatrix();
-      meshes.hulls.setMatrixAt(i, dummy.matrix); meshes[kind].setMatrixAt(top, dummy.matrix);
+      meshes.hulls.setMatrixAt(n, dummy.matrix); meshes[kind].setMatrixAt(top, dummy.matrix);
+      meshes.hulls.setColorAt(n, hull); meshes[kind].setColorAt(top, topColor);
       // The wake lies flat on the water from the stern and grows with speed.
       const reach = Math.abs(route.speed) * (route.sail ? 1.6 : 2.4);
       dummy.position.set(x - Math.cos(heading) * 4.8 * size, WATER_LEVEL + .05, z - Math.sin(heading) * 4.8 * size); dummy.rotation.set(0, Math.PI / 2 - heading, 0); dummy.scale.set(size * (2 + reach * .25), 1, reach); dummy.updateMatrix();
-      meshes.wakes.setMatrixAt(i, dummy.matrix);
+      meshes.wakes.setMatrixAt(n++, dummy.matrix);
     });
-    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
+    meshes.hulls.count = meshes.wakes.count = n; meshes.rigs.count = tops.rigs; meshes.cabins.count = tops.cabins;
+    for (const mesh of Object.values(meshes)) uploadDrawn(mesh);
   }
   return { update, routes, meshes };
 }
@@ -1616,6 +1623,30 @@ export function trafficRuns() {
   for (const some of planTrafficRuns()) runs.push(...some);
   return runs;
 }
+// Boats and road vehicles are drawn only while they would be at least
+// SMALLEST_DRAWN radians long: half a pixel on a 1600 × 830 view with the 54°
+// camera. Beyond that a car (VEHICLE_LENGTH) is gone into the haze anyway, and
+// skipping it saves posing, uploading and drawing it every frame.
+export const SMALLEST_DRAWN = (54 * Math.PI / 180) / 830 / 2, VEHICLE_LENGTH = { car: 4.3, lorry: 9.8 }, BOAT_LENGTH = 10.8;
+/** Send the GPU only the instances drawn this frame, not the mesh's whole capacity. */
+function uploadDrawn(mesh) {
+  for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
+    if (!attribute) continue;
+    attribute.clearUpdateRanges();
+    if (mesh.count) { attribute.addUpdateRange(0, mesh.count * attribute.itemSize); attribute.needsUpdate = true; }
+  }
+}
+/** The least distance from `eye` to a traffic run (from a circle round it, worked out once). */
+function runDistance(run, eye) {
+  if (!run.bounds) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const [x, z, y] of run.points) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    const x = (minX + maxX) / 2, y = (minY + maxY) / 2, z = (minZ + maxZ) / 2;
+    run.bounds = { x, y, z, r: Math.hypot(maxX - x, maxY - y, maxZ - z) + 5 };
+  }
+  const b = run.bounds;
+  return Math.hypot(eye.x - b.x, eye.y - b.y, eye.z - b.z) - b.r;
+}
 function buildTraffic(scene) {
   // Noses along +z, wheels on the road.
   const car = mergeGeometries([new THREE.BoxGeometry(1.8, .75, 4.3).translate(0, .62, 0), new THREE.BoxGeometry(1.6, .62, 2.2).translate(0, 1.3, -.25)].map(g => g.deleteAttribute('uv')));
@@ -1631,14 +1662,16 @@ function buildTraffic(scene) {
   function add(v) {
     const kind = v.lorry ? 'lorry' : 'car', list = lists[kind], m = meshes[kind], k = v.look;
     if (list.length >= m.instanceMatrix.count) return;
-    // Cars in white, silver, black, red, blue or the odd yellow; lorries with white, red or blue boxes.
+    // Cars in white, silver, black, red, blue or the odd yellow; lorries with white, red or blue boxes. Each keeps its
+    // colour, set again wherever it is packed among the vehicles drawn.
     if (v.lorry) color.setHSL(k < .55 ? 0 : k < .78 ? .99 : .6, k < .55 ? 0 : k < .78 ? .65 : .55, k < .55 ? .88 : k < .78 ? .38 : .35);
     else if (k < .28) color.setHSL(0, 0, .85); else if (k < .5) color.setHSL(.6, .04, .55); else if (k < .66) color.setHSL(0, 0, .07);
     else if (k < .8) color.setHSL(.99, .7, .35); else if (k < .94) color.setHSL(.61, .6, .3); else color.setHSL(.13, .8, .5);
-    m.setColorAt(list.length, color); m.instanceColor.needsUpdate = true;
-    list.push(v); m.count = list.length;
+    v.color = color.clone();
+    list.push(v);
   }
-  function update(time, budget) {
+  // Only vehicles near enough to be drawn are posed and drawn, packed to the front of each mesh; see SMALLEST_DRAWN.
+  function update(time, budget, eye) {
     if (!planned && budget > 0) {
       const start = performance.now();
       while (performance.now() - start < budget) {
@@ -1648,11 +1681,16 @@ function buildTraffic(scene) {
       }
     }
     for (const kind of ['car', 'lorry']) {
-      lists[kind].forEach((v, i) => {
+      const m = meshes[kind], range = VEHICLE_LENGTH[kind] / SMALLEST_DRAWN;
+      let n = 0;
+      for (const v of lists[kind]) {
+        if (eye && runDistance(v.run, eye) > range) continue;
         const { x, y, z, heading } = vehiclePose(v, time);
-        dummy.position.set(x, y, z); dummy.rotation.set(0, Math.PI / 2 - heading, 0); dummy.updateMatrix(); meshes[kind].setMatrixAt(i, dummy.matrix);
-      });
-      meshes[kind].instanceMatrix.needsUpdate = true;
+        if (eye && Math.hypot(eye.x - x, eye.y - y, eye.z - z) > range) continue;
+        dummy.position.set(x, y, z); dummy.rotation.set(0, Math.PI / 2 - heading, 0); dummy.updateMatrix();
+        m.setMatrixAt(n, dummy.matrix); m.setColorAt(n++, v.color);
+      }
+      m.count = n; uploadDrawn(m);
     }
   }
   return { update };
@@ -1938,8 +1976,8 @@ export function createWorld(scene, renderer) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
-    fleet.update(time, 2);
-    traffic.update(time, 1.5);
+    fleet.update(time, 2, position);
+    traffic.update(time, 1.5, position);
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
