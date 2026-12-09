@@ -131,6 +131,46 @@ export function* hedgerowSpots(x0, z0, size) {
   }
 }
 
+// Orchards: the fallow fields (crop .88 and up) are planted as orchards, a
+// tree every ORCHARD.along metres in rows ORCHARD.across apart, squared to the
+// field and kept ORCHARD.margin in from its hedges.
+export const ORCHARD = Object.freeze({ crop: .88, along: 9, across: 10, margin: 7 });
+
+/**
+ * The orchard trees within the square [x0, x0 + size) × [z0, z0 + size): [x, z]
+ * each, in the farmed fallow fields, the same every call. Yields one block's
+ * trees at a time; every tree belongs to exactly one square.
+ */
+export function* orchardSpots(x0, z0, size) {
+  const B = FIELD.block, corners = [[x0, z0], [x0 + size, z0], [x0, z0 + size], [x0 + size, z0 + size]];
+  const as = corners.map(([x, z]) => COS * x + SIN * z), bs = corners.map(([x, z]) => -SIN * x + COS * z), reach = B * .71;
+  for (let bj = Math.floor(Math.min(...bs) / B); bj <= Math.floor(Math.max(...bs) / B); bj++) {
+    const shift = hash(bj, 7);
+    for (let bi = Math.floor(Math.min(...as) / B + shift); bi <= Math.floor(Math.max(...as) / B + shift); bi++) {
+      const spots = [], turn = (hash(bi, bj) - .5) * FIELD.turn, ct = Math.cos(turn), st = Math.sin(turn);
+      const width = FIELD.strip[0] + hash(bi + 13, bj + 29) * FIELD.strip[1], ac = (bi + .5 - shift) * B, bc = (bj + .5) * B, edge = B / 2 - 8;
+      const world = (u, v) => { const a = ac + ct * u - st * v, b = bc + st * u + ct * v; return [COS * a - SIN * b, SIN * a + COS * b]; };
+      for (let strip = Math.floor(-reach / width); strip * width < reach; strip++) {
+        const sx = bi * 97 + strip, sz = bj * 89, length = FIELD.length[0] + hash(sx, sz + 5) * FIELD.length[1], offset = hash(sx, sz + 6);
+        for (let field = Math.floor(-reach / length + offset); (field - offset) * length < reach; field++) {
+          if (hash(bi * 1009 + field, bj * 1013 + strip) < ORCHARD.crop) continue;
+          const [cx, cz] = world((field + .5 - offset) * length, (strip + .5) * width);
+          if (openness(cx, cz) >= FIELD.open) continue;
+          for (let u = (field - offset) * length + ORCHARD.margin; u < (field + 1 - offset) * length - ORCHARD.margin; u += ORCHARD.along) {
+            for (let v = strip * width + ORCHARD.margin; v < (strip + 1) * width - ORCHARD.margin; v += ORCHARD.across) {
+              const lx = ct * u - st * v, lz = st * u + ct * v;
+              if (Math.abs(lx) > edge || Math.abs(lz) > edge) continue;
+              const [x, z] = world(u, v);
+              if (x >= x0 && x < x0 + size && z >= z0 && z < z0 + size) spots.push([x, z]);
+            }
+          }
+        }
+      }
+      yield spots;
+    }
+  }
+}
+
 // Farmsteads: about FARMSTEAD.share of the blocks of fields have a farm by one
 // corner, FARMSTEAD.inset metres in from the lanes, its buildings squared to
 // the block's fields.
