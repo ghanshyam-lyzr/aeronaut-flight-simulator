@@ -24,7 +24,7 @@ export function missionCardMarkup(mission, progress, typeId) {
 }
 
 /** The Missions screen body: totals, then every kind with its missions. */
-export function missionsScreenMarkup({ missions, progress, typeId, career = null }) {
+export function missionsScreenMarkup({ missions, progress, typeId, career = null, daily = '' }) {
   const totals = missionTotals(progress, missions);
   const sections = Object.entries(MISSION_KINDS).map(([id, kind]) => {
     const list = missionsOfKind(id).filter(m => missions.includes(m));
@@ -32,7 +32,7 @@ export function missionsScreenMarkup({ missions, progress, typeId, career = null
     return `<section class="mission-section"><h3 class="dialog-section-title mission-section-title"><i data-lucide="${kind.icon}"></i>${kind.label}s <span>${escape(kind.summary)}</span></h3><div class="mission-grid">${list.map(m => missionCardMarkup(m, progress, typeId)).join('')}</div></section>`;
   }).join('');
   return `<div class="dialog-body missions-body"><div class="mission-totals"><div><span>Missions flown</span><strong>${totals.completed} <small>of ${totals.total}</small></strong></div><div><span>Stars</span><strong>${totals.stars} <small>of ${totals.maxStars}</small></strong></div><div><span>Career points</span><strong>${totals.score.toLocaleString('en')}</strong></div></div>`
-    + (career ? `<button class="career-entry" id="open-career"><span class="career-entry-main"><i data-lucide="id-card"></i><span><strong>${escape(career.name)}</strong><span>${escape(career.line)}</span></span></span><span class="career-entry-go">Career <i data-lucide="arrow-up-right"></i></span></button>` : '')
+    + daily + (career ? `<button class="career-entry" id="open-career"><span class="career-entry-main"><i data-lucide="id-card"></i><span><strong>${escape(career.name)}</strong><span>${escape(career.line)}</span></span></span><span class="career-entry-go">Career <i data-lucide="arrow-up-right"></i></span></button>` : '')
     + `<p class="mission-intro">Every mission has a briefing, objectives on the card and in the world, a score out of 1,500 and a result. Fly it in the aircraft it was written for, or any that suits it; bests are kept on this browser.</p>${sections}</div>`;
 }
 
