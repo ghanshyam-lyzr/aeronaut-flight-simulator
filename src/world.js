@@ -7,6 +7,7 @@ import { inCity, cityShader } from './city.js';
 import { buildCity } from './city-scenery.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
+import { createWaterReflection } from './water-reflection.js';
 import { synthesiseSurfaces, surfaceShader, SURFACE_TILE, MOUNTAIN } from './terrain-surfaces.js';
 import { createRainShafts } from './rain-shafts.js';
 import { makeWettable, setWet, WETNESS } from './wet-surfaces.js';
@@ -562,6 +563,10 @@ function makeLake(sunDirection, geometry, shore) {
       uniform sampler2D coarseHeights;
       uniform vec3 sunColor;
       uniform vec3 sunDirection;
+      #ifdef WATER_REFLECTION
+        uniform sampler2D reflectionMap;
+        uniform mat4 reflectionMatrix;
+      #endif
       varying vec3 vLakePosition;
       #include <common>
       #include <fog_pars_fragment>
@@ -624,7 +629,16 @@ function makeLake(sunDirection, geometry, shore) {
         vec3 reflected = reflect(-eye,n);
         vec3 sky = mix(skyColor*1.02,skyColor*vec3(.74,.86,.99),clamp(reflected.y,0.,1.));
         float fresnel = .02+.98*pow(1.-max(dot(eye,n),0.),5.);
-        vec3 color = mix(body,sky,clamp(fresnel*.9+.04,0.,1.));
+        float mirrorShare = clamp(fresnel*.9+.04,0.,1.);
+        #ifdef WATER_REFLECTION
+          // The real reflection: the scene drawn from the camera mirrored in the water (src/water-reflection.js),
+          // bent by the swell, less so far off where it flattens. A calm lake mirrors a little more than glass would.
+          vec4 mirrorAt = reflectionMatrix * vec4(vLakePosition, 1.);
+          vec2 mirrorUv = mirrorAt.xy / mirrorAt.w + n.xz * (.006 + .03 * near);
+          sky = texture2D(reflectionMap, clamp(mirrorUv, .001, .999)).rgb;
+          mirrorShare = clamp(fresnel * 1.05 + .1, 0., .96);
+        #endif
+        vec3 color = mix(body,sky,mirrorShare);
         vec3 h = normalize(eye+sunDirection);
         float glint = pow(max(dot(n,h),0.),220.)*.75+pow(max(dot(n,h),0.),32.)*.05;
         color += sunColor*glint*(.35+.65*near)*cloudLight*cloudLight;
@@ -2426,6 +2440,10 @@ export function createWorld(scene, renderer, workers = null) {
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   shareCoarse(terrainBlocks);
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
+  // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
+  const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
+  lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
+  lake.onBeforeRender = (r, s, camera) => { if (lake.material.defines.WATER_REFLECTION) reflection.render(camera, lake); };
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   // The forest grows in a worker while the rest of the world is built and the first
   // frames draw; its stands join hidden, and the next update() sets their detail and shows them.
@@ -2435,6 +2453,8 @@ export function createWorld(scene, renderer, workers = null) {
     for (const mesh of added) { mesh.visible = false; thinStand(mesh, density()); }
     lastLodX = lastLodZ = Infinity;
   });
+  // The mirror leaves out the thousands of tree instances: too costly to draw twice, too small to miss in a reflection.
+  reflection.skip(() => forestMeshes, () => [...outerStands.values()]);
   // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
   const wet = { wetness: { value: 0 }, wetSky: { value: scene.fog.color } }, wettable = [];
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet)))), airfield = fields[0];
@@ -2525,6 +2545,9 @@ export function createWorld(scene, renderer, workers = null) {
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
     // Rain falls only from the clouds this quality draws; Performance draws none.
     rain.setEnabled(value !== 'low');
+    // Real reflections on Balanced and High; Performance keeps the sky-tinted water.
+    reflection.setQuality(value);
+    if (Boolean(lake.material.defines.WATER_REFLECTION) !== reflection.enabled) { if (reflection.enabled) lake.material.defines.WATER_REFLECTION = 1; else delete lake.material.defines.WATER_REFLECTION; lake.material.needsUpdate = true; }
     // Real ground textures on Balanced and High; Performance keeps the flat shading. They are synthesised on the
     // first frame that still wants them, so a Performance start (set right after this world's own High) never pays.
     wantTextures = value !== 'low';
