@@ -266,3 +266,18 @@ Bank after 1 s of full aileron at a held airspeed, before → after:
 | Rava R6 | 74.5° → 44.5° | 74.5° → 61.4° | 74.5° (unchanged) |
 
 The Rava R6 loses some authority even at 1.3 × stall because banking raises its effective stall speed (the existing banked-stall model). In the browser (WebAssembly engine, Mira T2), 1 s of D rolled 24.9° at 99 kt and 4.9° at 53 kt. The slow sample includes the stall it entered during that second, not only the weaker controls. `tests/control-authority.test.js` covers the law, unchanged cruise and slower near-stall response for every fixed-wing type, and untouched ground steering, on both engines.
+
+## Rudder rolls the aircraft (dihedral effect)
+
+Yawing makes the outer wing meet the air faster and at a higher angle, so a conventional aircraft now rolls into the yaw: the bank changes by `RUDDER_ROLL` (0.6) × the rudder's yaw each step, in the air only (`src/handling.js`, applied in `stepFixedWing` and mirrored in `native/engine.cpp`). Before, rudder alone swung the heading like a car with the wings dead level, and the turn stopped the instant the pedal was released. Now a held rudder banks the aircraft, the bank keeps turning it after release, and the existing self-levelling slowly winds it out. Aerobatic free-attitude types already rotate about their body axes and are unchanged; prop-torque yaw does not roll. On the wheels nothing changes.
+
+Full rudder for 3 s at cruise, then 5 s released (before: 0° of bank throughout):
+
+| Aircraft | Bank after 3 s | Heading after 3 s | Heading 5 s after release |
+| --- | --- | --- | --- |
+| Mira T2 | 16.5° | 34.5° → 39.3° | 35.3° → 51.5° |
+| Brenta B6 | 21.1° | 44.1° → 51.4° | 45.1° → 69.4° |
+| 737 | 8.7° | 18.2° → 19.1° | 18.8° → 22.1° |
+| Merla D4 | 16.6° | 34.7° → 37.2° | 35.5° → 43.9° |
+
+A short decrab tap (0.5 s) banks under 4°. In the browser (WebAssembly engine, Mira T2), holding E for 3 s banked it 13.6°, and 4 s after release it was still turning on 8.1°. `tests/rudder-roll.test.js` covers both directions for every conventional type, the turn continuing and levelling after release, the small decrab tap, and no bank on the runway, on both engines.
