@@ -12,6 +12,7 @@ Adds eight fictional fields to Alpine Field, all landable, graded into the terra
 | `calmeterre-international` | QACI | Calmeterre International | eastern-lowlands | international | 58000, 4500 | 110 m | 01 / 19 (005° / 185°) | 3,200 × 45 m | asphalt, lit |
 | `aurin-estuary` | QAAE | Aurin Estuary | southern-coast | coastal | 34000, 55750 | 38 m | 09 / 27 (090° / 270°) | 1,800 × 30 m | asphalt, lit |
 | `aurin-cote` | QAAC | Aurin Côte | southern-coast | commercial | 11000, 44000 | 53 m | 10 / 28 (100° / 280°) | 3,000 × 45 m | asphalt, lit |
+| `col-de-vauclair` | QACV | Col de Vauclair | northern-range | pass | 100, -34700 | 1,785 m | 36 / 18 (000° / 180°) | 900 × 20 m | asphalt |
 | `sorre-meadow` | QASM | Sorre Meadow | western-highlands | farm | −49000, 23000 | 703 m | 02 / 20 (020° / 200°) | 900 × 30 m | grass |
 | `pic-blanc` | QAPB | Altiport du Pic Blanc | northern-glaciers | altiport | −19500, −51750 | 1,718 m | 10 / 28 (100° / 280°) | 750 × 20 m | asphalt |
 
@@ -82,3 +83,15 @@ The coast's jet airport, built on the site surveyed in `AIRPORT_SITES` (docs/wor
 - **Approaches**: both run over the coastal plain. The Divide rises 6–8 km north, so circle over the sea to the south.
 - **Aircraft**: every aircraft suits it, the widebody included.
 - **Tests**: `tests/airport-network.test.js` runs its grading, approach clearance and landing missions both ways like every field, plus airliner and widebody departures both ways.
+
+## Col de Vauclair
+
+The Northern Range's first field, and the highest in the network.
+- **The strip**: 900 × 20 m at 1,785 m, on the floor of the Col de Vauclair, the pass through the Divide between the Alpine Valley and the Vauclair Glaciers. A mountain refuge with a flag and a small hangar stand under snow-laden roofs (kind `pass`).
+- **Approaches**: both are along the pass. To the north the floor runs level toward Val Vauclair. To the south it falls away past eroded hollows to the inner face of the Divide, which sits more than 2 km beyond the threshold so finals have no wall.
+- **Aircraft**: at 20 m wide it takes light and short-field aircraft, not the jets.
+- **Highest field**: Pic Blanc stays the shortest and narrowest high strip, but the col is now the highest field.
+
+![Col de Vauclair from the south](airfields/col-de-vauclair-approach.png)
+![The refuge and hangar](airfields/col-de-vauclair-refuge.png)
+
