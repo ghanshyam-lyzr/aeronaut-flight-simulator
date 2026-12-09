@@ -16,6 +16,7 @@ import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { buildHub } from './hub-airport.js';
+import { dressField } from './airfield-dressing.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
@@ -644,9 +645,11 @@ function makeLake(sunDirection, geometry, shore) {
   return new THREE.Mesh(geometry, material);
 }
 
-// The network's fields (Alpine Field keeps its own original clearances). The
-// test runs only for points within a field's reach, so it costs the scatter little.
-const NETWORK = AIRPORTS.filter(a => a !== ALPINE_FIELD).map(a => ({ airport: a, reach: a.runwayLength / 2 + 1900 }));
+// Every field, Alpine Field included: groves, woodland fill, hedgerows and farms keep
+// off its runway, apron and approaches (the original core forest still keeps its own
+// ellipse round Alpine Field). The test runs only for points within a field's
+// reach, so it costs the scatter little.
+const NETWORK = AIRPORTS.map(a => ({ airport: a, reach: a.runwayLength / 2 + 1900 }));
 function nearAirport(x, z, test) {
   for (const { airport, reach } of NETWORK) if (Math.abs(x - airport.x) < reach && Math.abs(z - airport.z) < reach && test(airport, x, z)) return true;
   return false;
@@ -1493,7 +1496,9 @@ function alpineField(scene, materials) {
   box(16, 1.2, 16, 145, 28.6, -65, materials.roof);
   const sock = windsock(group, -60, 335, materials);
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
+  const dressing = dressField(group, ALPINE_FIELD, materials);
   batchStatic(group);
+  group.add(...dressing);
   return withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group);
 }
 
@@ -1653,7 +1658,9 @@ function networkField(scene, airport, materials) {
   const sock = windsock(group, -side * (W / 2 + 25), at(160), materials);
   // Until the first wind, every sock faces the same world direction as Alpine Field's (undoing the group's yaw).
   sock.rotation.y = airport.heading;
+  const dressing = dressField(group, airport, materials);
   batchStatic(group);
+  if (dressing.length) group.add(...dressing);
   return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
 }
 
