@@ -49,7 +49,8 @@ test('water covers every quad of the drawn terrain that dips below it, coarse or
       drawn.add(cellOf((Math.min(a[0], b[0], c[0]) + Math.max(a[0], b[0], c[0])) / 2, (Math.min(a[1], b[1], c[1]) + Math.max(a[1], b[1], c[1])) / 2).join());
     }
     assert.equal(drawn.size, wet);
-    // Most of the world is dry land: the water is a small part of the old world-wide plane.
-    assert.ok(wet / (WORLD.tiles * CELLS) ** 2 < .1, `${wet} wet cells`);
+    // Most of the world is dry land: the water is a small part of the old world-wide plane
+    // (an eighth or so, with the Mer d'Aurin, the Îles de Kervenn and the Mille Lacs).
+    assert.ok(wet / (WORLD.tiles * CELLS) ** 2 < .13, `${wet} wet cells`);
   }
 });

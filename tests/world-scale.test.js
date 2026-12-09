@@ -7,7 +7,7 @@ import { AIRPORTS, footprint, gradingBox, inProtectedArea, localCoordinates } fr
 import { runwayPoint } from '../src/airfield.js';
 import { frameView, clampCentre, tilesFor, tileLevel, tileMetres, rasterTile, terrainColour, mapPlaces, createView, ZOOM_SPANS, TILE_PIXELS, MAX_TILE_LEVEL } from '../src/navigation.js';
 
-const OUTER = ['northern-glaciers', 'eastern-lowlands', 'southern-coast', 'western-highlands', 'western-isles'];
+const OUTER = ['northern-glaciers', 'eastern-lowlands', 'southern-coast', 'western-highlands', 'western-isles', 'lake-district'];
 const heightAt = (x, z) => Math.max(WATER_LEVEL, groundHeight(x, z));
 const grid = (x0, x1, z0, z1, step, fn) => { for (let z = z0; z <= z1; z += step) for (let x = x0; x <= x1; x += step) fn(x, z); };
 const outerBoxes = ROUTES.filter(r => r.outer).map(r => {
@@ -204,6 +204,48 @@ test('the Îles de Kervenn: a walled bay of cliff-bound islands, open to the Mer
     }
   }
   assert.ok(seen[cell(-48000, 56000)], 'the bay joins the sea');
+});
+
+test('Les Mille Lacs: a low lake district of long lakes and rock knolls, joined to Lac Long by water', () => {
+  // Lakes on a 200 m grid: separate bodies of water in the district's heart.
+  const S = 200, x0 = 44000, z0 = -61000, W = 81, R = 71, seen = new Uint8Array(W * R);
+  const wet = (i, j) => groundHeight(x0 + i * S, z0 + j * S) < WATER_LEVEL;
+  let lakes = 0, water = 0, land = 0, high = 0;
+  for (let k = 0; k < W * R; k++) {
+    const i = k % W, j = Math.floor(k / W), h = groundHeight(x0 + i * S, z0 + j * S);
+    if (h >= WATER_LEVEL) { land++; if (h > 250) high++; continue; }
+    water++;
+    if (seen[k]) continue;
+    lakes++; seen[k] = 1;
+    const stack = [k];
+    while (stack.length) {
+      const c = stack.pop(), ci = c % W, cj = Math.floor(c / W);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = (cj + b) * W + ci + a;
+        if (ci + a >= 0 && ci + a < W && cj + b >= 0 && cj + b < R && !seen[q] && wet(ci + a, cj + b)) { seen[q] = 1; stack.push(q); }
+      }
+    }
+  }
+  assert.ok(lakes >= 30, `${lakes} lakes`);
+  assert.ok(water / (water + land) > .3 && water / (water + land) < .7, `${(water / (water + land) * 100).toFixed(0)}% water`);
+  // Low ground between them, below 250 m nearly everywhere in its heart; the high ranges all round.
+  assert.ok(high / land < .2, `${high} of ${land} land samples over 250 m`);
+  for (const [x, z] of [[53000, -69000], [69000, -55000], [36000, -55000]]) assert.ok(groundHeight(x, z) > 1500, `wall at ${x}, ${z}`);
+  // By water from Lac Long up the Pas des Lacs into the district, over a 100 m grid.
+  const step = 100, cols = 161, rows = 101, at = (i, j) => [40000 + i * step, -50000 + j * step], visited = new Uint8Array(cols * rows);
+  const start = Math.round((-41300 + 50000) / step) * cols + 0, goal = (x, z) => Math.round((z + 50000) / step) * cols + Math.round((x - 40000) / step);
+  assert.ok(groundHeight(...at(0, Math.round(8700 / step))) < WATER_LEVEL, 'Lac Long');
+  const queue = [start];
+  visited[start] = 1;
+  while (queue.length) {
+    const c = queue.pop(), i = c % cols, j = Math.floor(c / cols);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (i + a < 0 || i + a >= cols || j + b < 0 || j + b >= rows) continue;
+      const q = (j + b) * cols + i + a;
+      if (!visited[q] && groundHeight(...at(i + a, j + b)) < WATER_LEVEL) { visited[q] = 1; queue.push(q); }
+    }
+  }
+  assert.ok(visited.some((v, k) => v && at(k % cols, Math.floor(k / cols))[1] < -47000), 'water from Lac Long into the district');
 });
 
 test('Cendre is a volcanic tableland: caldera lake, cinder cones with craters, lava flows', () => {

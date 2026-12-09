@@ -148,6 +148,13 @@ export const AIRPORTS = Object.freeze([
     summary: 'A grass strip on a cliff-girt island at the mouth of the bay, where the Mer d\'Aurin opens into the Îles de Kervenn.',
     caution: 'Short grass 38 m above the sea, unlit, with cliffs beyond both ends: light aircraft only, in daylight.',
   }),
+  field({
+    id: 'mille-lacs', ident: 'QAML', name: 'Aérodrome des Mille Lacs', kind: 'lakeland', region: 'lake-district',
+    x: 53000, z: -56000, elevation: 94, headingDegrees: 110, runwayLength: 1100, runwayWidth: 23, surface: 'asphalt', lit: false,
+    apron: { along: [380, 640], cross: [40, 140] },
+    summary: 'A bush strip paved along a ridge of ice-smoothed rock in the heart of the lake district, lakes off both ends.',
+    caution: 'Short and narrow, unlit, with walls of 3,000 m and more 8–12 km away on three sides: approaches over the lakes, east or west.',
+  }),
 ]);
 
 /** A field by id, or undefined. */

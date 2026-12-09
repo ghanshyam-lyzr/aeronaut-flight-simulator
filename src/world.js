@@ -1669,6 +1669,13 @@ function networkField(scene, airport, materials) {
     box(14, 5, 18, row, 2.5, along(.7), materials.timber); gable(15.5, 4, 19, row, 5, along(.7), materials.roof);
     box(.4, 4, 13, row - side * 7.2, 2.1, along(.7), materials.stone);
     const cairn = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4, 7), materials.stone); cairn.position.set(-side * (W / 2 + 40), 2, at(L - 60)); group.add(cairn);
+  } else if (kind === 'lakeland') {
+    // Log cabins in the forest: a red-painted clubhouse with a porch, a timber hangar, a fuel shed and a boathouse-style store.
+    box(14, 4, 10, row + side * 3, 2, along(.25), materials.barn); gable(15.5, 4.5, 11, row + side * 3, 4, along(.25), materials.roof);
+    box(14, .4, 4, row - side * 4, 2.4, along(.25), materials.timber);
+    box(22, 7, 26, row, 3.5, along(.66), materials.timber); gable(23.5, 5.5, 27, row, 7, along(.66), materials.roof);
+    box(.4, 6, 20, row - side * 11.2, 3.2, along(.66), materials.barn);
+    box(6, 3, 5, row + side * 4, 1.5, along(.92), materials.barn); gable(7, 2.4, 6, row + side * 4, 3, along(.92), materials.roof);
   } else if (kind === 'farm') {
     // A barn and a lean-to hangar, with a silo, at the edge of the fields.
     box(16, 6, 26, row, 3, along(.3), materials.barn); gable(17.5, 5, 27, row, 6, along(.3), materials.roof);

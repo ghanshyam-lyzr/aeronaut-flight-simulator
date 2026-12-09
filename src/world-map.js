@@ -129,7 +129,7 @@ export function blendView(a, b, t) {
 
 export const KIND_LABELS = Object.freeze({ valley: 'Valley field', regional: 'Regional airport', grass: 'Grass strip', lakeside: 'Lakeside field',
   mountain: 'Mountain altiport', international: 'International airport', coastal: 'Coastal airport', commercial: 'Commercial airport',
-  pass: 'Mountain pass strip', alpage: 'Alpine pasture strip', farm: 'Farm strip', altiport: 'Altiport', island: 'Island airport', islet: 'Island strip' });
+  pass: 'Mountain pass strip', alpage: 'Alpine pasture strip', farm: 'Farm strip', altiport: 'Altiport', island: 'Island airport', islet: 'Island strip', lakeland: 'Lake country strip' });
 
 /** Pin size class: the big paved airports, the paved fields, and the strips. */
 export const pinClass = a => a.runwayLength >= 2500 ? 'major' : a.surface === 'grass' || a.runwayLength < 1000 ? 'strip' : 'field';
