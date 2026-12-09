@@ -3,9 +3,9 @@
 // are merged by material, and churches are instanced, so the lot costs a dozen
 // draws; only the lamps change, one uniform colour per lighthouse each frame.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
-import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, lampLevel, cabinPositions, gondolaPositions } from './landmarks.js';
+import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, RAIL, RAIL_ROUTES, lampLevel, cabinPositions, gondolaPositions, trainDistance } from './landmarks.js';
 import { WATER_LEVEL } from './regions.js';
 
 // Foundations run this far below the lowest ground under a part, so nothing
@@ -247,6 +247,61 @@ function gondolaGeometry(hang) {
   return geometry;
 }
 
+// A railway: ballast and two rails along the track in 50 m pieces, an earth
+// embankment under them wherever the bed stands above the land, stone piers and a
+// deck where it crosses the gorge on a viaduct, and a station with a platform at
+// each end. All painted into the shared vertex-coloured draw.
+function railway(parts, m, route) {
+  const origin = { x: 0, y: 0, z: 0 }, dummy = new THREE.Object3D(), samples = route.samples;
+  const piece = (geometry, hex, a, b, lift = 0) => {
+    dummy.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + lift, (a.z + b.z) / 2); dummy.lookAt(b.x, b.y + lift, b.z); dummy.updateMatrix();
+    parts.add(paint(geometry.applyMatrix4(dummy.matrix), hex), m.painted, origin, 0, 0, 0, 0);
+  };
+  for (let i = 0; i < samples.length - 1; i += 5) {
+    const a = samples[i], b = samples[Math.min(i + 5, samples.length - 1)], length = Math.hypot(b.x - a.x, b.z - a.z) + .4;
+    const high = Math.max(a.y - a.ground, b.y - b.ground), viaduct = high >= RAIL.bridge;
+    piece(new THREE.BoxGeometry(4.4, .6, length), 0x8a8478, a, b, -.7);
+    for (const k of [-1, 1]) piece(new THREE.BoxGeometry(.18, .18, length).translate(k * RAIL.gauge / 2, 0, 0), 0x4a4440, a, b, -.09);
+    if (viaduct) {
+      piece(new THREE.BoxGeometry(6, 1.6, length), 0xa49d8c, a, b, -1.8);
+      const g = Math.min(a.ground, b.ground);
+      dummy.position.set((a.x + b.x) / 2, g - 2, (a.z + b.z) / 2); dummy.lookAt(b.x, g - 2, b.z); dummy.updateMatrix();
+      const tall = (a.y + b.y) / 2 - 2.6 - (g - 2);
+      parts.add(paint(new THREE.BoxGeometry(5.4, tall, 4).translate(0, tall / 2, 0).applyMatrix4(dummy.matrix), 0xa49d8c), m.painted, origin, 0, 0, 0, 0);
+    } else if (high > .9) {
+      // An earth bank, as wide at the foot as it is tall either side of the ballast.
+      const low = Math.min(a.ground, b.ground) - 1, top = Math.min(a.y, b.y) - 1, h = top - low;
+      dummy.position.set((a.x + b.x) / 2, low, (a.z + b.z) / 2); dummy.lookAt(b.x, low, b.z); dummy.updateMatrix();
+      const bank = new THREE.Shape([new THREE.Vector2(-2.4 - h, 0), new THREE.Vector2(2.4 + h, 0), new THREE.Vector2(2.4, h), new THREE.Vector2(-2.4, h)]);
+      const body = new THREE.ExtrudeGeometry(bank, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
+      parts.add(paint(mergeVertices(body).applyMatrix4(dummy.matrix), 0x7a8450), m.painted, origin, 0, 0, 0, 0);
+    }
+  }
+  // Stations: a platform along the track and a building behind it.
+  for (const d of [0, route.length]) {
+    const p = route.at(d), q = route.at(d ? d - 120 : 120), side = 6.5;
+    const nx = Math.cos(p.heading) * side, nz = Math.sin(p.heading) * side;
+    const a = { x: p.x + nx, y: p.y, z: p.z + nz }, b = { x: q.x + nx, y: q.y, z: q.z + nz };
+    piece(new THREE.BoxGeometry(5, 1.1 + 6, 120), 0xb3ae9f, a, b, -3);
+    const c = { x: (a.x + b.x) / 2 + nx, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 + nz }, e = { x: c.x + (b.x - a.x) / 10, y: c.y, z: c.z + (b.z - a.z) / 10 };
+    piece(new THREE.BoxGeometry(10, 7 + 6, 26), 0xd9c9a8, c, e, .5);
+    piece(new THREE.CylinderGeometry(1, 1, 27, 3).rotateX(-Math.PI / 2).scale(11.5 / Math.sqrt(3), 4.5 / 1.5, 1).translate(0, 1.5, 0), 0x8a4a35, c, e, 7);
+  }
+}
+
+/** A railway car, its length along z: white body (tinted per car), dark window band, grey roof and bogies. */
+function railCarGeometry() {
+  const parts = [
+    paint(new THREE.BoxGeometry(2.9, 3, 19.5).translate(0, 2.6, 0), 0xffffff),
+    paint(new THREE.BoxGeometry(2.95, .8, 17).translate(0, 3, 0), 0x384048),
+    paint(new THREE.BoxGeometry(2.7, .4, 19.3).translate(0, 4.3, 0), 0xb8bcbf),
+    paint(new THREE.BoxGeometry(2.4, .9, 3).translate(0, .6, 6.5), 0x2a2a2a),
+    paint(new THREE.BoxGeometry(2.4, .9, 3).translate(0, .6, -6.5), 0x2a2a2a),
+  ];
+  const geometry = mergeGeometries(parts); parts.forEach(g => g.dispose());
+  return geometry;
+}
+
 // Churches as five instanced parts: nave, its roof, tower, belfry and spire, in
 // each church's own frame (the tower at its west end, -z).
 function churches(m) {
@@ -300,6 +355,7 @@ export function buildLandmarks(scene) {
     else if (s.type === 'harbour') harbour(parts, m, s);
   }
   const ways = CABLEWAYS.map(way => ({ way, yaw: cablecar(parts, m, way) }));
+  for (const route of RAIL_ROUTES) railway(parts, m, route);
   const group = new THREE.Group(); group.name = 'landmarks';
   group.add(...parts.meshes(), ...churches(m));
   // Each lamp: a bright core and a soft glow that swells with every flash.
@@ -332,8 +388,17 @@ export function buildLandmarks(scene) {
       cabins.push({ cabin, way, offset: [side[0] * k, side[1] * k], k });
     }
   }
+  // Each railway's train: a red power car and four green coaches, one instanced draw.
+  const CARS = 5, CAR = 21, trains = RAIL_ROUTES.map(route => {
+    const cars = new THREE.InstancedMesh(railCarGeometry(), m.painted, CARS);
+    cars.name = 'train'; cars.frustumCulled = false;
+    const color = new THREE.Color();
+    for (let k = 0; k < CARS; k++) cars.setColorAt(k, color.set(k ? 0x4a9a72 : 0xc23e2f));
+    group.add(cars);
+    return { route, cars };
+  });
   scene.add(group);
-  const dim = new THREE.Color(0x8a7f62), bright = new THREE.Color(0xfffbef);
+  const dim = new THREE.Color(0x8a7f62), bright = new THREE.Color(0xfffbef), yAxis = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
   function update(time) {
     lights.forEach(({ core, halo }, i) => {
       const level = lampLevel(time, i * 1.37);
@@ -345,6 +410,15 @@ export function buildLandmarks(scene) {
       const p = way.at(k < 0 ? up : down);
       cabin.position.set(p.x + offset[0], p.y, p.z + offset[1]);
     }
+    for (const { route, cars } of trains) {
+      const front = trainDistance(route, time);
+      for (let k = 0; k < CARS; k++) {
+        const p = route.at(Math.min(route.length, Math.max(0, front - (k + .5) * CAR)));
+        place.compose(spot.set(p.x, p.y, p.z), turn.setFromAxisAngle(yAxis, -p.heading + Math.PI), unit);
+        cars.setMatrixAt(k, place);
+      }
+      cars.instanceMatrix.needsUpdate = true;
+    }
     for (const { fleet, way, side, rotation } of gondolas) {
       gondolaPositions(way, time).forEach(({ u, side: k }, i) => {
         const p = way.at(u);
@@ -355,5 +429,5 @@ export function buildLandmarks(scene) {
     }
   }
   update(0);
-  return { group, lamps, cabins: cabins.map(c => c.cabin), gondolas: gondolas.map(g => g.fleet), update };
+  return { group, lamps, cabins: cabins.map(c => c.cabin), gondolas: gondolas.map(g => g.fleet), trains: trains.map(t => t.cars), update };
 }

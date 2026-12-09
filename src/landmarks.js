@@ -1,5 +1,6 @@
 // Built landmarks: lighthouses on the shores, Aurin's harbour, a castle on Isle
-// Brisa, the Vauclair cable car, the Mont Argent gondola and a church in every village. Pure data and arithmetic (no three.js), like regions.js, so
+// Brisa, the Vauclair cable car, the Mont Argent gondola, the Ligne de la Calme
+// railway and a church in every village. Pure data and arithmetic (no three.js), like regions.js, so
 // the scenery (landmark-scenery.js), the map and tests read the same places.
 // Kept out of regions.js and airports.js on purpose: the WebAssembly terrain is
 // generated from those, and nothing here changes the ground.
@@ -163,14 +164,68 @@ export function gondolaPositions(way, time) {
 // only those in its own cell.
 const LANDMARK_CELL = 512, landmarkCells = new Map();
 const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
+// Railways: a line of [x, z] points from its first station to its last. The track
+// is laid every RAIL.step metres at the ground plus RAIL.bed, never below
+// RAIL.flood above the water, and raised wherever the land falls away faster than
+// RAIL.grade, so dips become embankments; the terrain can't be cut, so the track
+// climbs with the land. Where the bed stands RAIL.bridge or more above the ground
+// (over the Calme's gorge) a viaduct carries it.
+export const RAIL = Object.freeze({ step: 10, bed: .8, flood: 5, grade: .03, bridge: 15, gauge: 1.435, speed: 32, dwell: 40, clear: 11 });
+export const RAILWAYS = Object.freeze([
+  Object.freeze({ name: 'Ligne de la Calme', region: 'eastern-lowlands', stations: Object.freeze(['Calmeterre', 'Saint-Aubry']),
+    points: Object.freeze([[52300, -5500], [54200, -2500], [56300, 1500], [56400, 4500], [56300, 8000], [53000, 12500], [52300, 15000], [49500, 19500], [48300, 20500]]) }),
+]);
+
+/**
+ * A railway's track: `samples` every RAIL.step metres ({ x, z, d, ground, y }, y
+ * the rail level), its `length`, and `at(d)`, the point and heading d metres
+ * from the first station.
+ */
+export function railRoute(line) {
+  const samples = [];
+  let d = 0;
+  for (let k = 0; k < line.points.length - 1; k++) {
+    const [ax, az] = line.points[k], [bx, bz] = line.points[k + 1], span = Math.hypot(bx - ax, bz - az), n = Math.ceil(span / RAIL.step);
+    for (let i = k ? 1 : 0; i <= n; i++) {
+      const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, ground = groundHeight(x, z);
+      samples.push({ x, z, d: d + span * i / n, ground, y: Math.max(ground, WATER_LEVEL + RAIL.flood) + RAIL.bed });
+    }
+    d += span;
+  }
+  // Raise each sample so neither neighbour climbs or falls faster than the grade
+  // allows: dips become embankments, a gorge a viaduct; the ground is never cut.
+  for (let i = 1; i < samples.length; i++) samples[i].y = Math.max(samples[i].y, samples[i - 1].y - RAIL.grade * (samples[i].d - samples[i - 1].d));
+  for (let i = samples.length - 2; i >= 0; i--) samples[i].y = Math.max(samples[i].y, samples[i + 1].y - RAIL.grade * (samples[i + 1].d - samples[i].d));
+  function at(distance) {
+    const t = Math.min(d, Math.max(0, distance)), i = Math.min(samples.length - 2, Math.max(0, samples.findIndex(p => p.d >= t) - 1)), a = samples[i], b = samples[i + 1];
+    const f = (t - a.d) / (b.d - a.d || 1);
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, heading: Math.atan2(b.x - a.x, -(b.z - a.z)) };
+  }
+  return Object.freeze({ samples: Object.freeze(samples), length: d, at });
+}
+
+export const RAIL_ROUTES = Object.freeze(RAILWAYS.map(line => Object.freeze({ line, ...railRoute(line) })));
+
+/**
+ * Where a train is at `time`: distance from the first station, shuttling end to
+ * end at RAIL.speed with RAIL.dwell seconds at each station, easing in and out.
+ */
+export function trainDistance(route, time) {
+  const run = route.length / RAIL.speed + 20, period = 2 * (run + RAIL.dwell), t = ((time % period) + period) % period;
+  const leg = t < period / 2 ? t : t - period / 2, out = t < period / 2;
+  const f = leg < RAIL.dwell ? 0 : Math.min(1, (leg - RAIL.dwell) / run), eased = f * f * (3 - 2 * f);
+  return (out ? eased : 1 - eased) * route.length;
+}
+
 // Each line's stations and pylons, and the cleared corridor under its cables (discs every 12 m).
 const CORRIDOR = 14;
 const cablewayGround = CABLEWAYS.flatMap(c => [
   ...c.supports.slice(1).map((p, i, rest) => [p.x, p.z, i === rest.length - 1 ? 30 : 12]),
   ...Array.from({ length: Math.ceil(c.plan / 12) + 1 }, (_, i) => { const p = c.at(Math.min(1, i * 12 / c.plan)); return [p.x, p.z, CORRIDOR]; }),
 ]);
-/** Every disc of ground trees keep off, as [x, z, radius]: churches, structures, and cable stations, pylons and corridors. */
-export const LANDMARK_DISCS = Object.freeze([...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius]), ...cablewayGround]);
+/** Every disc of ground trees keep off, as [x, z, radius]: churches, structures, cable stations, pylons and corridors, and the railway's track. */
+const railGround = RAIL_ROUTES.flatMap(r => r.samples.map(p => [p.x, p.z, RAIL.clear]));
+export const LANDMARK_DISCS = Object.freeze([...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius]), ...cablewayGround, ...railGround]);
 for (const [lx, lz, r] of LANDMARK_DISCS) {
   for (let i = Math.floor((lx - r) / LANDMARK_CELL); i <= Math.floor((lx + r) / LANDMARK_CELL); i++)
     for (let j = Math.floor((lz - r) / LANDMARK_CELL); j <= Math.floor((lz + r) / LANDMARK_CELL); j++) {
