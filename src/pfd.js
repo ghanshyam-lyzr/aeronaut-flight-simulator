@@ -3,7 +3,7 @@
 // flight-director command bars and the autopilot's mode annunciator. Opens with I, and by itself when the autopilot
 // engages. It only reads the flight state and the Autopilot (src/autopilot.js).
 import './pfd.css';
-import { FEET, KNOT, FPM, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE, autopilotAvailable } from './autopilot.js';
+import { FEET, KNOT, FPM, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE, APR_MINIMUMS, autopilotAvailable } from './autopilot.js';
 
 const DEG = Math.PI / 180;
 const W = 420, H = 300;
@@ -11,13 +11,15 @@ const SKY = '#2f6fb6', SKY_TOP = '#1f4f8c', GROUND = '#7a5230', GROUND_LOW = '#5
 const WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
 const PX_PER_DEG = 4.2;
 
-export function createPfd({ flight, autopilot, runway = () => null }) {
+export function createPfd({ flight, autopilot, runway = () => null, extras = [] }) {
   const root = document.createElement('section');
   root.className = 'pfd';
   root.setAttribute('aria-label', 'Primary flight display');
   root.hidden = true;
   const canvas = document.createElement('canvas');
   root.append(canvas);
+  // Further displays (the navigation display) stack under the PFD in the same bezel.
+  for (const extra of extras) root.append(extra.element);
   const ctx = canvas.getContext('2d');
   let dpr = 0, userChoice = null, wasEngaged = false;
 
@@ -174,6 +176,11 @@ export function createPfd({ flight, autopilot, runway = () => null }) {
       diamond(W / 2 + 126, 140 + gs * 40);
       text(rw.name || 'ILS', W / 2 - 104, 232, { size: 12, color: a.lateral === 'LOC' && a.engaged ? GREEN : CYAN });
     }
+    // MINIMUMS: below decision height on the approach, a big amber callout across the attitude display.
+    if (g && g.along < 0 && g.height < APR_MINIMUMS && g.height > 3 && !s.grounded && Math.abs(g.localizer) < 0.3) {
+      ctx.fillStyle = 'rgba(11,13,16,.75)'; ctx.beginPath(); ctx.roundRect(W / 2 - 74, 66, 148, 30, 6); ctx.fill();
+      text('MINIMUMS', W / 2, 81, { size: 24, color: AMBER, weight: 600 });
+    }
   }
 
   function update() {
@@ -183,7 +190,7 @@ export function createPfd({ flight, autopilot, runway = () => null }) {
     wasEngaged = autopilot.engaged;
     root.hidden = !available || !userChoice;
     document.body.classList.toggle('pfd-open', !root.hidden);
-    if (!root.hidden) draw();
+    if (!root.hidden) { draw(); for (const extra of extras) extra.draw(); }
   }
 
   return { element: root, update, toggle: () => { userChoice = !userChoice; update(); return userChoice; }, get open() { return !root.hidden; } };
