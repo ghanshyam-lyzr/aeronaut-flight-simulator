@@ -23,7 +23,7 @@ export const PRICES = Object.freeze({
 export const priceOf = id => PRICES[id] ?? 100000;
 
 /** Pay: the kind's rate, the difficulty, and the score out of 1,500 (never under 30% for finishing), to the nearest 100. */
-export const PAY_RATES = Object.freeze({ cargo: 9000, tour: 5000, race: 6000, landing: 4000, rescue: 8000, aerobatic: 7000 });
+export const PAY_RATES = Object.freeze({ cargo: 9000, tour: 5000, race: 6000, landing: 4000, rescue: 8000, aerobatic: 7000, lesson: 3000 });
 const DIFFICULTY_PAY = Object.freeze([0, 1, 1.5, 2.2]);
 export function payFor(mission, result) {
   return Math.round(PAY_RATES[mission.kind] * DIFFICULTY_PAY[mission.difficulty] * Math.max(0.3, Math.min(1, (result?.score ?? 0) / 1500)) / 100) * 100;
@@ -57,6 +57,7 @@ export const RATINGS = Object.freeze([
   Object.freeze({ id: 'cargo', title: 'Cargo licence', text: 'Three cargo runs delivered.', earned: p => MISSIONS.filter(m => m.kind === 'cargo' && p[m.id]).length >= 3 }),
   Object.freeze({ id: 'tour-guide', title: 'Tour guide', text: 'Every sightseeing tour flown.', earned: p => MISSIONS.filter(m => m.kind === 'tour').every(m => p[m.id]) }),
   Object.freeze({ id: 'ace', title: 'Ace', text: 'Three stars on ten missions.', earned: p => Object.values(p).filter(r => r.stars === 3).length >= 10 }),
+  Object.freeze({ id: 'graduate', title: 'Flight school graduate', text: 'Every lesson of the flight school passed.', earned: p => MISSIONS.filter(m => m.kind === 'lesson').every(m => p[m.id]) }),
 ]);
 export const ratingsFor = progress => { const p = normalizeProgress(progress); return RATINGS.map(r => ({ id: r.id, title: r.title, text: r.text, earned: !!r.earned(p) })); };
 

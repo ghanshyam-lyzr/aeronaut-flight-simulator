@@ -62,6 +62,7 @@ export function createMainMenu(root, api) {
     <nav class="menu-actions" aria-label="Main menu">
       <button class="menu-primary" id="menu-takeoff"><span><strong>Free flight</strong><small id="menu-takeoff-detail"></small></span><kbd>Enter</kbd></button>
       <button class="menu-item" id="menu-air"><strong>Start in the air</strong><small>Over the valley, flight assist on</small></button>
+      ${api.school ? `<button class="menu-item menu-school" id="menu-school"><strong>Flight school</strong><small id="menu-school-detail"></small></button>` : ''}
       <button class="menu-item" data-menu-panel="missions"><strong>Missions</strong><small id="menu-missions-detail">Landings, gates, crosswind, stall recovery</small></button>
       <button class="menu-item" data-menu-panel="career"><strong>Career</strong><small id="menu-career-detail">Your pilot record</small></button>
       <button class="menu-item" id="menu-settings"><strong>Settings</strong><small>Graphics, controls, sound, units</small></button>
@@ -80,6 +81,8 @@ export function createMainMenu(root, api) {
     $('menu-choice').textContent = t.choice;
     $('menu-specs').innerHTML = aircraftSpecs(t, u).map(s => `<div><dt>${s.label}</dt><dd>${esc(s.value)}${s.unit ? `<small>${s.unit}</small>` : ''}</dd></div>`).join('');
     $('menu-takeoff-detail').textContent = `Take off from ${a.name} · runway ${a.runway}`;
+    const school = api.school?.();
+    if (school) $('menu-school-detail').textContent = school.graduated ? `Graduated · ${school.passed} of ${school.total} lessons passed` : school.passed ? `${school.passed} of ${school.total} lessons passed · next: ${school.next}` : `Learn to fly in ${school.total} lessons · ${school.next}`;
     const catalog = api.catalog?.(); $('menu-missions-detail').textContent = catalog ? `${catalog.count} missions · ${catalog.kinds.slice(0, 4).join(', ')}, and training` : 'Landings, gates, crosswind, stall recovery';
     $('menu-airport-label').textContent = `${a.name} · ${a.ident} · runway ${a.runway}`;
     $('menu-weather-label').textContent = api.weather?.() ?? '';
@@ -122,6 +125,7 @@ export function createMainMenu(root, api) {
   $('menu-takeoff').onclick = () => api.takeOff();
   $('menu-air').onclick = () => api.airStart();
   $('menu-settings').onclick = () => api.settings();
+  if (api.school) $('menu-school').onclick = () => api.openSchool();
   const worldMap = () => api.worldMap ? api.worldMap() : api.explore();
   $('menu-airport').onclick = worldMap;
   $('menu-weather').onclick = () => api.environment?.();

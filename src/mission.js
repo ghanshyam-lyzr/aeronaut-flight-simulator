@@ -65,7 +65,7 @@ export class MissionRun {
     this.mission = mission; this.groundAt = (x, z) => flight.groundAt(x, z);
     const clearance = f.groundClearance ?? type.groundClearance ?? 2.8;
     let s;
-    if (start.kind === 'runway') {
+    if (start.kind === 'runway' || start.kind === 'stand') {
       const field = resolveAirport(start.airport, start.runway ?? undefined).field, p = runwayPoint(100, 0, field);
       s = flight.runwayStart(p.x, flight.groundAt(p.x, p.z) + clearance, p.z, field.heading);
       this.field = field;
@@ -99,6 +99,9 @@ export class MissionRun {
     if (o.kind === 'hover') return { held: 0 };
     if (o.kind === 'setdown') return { settled: 0 };
     if (o.kind === 'figure') return { step: 0, since: 0 };
+    if (o.kind === 'steady') return { held: 0, altitude: null, heading: null, resets: 0 };
+    if (o.kind === 'turn') return { turned: 0, heading: null, slack: 0, resets: 0 };
+    if (o.kind === 'slow') return { held: 0 };
     return {};
   }
 
@@ -149,6 +152,28 @@ export class MissionRun {
         if (!s.grounded && agl > (rotor ? 12 : 25)) { this.airborne = true; return true; }
         return false;
       case 'altitude': return here.y >= o.above;
+      case 'descend': return here.y <= o.below;
+      case 'clearance': return !!this.context?.[o.flag];
+      case 'steady': {
+        if (p.altitude === null) { p.altitude = here.y; p.heading = s.heading; }
+        const off = Math.abs(here.y - p.altitude) > o.altitude || degrees(s.heading - p.heading) > o.heading;
+        if (off) { p.altitude = here.y; p.heading = s.heading; if (p.held > 0) p.resets++; p.held = 0; this.event = { type: 'reset', index: o.index, name: o.name }; }
+        else p.held += dt;
+        return p.held >= o.seconds;
+      }
+      case 'turn': {
+        const bank = Math.abs(s.bank) * 180 / Math.PI, right = s.bank > 0, wanted = o.direction === 'right';
+        const dh = p.heading === null ? 0 : angle(s.heading - p.heading); p.heading = s.heading;
+        const banked = bank >= o.bankMin && bank <= o.bankMax && right === wanted;
+        if (banked) { p.slack = 0; if ((dh > 0) === wanted) p.turned += Math.abs(dh) * 180 / Math.PI; }
+        else { p.slack += dt; if (p.slack > 2 && p.turned > 0) { p.turned = 0; p.resets++; this.event = { type: 'reset', index: o.index, name: o.name }; } }
+        return p.turned >= o.degrees;
+      }
+      case 'slow': {
+        const speed = s.airspeed ?? s.speed;
+        p.held = speed < o.below && !s.stalled && !s.grounded ? p.held + dt : 0;
+        return p.held >= o.seconds;
+      }
       case 'waypoint': return !jumped && planar() <= o.radius;
       case 'gate': {
         if (jumped) return false;
@@ -222,12 +247,20 @@ export class MissionRun {
       case 'hover': return { ...base, ...toward(o.x, o.z), held: p.held, seconds: o.seconds, maxAgl: o.maxAgl, radius: o.radius };
       case 'setdown': return { ...base, ...toward(o.x, o.z), settled: p.settled, radius: o.radius };
       case 'altitude': return { ...base, height: pos.y - o.above, above: o.above };
+      case 'descend': return { ...base, height: pos.y - o.below, below: o.below };
+      case 'clearance': return { ...base, flag: o.flag, given: !!this.context?.[o.flag] };
+      case 'steady': return { ...base, held: p.held, seconds: o.seconds, altError: p.altitude === null ? 0 : pos.y - p.altitude, headingError: p.heading === null ? 0 : angle(state.heading - p.heading) * 180 / Math.PI, tolerance: { altitude: o.altitude, heading: o.heading } };
+      case 'turn': return { ...base, turned: p.turned, degrees: o.degrees, direction: o.direction, bank: state.bank * 180 / Math.PI, bankMin: o.bankMin, bankMax: o.bankMax };
+      case 'slow': return { ...base, held: p.held, seconds: o.seconds, below: o.below, speed: state.airspeed ?? state.speed };
       case 'figure': { const fig = FIGURES[o.figure]; return { ...base, step: p.step, steps: fig.steps, window: fig.window, since: p.since }; }
       case 'land': { const f = p.field, at = runwayCoordinates(pos, f), t = toward(f.x, f.z);
         return { ...base, ...t, field: f, phase: p.phase, along: at.along, cross: at.cross, alignment: Math.min(degrees(state.heading - f.heading), degrees(state.heading - f.heading - Math.PI)), stableTime: p.stableTime, offField: !!p.offField }; }
       default: return base;
     }
   }
+
+  /** What the radio has given (src/atc.js flags), for the clearance objectives; main.js sets it each tick. */
+  setContext(context) { this.context = context; }
 
   snapshot() {
     return { status: this.status, mission: this.mission?.id ?? null, next: this.next, total: this.total, elapsed: this.elapsed, splits: [...this.splits],

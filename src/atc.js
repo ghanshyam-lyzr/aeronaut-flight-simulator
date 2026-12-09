@@ -105,7 +105,7 @@ export class AirTraffic {
 
   /** The pilot is parked at a stand of `field` with a taxi route: the first call is for taxi, and the route is kept for the guide. */
   parkAtStand(field, route = taxiRoute(field)) {
-    this.reset(); this.phase = 'stand'; this.field = field; this.taxi = route; this.calledReady = true; this.landed = false;
+    this.reset(); this.lastTime = 0; this.aircraft = undefined; this.phase = 'stand'; this.field = field; this.taxi = route; this.calledReady = true; this.landed = false;
     this.station = { field: field.id, name: `${field.name.split(' ')[0]} Ground`, freq: frequencies(field).ground };
   }
 

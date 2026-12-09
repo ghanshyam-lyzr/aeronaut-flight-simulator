@@ -1,13 +1,13 @@
 // The daily challenge: one catalog mission a day, the same for everyone, in a prescribed aircraft, wind and light,
 // all drawn from the date alone. Local bests per day, runs, a streak and a week of history are kept on this
 // browser. No DOM or clock of its own: callers pass the day (UTC, YYYY-MM-DD) and the storage.
-import { MISSIONS, MISSION_KINDS, missionById } from './mission-catalog.js';
+import { MISSIONS, MISSION_POOL, MISSION_KINDS, missionById } from './mission-catalog.js';
 import { browserStorage } from './settings.js';
 
 export const DAILY_KEY = 'aeronaut-daily';
 export const WINDS = Object.freeze(['calm', 'breeze', 'gusts']);
 export const WEATHERS = Object.freeze(['clear', 'golden', 'overcast']);
-const KIND_ORDER = Object.freeze(Object.keys(MISSION_KINDS));
+const KIND_ORDER = Object.freeze(Object.keys(MISSION_KINDS).filter(k => k !== 'lesson'));
 const DAY_MS = 86400000;
 
 /** The UTC day of a date, YYYY-MM-DD: the same challenge for everyone until midnight UTC. */
@@ -32,7 +32,7 @@ export const formatDay = key => new Date(key).toLocaleDateString('en-GB', { week
 export function dailyChallenge(key = dayKey()) {
   const h = hashDay(key), n = dayNumber(key);
   const kind = KIND_ORDER[((n % KIND_ORDER.length) + KIND_ORDER.length) % KIND_ORDER.length];
-  const pool = MISSIONS.filter(m => m.kind === kind), mission = pool[h % pool.length];
+  const pool = MISSION_POOL.filter(m => m.kind === kind), mission = pool[h % pool.length];
   let wind = WINDS[(h >>> 4) % WINDS.length];
   if ((kind === 'rescue' || kind === 'aerobatic') && wind === 'gusts') wind = 'breeze';
   const weather = WEATHERS[(h >>> 8) % WEATHERS.length];

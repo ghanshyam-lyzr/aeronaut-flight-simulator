@@ -27,7 +27,7 @@ export function missionCardMarkup(mission, progress, typeId) {
 export function missionsScreenMarkup({ missions, progress, typeId, career = null, daily = '' }) {
   const totals = missionTotals(progress, missions);
   const sections = Object.entries(MISSION_KINDS).map(([id, kind]) => {
-    const list = missionsOfKind(id).filter(m => missions.includes(m));
+    const list = id === 'lesson' ? [] : missionsOfKind(id).filter(m => missions.includes(m));
     if (!list.length) return '';
     return `<section class="mission-section"><h3 class="dialog-section-title mission-section-title"><i data-lucide="${kind.icon}"></i>${kind.label}s <span>${escape(kind.summary)}</span></h3><div class="mission-grid">${list.map(m => missionCardMarkup(m, progress, typeId)).join('')}</div></section>`;
   }).join('');
@@ -46,6 +46,11 @@ const objectiveLine = o => {
     case 'setdown': return `${o.name}: land inside the ${o.radius} m circle and stop.`;
     case 'altitude': return `${o.name}: reach ${o.above.toLocaleString('en')} m (${feet(o.above).toLocaleString('en')} ft) above sea level.`;
     case 'figure': return `${o.name}: ${FIGURES[o.figure].steps.join(', ').toLowerCase()}.`;
+    case 'descend': return `${o.name}: come down to ${o.below.toLocaleString('en')} m (${feet(o.below).toLocaleString('en')} ft) above sea level.`;
+    case 'clearance': return `${o.name}${o.tip ? `: ${o.tip.toLowerCase()}` : ''}.`;
+    case 'steady': return `${o.name}: within ${o.altitude} m and ${o.heading}° of where you begin, for ${o.seconds} s.`;
+    case 'turn': return `${o.name}: bank between ${o.bankMin}° and ${o.bankMax}°.`;
+    case 'slow': return `${o.name}: below ${Math.round(o.below * 1.94384)} kt, without a stall.`;
   }
   return o.name;
 };
@@ -89,6 +94,13 @@ export function missionCardView(run, g, state) {
       case 'setdown': { nextLabel = 'To circle'; nextValue = distanceText(g.distance); const turn = turnWord(g);
         cue = g.distance > g.radius ? (turn ? `${turn} · ${distanceText(g.distance)} to the circle` : `${distanceText(g.distance)} to the circle · ease it down`) : state.grounded ? `Down · hold still (${Math.min(1.5, g.settled).toFixed(1)} / 1.5 s)` : 'Inside the circle · lower collective gently'; objective = `Land inside the ${g.radius} m circle and stop`; break; }
       case 'altitude': nextLabel = 'Altitude'; nextValue = `${feet(state.position.y).toLocaleString('en')} ft`; cue = `Climb to ${feet(g.above).toLocaleString('en')} ft · ${feet(-g.height).toLocaleString('en')} ft to go`; objective = `Reach ${g.above.toLocaleString('en')} m above sea level`; break;
+      case 'descend': nextLabel = 'Altitude'; nextValue = `${feet(state.position.y).toLocaleString('en')} ft`; cue = `Descend to ${feet(g.below).toLocaleString('en')} ft · ${feet(g.height).toLocaleString('en')} ft to go`; objective = `Come down to ${g.below.toLocaleString('en')} m above sea level`; break;
+      case 'clearance': nextLabel = 'Radio'; nextValue = g.given ? 'Given' : 'Waiting'; cue = g.tip ?? 'Transmit when the panel offers the call'; objective = g.name; break;
+      case 'steady': { nextLabel = 'Steady for'; nextValue = `${Math.min(g.seconds, g.held).toFixed(0)} / ${g.seconds} s`; const alt = feet(g.altError), hdg = Math.round(g.headingError);
+        cue = Math.abs(g.altError) > g.tolerance.altitude * 0.6 ? `${Math.abs(alt)} ft ${g.altError > 0 ? 'high' : 'low'} · ease it back` : Math.abs(hdg) > g.tolerance.heading * 0.6 ? `${Math.abs(hdg)}° ${hdg > 0 ? 'right' : 'left'} of heading · wings level` : 'Steady · hold it there'; objective = `Within ${g.tolerance.altitude} m and ${g.tolerance.heading}° · ${g.seconds} s`; break; }
+      case 'turn': { nextLabel = 'Turned'; nextValue = `${Math.min(g.degrees, Math.round(g.turned))}°`; const b = Math.abs(g.bank), ok = b >= g.bankMin && b <= g.bankMax && (g.bank > 0) === (g.direction === 'right');
+        cue = ok ? `Hold the bank · ${Math.round(g.degrees - g.turned)}° to go` : b < g.bankMin ? `Bank ${g.direction} to at least ${g.bankMin}°` : b > g.bankMax ? `Too steep · ease to under ${g.bankMax}°` : `Turn ${g.direction}, not ${g.direction === 'right' ? 'left' : 'right'}`; objective = `${g.degrees}° ${g.direction} · bank ${g.bankMin}–${g.bankMax}°`; break; }
+      case 'slow': nextLabel = 'Slow for'; nextValue = `${Math.min(g.seconds, g.held).toFixed(0)} / ${g.seconds} s`; cue = g.speed >= g.below ? `Slow below ${Math.round(g.below * 1.94384)} kt · power back, nose up` : 'Slow · hold height with power, wings level'; objective = `Below ${Math.round(g.below * 1.94384)} kt for ${g.seconds} s, no stall`; break;
       case 'figure': nextLabel = 'Figure'; nextValue = `${g.step} / ${g.steps.length}`; cue = g.step ? `${g.steps[g.step]} (${Math.max(0, g.window - g.since).toFixed(0)} s)` : `${g.name}: ${g.steps[0].toLowerCase()} to begin`; objective = g.steps.join(' · '); break;
       case 'land': { const f = g.field; nextLabel = g.phase === 'rollout' ? 'Runway left' : 'To runway'; nextValue = g.phase === 'rollout' ? `${Math.max(0, Math.round(f.runwayLength - g.along))} m` : distanceText(g.distance);
         if (run.profile.helicopter) cue = state.grounded ? (g.offField ? 'Set down on the field itself' : `Down · hold still (${Math.min(2, g.stableTime).toFixed(1)} / 2 s)`) : g.distance > 400 ? `${turnWord(g) || 'Straight ahead'} · ${distanceText(g.distance)} to ${f.name}` : 'Over the field · lower collective gently';
@@ -104,7 +116,9 @@ export function missionCardView(run, g, state) {
     if (e.type === 'missed') cue = `${e.name} missed · fly through its opening`;
     else if (e.type === 'backward') cue = `${e.name} flown backwards · enter from the front`;
     else if (e.type === 'figure-reset') cue = `${e.name} timed out · start the figure again`;
+    else if (e.type === 'reset') cue = `Out of the band · ${e.name} starts again`;
   }
+  if (g && !done) { const o = m.objectives[g.index]; if (o?.tip && !cue.includes(o.tip)) objective = `${o.tip} · ${objective}`; }
   const ceiling = m.limits.ceiling && state.position.y > m.limits.ceiling ? `Above the ${m.limits.ceiling.toLocaleString('en')} m ceiling · descend (${Math.max(0, 8 - run.ceilingTime).toFixed(0)} s)` : '';
   return { phase, pips, time: formatMissionTime(run.elapsed), nextLabel, nextValue, cue: ceiling || cue, objective, title: m.name, mode: MISSION_KINDS[m.kind].label };
 }
