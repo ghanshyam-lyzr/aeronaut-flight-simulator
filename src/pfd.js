@@ -11,7 +11,7 @@ const SKY = '#2f6fb6', SKY_TOP = '#1f4f8c', GROUND = '#7a5230', GROUND_LOW = '#5
 const WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
 const PX_PER_DEG = 4.2;
 
-export function createPfd({ flight, autopilot, runway = () => null, extras = [] }) {
+export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null }) {
   const root = document.createElement('section');
   root.className = 'pfd';
   root.setAttribute('aria-label', 'Primary flight display');
@@ -129,6 +129,8 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [] 
     const modes = a.engaged
       ? [['AP', GREEN], [a.lateral === 'LOC' ? 'LOC' : a.lateral, GREEN], [a.vertical === 'GS' ? 'G/S' : a.vertical === 'VS' ? 'V/S' : 'ALT', GREEN], ...(a.glideslopeArmed ? [['G/S', WHITE]] : []), ...(a.autothrottle ? [['SPD', GREEN]] : [])]
       : [['AP OFF', 'rgba(244,244,238,.55)'], ...(a.autothrottle ? [['SPD', GREEN]] : [])];
+    if (systems?.engineFailed) modes.push([systems.restart ? 'RESTART' : 'ENG FAIL', '#ff5a4f']);
+    else if (systems?.failures?.flaps) modes.push(['FLAPS', AMBER]);
     const slot = (W - 20) / Math.max(4, modes.length);
     modes.forEach(([m, c], i) => text(m, 10 + slot * (i + 0.5), 14, { size: 15, color: c, weight: 600 }));
     // Attitude, tapes, vertical speed.
