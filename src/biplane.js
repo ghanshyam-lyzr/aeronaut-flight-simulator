@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -187,6 +188,12 @@ export function createBiplane() {
   wheel(0, tailY, D.tailwheelZ, D.tailwheel, tail);
 
   // Batch the immutable airframe per material; moving pivots keep their own meshes.
+  // Period position lights only: red and green on the upper wingtips, white on the tail; no strobes or beacon.
+  const bulbs = [[-4.42, 1.12, -0.9, '#ff4534'], [4.42, 1.12, -0.9, '#56ff8a'], [0, -0.25, 3.98, '#fff6df']].map(([x, y, z, color]) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    bulb.position.set(x, y, z); bulb.scale.set(0.05, 0.045, 0.065); group.add(bulb); return bulb;
+  });
+  const rig = createLightRig(group, 8.8); rig.fromBulbs(bulbs, { strobes: false });
   const batches = new Map(); group.updateMatrixWorld(true);
   for (const mesh of [...group.children]) if (mesh.isMesh && !moving.includes(mesh)) {
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), flat = g.index ? g.toNonIndexed() : g;
@@ -205,6 +212,7 @@ export function createBiplane() {
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.body], accent: [materials.fabric], stripe: [materials.copper] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
       for (const rotor of rotors) rotor.rotation.z += dt * (8 + spool * 155);
@@ -225,6 +233,7 @@ export function createBiplane() {
     get gearPosition() { return 1; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get sit() { return stance.sit; },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { stance.root.visible = !enabled; },
     dispose() { disposeObject(stance.root); },
   };

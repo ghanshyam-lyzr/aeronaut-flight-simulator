@@ -11,6 +11,7 @@ import { groundHeight } from '../src/world.js';
 import { runwayCoordinates, runwayPoint } from '../src/airfield.js';
 import { airportById, runwayDirection, RUNWAY_NEEDS, suitability } from '../src/airports.js';
 import { LandingMission, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'gyro', type = FLEET[id], f = type.flight;
 const flying = () => new FlightController(groundHeight, id);
@@ -106,7 +107,7 @@ test('gyro model has ground contact, a free rotor on a tilting head, pusher and 
   const a = createAircraft(id), s = { bank: 0, pitch: 0, heading: 0, flightTime: 1, speed: 12, spool: 0.72, grounded: true };
   assert.notEqual(a.materials.body.color.getHexString(), 'ffffff', 'body paint must parse as a Three.js colour');
   assert.ok(a.materials.dark.color.r < 0.1, 'seats and blades retain their dark material');
-  const bounds = new Box3().setFromObject(a.group), size = bounds.getSize(new Vector3());
+  const bounds = airframeBounds(a.group), size = bounds.getSize(new Vector3());
   assert.ok(size.x > 8.3 && size.x < 8.7, `rotor span ${size.x}`); assert.ok(size.z > 5 && size.z < 6, `length ${size.z}`);
   assert.ok(Math.abs(type.groundClearance + bounds.min.y - 0.925) < 1e-6);
   const prop = named(a.group, 'pusher propeller')[0], wheels = named(a.group, 'fixed wheel'), rotor = named(a.group, 'main rotor')[0];

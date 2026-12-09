@@ -10,6 +10,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const type = FLEET.biplane, f = type.flight;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -134,7 +135,7 @@ test('brief 30/100 ms key taps stay small and frame-rate independent on every ax
 test('stacked wings, struts, propeller, fixed tailwheel gear, moving surfaces and disposal', () => {
   const a = createAircraft('biplane'), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: f.cruiseSpeed };
   assert.match(a.group.name, /Alba B2/);
-  a.update(0.01, 0, s); const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  a.update(0.01, 0, s); const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(size.x > 8.5 && size.x < 9.2, `span ${size.x}`); assert.ok(size.z > 7.2 && size.z < 8, `length ${size.z}`); assert.ok(box.max.y < 1.3, `nothing rises above the upper wing: ${box.max.y}`);
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet runway top');
   let meshes = 0, triangles = 0; const rotors = [], tyres = [], gears = [];

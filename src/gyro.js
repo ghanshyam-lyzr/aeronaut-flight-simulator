@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp;
 const colors = {
@@ -101,6 +102,12 @@ export function createGyro() {
     }
   }
   // Only immutable root meshes are batched. Rotor, prop, wheels and control pivots retain their geometry and names.
+  // No wings: red and green sit on the stabiliser endplates, white aft of the keel, and a red beacon tops the fin.
+  const bulbs = [[-0.88, -0.5, 3.0, '#ff4534'], [0.88, -0.5, 3.0, '#56ff8a'], [0, -0.58, 3.24, '#fff6df'], [0, 0.84, 2.9, '#ff3a2a']].map(([x, y, z, color]) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    bulb.position.set(x, y, z); bulb.scale.set(0.05, 0.045, 0.065); group.add(bulb); return bulb;
+  });
+  const rig = createLightRig(group, 3.6); rig.fromBulbs(bulbs, { strobes: false });
   const batches = new Map(); group.updateMatrixWorld(true);
   for (const m of [...group.children]) if (m.isMesh) {
     const geo = m.geometry.clone().applyMatrix4(m.matrixWorld), flat = geo.index ? geo.toNonIndexed() : geo;
@@ -115,6 +122,7 @@ export function createGyro() {
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.body], accent: [materials.frame], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       prop.rotation.z -= dt * (20 + clamp(state.spool ?? throttle, 0, 1) * 150);
       // The rotor eases towards its autorotation speed rather than following power, as a free rotor does.
       rpm = mix(rpm, gyroRotorRpm({ ...state, throttle }), 1 - Math.exp(-1.2 * dt));
@@ -143,6 +151,7 @@ export function createGyro() {
     get surfaces() {
       return { ailerons: [], elevators: [], flaps: [], rudder: rudders.map(r => r.rotation.y), rotor: [head.rotation.x - REST_TILT, -head.rotation.z] };
     },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() { disposeObject(group); },
   };
