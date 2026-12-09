@@ -251,7 +251,9 @@ class Flight {
       s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : std::hypot(forward.x,forward.z)*s.speed*dt;
     } else {
       s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yaw.angle);
-      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink-turnSink,wheelHeight,f.wingspan);
+      // Steep turns, matching src/handling.js turnSink: 3 m/s of sink per extra g a level turn would need.
+      double levelTurnSink=turnSink+3*(1/max(0.2,cos(s.bank))-1);
+      double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink-levelTurnSink,wheelHeight,f.wingspan);
       double verticalDistance=dampedDisplacement(s.verticalSpeed,targetVerticalSpeed,2.1,dt);
       s.verticalTravelSpeed=verticalDistance/dt;
       s.verticalSpeed=damp(s.verticalSpeed,targetVerticalSpeed,2.1,dt);

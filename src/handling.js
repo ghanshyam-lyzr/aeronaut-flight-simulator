@@ -158,3 +158,19 @@ export function rotationAuthority(airspeed, rotateSpeed) {
   const ratio = Math.max(0, airspeed) / rotateSpeed;
   return Math.min(1, ratio * ratio);
 }
+
+/**
+ * Extra sink (m/s) per unit of extra load factor a level turn needs: a bank tilts the lift, so holding height takes
+ * 1 / cos(bank) of it. Unless the pilot adds back pressure, a steep turn descends.
+ */
+export const TURN_SINK_PER_G = 3;
+
+/**
+ * Sink (m/s) of a conventional aircraft's banked turn with the nose held where it is: the existing gentle term plus
+ * the lift a level turn would need. About 0.9 m/s at 30°, 1.9 at 45° and 3.8 at 60°; the cosine is floored so a
+ * knife-edge never divides by zero.
+ */
+export function turnSink(bank) {
+  const loadFactor = 1 / Math.max(0.2, Math.cos(bank));
+  return Math.abs(Math.sin(bank)) * 0.9 + TURN_SINK_PER_G * (loadFactor - 1);
+}

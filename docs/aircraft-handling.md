@@ -138,3 +138,19 @@ Full back stick held from a standstill, nose attitude before → after:
 | Strale W4 | 20.9° → 0.3° | 21° → 1.4° | 21° → 3.4° | was 21° → 21°, now 6.3° → 6.3° |
 
 In the browser (WebAssembly engine, Mira T2, S held for the whole roll), the nose read 0.6° at 10 m/s, 3.3° at 22 m/s and 5.5° at 28 m/s before liftoff. `tests/rotation.test.js` covers the law, parked and taxiing aircraft, and a progressive, jump-free rotation for every fixed-wing type, on both engines.
+
+## Steep turns need back pressure
+
+A bank tilts the lift, so a level turn needs 1 / cos(bank) of it: 1.15 g at 30°, 1.41 g at 45° and 2 g at 60°. Conventional (non-aerobatic) types now sink 3 m/s for each extra g a level turn would need, on top of the existing gentle 0.9 × sin(bank) term (`turnSink` in `src/handling.js`, mirrored in `native/engine.cpp`). Hold height with back pressure: about +2° of nose at 45° and +4° at 60° in the Mira T2.
+
+Height change over 10 s in a held bank with the nose left alone, before → after:
+
+| Aircraft | 30° | 45° | 60° |
+| --- | --- | --- | --- |
+| Mira T2 | −4 → −9 m | −6 → −18 m | −7 → −36 m |
+| Rava R6 | −4 → −9 m | −6 → −18 m | −7 → −36 m |
+| 737 (50° limit) | −4 → −9 m | −6 → −18 m | −7 → −22 m |
+
+Banks up to 15°, the ones flight assist and crosswind corrections use, change by at most 0.1 m/s. Aerobatic free-attitude types keep their own turn model. Pulling to hold height at a low-powered type's bank limit can bleed it into the existing banked stall; the Varen G18 stalls if held level at 54°.
+
+In the browser (WebAssembly engine, Mira T2, D held to the 60° limit), the trainer settled at −3.8 m/s and lost 18 m in 7 s; holding S then turned the descent into a climb. `tests/steep-turns.test.js` covers the law, the fleet, holding height at 45° with the matching back pressure, and the glider's banked stall, on both engines.

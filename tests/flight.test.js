@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Euler, Vector3 } from 'three';
 import { FlightController, FlightAudio, JET } from '../src/flight.js';
 import { FLEET } from '../src/fleet.js';
+import { turnSink } from '../src/handling.js';
 
 function fly(flight, seconds, controls = {}) {
   for (let i = 0; i < Math.round(seconds * 60); i++) flight.update(1 / 60, controls);
@@ -16,7 +17,8 @@ test('G-force is 1 in level flight and increases in coordinated turns', () => {
   for (const direction of [-1, 1]) {
     flight.reset();
     flight.state.bank = direction * Math.PI / 3;
-    flight.state.verticalSpeed = -Math.sin(Math.PI / 3) * 0.9;
+    // Start in the turn's steady descent (src/handling.js turnSink), so this step measures only the turn's load.
+    flight.state.verticalSpeed = -turnSink(Math.PI / 3);
     // A coordinated 60-degree bank carries approximately twice the level load.
     const state = flight.update(1 / 60, { roll: direction * 0.05 });
     assert.ok(Math.abs(state.gForce - 2) < 0.05);

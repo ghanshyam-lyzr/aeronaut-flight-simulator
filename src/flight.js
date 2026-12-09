@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -489,8 +489,8 @@ export class FlightController {
       // Banking produces a coordinated turn; yaw adds a small rudder correction.
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
       s.heading = ((s.heading + turnRate * dt + yaw.angle) % TAU + TAU) % TAU;
-      const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink, wheelHeight, span);
+      // A steep bank needs back pressure: without it the tilted lift no longer holds height (src/handling.js).
+      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink(s.bank), wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
