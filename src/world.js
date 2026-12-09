@@ -34,7 +34,7 @@ import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
-import { createVolumetricClouds } from './volumetric-clouds.js';
+import { createVolumetricClouds, synthesiseCloudGround } from './volumetric-clouds.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1336,6 +1336,8 @@ function lightClouds(clouds, uniforms) {
 // the map where its ray towards the sun crosses the cloud layer, so the shadows
 // lie where the sun puts them, long and offset at golden hour. Only direct
 // sunlight is dimmed: sky light still fills them. Performance quality skips it.
+/** Above this height (m) the rain shafts are seen from over the cloud bases. */
+const RAIN_UNDER_CLOUDS = 2600;
 export const CLOUD_SHADOW = { resolution: 1024, layer: 3300, strength: { clear: .62, golden: .5, overcast: .3 } };
 const CLOUD_SHADOW_PUFFS = 7;
 /** A cloud's soft footprint in map pixels: [x, y, radius, opacity] per puff, the same every time. */
@@ -2548,7 +2550,8 @@ export function createWorld(scene, renderer, workers = null) {
   const cloudLighting = { cloudSun: { value: sunDirection }, cloudSunColor: { value: sun.color }, cloudLight: { value: new THREE.Vector3() } };
   lightClouds(clouds, cloudLighting);
   // Balanced and High draw the clouds as lit volumes; the sprites stay for Performance.
-  const volumes = createVolumetricClouds(scene, clouds, { sunDirection, sunColor: sun.color, worker: workers?.clouds });
+  // They stop at the ground, so the mountains stand in front of and through them.
+  const volumes = createVolumetricClouds(scene, clouds, { sunDirection, sunColor: sun.color, bounds: WORLD, worker: workers?.clouds, ground: () => synthesiseCloudGround(groundHeight, WORLD) });
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
   // Trees are instanced, so their world position includes the instance matrix.
@@ -2760,6 +2763,8 @@ export function createWorld(scene, renderer, workers = null) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
+    // Seen from above the cloud bases, the rain hangs beneath the clouds: drawn first, so they cover its tops.
+    rain.mesh.renderOrder = position && position.y > RAIN_UNDER_CLOUDS ? -3 : 1;
     volumes.update(time);
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
