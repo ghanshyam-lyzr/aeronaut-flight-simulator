@@ -40,6 +40,10 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **The train**: a red power car and four green coaches, one instanced draw. It shuttles between the stations at 32 m/s, easing in and out and waiting 40 s at each.
   - **Keeping clear**: farmsteads, hedgerows and groves treat the track as a road (`nearRoad`), and forest trees keep off it (`LANDMARK_DISCS`).
   - **The map**: the chart draws it as a dark line broken by pale dashes, from 80 km.
+- **Ligne de la Côte**: the second railway, 23.2 km along the Aurin coast. It reuses `railRoute`, the stations and the train.
+  - **The route**: from Aurin Côte airport, routed north of runway 28's approach funnel, along the coastal plain behind Aurin, and over the mouth of the Gorges d'Aurin to the west coast (Aurin-Ouest).
+  - **The viaduct**: 2.06 km over the gorge mouth, up to 69 m high, descending at 3% from each bank toward the middle.
+  - **The train**: a blue power car and cream coaches. Every line's train shares one instanced draw, each in its line's `livery`.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -68,6 +72,8 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![The Ligne de la Côte's viaduct over the mouth of the Gorges d'Aurin](landmarks/ligne-de-la-cote-viaduct.png)
 
 ![The Ligne de la Calme's viaduct over the Calme](landmarks/ligne-de-la-calme-viaduct.png)
 ![The train on the plain](landmarks/ligne-de-la-calme-train.png)
