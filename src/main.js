@@ -18,6 +18,8 @@ import { loadSettings, saveSettings as storeSettings, resetSettings, CUSTOMIZATI
 import { disposeObject } from './helicopter.js';
 import { LandingMission, landingProfile } from './landing-mission.js';
 import { runwayPoint } from './airfield.js';
+import { Autopilot } from './autopilot.js';
+import { createAutopilotPanel } from './autopilot-panel.js';
 import { AIRPORTS, suitability } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
 import { region } from './regions.js';
@@ -75,6 +77,11 @@ let miniMap=null,chartMap=null; // Navigation maps, made once the world exists (
 const saveSettings = () => storeSettings(settings);
 // The selected field and runway (src/airport-selection.js), saved as a stable id; old or invalid settings mean Alpine Field 36.
 const selection = new AirportSelection(settings.airport, settings.runway);
+// The autopilot flies through the same inputs as the pilot; its panel sits on the glareshield (src/autopilot-panel.js).
+const autopilot = new Autopilot();
+const autopilotPanel = createAutopilotPanel({ autopilot, flight: () => flight, toast: message => toast(message),
+  destination: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f); return { x: p.x, z: p.z, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim() }; } });
+document.getElementById('hud')?.append(autopilotPanel.element);
 settings.airport = selection.id; settings.runway = selection.runway;
 let savedFlights = loadFlights();
 let renderer;
@@ -222,7 +229,7 @@ function saveFlight(){const s=flight.state;if(s.flightTime<10)return;const entry
 let flightMaxAlt=flight.state.position.y,flightLandings=0,flightBestSink=null;
 // Personal-best landings per aircraft (src/landing-records.js), shown in Explore's roster.
 let landingRecords=loadRecords();
-function restart(notify=true){if(notify)leaveMenuForFlight();resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
+function restart(notify=true){autopilot.reset();if(notify)leaveMenuForFlight();resetAltitudeReminder();closeHeadingSelect();if(activities.kind==='recovery'){startRecovery();return;}if(activities.kind==='crosswind'){startCrosswind();return;}if(landing.status!=='idle'){startLanding();return;}if(course.status!=='idle'){startCourse();return;}saveFlight();flight.reset();flight.toggleAutopilot();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);sceneDirty=true;paused=false;lastCrash=false;initialCamera=true;clearControls();$('pause-overlay').hidden=true;$('crash-overlay').hidden=true;$('sim-status').textContent='Live simulation';iconButton('pause-btn','pause');updateAssist();if(notify)toast('A fresh start. You have the skies.');}
 // Every label that names the aircraft reads from the active fleet type.
 // Rotorcraft land on fixed skids unless their type has fixed wheels; hover collective is per type.
 const wheeled=t=>t.landingGear==='wheels',hoverPercent=t=>Math.round(t.flight.hoverCollective*100),capital=w=>w[0].toUpperCase()+w.slice(1);
@@ -237,7 +244,7 @@ function updateAircraftLabels(){
  $('key-hints').innerHTML=h?'<span><kbd>W</kbd><kbd>S</kbd>Cyclic</span><span><kbd>A</kbd><kbd>D</kbd>Lateral</span><span><kbd>Q</kbd><kbd>E</kbd>Yaw</span><span><kbd>⇧</kbd><kbd>Ctrl</kbd>Collective</span><span><kbd>Space</kbd>Hover hold</span>':'<span><kbd>W</kbd><kbd>S</kbd>Pitch</span><span><kbd>A</kbd><kbd>D</kbd>Roll</span><span><kbd>Q</kbd><kbd>E</kbd>Rudder</span><span><kbd>⇧</kbd><kbd>Ctrl</kbd>Throttle</span><span><kbd>B</kbd>Brakes</span>'+(hasPitchTrim(t)?'<span><kbd>[</kbd><kbd>]</kbd>Trim</span>':'')+'<span><kbd>P</kbd>Pause</span>';
 }
 // Switching aircraft saves the current flight, then starts the new type fresh in the air with flight assist on.
-function setAircraft(id){
+function setAircraft(id){autopilot.reset();
  const type=aircraftType(id);if(type.id===flight.type.id)return false;
  const was=activities.kind;cancelLanding(false);saveFlight();flight.setAircraft(type.id);settings.aircraft=type.id;saveSettings();
  scene.remove(aircraft.group);aircraft.dispose?.();aircraft=createAircraft(type.id);aircraft.paint.apply(loadAircraftTheme(type.id));scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);aircraft.setCockpit(view==='cockpit');
@@ -256,9 +263,9 @@ const query=new URLSearchParams(location.search);
 if(query.has('airport'))selection.select(query.get('airport'),query.get('runway')||undefined);
 const surfaceName=f=>f.surface==='grass'?'grass':'paved';
 // A free-flight start on a 3° final, placed as the landing mission places it; no mission runs.
-function approachStart(field=selection.field){leaveMenuForFlight();cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
+function approachStart(field=selection.field){autopilot.reset();leaveMenuForFlight();cancelLanding(false);saveFlight();const m=new LandingMission(field);m.start(flight);m.cancel();resetTouchdown();flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);paused=false;lastCrash=false;initialCamera=true;sceneDirty=true;clearControls();$('pause-overlay').hidden=$('crash-overlay').hidden=true;updateAssist();toast(`${field.name} · final for runway ${field.runway}`);}
 // A fresh departure: any aircraft may try any field in free flight; a poor fit is named, not refused.
-function runwayStart(field=selection.field){
+function runwayStart(field=selection.field){autopilot.reset();
  leaveMenuForFlight();
  cancelLanding(false);restart(false);const p=runwayPoint(100,0,field);flight.runwayStart(p.x,world.heightAt(p.x,p.z)+(flight.type.groundClearance??2.8),p.z,field.heading);resetTouchdown();trailOrigin.copy(flight.state.position);updateAssist();initialCamera=true;sceneDirty=true;
  const fit=suitability(field,flight.type.id),hint=flight.type.runwayHint;
@@ -426,7 +433,7 @@ function updateRecoveryUI(){
  $('landing-result').hidden=false;$('landing-result-retry').focus();sceneDirty=true;
 }
 function updateAssist(){const a=flight.state.autopilot;document.querySelector('.mission-action').classList.toggle('manual',!a);document.querySelector('.mission-action').classList.toggle('rotorcraft',!!flight.type.flight.rotorcraft);$('assist-status').textContent=a?(flight.type.flight.rotorcraft?'Hover hold':flight.state.headingHold?`Assist · heading ${bugText(flight.state.selectedHeading)}°`:'Flight assist enabled'):'Manual flight';$('take-control').innerHTML=`${a?'Take control':'Enable assist'} <i data-lucide="arrow-up-right"></i>`;refreshIcons();}
-function toggleAssist(){if(activities.finished)return;flight.toggleAutopilot();updateAssist();toast(flight.state.autopilot?(flight.type.flight.rotorcraft?'Hover hold · braking to hold position, altitude and heading':'Flight assist on · holding altitude and heading'):(flight.type.flight.rotorcraft?'Manual flight · cyclic to move, collective to climb or descend':'You have control · W/S to pitch, A/D to bank'));}
+function toggleAssist(){if(activities.finished)return;if(autopilot.engaged)autopilot.disengage('off');flight.toggleAutopilot();updateAssist();toast(flight.state.autopilot?(flight.type.flight.rotorcraft?'Hover hold · braking to hold position, altitude and heading':'Flight assist on · holding altitude and heading'):(flight.type.flight.rotorcraft?'Manual flight · cyclic to move, collective to climb or descend':'You have control · W/S to pitch, A/D to bank'));}
 // Heading select (src/flight.js setHeadingTarget): a heading bug on the heading instrument and a compact selector above the
 // strip. Choosing a value never steers; Hold heading engages assist on it, and with assist already on a new value retargets it
 // at the held altitude. Space keeps capturing the heading flown now. Fixed-wing only; restarts and new starts clear it.
@@ -770,14 +777,14 @@ function showDialog(type){
 document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showDialog(b.dataset.dialog));
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(2,'0')+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(Math.floor(t)%60).padStart(2,'0')}`;}
-const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd'];
+const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ'];
 window.addEventListener('keydown',e=>{
  if(dialog.open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
  if(menuState.open){if(!e.repeat&&!e.target.closest?.('.main-menu button')&&mainMenu.key(e))e.preventDefault();else if(e.key==='Enter'&&e.target.closest?.('.main-menu button'))return;return;}
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyC:cycleView,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:toggleHud,KeyR:()=>restart(),KeyT:resetTrim,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyC:cycleView,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:toggleHud,KeyR:()=>restart(),KeyT:resetTrim,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
@@ -901,6 +908,7 @@ function updateWindCell(s){const u=settings.units,w=relativeWind(s.windVelocity,
  if(!w.calm){windArrowAngle+=Math.atan2(Math.sin(w.arrow-windArrowAngle),Math.cos(w.arrow-windArrowAngle));$('wind-rel-arrow').style.transform=`rotate(${windArrowAngle}rad)`;}const key=`${speed}|${text}|${u}`;if(key===lastWindCell)return;lastWindCell=key;
  $('wind-speed').textContent=speed;$('wind-parts').textContent=text.replace('Cross ','');$('wind-instrument').title=text;$('wind-rel-arrow').classList.toggle('calm',w.calm);$('wind-instrument').setAttribute('aria-label',relativeWindLabel(w,u));}
 function updateUI(time){
+ autopilotPanel.update();
  const s=flight.state,h=!!flight.type.flight.rotorcraft;const speed=(s.airspeed??s.speed)*1.94384,alt=s.position.y*3.28084,heading=(s.heading*180/Math.PI+360)%360,vsi=Math.round(s.verticalSpeed*196.85/10)*10;
  updateWindCell(s);$('g-force').textContent=(Math.abs(s.gForce)<0.05?0:s.gForce).toFixed(1);$('g-force-instrument').classList.toggle('overload',s.gForce>6);
  const u=settings.units;$('speed').textContent=formatMeasure('speed',s.airspeed??s.speed,u);$('altitude').textContent=formatMeasure('altitude',s.position.y,u);$('agl').textContent=formatMeasure('altitude',s.position.y-world.heightAt(s.position.x,s.position.z),u);$('heading').textContent=String(Math.round(heading)%360).padStart(3,'0');$('vertical-speed').textContent=formatMeasure('climb',s.verticalSpeed,u,{sign:true});$('vertical-state').textContent=Math.abs(vsi)<50?(h&&(groundTrack(s,flight.type)?.speed??0)<.5?'Hovering':'Level flight'):vsi>0?'Climbing':'Descending';$('heading-cardinal').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8];$('throttle-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' · AB':''}`;$('touch-power-label').textContent=h?'Collective':'Power';$('touch-power-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' AB':''}`;$('throttle-slider').value=s.throttle*100;$('gear-state').textContent=h||flight.type.fixedGear?'FIXED':s.gearDown?'DOWN':'UP';$('gear-btn').classList.toggle('active',s.gearDown);$('flaps-state').textContent=h||flight.type.noFlaps?'N/A':`${s.flaps*15}°`;$('flaps-btn').classList.toggle('active',s.flaps>0);updateTouchConfig(s);updateTrim();$('flight-timer').textContent=formatTime(s.flightTime);$('map-distance').textContent=`${(s.distance/1852).toFixed(1)} NM`;$('attitude-inner').style.transform=`rotate(${-s.bank*180/Math.PI}deg) translateY(${s.pitch*45}px)`;
@@ -1002,7 +1010,7 @@ function tick(){
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
  if(menuState.open&&!document.hidden){menuState.angle+=dt*.11;sceneDirty=true;}
  if(canFly){
-  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;flight.update(step,inputs);activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
+  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;flight.update(step,autopilot.command(flight,step,inputs));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
  }else controls.reset(performance.now()/1000);
  updateTouchdown();
