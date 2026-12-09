@@ -1,0 +1,6 @@
+/* Whiteout inside the overcast: a soft grey-white veil over the world view, under the HUD and instruments. */
+.imc-veil{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s linear;
+  background:radial-gradient(ellipse at 50% 40%,hsl(210 12% 90%) 0%,hsl(210 10% 80%) 55%,hsl(210 10% 70%) 100%)}
+.imc-veil.deep{animation:imc-drift 6s ease-in-out infinite alternate}
+@keyframes imc-drift{from{filter:brightness(1)}to{filter:brightness(.93)}}
+@media(prefers-reduced-motion:reduce){.imc-veil.deep{animation:none}}
