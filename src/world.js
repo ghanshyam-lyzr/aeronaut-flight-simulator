@@ -723,6 +723,27 @@ function builtRoads() {
   const roads = roadLines(), bridges = roadBridges(roads);
   return roadCache = { roads: dryRoads(roads), bridges };
 }
+/**
+ * The roads as the chart draws them: `roads`, runs of [x, z] centreline points
+ * that the ribbon draws unbroken (split where it stops at water, an airfield or
+ * a gap), each with its bounding box; and `bridges`, each bridge's path, bank to bank.
+ */
+export function chartRoads() {
+  const { roads, bridges } = builtRoads(), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), runs = [];
+  const box = points => { const xs = points.map(p => p[0]), zs = points.map(p => p[1]); return { points, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }; };
+  for (const line of roads) {
+    let run = [];
+    const end = () => { if (run.length > 1) for (let k = 0; k < run.length - 1; k += 48) runs.push(box(run.slice(k, k + 49))); run = []; };
+    for (let i = 0; i < line.length; i++) {
+      const p = line[i], [x, z] = p, open = !wet.has(p) && !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield);
+      if (!open) { end(); continue; }
+      if (run.length && Math.hypot(x - run.at(-1)[0], z - run.at(-1)[1]) >= 400) end();
+      run.push(p);
+    }
+    end();
+  }
+  return { roads: runs, bridges: bridges.map(b => box(b.path)) };
+}
 function markRoads(lines) {
   const cells = new Set();
   for (const line of lines) for (let k = 0; k < line.length - 1; k++) {

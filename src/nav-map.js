@@ -3,6 +3,7 @@
 // destination, the flight trail and the aircraft. The arithmetic lives in
 // navigation.js; this file only draws. One tile cache serves every map.
 import { WORLD } from './regions.js';
+import { chartRoads } from './world.js';
 import { mapAirports, mapPlaces, mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
 
 // ---- Tile cache ---------------------------------------------------------------
@@ -38,7 +39,7 @@ function textWidth(ctx, text) {
  * places, room kept for the north arrow).
  */
 
-const CABLE_RED = 'hsl(4 78% 62%)';
+const CABLE_RED = 'hsl(4 78% 62%)', ROAD_SPAN = 60000;
 
 /** A landmark's chart symbol, about 11 px across, centred on (x, y). */
 function drawSymbol(ctx, kind, x, y) {
@@ -70,7 +71,7 @@ export class NavigationMap {
   constructor(canvas, { heightAt, compact = false, quality = 'high' }) {
     cache.heightAt = heightAt;
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.compact = compact; this.view = null; this.pending = 0;
-    this.places = mapPlaces(); this.symbols = mapSymbols(); this.cables = cableHazards();
+    this.places = mapPlaces(); this.symbols = mapSymbols(); this.cables = cableHazards(); this.roads = chartRoads();
     this.colors = { accent: token('--accent'), ink: token('--background'), ivory: token('--foreground'), muted: token('--muted') };
     // The canvas's CSS size as the browser reports it after each layout. The HUD
     // has just rewritten its readouts when the map draws, so reading clientWidth
@@ -142,9 +143,32 @@ export class NavigationMap {
     if (trail.length) ctx.lineTo(...plane);
     ctx.stroke(); ctx.restore();
 
+    // Roads, thin and pale, and their bridges drawn bold with a tick at each end,
+    // from ROAD_SPAN in (half that on the minimap); only runs in view are traced.
+    const labels = [], span = view.mpp * Math.min(width, height);
+    if (span <= (compact ? ROAD_SPAN / 2 : ROAD_SPAN)) {
+      const { x: x0, z: z0 } = view.unproject(-10, -10), { x: x1, z: z1 } = view.unproject(width + 10, height + 10);
+      const seen = r => r.maxX >= Math.min(x0, x1) && r.minX <= Math.max(x0, x1) && r.maxZ >= Math.min(z0, z1) && r.minZ <= Math.max(z0, z1);
+      const trace = r => { ctx.beginPath(); r.points.forEach(([x, z], i) => { const q = view.project(x, z); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke(); };
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'hsl(38 22% 80% / .5)'; ctx.lineWidth = span > ROAD_SPAN / 2 ? 1 : 1.4;
+      for (const r of this.roads.roads) if (seen(r)) trace(r);
+      for (const r of this.roads.bridges) if (seen(r)) {
+        ctx.strokeStyle = 'hsl(210 8% 9% / .75)'; ctx.lineWidth = 4.5; trace(r);
+        ctx.strokeStyle = 'hsl(38 30% 92%)'; ctx.lineWidth = 2; trace(r);
+        // Bridge ticks: short wings splaying out at each bank, as charts draw them, once the bridge is long enough to show them.
+        if (Math.hypot(r.maxX - r.minX, r.maxZ - r.minZ) / view.mpp < 24) continue;
+        const ends = [[r.points[0], r.points[1]], [r.points.at(-1), r.points.at(-2)]];
+        for (const [[ax, az], [bx, bz]] of ends) {
+          const a = view.project(ax, az), b = view.project(bx, bz), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+          for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(a[0] - uy * k * 3, a[1] + ux * k * 3); ctx.lineTo(a[0] - uy * k * 6 - ux * 3, a[1] + ux * k * 6 - uy * 3); ctx.stroke(); }
+        }
+      }
+      ctx.restore();
+    }
+
     // Cable lines, as charts mark them: a line with a cross at every pylon and a bar
     // at each station, in hazard red, from as far out as CABLE_SPAN.
-    const labels = [], span = view.mpp * Math.min(width, height);
     if (span <= CABLE_SPAN) for (const cable of this.cables) {
       const points = cable.points.map(p => view.project(p.x, p.z));
       if (points.every(([x, y]) => x < -20 || y < -20 || x > width + 20 || y > height + 20)) continue;

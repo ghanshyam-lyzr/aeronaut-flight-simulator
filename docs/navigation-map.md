@@ -76,3 +76,13 @@ The chart and minimap mark built landmarks (`mapSymbols`, `cableHazards`, `SYMBO
 
 ![Mont Argent gondola on the chart](navigation-map-symbols/mont-argent-cable.png)
 ![Phare d'Aurin and the Vieux-Port on the chart](navigation-map-symbols/aurin-symbols.png)
+
+## Roads and bridges
+
+The chart draws the road network the world builds (`chartRoads` in `world.js`), so pilots can follow roads by sight.
+- **Roads**: thin pale lines, at spans of 60 km and under (30 km on the minimap).
+- **Runs**: each road is split where its ribbon stops (at water, an airfield or a gap) into runs of up to 49 points, each with a bounding box, so only runs in view are traced.
+- **Bridges**: drawn bold with casing, and with chart-style wings at each bank once a bridge is 24 px or more long.
+
+![Roads beside Lake Azure and the lakeside bridge](navigation-map-symbols/roads-lake-azure.png)
+![The valley roads at 60 km](navigation-map-symbols/roads-alpine-valley.png)

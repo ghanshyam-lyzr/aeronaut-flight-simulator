@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Vector3, Matrix4, Quaternion } from 'three';
-import { buildVillages, roadBridges, groundHeight, BRIDGE } from '../src/world.js';
+import { buildVillages, roadBridges, groundHeight, BRIDGE, chartRoads } from '../src/world.js';
 import { WATER_LEVEL } from '../src/regions.js';
 
 function villages() {
@@ -57,3 +57,24 @@ test('the world builds its bridges, and no road ribbon lies on the water', () =>
     assert.equal(over, 0, `${over} road triangles over water`);
   } finally { dispose(scene); }
 });
+
+test('the chart draws the roads the world builds, stopping at water, and every bridge between two of them', () => {
+  const { roads, bridges } = chartRoads();
+  let length = 0;
+  for (const r of roads) {
+    assert.ok(r.points.length >= 2);
+    for (let i = 1; i < r.points.length; i++) {
+      const [ax, az] = r.points[i - 1], [bx, bz] = r.points[i], step = Math.hypot(bx - ax, bz - az);
+      assert.ok(step < 400, 'no run jumps a gap');
+      assert.ok(groundHeight((ax + bx) / 2, (az + bz) / 2) > WATER_LEVEL - 1, `no road over water at ${ax.toFixed(0)}, ${az.toFixed(0)}`);
+      length += step;
+    }
+    for (const [x, z] of r.points) assert.ok(x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ, 'its box holds it');
+  }
+  assert.ok(length > 300000, `${(length / 1000).toFixed(0)} km of road`);
+  assert.equal(bridges.length, 3);
+  // Each bridge lands on a drawn road at both banks.
+  const ends = roads.flatMap(r => r.points);
+  for (const b of bridges) for (const [x, z] of [b.points[0], b.points.at(-1)]) assert.ok(ends.some(p => Math.hypot(p[0] - x, p[1] - z) < 1e-6), `bridge end ${x.toFixed(0)}, ${z.toFixed(0)}`);
+});
+
