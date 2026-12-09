@@ -162,3 +162,21 @@ export function createSurfaceAnimator(surfaces, { aerobatic = false } = {}) {
     }
   };
 }
+
+/**
+ * Retractable gear: each leg is a pivot that folds by `stowAngle` about `axis` (smoothstepped) as the gear position runs
+ * from 1 (down) to 0 (up) over about four seconds. On the ground or on a fresh flight it is placed at once; stowed legs hide.
+ */
+export function createRetractableGear(legs) {
+  let position = 0;
+  return {
+    update(dt, state = {}) {
+      const target = state.gearDown ? 1 : 0;
+      if (state.grounded || (state.flightTime ?? 1) < 0.05) position = target;
+      else position += clamp(target - position, -dt / 4, dt / 4);
+      const fold = 1 - THREE.MathUtils.smoothstep(position, 0, 1);
+      for (const { pivot, axis, stowAngle } of legs) { pivot.visible = position > 0.001; pivot.quaternion.setFromAxisAngle(axis, stowAngle * fold); }
+    },
+    get position() { return position; },
+  };
+}

@@ -79,7 +79,7 @@ test('radial cowl, four-blade prop clear of the ground, retracting tailwheel gea
   assert.ok(Math.abs(type.groundClearance + bounds.min.y - 0.925) < 1e-6, 'tyres sit on the runway');
   const prop = named(a.group, /^propeller$/)[0], propBox = new Box3().setFromObject(prop);
   assert.ok(propBox.min.y > bounds.min.y + 0.2, 'the big prop clears the ground in the level attitude');
-  assert.equal(prop.children.filter(c => c.isMesh && c.geometry.type === 'BoxGeometry').length, 8, 'four blades, four tips');
+  assert.equal(named(prop, /^blade$/).length, 4, 'four blades'); assert.equal(named(prop, /^blade tip$/).length, 4, 'four tips');
   const gear = named(a.group, /retractable/);
   assert.deepEqual(gear.map(g => g.name).sort(), ['retractable main gear', 'retractable main gear', 'retractable tailwheel']);
   const s = { flightTime: 5, gearDown: true, flaps: 0, speed: f.cruiseSpeed, bank: 0, pitch: 0, heading: 0, bodyRates: { roll: 0, pitch: 0, yaw: 0 } };
