@@ -3,18 +3,19 @@
 // Its ripples run downstream, faster and whiter over the falls, and the water is
 // clear and shallow at its edges over the bed, deeper and darker down the middle.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RIVER, riverX, riverHalf, riverSurface, groundHeight } from './terrain.js';
 import { WATER_LEVEL, WORLD } from './regions.js';
 
 export const RIBBON = Object.freeze({
   step: 8,        // metres between the ribbon's cross-sections
   overlap: 1.6,   // metres the water runs under each bank, so no seam shows at its edge
-  lift: .3,       // metres the water keeps above the drawn ground
-  smooth: 5,      // sections either side a section's height is evened with
+  lift: .06,      // metres the water lies above the drawn ground
+  across: 5,      // vertices across the ribbon, each on the drawn ground
 });
 // The drawn terrain's finest grid (world.js: WORLD.tileSize / SEGMENTS). Its vertices are
 // further apart than the river is wide, so the drawn ground cannot show the channel the
-// ground is cut with: the water is laid over the drawn ground where that is higher.
+// ground is cut with: the water is laid on the drawn ground, flush with it, like its banks.
 export const DRAWN_SPACING = WORLD.tileSize / 104;
 
 /** The drawn terrain's height at (x, z) on its finest grid, triangles split as world.js draws them. */
@@ -32,38 +33,31 @@ export function drawnHeight(x, z, cache = new Map()) {
 
 /**
  * The river's cross-sections from its spring down to where it meets the lake's water:
- * [{ z, x, y, half, fall }] each, fall the drop of the surface per metre there.
+ * [{ z, x, half, heights, surface, fall }] each: heights the water's at RIBBON.across points
+ * from its left edge to its right, each just above the drawn ground there; fall the drop
+ * of the (cut) surface per metre, for the white water.
  */
 export function riverSections() {
-  const sections = [], cache = new Map();
+  const sections = [], cache = new Map(), n = RIBBON.across - 1;
   for (let z = RIVER.from; z <= RIVER.to; z += RIBBON.step) {
-    const x = riverX(z), y = riverSurface(z), half = riverHalf(z), w = half + RIBBON.overlap;
-    const drawn = Math.max(drawnHeight(x - w, z, cache), drawnHeight(x, z, cache), drawnHeight(x + w, z, cache)) + RIBBON.lift;
-    sections.push({ z, x, y: Math.max(y, drawn), surface: y, half, fall: Math.max(0, (riverSurface(z - 12) - riverSurface(z + 12)) / 24) });
+    const x = riverX(z), half = riverHalf(z), w = half + RIBBON.overlap, surface = riverSurface(z);
+    const heights = Array.from({ length: RIBBON.across }, (_, k) => drawnHeight(x + (k / n * 2 - 1) * w, z, cache) + RIBBON.lift);
+    sections.push({ z, x, half, heights, surface, fall: Math.max(0, (riverSurface(z - 12) - riverSurface(z + 12)) / 24) });
     // Once the river is level with the lake and the lake's water covers the drawn ground, the lake carries on.
-    if (y <= RIVER.level + .01 && drawn - RIBBON.lift < WATER_LEVEL - .3) break;
+    if (surface <= RIVER.level + .01 && heights[n / 2] - RIBBON.lift < WATER_LEVEL - .3) break;
   }
-  // Even the heights out along the river, never below a neighbour's, so the water does not step with the grid.
-  const raw = sections.map(s => s.y);
-  sections.forEach((s, i) => {
-    let top = -Infinity;
-    for (let k = Math.max(0, i - RIBBON.smooth); k <= Math.min(raw.length - 1, i + RIBBON.smooth); k++) top = Math.max(top, raw[k]);
-    s.y = top;
-  });
   return sections;
 }
 
-/** The ribbon: two vertices a section, uv (across 0 to 1, metres downstream), and each section's fall. */
+/** The ribbon: RIBBON.across vertices a section, uv (across 0 to 1, metres downstream), and each section's fall. */
 export function riverGeometry(sections = riverSections()) {
-  const positions = [], uvs = [], falls = [], index = [];
+  const positions = [], uvs = [], falls = [], index = [], m = RIBBON.across, n = m - 1;
   let along = 0;
   sections.forEach((s, i) => {
     if (i) along += Math.hypot(s.x - sections[i - 1].x, s.z - sections[i - 1].z);
     const w = s.half + RIBBON.overlap;
-    positions.push(s.x - w, s.y, s.z, s.x + w, s.y, s.z);
-    uvs.push(0, along, 1, along);
-    falls.push(s.fall, s.fall);
-    if (i) { const a = (i - 1) * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    for (let k = 0; k < m; k++) { positions.push(s.x + (k / n * 2 - 1) * w, s.heights[k], s.z); uvs.push(k / n, along); falls.push(s.fall); }
+    if (i) for (let k = 0; k < n; k++) { const a = (i - 1) * m + k, b = i * m + k; index.push(a, b, a + 1, a + 1, b, b + 1); }
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -79,8 +73,8 @@ export function riverGeometry(sections = riverSections()) {
 export function riverShaderMaterial() {
   return new THREE.ShaderMaterial({
     fog: true,
-    // It lies a hand's breadth over the drawn ground in places: drawn first in depth, so the ground never shows through.
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    // It lies flush on the drawn ground: pulled forward in depth, so the ground never shows through.
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: /* glsl */`
       attribute float fall;
@@ -159,5 +153,61 @@ export function buildRiver(lakeUniforms) {
   if (lakeUniforms.fogColor) for (const key of ['fogColor', 'fogNear', 'fogFar', 'fogDensity']) if (lakeUniforms[key]) material.uniforms[key] = lakeUniforms[key];
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Vérane';
+  return mesh;
+}
+
+// Lac Vérane's jetties: timber landing stages out from its north-east and south-west
+// shores, each on posts with a T at its head and a couple of rowing boats tied up.
+export const JETTY = Object.freeze({ bearings: [300, 150], length: 48, inland: 6, width: 2.4, deck: .9, posts: 4 });
+
+/** The jetties: { x, z, angle } each, x and z where the shore meets the water, angle towards the lake (radians from +x towards +z). */
+export function lakeJetties() {
+  const k = RIVER.lake, cache = new Map();
+  return JETTY.bearings.map(b => {
+    const a = b * Math.PI / 180;
+    for (let s = .3; s < 1.6; s += .005) {
+      const x = k.x + Math.cos(a) * k.rx * s, z = k.z + Math.sin(a) * k.rz * s;
+      if (drawnHeight(x, z, cache) > WATER_LEVEL + .3) return { x, z, angle: Math.atan2(k.z - z, k.x - x) };
+    }
+    return null;
+  }).filter(Boolean);
+}
+
+/** One merged mesh of the jetties' decks, posts and boats, coloured per vertex. */
+export function jettyGeometry(jetties = lakeJetties()) {
+  const parts = [], y = WATER_LEVEL + JETTY.deck;
+  const box = (w, h, d, x, py, z, angle, hex) => {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    g.rotateY(-angle); g.translate(x, py, z);
+    const c = new THREE.Color(hex), colors = [];
+    for (let i = 0; i < g.attributes.position.count; i++) colors.push(c.r, c.g, c.b);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.deleteAttribute('uv');
+    parts.push(g);
+  };
+  for (const j of jetties) {
+    const ux = Math.cos(j.angle), uz = Math.sin(j.angle), at = d => [j.x + ux * d, j.z + uz * d];
+    // The deck, laid along the jetty (a box's length is along its local x, turned to the jetty's angle).
+    const mid = at((JETTY.length - JETTY.inland) / 2);
+    box(JETTY.length + JETTY.inland, .22, JETTY.width, mid[0], y, mid[1], j.angle, 0x8a6a48);
+    const head = at(JETTY.length - 1.5);
+    box(3, .22, 8, head[0], y, head[1], j.angle, 0x86664a);
+    for (let d = 0; d <= JETTY.length; d += JETTY.posts) for (const side of [-1, 1]) {
+      const [px, pz] = at(d), wx = -uz * side * (JETTY.width / 2 - .1), wz = ux * side * (JETTY.width / 2 - .1);
+      box(.22, 3.4, .22, px + wx, y - 1.6, pz + wz, j.angle, 0x5e4a36);
+    }
+    // Two rowing boats tied alongside.
+    for (const [d, side, hex] of [[22, 1, 0xe6e1d4], [34, -1, 0x3f6f8f]]) {
+      const [px, pz] = at(d), off = JETTY.width / 2 + 1.1;
+      box(4.2, .55, 1.5, px - uz * side * off, WATER_LEVEL + .2, pz + ux * side * off, j.angle, hex);
+    }
+  }
+  return mergeGeometries(parts);
+}
+
+/** The jetties, ready to add to the scene. */
+export function buildJetties() {
+  const mesh = new THREE.Mesh(jettyGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+  mesh.name = 'Lac Vérane jetties';
   return mesh;
 }
