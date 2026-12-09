@@ -76,3 +76,15 @@ test('the fighter draws its fixed parts per material; its surfaces, gear and fla
   assert.ok(a.gearPosition < 1 && a.afterburner > .5 && a.surfaces.ailerons.some(x => Math.abs(x) > .01));
   a.dispose();
 });
+
+test('fleet types batch inside their gear and surface pivots, but propellers keep every blade', () => {
+  const widebody = createAircraft('widebody');
+  let meshes = 0;
+  widebody.group.traverse(o => { if (o.isMesh) meshes++; });
+  assert.ok(meshes <= 40, `widebody: ${meshes} meshes`);
+  widebody.dispose();
+  const cargo = createAircraft('cargo'), blades = [];
+  cargo.group.traverse(o => { if (o.name === 'propeller') blades.push(o.children.filter(c => c.isMesh && c.geometry.type === 'BoxGeometry').length); });
+  assert.ok(blades.length >= 2 && blades.every(n => n >= 6), `propeller blades and tips: ${blades}`);
+  cargo.dispose();
+});
