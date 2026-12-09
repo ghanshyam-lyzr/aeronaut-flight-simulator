@@ -3,6 +3,7 @@
 // (CDI) on the localizer, the destination's bearing and distance, nearby airfields, groundspeed, true airspeed, wind and
 // the autopilot's heading bug. It only reads the flight state, the Autopilot and the airport list.
 import { KNOT, approachGeometry, LOC_FULL_SCALE } from './autopilot.js';
+import { glideRange } from './systems.js';
 
 const DEG = Math.PI / 180, NM = 1852;
 const W = 420, H = 172;
@@ -12,7 +13,7 @@ const RANGES = [5, 10, 20, 40];
 /** Signed angle (rad, −π..π) from a to b. */
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-export function createNd({ flight, autopilot, airports = () => [] }) {
+export function createNd({ flight, autopilot, airports = () => [], systems = null, groundAt = () => 0 }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'nd';
   const ctx = canvas.getContext('2d');
@@ -35,7 +36,10 @@ export function createNd({ flight, autopilot, airports = () => [] }) {
     // Range: the smallest that shows the destination (or the runway) inside the arc, else 10 NM.
     const target = runway ?? dest;
     const targetNm = target ? Math.hypot(target.x - s.position.x, target.z - s.position.z) / NM : 10;
-    const range = RANGES.find(v => v >= targetNm * 1.1) ?? RANGES.at(-1);
+    // Engine out: the glide range (still air) decides the scale, and the ring shows where the aircraft can reach.
+    const engineOut = !!systems?.engineFailed;
+    const glide = engineOut ? glideRange(f.type, s.position.y - groundAt(s.position.x, s.position.z) - (f.type.groundClearance ?? 2.8)) : 0;
+    const range = engineOut ? (RANGES.find(v => v >= glide / NM * 1.15) ?? RANGES.at(-1)) : (RANGES.find(v => v >= targetNm * 1.1) ?? RANGES.at(-1));
     const scale = r / (range * NM);
     // World point → display, heading up: ahead is up the screen.
     const project = (x, z) => {
@@ -60,14 +64,21 @@ export function createNd({ flight, autopilot, airports = () => [] }) {
       const label = ((d % 360) + 360) % 360;
       if (label % 30 === 0) text(String(label / 10), cx + Math.cos(ang) * (r - 20), cy + Math.sin(ang) * (r - 20), { size: 13 });
     }
-    // Nearby airfields (cyan) and the destination (magenta), with a dashed line to the destination.
+    if (engineOut) {
+      ctx.strokeStyle = GREEN; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+      ctx.beginPath(); ctx.arc(cx, cy, Math.min(glide * scale, r * 1.4), Math.PI, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+      text('GLIDE', cx + Math.min(glide * scale, r * 1.4) * 0.7 + 4, cy - Math.min(glide * scale, r * 1.4) * 0.72, { size: 11, color: GREEN, align: 'left', weight: 600 });
+    }
+    // Nearby airfields (cyan; green when they are inside the glide ring) and the destination (magenta).
     for (const ap of airports()) {
       const [x, y] = project(ap.x, ap.z);
       if (Math.hypot(x - cx, y - cy) > r || y > cy) continue;
       const isDest = dest && Math.hypot(ap.x - dest.x, ap.z - dest.z) < 3000;
-      ctx.strokeStyle = isDest ? MAGENTA : CYAN; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.stroke();
-      text(ap.ident ?? '', x + 9, y - 1, { size: 12, color: isDest ? MAGENTA : CYAN, align: 'left' });
+      const reach = engineOut && Math.hypot(ap.x - s.position.x, ap.z - s.position.z) < glide;
+      const color = reach ? GREEN : isDest ? MAGENTA : CYAN;
+      ctx.strokeStyle = color; ctx.lineWidth = reach ? 2.4 : 1.6;
+      ctx.beginPath(); ctx.arc(x, y, reach ? 6 : 5, 0, Math.PI * 2); ctx.stroke();
+      text(ap.ident ?? '', x + 9, y - 1, { size: 12, color, align: 'left', weight: reach ? 600 : 500 });
     }
     // The selected runway to scale, with its extended centreline (the localizer course) 10 NM out.
     if (runway) {

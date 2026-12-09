@@ -1,0 +1,28 @@
+/* Systems card: top-right under the AP strip, graphite like the rest of the deck; a red master caution and a live
+   checklist on failure, which takes the map's place until the failure is cleared (the ND carries the glide ring). */
+.sys-panel{position:absolute;top:160px;right:24px;width:240px;z-index:6;padding:12px 14px;border-radius:10px;background:hsl(210 8% 9% / .9);border:1px solid hsl(210 5% 26%);font-family:var(--font);color:hsl(60 9% 96%);box-shadow:0 6px 18px hsl(0 0% 0% / .35)}
+.sys-panel.alert{border-color:hsl(0 78% 55%)}
+.sys-label{font-size:11px;color:hsl(210 5% 68%);letter-spacing:.4px}
+.sys-fuel{display:flex;align-items:center;gap:8px}
+.sys-bar{flex:1;height:8px;border-radius:4px;background:hsl(210 5% 22%);overflow:hidden}
+.sys-bar i{display:block;height:100%;width:100%;background:hsl(77 88% 67%);transition:width .3s}
+.sys-bar i.low{background:hsl(38 95% 58%)}
+.sys-value{font-family:'Barlow Condensed',sans-serif;font-size:17px;min-width:36px;text-align:right}
+.sys-endurance{font-size:12px;color:hsl(210 5% 68%);margin:4px 0 8px}
+.sys-fail{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sys-fail .sys-label{width:100%}
+.sys-panel button{height:28px;padding:0 10px;border-radius:6px;border:1px solid hsl(210 5% 30%);background:hsl(210 5% 16%);color:hsl(60 9% 96%);font:500 12px var(--font);cursor:pointer;transition:background .16s}
+.sys-panel button:hover{background:hsl(210 4% 23%)}
+.sys-caution{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;padding:7px 10px;border-radius:6px;background:hsl(0 78% 40%);animation:sys-flash 1s steps(1,end) infinite}
+.sys-caution[hidden]{display:none}
+.sys-caution strong{font:600 13px var(--font);letter-spacing:.8px}
+.sys-caution-light{width:10px;height:10px;border-radius:50%;background:hsl(38 100% 62%);box-shadow:0 0 8px hsl(38 100% 62%)}
+@keyframes sys-flash{50%{background:hsl(0 65% 25%)}}
+.sys-checklist{margin:8px 0 10px;padding-left:20px;font-size:12.5px;line-height:1.45}
+.sys-checklist li{color:hsl(60 9% 96%)}
+.sys-checklist li.done{color:hsl(77 88% 67%)}
+.sys-checklist li.done::marker{content:'✓  '}
+.sys-actions{display:flex;gap:6px}
+body.sys-alert .map-panel,body.sys-alert .right-tools.above-map{display:none}
+@media(prefers-reduced-motion:reduce){.sys-caution{animation:none}}
+@media(max-width:800px){.sys-panel{display:none}}
