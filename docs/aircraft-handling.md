@@ -251,3 +251,18 @@ A powered rotor sinking straight down into its own downwash loses lift (`vortexR
 Recovering from a 50%-collective vertical descent by raising the collective to 1.15× hover now takes 2.9 s and 11 m in the H4 (was 2.2 s and 6 m). A straight-down recovery from an autorotation passes through the ring too, so it needs about 10 m more height: the safe pull heights in `tests/autorotation.test.js` rose from 30/40/40/35 m to 40/50/50/45 m (H4/H8/H20/V2). A 45% loss was tried and rejected: every hover-collective pull out of a vertical autorotation then crashed, even from 50 m.
 
 In the browser (WebAssembly engine, Laret H4, Ctrl to 50% of hover collective), the descent settled at 7.0 m/s, where the old model gives 6.1. `tests/vortex-ring.test.js` covers the law, the untouched hover and gentle descents, the faster steep settle, flying out with forward speed, and unchanged autorotation, on both engines.
+
+## Mushy controls near the stall
+
+Control surfaces work on dynamic pressure, so the commanded pitch, roll and yaw rates in the air now scale with (airspeed ÷ (1.3 × stall speed))², floored at 35% (`controlAuthority` in `src/handling.js`, mirrored in `native/engine.cpp`). The stall speed is the effective one, including flaps and bank. From approach speed upward nothing changes; in slow flight near the stall the controls answer noticeably more slowly. On the wheels, taxi steering and rotation keep their own models.
+
+Bank after 1 s of full aileron at a held airspeed, before → after:
+
+| Aircraft | 1.05 × stall | 1.3 × stall | Cruise |
+| --- | --- | --- | --- |
+| Mira T2 | 27.4° → 17.7° | 27.4° → 26.8° | 27.4° (unchanged) |
+| 737 | 19.8° → 12.9° | 19.8° → 19.7° | 19.8° (unchanged) |
+| Silex A3 | 171° → 123° | 171° (unchanged) | 171° (unchanged) |
+| Rava R6 | 74.5° → 44.5° | 74.5° → 61.4° | 74.5° (unchanged) |
+
+The Rava R6 loses some authority even at 1.3 × stall because banking raises its effective stall speed (the existing banked-stall model). In the browser (WebAssembly engine, Mira T2), 1 s of D rolled 24.9° at 99 kt and 4.9° at 53 kt. The slow sample includes the stall it entered during that second, not only the weaker controls. `tests/control-authority.test.js` covers the law, unchanged cruise and slower near-stall response for every fixed-wing type, and untouched ground steering, on both engines.

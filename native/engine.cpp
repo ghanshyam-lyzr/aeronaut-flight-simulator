@@ -221,7 +221,9 @@ class Flight {
     double trimBefore=s.pitchTrim;
     if(c.trim && !f.aerobatic) s.pitchTrim=clamp(s.pitchTrim+c.trim*(2*PI/180)*dt,-8*PI/180,8*PI/180);
     double burner=s.afterburner ? clamp((s.spool-f.afterburnerFrom+0.05)/(1.05-f.afterburnerFrom),0,1)*f.afterburnerSpeed : 0;
-    auto pitch=angular(s.pitchRate,c.pitch*f.pitchRate,f.pitchResponse,dt), roll=angular(s.rollRate,c.roll*f.rollRate,f.rollResponse,dt), yaw=angular(s.yawRate,c.yaw*f.yawRate,f.yawResponse,dt);
+    // Control authority, matching src/handling.js controlAuthority: (v / 1.3 stall)², floored at 35%, full when grounded.
+    double authorityRatio=max(0.,s.speed)/(1.3*stallSpeed()), authority=s.grounded || !(stallSpeed()>0) ? 1. : min(1.,max(0.35,authorityRatio*authorityRatio));
+    auto pitch=angular(s.pitchRate,c.pitch*f.pitchRate*authority,f.pitchResponse,dt), roll=angular(s.rollRate,c.roll*f.rollRate*authority,f.rollResponse,dt), yaw=angular(s.yawRate,c.yaw*f.yawRate*authority,f.yawResponse,dt);
     s.pitchRate=pitch.rate; s.rollRate=roll.rate; s.yawRate=yaw.rate;
     bool free=f.aerobatic && !s.grounded;
     // In-air prop torque, matching src/handling.js propTorqueAirRate: from 75% spool; full to 1.2 × stall, then (1.2 × stall / v)⁴.

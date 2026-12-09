@@ -287,3 +287,18 @@ export function vortexRingLoss(descent, airspeed, collective, hoverCollective) {
   const powered = smoothstep((collective / hoverCollective - 0.3) / 0.4);
   return VORTEX_RING_LOSS * sinking * slow * powered;
 }
+
+/** Control surfaces keep full authority down to this multiple of the stall speed (about approach speed). */
+export const FULL_AUTHORITY_STALL = 1.3;
+/** The least authority they keep in slow flight, near and below the stall. */
+export const MIN_AUTHORITY = 0.35;
+
+/**
+ * Share of commanded rotation rate the control surfaces deliver at an airspeed: they work on dynamic pressure, so
+ * near the stall the controls go mushy, (airspeed / (1.3 × stall))², floored at 35%. Full from approach speed up.
+ */
+export function controlAuthority(airspeed, stall) {
+  if (!(stall > 0)) return 1;
+  const ratio = Math.max(0, airspeed) / (FULL_AUTHORITY_STALL * stall);
+  return Math.min(1, Math.max(MIN_AUTHORITY, ratio * ratio));
+}
