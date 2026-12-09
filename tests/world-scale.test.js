@@ -7,7 +7,7 @@ import { AIRPORTS, footprint, gradingBox, inProtectedArea, localCoordinates } fr
 import { runwayPoint } from '../src/airfield.js';
 import { frameView, clampCentre, tilesFor, tileLevel, tileMetres, rasterTile, terrainColour, mapPlaces, createView, ZOOM_SPANS, TILE_PIXELS, MAX_TILE_LEVEL } from '../src/navigation.js';
 
-const OUTER = ['northern-glaciers', 'eastern-lowlands', 'southern-coast', 'western-highlands'];
+const OUTER = ['northern-glaciers', 'eastern-lowlands', 'southern-coast', 'western-highlands', 'western-isles'];
 const heightAt = (x, z) => Math.max(WATER_LEVEL, groundHeight(x, z));
 const grid = (x0, x1, z0, z1, step, fn) => { for (let z = z0; z <= z1; z += step) for (let x = x0; x <= x1; x += step) fn(x, z); };
 const outerBoxes = ROUTES.filter(r => r.outer).map(r => {
@@ -154,6 +154,55 @@ test('the Mer d\'Aurin is a large sea with islands, a coastal plain and a fjord'
     assert.ok(lowest < WATER_LEVEL, `Gorges d'Aurin at ${z}`);
   }
   assert.ok(seaDistance(1500, 46500) < 1.15);
+});
+
+test('the Îles de Kervenn: a walled bay of cliff-bound islands, open to the Mer d\'Aurin', () => {
+  // Islands on a 200 m grid: land that never reaches the edges of the bay's box.
+  const S = 200, x0 = -68000, z0 = 44000, W = 211, R = 111, label = new Int32Array(W * R).fill(-1), sizes = [];
+  const dry = (i, j) => groundHeight(x0 + i * S, z0 + j * S) >= WATER_LEVEL;
+  for (let k = 0; k < W * R; k++) {
+    if (label[k] >= 0 || !dry(k % W, Math.floor(k / W))) continue;
+    let n = 0, edge = false;
+    const stack = [k]; label[k] = sizes.length;
+    while (stack.length) {
+      const c = stack.pop(), i = c % W, j = Math.floor(c / W);
+      n++; edge ||= i === 0 || j === 0 || i === W - 1 || j === R - 1;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const q = (j + b) * W + i + a;
+        if (i + a >= 0 && i + a < W && j + b >= 0 && j + b < R && label[q] < 0 && dry(i + a, j + b)) { label[q] = sizes.length; stack.push(q); }
+      }
+    }
+    sizes.push(edge ? 0 : n);
+  }
+  const islands = sizes.filter(n => n > 0);
+  assert.ok(islands.length >= 25, `${islands.length} islands`);
+  assert.ok(islands.filter(n => n * S * S > 1e6).length >= 6, 'six or more over a square kilometre');
+  // Sheer coasts: many shore crossings drop 25 m or more within 40 m.
+  let shores = 0, cliffs = 0;
+  grid(-64000, -32000, 48000, 64000, 37, (x, z) => {
+    const h = groundHeight(x, z), e = groundHeight(x + 37, z);
+    if ((h < WATER_LEVEL) === (e < WATER_LEVEL)) return;
+    shores++;
+    const [hi, lo] = h > e ? [x - 20, x + 57] : [x + 57, x - 20];
+    if (groundHeight(hi, z) - groundHeight(lo, z) > 25) cliffs++;
+  });
+  assert.ok(shores > 500 && cliffs / shores > .3, `${cliffs} cliffs of ${shores} shore crossings`);
+  // Walls close the bay to the west and south.
+  for (const [x, z] of [[-69000, 52000], [-69000, 60000], [-50000, 69000], [-40000, 69000]]) assert.ok(groundHeight(x, z) > 900, `wall at ${x}, ${z}`);
+  // By water from the heart of the Mer d'Aurin to the heart of the bay, over a 250 m grid.
+  const step = 250, cols = Math.round(80000 / step) + 1, rows = Math.round(22000 / step) + 1, seen = new Uint8Array(cols * rows);
+  const cell = (x, z) => Math.round((z - 44000) / step) * cols + Math.round((x + 70000) / step);
+  const queue = [cell(3000, 54000)];
+  seen[queue[0]] = 1;
+  while (queue.length && !seen[cell(-48000, 56000)]) {
+    const c = queue.pop(), i = c % cols, j = Math.floor(c / cols);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (i + a < 0 || i + a >= cols || j + b < 0 || j + b >= rows) continue;
+      const q = (j + b) * cols + i + a;
+      if (!seen[q] && groundHeight(-70000 + (i + a) * step, 44000 + (j + b) * step) < WATER_LEVEL) { seen[q] = 1; queue.push(q); }
+    }
+  }
+  assert.ok(seen[cell(-48000, 56000)], 'the bay joins the sea');
 });
 
 test('Cendre is a volcanic tableland: caldera lake, cinder cones with craters, lava flows', () => {

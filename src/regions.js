@@ -71,6 +71,14 @@ export const SHAPES = Object.freeze({
     // The Plaine de Sorre: smooth farmland in a shallow basin of the tableland.
     farmland: { x: -49000, z: 21000, rx: 6500, rz: 5000, elevation: 705 },
     cones: [[-47500, -21500, 1300, 340, 70], [-49500, 3500, 1100, 280, 55], [-60500, 9500, 1500, 420, 90], [-46500, 13500, 900, 210, 45], [-58000, -25500, 1200, 300, 60]] },
+  // Kervenn: a drowned coast west of the Mer d'Aurin. Inside a noisy ellipse the
+  // mountains give way to a sea floor `floor` deep, and wherever the island noise
+  // passes `land` an island stands out of it, its shore a sheer cliff `cliff`
+  // metres high where the coast is hard and a low shelving beach where it is
+  // soft, its hills rising `rise` metres per unit of noise inland. The walls
+  // close in again `edge` metres from the world's centre, and each field in
+  // the isles (airports.js) stands on an island of its own.
+  isles: { x: -49000, z: 56000, rx: 20000, rz: 11500, scale: .0006, floor: -55, land: .6, rise: 1000, cliff: [6, 70], edge: 66000 },
 });
 
 // Low corridors between regions, flyable below the ridgelines (and by
@@ -103,6 +111,9 @@ export const ROUTES = Object.freeze([
     points: [[-25500, 51000, -60], [-31500, 47800, -55], [-35800, 43200, -45], [-41000, 40000, -30], [-44000, 37000, 180], [-46000, 34500, 700]] },
   { id: 'pas-de-cendre', name: 'Pas de Cendre', from: 'western-valley', to: 'western-highlands', width: 560, outer: true,
     points: [[-26800, -12500, 640], [-31500, -13500, 900], [-36000, -14000, 1050], [-40500, -14500, 820]] },
+  // The Mer d'Aurin opens west into the Baie de Kervenn: open water already.
+  { id: 'bouches-de-kervenn', name: 'Bouches de Kervenn', from: 'southern-coast', to: 'western-isles', width: 1200, carve: false,
+    points: [[-24000, 54000, 10], [-30000, 54800, 10], [-36000, 53500, 10], [-44000, 55500, 10]] },
   // The trough and the river are open floor already.
   { id: 'val-vauclair', name: 'Val Vauclair', from: 'northern-glaciers', to: 'eastern-lowlands', width: 2000, carve: false,
     points: [[-30000, -55000, 1960], [-500, -48800, 1470], [20000, -46000, 860], [36000, -42600, 10], [50500, -37600, 70]] },
@@ -130,6 +141,8 @@ export const REGIONS = Object.freeze([
     summary: 'The high massif behind the Northern Pass.' },
   { id: 'eastern-lowlands', name: 'Calmeterre', kind: 'river plain', bounds: [37000, -39000, 66000, 46000], elevation: [10, 400],
     summary: 'A broad lowland plain below the Orvane Escarpment: the meandering Calme, its oxbow lakes, terraces and farm hills.' },
+  { id: 'western-isles', name: 'Îles de Kervenn', kind: 'archipelago', bounds: [-70400, 46000, -27000, 70400], elevation: [10, 400],
+    summary: "A drowned coast west of the Mer d'Aurin: dozens of cliff-bound islands in a bay ringed by sheer mountain walls, open to the sea and the Fjord de Lisse." },
   { id: 'southern-coast', name: 'Aurin Coast', kind: 'sea coast', bounds: [-47000, 37000, 37000, 66000], elevation: [10, 300],
     summary: "The Mer d'Aurin: an inland sea with a rocky archipelago, a coastal plain on its north shore and the Fjord de Lisse." },
   { id: 'western-highlands', name: 'Cendre Highlands', kind: 'volcanic tableland', bounds: [-66000, -40000, -37000, 37000], elevation: [550, 1400],
@@ -193,6 +206,10 @@ export const LANDMARKS = Object.freeze([
   { name: 'Cendre', type: 'village', region: 'western-highlands', x: -47000, z: -15500 },
   { name: 'Sorre', type: 'village', region: 'western-highlands', x: -51500, z: 21000 },
   { name: 'Pas de Cendre', type: 'pass', region: 'western-highlands', x: -38500, z: -14200, y: 1300 },
+  { name: 'Baie de Kervenn', type: 'sea', region: 'western-isles', x: -48000, z: 56000 },
+  { name: 'Grande Île', type: 'island', region: 'western-isles', x: -59800, z: 58800 },
+  { name: 'Les Aiguilles', type: 'island', region: 'western-isles', x: -56850, z: 50230 },
+  { name: 'Port-Kervenn', type: 'village', region: 'western-isles', x: -29250, z: 51600 },
 ]);
 
 // Villages: [x, z, spread in metres, houses attempted]. The first four are the
@@ -208,6 +225,8 @@ export const VILLAGES = Object.freeze([
   [51200, -6000, 1100, 70], [47500, 21000, 800, 40], [60500, -14000, 700, 32], [44000, -30500, 650, 26],
   [4000, 44200, 900, 52], [-12500, 45600, 700, 30], [-21000, 47200, 600, 26], [23500, 45500, 600, 24], [14500, 57800, 400, 14],
   [-47000, -15500, 800, 36], [-51500, 21000, 700, 30], [-60000, -20000, 600, 22],
+  // Port-Kervenn, on an island in the mouth of the Baie de Kervenn.
+  [-29250, 51600, 500, 24],
 ]);
 
 // Flat, open ground surveyed for future airfields: centre, heading (radians, 0 =

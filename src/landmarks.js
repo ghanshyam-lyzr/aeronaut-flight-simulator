@@ -44,6 +44,8 @@ export const STRUCTURES = Object.freeze([
     summary: "On the southern cliff of Les Écueils, out in the Mer d'Aurin." },
   { name: 'Phare de Lisse', type: 'lighthouse', region: 'southern-coast', x: -19800, z: 48100, heading: 2.4, height: 32, radius: 22,
     summary: 'On the shore below Lisse, at the way into the Fjord de Lisse.' },
+  { name: 'Phare de Kervenn', type: 'lighthouse', region: 'western-isles', x: -31750, z: 53100, heading: 3 * Math.PI / 2, height: 34, radius: 22,
+    summary: "On the low headland where the Mer d'Aurin opens into the Baie de Kervenn and its islands." },
 ].map(s => Object.freeze(s)));
 
 // A lighthouse lamp shows a group of flashes every `period` seconds.

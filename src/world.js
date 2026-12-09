@@ -1552,7 +1552,7 @@ function networkField(scene, airport, materials) {
   const near = side > 0 ? apron.cross[0] : apron.cross[1], far = side > 0 ? apron.cross[1] : apron.cross[0];
   const apronDepth = Math.abs(far - near), apronLength = apron.along[1] - apron.along[0];
   const large = kind === 'regional' || kind === 'international' || kind === 'commercial';
-  const deck = large || kind === 'lakeside' || kind === 'coastal' ? materials.concrete : materials.gravel;
+  const deck = large || kind === 'lakeside' || kind === 'coastal' || kind === 'island' ? materials.concrete : materials.gravel;
   box(apronDepth, .3, apronLength, (near + far) / 2, 0, at(mid), deck);
   const taxi = Math.abs(near) - W / 2;
   const taxiways = kind === 'international' || kind === 'commercial' ? [apron.along[0] + 60, mid, apron.along[1] - 60] : kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid];
@@ -1637,6 +1637,23 @@ function networkField(scene, airport, materials) {
     box(8, 20, 8, row + side * 4, 10, along(.06), materials.wall); box(11, 5, 11, row + side * 4, 22.5, along(.06), materials.glass); box(12, 1, 12, row + side * 4, 25.5, along(.06), materials.roof);
     box(36, 12, 42, row, 6, along(.8), materials.wall); arch(38, 44, row, 12, along(.8)); box(.4, 9, 32, row - side * 18.2, 5, along(.8), materials.roof);
     for (let i = 0; i < 6; i++) box(3, 4, 3, side * (W / 2 + 110), 2 + i * 4, at(-120), i % 2 ? materials.wall : materials.beacon);
+  } else if (kind === 'island') {
+    // Island stone under slate: a granite terminal with a whitewashed upper floor, a squat
+    // tower, a slate-roofed hangar and a fuel shed, and a red-and-white mast across the runway by its far end.
+    box(16, 4, 52, row, 2, along(.32), materials.stone); box(16, 3, 52, row, 5.5, along(.32), materials.wall);
+    box(.6, 2.6, 46, row - side * 8.1, 5.5, along(.32), materials.glass);
+    gable(17.5, 4.5, 53, row, 7, along(.32), materials.roof);
+    box(7, 12, 7, row + side * 3, 6, along(.08), materials.stone); box(9, 4, 9, row + side * 3, 14, along(.08), materials.glass); box(10, 1, 10, row + side * 3, 16.5, along(.08), materials.roof);
+    box(30, 9, 34, row, 4.5, along(.76), materials.wall); gable(32, 6, 35, row, 9, along(.76), materials.roof);
+    box(.4, 7, 26, row - side * 15.2, 4, along(.76), materials.roof);
+    box(8, 3.5, 6, row, 1.75, along(.95), materials.stone); gable(9, 2.5, 7, row, 3.5, along(.95), materials.roof);
+    for (let i = 0; i < 5; i++) box(1.6, 3, 1.6, -side * (W / 2 + 90), 1.5 + i * 3, at(L - 100), i % 2 ? materials.wall : materials.beacon);
+  } else if (kind === 'islet') {
+    // A fisherman's stone hut under slate, a timber boat shed turned hangar, and a cairn.
+    box(9, 3.5, 7, row + side * 3, 1.75, along(.25), materials.stone); gable(10.5, 3.5, 8, row + side * 3, 3.5, along(.25), materials.roof);
+    box(14, 5, 18, row, 2.5, along(.7), materials.timber); gable(15.5, 4, 19, row, 5, along(.7), materials.roof);
+    box(.4, 4, 13, row - side * 7.2, 2.1, along(.7), materials.stone);
+    const cairn = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4, 7), materials.stone); cairn.position.set(-side * (W / 2 + 40), 2, at(L - 60)); group.add(cairn);
   } else if (kind === 'farm') {
     // A barn and a lean-to hangar, with a silo, at the edge of the fields.
     box(16, 6, 26, row, 3, along(.3), materials.barn); gable(17.5, 5, 27, row, 6, along(.3), materials.roof);
