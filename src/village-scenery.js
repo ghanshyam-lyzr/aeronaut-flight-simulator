@@ -9,6 +9,7 @@ import { groundHeight } from './terrain.js';
 import { WATER_LEVEL } from './regions.js';
 import { villageSquares, quays, villageCharacter, QUAY } from './villages.js';
 import { shoreHamlets } from './shore-hamlets.js';
+import { lampGlow } from './lighting.js';
 
 const plain = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...options });
 
@@ -145,6 +146,7 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
   // Lamps on the squares and quays, bollards and boats along the quays.
   const lamps = [...squares.flatMap(s => s.lamps.map(([x, z]) => ({ x, z, y: s.y + .45 }))), ...list.flatMap(q => q.lamps.map(([x, z]) => ({ x, z, y: q.deck })))];
   group.add(instanced('village lamps', lamps, lampGeometry(), plain(0x2f3a30, { roughness: .6, metalness: .3 }), (p, d) => { d.position.y = p.y; }));
+  group.add(lampGlow(lamps.map(p => [p.x, p.y, p.z])));
   group.add(instanced('quay bollards', list.flatMap(q => q.bollards.map(([x, z]) => ({ x, z, y: q.deck }))), bollardGeometry(), plain(0x2b2d30, { roughness: .5, metalness: .5 }), (p, d) => { d.position.y = p.y; }));
   const hulls = [[.95, .95, .92], [.2, .35, .6], [.7, .15, .12], [.15, .4, .3], [.9, .85, .6]];
   group.add(instanced('moored boats', [...list.flatMap(q => q.boats), ...shoreHamlets().flatMap(h => h.boats)], boatGeometry(), plain(0xffffff, { roughness: .6 }), (b, d) => { d.position.y = WATER_LEVEL - .25; d.rotation.y = b.rot; const s = .8 + b.look * .5; d.scale.set(s, s, s); },
