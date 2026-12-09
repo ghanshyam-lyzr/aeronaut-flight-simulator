@@ -422,3 +422,5 @@ dialog.paint-dialog{width:min(980px,calc(100% - 32px));max-height:calc(100dvh - 
 @media(max-width:550px){.wind-cell{display:none}}
 @media(min-width:551px) and (max-width:1280px){.wind-cell{flex:.75;padding:0 12px}.wind-cell .instrument-number{gap:3px}.vertical{flex:.95}.throttle{flex:1.7}}
 @media(min-width:1500px){.wind-cell{flex:1.05}}
+/* Flight log route sketch: north-up, ivory line, start dot muted, end dot in the outcome's tone. */
+.log-row .log-route{flex:0 0 56px;height:36px;border-radius:6px;background:var(--surface-raised);display:block;overflow:hidden}.log-route svg{width:56px;height:36px;display:block}.log-route path{fill:none;stroke:hsl(60 9% 96% / .62);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}.log-route .from{fill:var(--muted)}.log-route .to{fill:var(--foreground)}.log-route .to.signal{fill:var(--accent)}.log-route .to.danger{fill:var(--danger)}.log-row .log-main{flex:1}

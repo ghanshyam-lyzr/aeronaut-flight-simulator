@@ -172,3 +172,25 @@ test('recordFlight keeps the outcome of a new flight', () => {
   assert.equal(entry.outcome, 'ground');
   assert.equal(entry.landings, 1);
 });
+
+test('routes are thinned, rounded, validated and survive storage', async () => {
+  const { sketchRoute, normalizeRoute, routeSketch, ROUTE_POINTS } = await import('../src/flight-log.js');
+  const trail = Array.from({ length: 500 }, (_, i) => ({ x: i * 10.4, z: -i * 3.2 }));
+  const route = sketchRoute(trail);
+  assert.equal(route.length, ROUTE_POINTS);
+  assert.deepEqual(route[0], [0, 0]); assert.deepEqual(route.at(-1), [Math.round(499 * 10.4), Math.round(-499 * 3.2)]);
+  assert.equal(sketchRoute([{ x: 1, z: 1 }]), null);
+  assert.equal(sketchRoute([{ x: 1, z: 1 }, { x: NaN, z: 2 }]), null);
+  const storage = new MemoryStorage();
+  saveFlights([flight({ route }), flight({ route: [[0, 0], [1e9, 0]] }), flight({ route: 'zigzag' }), flight({ route: [[0, 0]] })], storage);
+  const [kept, outside, text, single] = loadFlights(storage);
+  assert.deepEqual(kept.route, route);
+  for (const f of [outside, text, single]) assert.equal(Object.hasOwn(f, 'route'), false);
+  assert.equal(normalizeRoute(Array.from({ length: 80 }, (_, i) => [i, i])).length, ROUTE_POINTS);
+  const sketch = routeSketch(route);
+  assert.match(sketch.d, /^M[\d.]+ [\d.]+(L[\d.]+ [\d.]+)+$/);
+  for (const [x, y] of [sketch.start, sketch.end]) { assert.ok(x >= 5 && x <= 51, `x ${x}`); assert.ok(y >= 5 && y <= 31, `y ${y}`); }
+  assert.ok(sketch.start[0] < sketch.end[0] && sketch.start[1] > sketch.end[1], 'east and north go right and up');
+  const hop = routeSketch([[0, 0], [100, 0]]);
+  assert.ok(hop.end[0] - hop.start[0] < 5, 'a 100 m hop stays small');
+});
