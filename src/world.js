@@ -25,7 +25,7 @@ import { buildLandmarks } from './landmark-scenery.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
-import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
+import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
@@ -196,7 +196,8 @@ function makeTerrainMaterial() {
         cliff=clamp(rocky,0.,1.);
         scree*=1.-band*.6;
         // The texture's tufts and hollows, exaggerated a little so they still read from cruise height.
-        meadow*=pow(mix(surfaceAlbedo(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)*GRASS_DETAIL,surfaceAlbedo(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)*DRY_DETAIL,dryW),vec3(1.6))*.9;
+        // Crops carry their own rows and tramlines (farmland.js), so the grass texture stands back from them.
+        meadow*=mix(pow(mix(surfaceAlbedo(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)*GRASS_DETAIL,surfaceAlbedo(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)*DRY_DETAIL,dryW),vec3(1.6))*.9,vec3(1.),farmCrop*.8);
         if(cliff>.01)rock=rockAlbedo(p,rockW)*(.92+strata*.16)*(1.-gully*.3)*(1.-band*.12);
         vec3 ground=mix(meadow,rock,cliff);
         if(scree>.01)ground=mix(ground,surfaceAlbedo(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.),scree);
@@ -2383,7 +2384,10 @@ export function classifyGround(x, z) {
   if (f.farmed && farmable(slope, y) > .5) {
     if (f.crop < .16 || f.crop >= .88) return { y, cover: 'meadow' };
     if (f.crop < .32) return { y, cover: 'wheat' };
-    if (f.crop >= .7 && f.crop < .82) return { y, cover: 'dry' };
+    if (f.crop < .46) return { y, cover: 'young' };
+    if (f.crop < .58) return { y, cover: 'maize' };
+    if (f.crop >= .7 && f.crop < .82) return { y, cover: 'dry', field: f.crop, angle: FIELD.angle + (hash(f.block[0], f.block[1]) - .5) * FIELD.turn };
+    if (f.crop >= .82) return { y, cover: 'rape' };
     return null;
   }
   return { y, cover: y > 1150 && slope > .2 ? 'rock' : 'meadow' };
