@@ -14,7 +14,7 @@
   <main class="flight-stage" aria-label="3D flight simulator">
     <div id="world" tabindex="0" aria-label="Flight world. Use arrow keys to fly, shift and control for throttle."></div>
     <div class="scene-vignette"></div>
-    <div class="loading-screen" id="loading"><svg viewBox="0 0 40 40" fill="none"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><strong class="loading-title">Aeronaut</strong><p>Preparing your aircraft</p><div class="loading-track"><span></span></div></div>
+    <div class="loading-screen" id="loading"><svg viewBox="0 0 40 40" fill="none"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><strong class="loading-title">Aeronaut</strong><p id="loading-step" aria-live="polite">Loading Aeronaut</p><div class="loading-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="10"><span></span></div></div>
     <div class="hud" id="hud">
       <div class="flight-path-marker" id="flight-path-marker" aria-hidden="true" hidden><svg width="34" height="22" viewBox="0 0 34 22"><circle cx="17" cy="13" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 13h9.5M22.5 13H32M17 7.5V2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
       <section class="mission-panel panel">

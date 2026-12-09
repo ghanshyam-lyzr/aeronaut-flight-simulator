@@ -413,3 +413,6 @@ dialog.paint-dialog{width:min(980px,calc(100% - 32px));max-height:calc(100dvh - 
 @media(min-width:551px){.right-tools.above-map{flex-direction:row}.right-tools.beside-map{flex-direction:column}}
 /* Short desktop screens: the decorative place label would sit on the camera chip. */
 @media(min-width:551px) and (max-height:730px){.scene-label{display:none}}
+/* Loading progress: a determinate fill per start-up step (src/main.js loadingStep). */
+.loading-track{--loaded:10%;width:180px}.loading-track span{width:var(--loaded);animation:none;transition:width .4s ease-out}.loading-screen #loading-step{min-height:1.4em;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.loading-track span{transition:none}}
