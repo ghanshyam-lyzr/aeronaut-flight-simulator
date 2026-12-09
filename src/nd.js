@@ -30,6 +30,8 @@ export function createNd({ flight, autopilot, airports = () => [], systems = nul
     if (ratio !== dpr) { dpr = ratio; canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = `${W}px`; canvas.style.height = `${H}px`; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    // No electrical power: a dark screen.
+    if (systems && !systems.powered) { ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, W, H); return; }
     const f = flight(), s = f.state, a = autopilot, cx = W / 2, cy = H - 14, r = 140;
     const heading = s.heading;
     const runway = a.runway, dest = a.destination;

@@ -52,6 +52,23 @@ Multi-engine types fail **one engine at a time**: the card has an **Eng 1 … En
 - **Landing verdict:** touching down without full power reports a dead-stick or engine-out landing at the field, or
   off-field.
 
+## Power, the attitude gyro and low fuel
+
+![Gyro failure and low fuel on the 737: the PFD horizon has drifted 28° while the aircraft flies level](power-gyro/after.png)
+
+- **Alternator** failure: the avionics run on the battery for 2 minutes. The PFD counts it down (`BATT 1:45`), and the
+  card's checklist says to shed load and get ready to fly by the view. When the battery is flat, the PFD and ND go dark
+  (`NO POWER`), the autopilot and autothrottle drop out, and they cannot be engaged again.
+- **Gyro** failure: the attitude display starts to **drift** away from the truth, up to 40° in bank and 12° in pitch,
+  while the aircraft itself flies on unchanged. It fails silently, as a real gyro does. Once the error passes 6°, the
+  cross-check raises a red **ATT** flag over the display, the flight director bars are removed, and a checklist
+  appears: cover it, fly by the horizon outside, stay out of cloud.
+- **Low fuel:** below 10%, an amber `LOW FUEL` caution appears on the PFD and the card, with a diversion to the nearest
+  field. The PFD shows the fuel quantity (`FUEL 64%`) under the speed tape at all times.
+- **Random** failures can now also take the alternator or the gyro. The failure buttons fold away under
+  **Failures ›** on the card.
+- Scripting: `aeronaut.failSystem('electrical' | 'attitude' | 'flaps' | 'engine')` and `aeronaut.setFuel(0.08)`.
+
 ## On the displays
 
 - **PFD:** a red `ENG FAIL` annunciator (`RESTART` while restarting) or an amber `FLAPS`.

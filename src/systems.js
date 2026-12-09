@@ -28,6 +28,13 @@ export const ENGINES = Object.freeze({
 export const ASYMMETRIC_YAW = 0.32;
 /** Seconds the restart procedure takes once started, and the most spool that counts as idle. */
 export const RESTART_TIME = 8;
+/** Seconds the battery carries the avionics after the alternator fails. */
+export const BATTERY_SECONDS = 120;
+/** Fuel fraction below which the low-fuel caution comes on. */
+export const LOW_FUEL = 0.1;
+/** A failed attitude gyro drifts (rad/s in bank, in pitch) up to a limit; the cross-check flags it past ATT_FLAG. */
+export const GYRO_DRIFT = Object.freeze({ bank: 1.6 * Math.PI / 180, pitch: 0.45 * Math.PI / 180, maxBank: 40 * Math.PI / 180, maxPitch: 12 * Math.PI / 180 });
+export const ATT_FLAG = 6 * Math.PI / 180;
 const CRUISE = 0.72;
 
 export const engineArms = type => (type.flight?.rotorcraft ? null : ENGINES[type.id]) ?? [0];
@@ -53,7 +60,10 @@ export class Systems {
   /** Full tanks, everything working. */
   reset() {
     this.fuel = 1;
-    this.failures = { engine: false, flaps: false };
+    this.failures = { engine: false, flaps: false, electrical: false, attitude: false };
+    this.battery = BATTERY_SECONDS;
+    this.gyro = { bank: 0, pitch: 0, sense: 1 };
+    this.lowFuelWarned = false;
     this.cause = '';
     this.restart = null;
     this.events = [];
@@ -89,19 +99,28 @@ export class Systems {
   }
 
   get engineFailed() { return this.failures.engine; }
-  get anyFailure() { return this.failures.engine || this.failures.flaps || this.deadEngines > 0; }
+  get anyFailure() { return Object.values(this.failures).some(Boolean) || this.deadEngines > 0; }
+  /** The avionics have power: the alternator works, or the battery still carries them. */
+  get powered() { return !this.failures.electrical || this.battery > 0; }
+  get lowFuel() { return this.fuel < LOW_FUEL; }
+  /** The attitude gyro's error has grown enough for the cross-check to flag it. */
+  get attitudeFlagged() { return this.failures.attitude && Math.max(Math.abs(this.gyro.bank), Math.abs(this.gyro.pitch)) > ATT_FLAG; }
+
+  /** The attitude the displays show: the truth, plus a failed gyro's drift. */
+  indicatedAttitude(state) { return { bank: state.bank + this.gyro.bank, pitch: state.pitch + this.gyro.pitch }; }
 
   fail(system, cause = 'failure') {
     if (!(system in this.failures) || this.failures[system]) return false;
     this.failures[system] = true;
     if (system === 'engine') { this.cause = cause; this.restart = null; this.dead.fill(true); }
+    if (system === 'attitude') this.gyro.sense = Math.random() < 0.5 ? -1 : 1;
     this.events.push({ system, cause });
     return true;
   }
 
   /** Arms a random failure some time in the next `withinSeconds` (deterministic when given a seed). */
   armRandom(withinSeconds = 120, seed = Math.random()) {
-    this.random = { at: 10 + seed * Math.max(0, withinSeconds - 10), system: seed < 0.75 ? 'engine' : 'flaps', pick: (seed * 7.31) % 1, elapsed: 0 };
+    this.random = { at: 10 + seed * Math.max(0, withinSeconds - 10), system: seed < 0.6 ? 'engine' : seed < 0.75 ? 'flaps' : seed < 0.88 ? 'electrical' : 'attitude', pick: (seed * 7.31) % 1, elapsed: 0 };
   }
 
   /** Starts the restart procedure; it succeeds after RESTART_TIME seconds if fuel remains. */
@@ -113,7 +132,7 @@ export class Systems {
   }
 
   /** Fixes everything and refuels (a reset of the failure, as on the ground). */
-  repair() { const fuel = this.fuel, n = this.engineCount; this.reset(); this.fuel = Math.max(fuel, 0); this.engineCount = n; this.dead = Array(n).fill(false); }
+  repair() { const fuel = this.fuel, n = this.engineCount; this.reset(); this.fuel = Math.max(fuel, 0); this.engineCount = n; this.dead = Array(n).fill(false); this.lowFuelWarned = this.lowFuel; }
 
   /**
    * Advances fuel, the random failure and the restart by dt, and returns the inputs the aircraft actually gets:
@@ -140,6 +159,16 @@ export class Systems {
         else this.events.push({ system: 'engine', cause: 'restart-failed' });
       }
     }
+    // The battery runs down while the alternator is out; a gyro off its vacuum or power wanders away from the truth.
+    if (this.failures.electrical && this.battery > 0) {
+      this.battery = Math.max(0, this.battery - dt);
+      if (this.battery === 0) this.events.push({ system: 'electrical', cause: 'battery-flat' });
+    }
+    if (this.failures.attitude) {
+      this.gyro.bank = Math.max(-GYRO_DRIFT.maxBank, Math.min(GYRO_DRIFT.maxBank, this.gyro.bank + this.gyro.sense * GYRO_DRIFT.bank * dt));
+      this.gyro.pitch = Math.max(-GYRO_DRIFT.maxPitch, Math.min(GYRO_DRIFT.maxPitch, this.gyro.pitch + GYRO_DRIFT.pitch * dt));
+    }
+    if (this.lowFuel && !this.lowFuelWarned && !this.failures.engine) { this.lowFuelWarned = true; this.events.push({ system: 'fuel', cause: 'low-fuel' }); }
     this.pilotYaw = Number(inputs.yaw) || 0;
     this.asymmetry = 0;
     if (this.failures.engine) return { ...inputs, throttle: -1 };
@@ -160,7 +189,8 @@ export class Systems {
 
   snapshot() {
     return Object.freeze({ fuel: this.fuel, failures: { ...this.failures }, cause: this.cause, restarting: !!this.restart,
-      engines: this.dead.map(dead => ({ failed: dead })), lever: this.lever, asymmetry: this.asymmetry,
+      engines: this.dead.map(dead => ({ failed: dead })), powered: this.powered, battery: this.battery, lowFuel: this.lowFuel,
+      attitudeFlagged: this.attitudeFlagged, gyro: { bank: this.gyro.bank, pitch: this.gyro.pitch }, lever: this.lever, asymmetry: this.asymmetry,
       restartProgress: this.restart ? this.restart.elapsed / RESTART_TIME : 0, randomArmed: !!this.random });
   }
 }

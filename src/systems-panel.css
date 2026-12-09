@@ -16,7 +16,12 @@
 .sys-engine.dead span,.sys-engine.dead b{color:hsl(0 85% 66%)}
 .sys-engine.dead .sys-bar{background:hsl(0 50% 22%)}
 .sys-fail{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.sys-fail .sys-label{width:100%}
+.sys-fail:not([open]){display:block}
+.sys-fail[hidden]{display:none}
+.sys-fail summary{width:100%;cursor:pointer;list-style:none;user-select:none}
+.sys-fail summary::-webkit-details-marker{display:none}
+.sys-fail summary::after{content:' ›';display:inline-block;transition:transform .16s}
+.sys-fail[open] summary::after{transform:rotate(90deg)}
 .sys-panel button{height:28px;padding:0 10px;border-radius:6px;border:1px solid hsl(210 5% 30%);background:hsl(210 5% 16%);color:hsl(60 9% 96%);font:500 12px var(--font);cursor:pointer;transition:background .16s}
 .sys-panel button:hover{background:hsl(210 4% 23%)}
 .sys-caution{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;padding:7px 10px;border-radius:6px;background:hsl(0 78% 40%);animation:sys-flash 1s steps(1,end) infinite}
@@ -24,6 +29,8 @@
 .sys-caution strong{font:600 13px var(--font);letter-spacing:.8px}
 .sys-caution-light{width:10px;height:10px;border-radius:50%;background:hsl(38 100% 62%);box-shadow:0 0 8px hsl(38 100% 62%)}
 @keyframes sys-flash{50%{background:hsl(0 65% 25%)}}
+.sys-caution.amber{background:hsl(38 90% 42%);animation:none}
+.sys-caution.amber .sys-caution-light{background:hsl(48 100% 70%)}
 .sys-checklist{margin:8px 0 10px;padding-left:20px;font-size:12.5px;line-height:1.45}
 .sys-checklist li{color:hsl(60 9% 96%)}
 .sys-checklist li.done{color:hsl(77 88% 67%)}
