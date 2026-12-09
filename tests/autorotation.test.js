@@ -58,7 +58,7 @@ test('raising the collective out of an autorotation arrests the descent at once,
 });
 
 test('a timely collective pull at the bottom of an autorotation lands or hovers safely; too late still crashes', () => {
-  const pull = { helicopter: 30, transport: 40, tandem: 40 };
+  const pull = { helicopter: 30, transport: 40, tandem: 40, tiltrotor: 35 };
   for (const id of ROTORCRAFT) {
     for (const [height, safe] of [[pull[id], true], [10, false]]) {
       const flight = helicopter(id, 150), s = flight.state, inputs = new FlightInputs(0), f = flight.type.flight;
