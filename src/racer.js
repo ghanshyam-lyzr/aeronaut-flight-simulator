@@ -6,6 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { slideCanopy } from './sliding-canopy.js';
+import { createExhaustFlames } from './exhaust-flames.js';
 import { batchModel } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -101,6 +102,7 @@ export function createRacer() {
   patch(-3.92, -1.02, Math.PI / 2 - 0.36, Math.PI / 2 + 0.36, materials.graphite, 0.018, 26, 4);
   // Racing band around the rear fuselage between two saffron pinstripes.
   ring(1.3, 1.75, materials.accent, 0.008); ring(1.2, 1.25, materials.stripe, 0.01); ring(1.8, 1.85, materials.stripe, 0.01);
+  const outlets = [];
   for (const side of [-1, 1]) {
     const at = angle => side > 0 ? angle : Math.PI - angle;
     // A thin saffron pinstripe along each side from the cowl to the tail.
@@ -109,8 +111,11 @@ export function createRacer() {
     for (let i = 0; i < 6; i++) {
       const z = -3.55 + i * 0.21, [x, y] = hull(z, at(0.4), 0.02);
       const stub = box(x, y, z, 0.13, 0.07, 0.1, materials.exhaust); stub.rotation.z = side * 0.4;
+      outlets.push([x + side * 0.09, y - 0.03, z]);
     }
   }
+  // Flames flicker at the stubs' outlets at idle and low power.
+  const exhaust = createExhaustFlames(group, outlets, 0.26);
   // Chin radiator scoop: an accent duct under the cowl with a dark open mouth, faired back into the belly.
   const duct = part(new THREE.CylinderGeometry(0.17, 0.21, 0.9, 18, 1, true), materials.accent);
   duct.rotation.x = Math.PI / 2; duct.position.set(0, -0.5, -3.3); duct.scale.set(1.3, 1, 1);
@@ -230,6 +235,7 @@ export function createRacer() {
       rig.update(dt, state);
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
+      exhaust.update(dt, state, spool);
       canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, 0.75);
       if (!state.crashed) for (const r of rotors) r.rotation.z += dt * (8 + spool * 155);
       // Gear travels in about three seconds; a fresh flight or the ground places it at once.
@@ -262,6 +268,7 @@ export function createRacer() {
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get sit() { return stance.sit; },
     get canopy() { return canopyOpening; },
+    get exhaustFlames() { return exhaust.strength; },
     get lights() { return rig.lights; },
     setCockpit(enabled) { stance.root.visible = !enabled; },
     dispose() { disposeObject(stance.root); },
