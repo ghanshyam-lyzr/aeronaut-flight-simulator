@@ -30,7 +30,8 @@ import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { meadowShader, meadowBloom } from './meadows.js';
-import { buildRiver } from './rivers.js';
+import { buildRiver, buildJetties } from './rivers.js';
+import { buildWaterfalls } from './waterfalls.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -180,7 +181,7 @@ function makeTerrainMaterial() {
       meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture,cover);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       // The Vérane's shingle banks and the lusher grass along it (terrain.js).
-      meadow=riverBanks(meadow,p.xz,grain);
+      meadow=riverBanks(meadow,p.xz,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
       float cliff=smoothstep(.15,.52,slope);
@@ -2552,6 +2553,8 @@ export function createWorld(scene, renderer, workers = null) {
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   // The Vérane, running down Val Verdance into Lac Vérane; its water shares the lake's sun, sky and clock.
   scene.add(buildRiver(lake.material.uniforms));
+  // Waterfalls off the valley's walls, streams across its floor, and Lac Vérane's jetties.
+  scene.add(buildWaterfalls(lake.material.uniforms)); scene.add(buildJetties());
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };

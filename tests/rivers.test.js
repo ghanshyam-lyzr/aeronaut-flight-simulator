@@ -49,19 +49,19 @@ test('the GLSL twin cuts the same channel and lake', () => {
   assert.ok(worst < 1e-6, `${worst}`);
 });
 
-test('the water is laid over the drawn ground, never under it, and ends in the lake', () => {
+test('the water is laid flush on the drawn ground and ends in the lake', () => {
   assert.equal(DRAWN_SPACING, WORLD.tileSize / SEGMENTS);
   const sections = riverSections();
   assert.ok(sections.length > 4000);
   for (const s of sections) {
-    for (const off of [-1, 0, 1]) assert.ok(s.y >= drawnHeight(s.x + off * (s.half + RIBBON.overlap), s.z) + RIBBON.lift - 1e-6, `${s.z}`);
-    assert.ok(s.y >= s.surface);
+    // Flush on the drawn ground, at every vertex across.
+    s.heights.forEach((y, k) => assert.ok(Math.abs(y - RIBBON.lift - drawnHeight(s.x + (k / (RIBBON.across - 1) * 2 - 1) * (s.half + RIBBON.overlap), s.z)) < 1e-6, `${s.z}`));
   }
   const end = sections.at(-1);
   assert.ok(end.z > RIVER.mouth - 600 && groundHeight(end.x, end.z) < WATER_LEVEL);
   const g = riverGeometry(sections);
-  assert.equal(g.attributes.position.count, sections.length * 2);
-  assert.equal(g.index.count, (sections.length - 1) * 6);
+  assert.equal(g.attributes.position.count, sections.length * RIBBON.across);
+  assert.equal(g.index.count, (sections.length - 1) * (RIBBON.across - 1) * 6);
 });
 
 test('nothing grows in the river; reeds line it, and no tree stands in it', () => {
@@ -80,4 +80,36 @@ test('the Ligne de Verdance crosses the river on viaducts, clear of the water', 
   const over = line.samples.filter(p => p.river);
   assert.ok(over.length >= 5);
   for (const p of over) assert.ok(p.y > riverSurface(p.z) + 3 && p.y > groundHeight(p.x, p.z) + 3, `${p.z}`);
+});
+
+test('waterfalls spill off both walls of Val Verdance and run on into the river', async () => {
+  const { waterfalls, FALLS, streamGeometry } = await import('../src/waterfalls.js');
+  const falls = waterfalls();
+  assert.equal(falls.length, FALLS.count);
+  assert.deepEqual(falls.map(f => [f.x, f.z]), waterfalls().map(f => [f.x, f.z]));
+  const sides = new Set(falls.map(f => Math.sign(f.x - riverX(f.z))));
+  assert.equal(sides.size, 2);
+  for (const f of falls) {
+    assert.ok(f.drop > 300 && f.steep > 200, `${f.drop} ${f.steep}`);
+    const end = f.path.at(-1);
+    assert.ok(Math.abs(end.x - riverX(end.z)) < riverHalf(end.z) + 2);
+    // Downhill all the way, give or take the drawn ground's creases.
+    for (let i = 1; i < f.path.length; i++) assert.ok(f.path[i].y < f.path[i - 1].y + 1.5);
+    const g = streamGeometry(f.path);
+    assert.equal(g.attributes.position.count, f.path.length * 2);
+  }
+});
+
+test('Lac Vérane has two jetties out from its shores, with boats', async () => {
+  const { lakeJetties, jettyGeometry, JETTY } = await import('../src/rivers.js');
+  const jetties = lakeJetties();
+  assert.equal(jetties.length, JETTY.bearings.length);
+  for (const j of jetties) {
+    // From the shore out over the water.
+    assert.ok(drawnHeight(j.x, j.z) >= WATER_LEVEL);
+    assert.ok(groundHeight(j.x + Math.cos(j.angle) * JETTY.length, j.z + Math.sin(j.angle) * JETTY.length) < WATER_LEVEL);
+  }
+  const g = jettyGeometry(jetties);
+  g.computeBoundingBox();
+  assert.ok(g.boundingBox.max.y < WATER_LEVEL + 2 && g.boundingBox.min.y > WATER_LEVEL - 4);
 });

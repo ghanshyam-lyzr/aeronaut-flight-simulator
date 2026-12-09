@@ -3,7 +3,7 @@
 // arithmetic in GLSL, so water always knows its true depth. Keep them in step:
 // every change below has its twin in the template further down.
 import { AIRFIELD } from './airfield.js';
-import { SHAPES, ROUTES, WORLD, CORE } from './regions.js';
+import { SHAPES, ROUTES, WORLD, CORE, WATER_LEVEL } from './regions.js';
 import { GRADED_AIRPORTS } from './airports.js';
 import { numerics, nativeSurface, nativeTerrain, sampleNativeGrid } from './wasm/runtime.js';
 
@@ -592,7 +592,15 @@ float riverLineX(float z) {
   return mix(wc - (riverLineNoise(wc * .0006 + 7., z * .0006 + 3.) - .5) * 700. + meander, ${v(A.x + AVOID_SIDE * A.offset)} + meander * .3, 1. - smoothstep(${v(A.reach[0])}, ${v(A.reach[1])}, abs(z - ${v(A.z)})));
 }
 float riverLineHalf(float z) { return mix(${v(RIVER.half[0])}, ${v(RIVER.half[1])}, smoothstep(${v(RIVER.from)}, ${v(RIVER.mouth)}, z)) * (.4 + .6 * smoothstep(${v(RIVER.from)}, ${v(RIVER.from + 800)}, z)); }
-vec3 riverBanks(vec3 ground, vec2 p, float grain) {
+vec3 riverBanks(vec3 ground, vec2 p, float height, float grain) {
+  // Lac Vérane's beaches: pale sand where its shore shelves into the water, darker where it is wet.
+  vec2 lake = (p - vec2(${v(RIVER.lake.x)}, ${v(RIVER.lake.z)})) / vec2(${v(RIVER.lake.rx)}, ${v(RIVER.lake.rz)});
+  if (dot(lake, lake) < 2.) {
+    float top = ${v(WATER_LEVEL + .7)} + riverLineNoise(p.x * .02, p.y * .02) * .7;
+    vec3 sand = mix(vec3(.55, .5, .38), vec3(.66, .6, .46), riverLineNoise(p.x * .3, p.y * .3)) * (.9 + grain * .2);
+    sand = mix(sand * .7, sand, smoothstep(${v(WATER_LEVEL + .1)}, ${v(WATER_LEVEL + .6)}, height));
+    ground = mix(sand, ground, smoothstep(top - .4, top + .4, height));
+  }
   if (p.y < ${v(RIVER.from - 100)} || p.y > ${v(RIVER.to + 100)} || abs(p.x - ${v(W.x + 2000)}) > 9000.) return ground;
   float d = abs(p.x - riverLineX(p.y)), halfW = riverLineHalf(p.y);
   if (d > halfW + 40.) return ground;
