@@ -1,4 +1,5 @@
 import './style.css';
+import './world-map.css';
 import '@fontsource/dm-sans/400.css';
 import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/600.css';
@@ -58,6 +59,7 @@ import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wi
 import { landingReport, landingGrade, runwayTouchdown, runwayTouchdownText } from './landing-rate.js';
 import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
 import { createMainMenu } from './main-menu.js';
+import { createWorldMap } from './world-map-screen.js';
 import { createMenuHangar, menuShot, MENU_SHOTS } from './menu-hangar.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
@@ -858,6 +860,7 @@ function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(
 const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ'];
 window.addEventListener('keydown',e=>{
  if(dialog.open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
+ if(worldMap.isOpen())return;
  if(menuState.open){if(!e.repeat&&!e.target.closest?.('.main-menu button')&&mainMenu.key(e))e.preventDefault();else if(e.key==='Enter'&&e.target.closest?.('.main-menu button'))return;return;}
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
@@ -1025,7 +1028,14 @@ const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.ty
  units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
  selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();},weather:()=>`${weatherData[settings.weather].label} · ${weatherData[settings.weather].time}`,environment:()=>showDialog('environment'),
  takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
- mission:kind=>{closeMainMenu();showDialog(kind);},career:()=>{const v=careerView(career,missionProgress);return{name:v.name,rank:v.rank.title,balance:formatMoney(v.balance),points:v.points,ratings:v.ratingsEarned,ratingsTotal:v.ratings.length,owned:v.owned,fleetSize:v.fleetSize,missions:v.missions,missionsTotal:v.missionsTotal};},careerScreen:()=>{closeMainMenu();showDialog('career');},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
+ mission:kind=>{closeMainMenu();showDialog(kind);},career:()=>{const v=careerView(career,missionProgress);return{name:v.name,rank:v.rank.title,balance:formatMoney(v.balance),points:v.points,ratings:v.ratingsEarned,ratingsTotal:v.ratings.length,owned:v.owned,fleetSize:v.fleetSize,missions:v.missions,missionsTotal:v.missionsTotal};},careerScreen:()=>{closeMainMenu();showDialog('career');},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore'),worldMap:()=>worldMap.open()});
+// The world map selector (src/world-map-screen.js), opened from the menu: choose a field and runway, the time of day and weather.
+// The hangar is not drawn while it covers the screen; choosing a field reparks the aircraft there.
+const worldMap=createWorldMap($('menu-root'),{selected:()=>({id:selection.id,runway:selection.runway}),aircraft:()=>({id:flight.type.id,name:flight.type.name}),units:()=>settings.units,
+ weathers:()=>Object.entries(weatherData).map(([id,w])=>({id,...w})),weather:()=>settings.weather,setWeather:v=>setWeather(v,false),
+ choose:(id,runway)=>{selection.select(id,runway);if(menuState.open){if(menuState.parkedAt!==`${selection.id}|${selection.runway}|${flight.type.id}`){parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();}mainMenu.refresh();$('menu-airport').focus({preventScroll:true});}sceneDirty=true;},
+ fly:(id,runway)=>{selection.select(id,runway);closeMainMenu();runwayStart(selection.field);},
+ closed:()=>{sceneDirty=true;mainMenu.refresh();$('menu-airport').focus({preventScroll:true});}});
 function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;buildMenuHangar();sceneDirty=true;}
 // The hangar set (src/menu-hangar.js) stands around the parked aircraft while the menu is open.
 function aircraftRadius(){const id=flight.type.id;if(!menuState.radius[id]){menuBox.setFromObject(aircraft.group);menuState.radius[id]=Math.max(4,menuBox.getBoundingSphere(menuSphere).radius);}return menuState.radius[id];}
@@ -1045,7 +1055,7 @@ function openMainMenu(){
  paused=false;$('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;missionResultShown=false;
  menuState.open=true;menuState.shot=0;menuState.shotStart=frameTime;parkForMenu();document.body.classList.add('in-menu');clearControls();resize();mainMenu.open();
 }
-function closeMainMenu(){if(!menuState.open)return;menuState.open=false;world.finish();disposeMenuHangar();document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
+function closeMainMenu(){if(!menuState.open)return;menuState.open=false;worldMap.close(false);world.finish();disposeMenuHangar();document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
 function leaveMenuForFlight(){if(menuState.open&&!menuState.parking)closeMainMenu();}
 const menuBox=new THREE.Box3(),menuSphere=new THREE.Sphere(),menuLook=new THREE.Vector3(),menuOrigin=new THREE.Vector3(),menuUp=new THREE.Vector3(0,1,0);
 function menuCamera(dt){
@@ -1105,7 +1115,7 @@ const clock=new THREE.Clock();
 function tick(){
  requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.25);frameTime+=dt;
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
- if(menuState.open&&!document.hidden)sceneDirty=true;
+ if(menuState.open&&!document.hidden&&!worldMap.isOpen())sceneDirty=true;
  if(canFly){
   controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;flight.update(step,autopilot.command(flight,step,inputs));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
@@ -1133,5 +1143,5 @@ if(query.has('mission')&&missionById(query.get('mission'))){if(!catalogAvailabil
 if(menuFirst)openMainMenu();
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
-Object.assign(window.aeronaut,{openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
+Object.assign(window.aeronaut,{openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
 $('pause-menu').onclick=()=>openMainMenu();document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();openMainMenu();});

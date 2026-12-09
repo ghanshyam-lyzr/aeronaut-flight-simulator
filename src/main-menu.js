@@ -41,7 +41,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /**
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
- * mission(kind), settings(), log(), explore(); optionally catalog() ({ count, kinds }) and missions() for the mission catalog,
+ * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), catalog() ({ count, kinds }) and missions() for the mission catalog,
  * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen().
  */
 export function createMainMenu(root, api) {
@@ -67,7 +67,7 @@ export function createMainMenu(root, api) {
     </nav>
   </div>
   <aside class="menu-panel" id="menu-panel" hidden><button class="menu-panel-close" id="menu-panel-close" aria-label="Close panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="menu-panel-body"></div></aside>
-  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>Change</em></button><button id="menu-weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="menu-weather-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · Enter to fly</span></footer>
+  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>World map</em></button><button id="menu-weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="menu-weather-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · M world map · Enter to fly</span></footer>
 </section>`;
   const $ = id => root.querySelector(`#${id}`), menu = $('main-menu');
   let panel = null;
@@ -120,13 +120,15 @@ export function createMainMenu(root, api) {
   $('menu-takeoff').onclick = () => api.takeOff();
   $('menu-air').onclick = () => api.airStart();
   $('menu-settings').onclick = () => api.settings();
-  $('menu-airport').onclick = () => api.explore();
+  const worldMap = () => api.worldMap ? api.worldMap() : api.explore();
+  $('menu-airport').onclick = worldMap;
   $('menu-weather').onclick = () => api.environment?.();
   $('menu-panel-close').onclick = hidePanel;
   root.querySelectorAll('[data-menu-panel]').forEach(b => { b.onclick = () => panel === b.dataset.menuPanel ? hidePanel() : showPanel(b.dataset.menuPanel); });
   menu.addEventListener('keydown', e => {
     if (e.target.closest('.menu-panel')) { if (e.key === 'Escape') { e.preventDefault(); hidePanel(); } return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
+    else if ((e.key === 'm' || e.key === 'M') && !e.repeat) { e.preventDefault(); worldMap(); }
   });
 
   return {
@@ -140,6 +142,7 @@ export function createMainMenu(root, api) {
     key(e) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { step(e.key === 'ArrowLeft' ? -1 : 1); return true; }
       if (e.key === 'Enter') { api.takeOff(); return true; }
+      if (e.key === 'm' || e.key === 'M') { worldMap(); return true; }
       if (e.key === 'Escape' && panel) { hidePanel(); return true; }
       return false;
     },
