@@ -37,9 +37,29 @@ sits under the glareshield; the latest line is bright, older lines fade.
 - Frequencies come from the field's identifier (tower 118–127 MHz, ground 121.6–121.95, departure 124–127), so
   the same field always has the same ones.
 
+## Transmit, taxi and hold short (milestone 2)
+
+- **The pilot makes the calls.** A call that is due waits in the panel as a pulsing *Transmit* row with its text;
+  **X** or the button sends it and the tower answers. Ready for departure, inbound and final are the pilot's to
+  make; the departure climb report, *traffic in sight* and a go-around go out by themselves. Take off without
+  calling and the tower notices (*you departed without a clearance!*); land without calling final and the welcome
+  becomes a telling-off. `window.aeronaut.setRadioAuto(true)` sends every call at once.
+- **From the stand.** Explore's *Taxi out from the stand* (or `?start=stand`) parks the aircraft on the apron facing
+  the taxi lane. The first call goes to *Ground* for taxi; the clearance names the holding point and the runway
+  the field's circuit uses, and the route is drawn on the ground (`src/taxi-guide.js`): chartreuse studs along the
+  taxi lane, a yellow hold-short bar, an ivory stub onto the centreline. Taxiing before the clearance, or rolling
+  onto the runway before take-off clearance, is called out. At the holding point the ready call is prompted; the
+  guide disappears with the take-off clearance.
+- **Hold short.** When the field's circuit aircraft is on final, landing or rolling, the ready call is answered
+  with *hold position, traffic final runway 36*; the clearance follows by itself once the runway is free, and
+  rolling anyway earns *hold position! Traffic on the runway.*
+
+![At the stand: the taxi route and the prompt](atc/after-stand-1280.png)
+![Taxi clearance given](atc/after-taxi-1280.png)
+
 ## The panel
 
-Under the glareshield, centred: the station (*ALPINE TOWER 126.775*), the phase, and the last four calls. The pilot's
+Under the glareshield between the tapes, centred: the station (*ALPINE TOWER 126.775*), the phase, and the last four calls. The pilot's
 calls are blue-labelled, the tower's chartreuse when latest, overheard traffic in italics. The radio button in the
 right-hand tools turns it off and on (kept on this browser); the H key hides it with the other panels. The flight
 clock drives the replies, so a paused flight pauses the tower. Narrow screens move it above the instruments; phones

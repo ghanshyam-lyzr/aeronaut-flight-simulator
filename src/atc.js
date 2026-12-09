@@ -3,6 +3,8 @@
 // machine over the flight state and the field geometry; no DOM, wall clock or audio. main.js draws the radio log.
 import { AIRPORTS, localCoordinates } from './airports.js';
 import { routeLegs } from './hub-airport.js';
+import { circuitRoute, fieldToWorld } from './circuit-traffic.js';
+import { parkingSpots } from './airfield-dressing.js';
 import { windText } from './wind.js';
 
 const KNOT = 0.514444, FT = 3.28084, NM = 1852;
@@ -64,14 +66,62 @@ export function routePhase(route, time, timing = routeLegs(route), centre = 0) {
 
 const LOG = 14;
 
+/**
+ * The taxi route from a stand of the field to the holding point of the runway its circuit aircraft uses, in the
+ * field's frame: the stand (not the circuit aircraft's own), the taxi lane as that aircraft taxis it, the holding
+ * point just short of the runway and the line-up point on the centreline. Null where the field has no circuit.
+ */
+export function taxiRoute(airport) {
+  const route = circuitRoute(airport);
+  if (!route) return null;
+  const spots = parkingSpots(airport), stand = spots.find(s => s !== route.stand && Math.abs(s.along - route.stand.along) > 1) ?? spots[0] ?? route.stand;
+  const pts = route.points, lineUp = pts.findIndex((p, i) => i > 0 && Math.abs(p.cross) < 1 && p.hold > 0);
+  if (lineUp < 2) return null;
+  let hold = lineUp - 1;
+  while (hold > 1 && Math.abs(pts[hold].cross) < 5) hold--;
+  const lane = pts[1];
+  const points = [{ cross: stand.cross, along: stand.along }, { cross: lane.cross, along: stand.along }, ...pts.slice(2, hold + 1).map(p => ({ cross: p.cross, along: p.along }))];
+  const runway = route.dir === 1 ? airport.runway : airport.reciprocal;
+  return { stand: { cross: stand.cross, along: stand.along, yaw: stand.yaw }, points, hold: { cross: pts[hold].cross, along: pts[hold].along },
+    lineUp: { cross: pts[lineUp].cross, along: pts[lineUp].along }, runway, dir: route.dir,
+    /** The same route in world [x, z] pairs. */
+    world: p => fieldToWorld(airport, p.cross, p.along) };
+}
+
+/** A traffic phase that keeps a runway busy for a departure waiting at the holding point. */
+const BUSY = new Set(['final', 'landing', 'rolling']);
+
 export class AirTraffic {
   constructor({ fields = AIRPORTS, heightAt = () => 10 } = {}) {
     this.fields = fields; this.heightAt = heightAt; this.log = []; this.phase = 'none'; this.field = null; this.station = null;
     this.still = 0; this.calledReady = false; this.landed = false; this.lastAdvisory = -1e9; this.lastOverheard = new Map(); this.seen = new Set();
     this.lowest = Infinity; this.pending = []; this.noFinalUntil = 0; this.leftField = null;
+    // Manual radio: the pilot's calls wait as a prompt until transmit(); `auto` sends them at once.
+    this.auto = false; this.prompt = null; this.holding = null; this.taxi = null; this.clearedTakeoff = false; this.clearedLand = false; this.warned = new Set();
   }
 
-  reset() { this.phase = 'none'; this.field = null; this.still = 0; this.calledReady = false; this.landed = false; this.pending = []; this.lowest = Infinity; this.noFinalUntil = 0; this.leftField = null; }
+  reset() { this.phase = 'none'; this.field = null; this.still = 0; this.calledReady = false; this.landed = false; this.pending = []; this.lowest = Infinity; this.noFinalUntil = 0; this.leftField = null;
+    this.prompt = null; this.holding = null; this.taxi = null; this.clearedTakeoff = false; this.clearedLand = false; this.warned = new Set(); }
+
+  /** The pilot is parked at a stand of `field` with a taxi route: the first call is for taxi, and the route is kept for the guide. */
+  parkAtStand(field, route = taxiRoute(field)) {
+    this.reset(); this.phase = 'stand'; this.field = field; this.taxi = route; this.calledReady = true; this.landed = false;
+    this.station = { field: field.id, name: `${field.name.split(' ')[0]} Ground`, freq: frequencies(field).ground };
+  }
+
+  /** A pilot call: sent at once in auto mode, otherwise held as the prompt until transmit(). `replies` may be a function of the time. */
+  offer(id, station, text, time, replies, then = null) {
+    if (this.auto) { this.prompt = null; this.send({ id, station, text, replies, then }, time); return; }
+    if (this.prompt?.id !== id) this.prompt = { id, station, text, replies, then, since: time };
+  }
+  send(p, time) {
+    this.say('pilot', p.station, p.text, time);
+    for (const [from, station, text, delay] of (typeof p.replies === 'function' ? p.replies(time) : p.replies) ?? []) this.say(from, station, text, time, delay ?? 2.5);
+    p.then?.(time);
+  }
+  /** Transmit the prompted call; false when nothing is waiting. */
+  transmit(time) { const p = this.prompt; if (!p) return false; this.prompt = null; this.send(p, time); return true; }
+  warn(key, from, station, text, time, delay = 0) { if (this.warned.has(key)) return; this.warned.add(key); this.say(from, station, text, time, delay); }
 
   /** The nearest field within `within` metres, with the aircraft's runway-frame coordinates there. */
   nearest(position, within = 15000) {
@@ -98,31 +148,55 @@ export class AirTraffic {
     const cs = callsign(type), pos = state.position, near = this.nearest(pos), agl = pos.y - Math.max(10, this.heightAt(pos.x, pos.z));
     const tower = f => `${f.name.replace(/ (Regional|International|Lakeside|Meadow|Field|Côte|Estuary)$/, '')} Tower`;
     // An external reset or an aircraft change starts the radio afresh.
-    if (state.flightTime < (this.lastTime ?? 0) || state.aircraft !== this.aircraft) this.reset();
+    if (state.flightTime < (this.lastTime ?? 0) || (this.aircraft !== undefined && state.aircraft !== this.aircraft)) this.reset();
     this.lastTime = state.flightTime; this.aircraft = state.aircraft;
     if (state.crashed) { this.pending = []; this.flush(time); return []; }
     const stationary = state.grounded && Math.abs(state.speed) < 0.5;
     this.still = stationary ? this.still + dt : 0;
     const f = near?.field ?? null, L = f?.runwayLength ?? 0, onField = !!near && near.local.along > -400 && near.local.along < L + 400 && Math.abs(near.local.cross) < 500;
-    if (f) this.station = { field: f.id, name: tower(f), freq: frequencies(f).tower };
+    const onRunway = !!near && near.local.along > -30 && near.local.along < L + 30 && Math.abs(near.local.cross) < f.runwayWidth / 2 + 2;
+    if (f && this.phase !== 'stand' && this.phase !== 'taxi') this.station = { field: f.id, name: tower(f), freq: frequencies(f).tower };
+    const ground = f ? `${f.name.split(' ')[0]} Ground` : 'Ground';
+    const busy = () => traffic.find(a => a.field === this.field?.id && BUSY.has(a.phase)) ?? null;
+    const departed = (field, cleared) => { this.phase = 'departure'; this.field = field; this.lowest = Infinity; this.prompt = null; this.holding = null; this.taxi = null; const fq = frequencies(field);
+      if (cleared) this.say('tower', tower(field), `${cs.short}, airborne, contact Departure ${fq.departure}, good day.`, time, 1);
+      else this.say('tower', tower(field), `${cs.short}, you departed without a clearance! Call ready for departure next time. Contact Departure ${fq.departure}.`, time, 1);
+      this.say('pilot', `${field.name.split(' ')[0]} Departure`, `Departure, ${cs.full}, climbing through ${feet(pos.y)}.`, time, 4); };
 
     switch (this.phase) {
       case 'none':
-        if (state.grounded && onField) { this.phase = 'parked'; this.field = f; this.calledReady = false; }
+        if (state.grounded && onField) { this.phase = 'parked'; this.field = f; this.calledReady = false; this.clearedTakeoff = false; }
         else if (!state.grounded) this.phase = agl > 40 && near && near.distance < 12000 && !this.landed ? 'arrival-pending' : 'enroute';
         break;
+      case 'stand': {
+        if (!state.grounded) { departed(this.field, false); break; }
+        const rwy = this.taxi?.runway ?? runwayFor(this.field, state.heading).designator;
+        this.offer('taxi', ground, `${ground}, ${cs.full}, ${type.type.toLowerCase()}, at the stand, request taxi for departure.`, time,
+          [['tower', ground, `${cs.short}, ${ground}, taxi to holding point runway ${rwy}, hold short. Contact Tower ${frequencies(this.field).tower} when ready.`, 2.5]],
+          () => { this.phase = 'taxi'; this.station = { field: this.field.id, name: tower(this.field), freq: frequencies(this.field).tower }; });
+        if (Math.abs(state.speed) > 2) this.warn('taxi-without', 'tower', ground, `${cs.short}, you are taxiing without a clearance. Call ${ground} for taxi first.`, time);
+        break; }
+      case 'taxi': {
+        if (!state.grounded && agl > 40) { departed(this.field, false); break; }
+        const h = this.taxi?.hold, atHold = !h || (Math.hypot(near.local.along - h.along, near.local.cross - h.cross) < 60);
+        if (onRunway && !this.clearedTakeoff) this.warn('runway-without', 'tower', tower(this.field), `${cs.short}, hold short! You are not cleared to enter runway ${this.taxi?.runway ?? ''}.`.replace(' .', '.'), time);
+        if (atHold || onRunway) { this.phase = 'parked'; this.calledReady = false; }
+        break; }
       case 'parked': {
         if (state.grounded && !onField) { this.phase = 'none'; break; }
         const rolling = state.grounded && (state.throttle > 0.4 || Math.abs(state.speed) > 3);
         if (!this.calledReady && ((this.still > 2 && !this.landed) || rolling)) {
-          const rwy = runwayFor(f, state.heading);
+          const rwy = this.taxi?.runway ?? runwayFor(f, state.heading).designator;
           this.calledReady = true; this.landed = false;
-          this.say('pilot', tower(f), `${tower(f)}, ${cs.full}, ${type.type.toLowerCase()}, ready for departure runway ${rwy.designator}.`, time);
-          this.say('tower', tower(f), `${cs.short}, ${tower(f)}, ${windCall(wind)}, runway ${rwy.designator}, cleared for take-off.`, time, 2.5);
+          this.offer('ready', tower(f), `${tower(f)}, ${cs.full}, ${type.type.toLowerCase()}, ready for departure runway ${rwy}.`, time, () => {
+            const other = busy();
+            if (other) { this.holding = { runway: rwy, since: time }; return [['tower', tower(f), `${cs.short}, ${tower(f)}, hold position, traffic ${other.phase} runway ${other.runway ?? rwy}.`, 2.5]]; }
+            this.clearedTakeoff = true; return [['tower', tower(f), `${cs.short}, ${tower(f)}, ${windCall(wind)}, runway ${rwy}, cleared for take-off.`, 2.5]];
+          });
         }
-        if (!state.grounded && agl > 40) { this.phase = 'departure'; this.field = f; this.lowest = Infinity;
-          const fq = frequencies(f); this.say('tower', tower(f), `${cs.short}, airborne, contact Departure ${fq.departure}, good day.`, time, 1);
-          this.say('pilot', `${f.name.split(' ')[0]} Departure`, `Departure, ${cs.full}, climbing through ${feet(pos.y)}.`, time, 4); }
+        if (this.holding && !busy() && time - this.holding.since > 4) { this.clearedTakeoff = true; this.say('tower', tower(f), `${cs.short}, runway ${this.holding.runway}, ${windCall(wind)}, cleared for take-off.`, time); this.holding = null; }
+        if (this.holding && rolling && Math.abs(state.speed) > 8) this.warn('rolled-holding', 'tower', tower(f), `${cs.short}, hold position! Traffic on the runway.`, time);
+        if (!state.grounded && agl > 40) departed(f, this.clearedTakeoff);
         break; }
       case 'departure': {
         const d = Math.hypot(pos.x - this.field.x, pos.z - this.field.z);
@@ -133,35 +207,36 @@ export class AirTraffic {
         if (state.grounded) { this.phase = onField ? 'parked' : 'none'; this.calledReady = true; break; }
         if (near && near.distance < 12000 && agl < 1500 && (this.phase === 'arrival-pending' || !this.leftField || this.leftField !== f.id || near.distance < 6000)) {
           const rwy = runwayFor(f, state.heading), report = positionReport(f, pos), side = turn(rwy.heading, Math.atan2(pos.x - f.x, -(pos.z - f.z))) > 0 ? 'left' : 'right';
-          this.phase = 'arrival'; this.field = f; this.leftField = null;
-          this.say('pilot', tower(f), `${tower(f)}, ${cs.full}, ${report.miles} mile${report.miles === 1 ? '' : 's'} ${report.direction}, ${feet(pos.y)}, inbound for landing.`, time);
-          this.say('tower', tower(f), `${cs.short}, ${tower(f)}, ${windCall(wind)}, runway ${rwy.designator}, join ${side} downwind, report final.`, time, 3);
+          this.phase = 'arrival'; this.field = f; this.leftField = null; this.clearedLand = false; this.calledInbound = false;
+          this.offer('inbound', tower(f), `${tower(f)}, ${cs.full}, ${report.miles} mile${report.miles === 1 ? '' : 's'} ${report.direction}, ${feet(pos.y)}, inbound for landing.`, time,
+            [['tower', tower(f), `${cs.short}, ${tower(f)}, ${windCall(wind)}, runway ${rwy.designator}, join ${side} downwind, report final.`, 3]], () => { this.calledInbound = true; });
         }
         break; }
       case 'arrival': {
         const d = Math.hypot(pos.x - this.field.x, pos.z - this.field.z);
-        if (state.grounded) { this.phase = 'landed'; this.landed = true; this.say('tower', tower(this.field), `${cs.short}, welcome to ${this.field.name}. Taxi to the apron, monitor ground ${frequencies(this.field).ground}.`, time, 1); break; }
-        if (d > 15000) { this.phase = 'enroute'; this.leftField = this.field.id; this.say('tower', tower(this.field), `${cs.short}, leaving the zone, frequency change approved.`, time); break; }
+        if (state.grounded) { this.phase = 'landed'; this.landed = true; this.prompt = null; this.say('tower', tower(this.field), `${cs.short}, you landed without a clearance! Call final next time. Taxi to the apron, monitor ground ${frequencies(this.field).ground}.`, time, 1); break; }
+        if (d > 15000) { this.phase = 'enroute'; this.leftField = this.field.id; this.prompt = null; this.say('tower', tower(this.field), `${cs.short}, leaving the zone, frequency change approved.`, time); break; }
         const rwy = runwayFor(this.field, state.heading), at = localCoordinates({ ...this.field, heading: rwy.heading, x: this.field.x, z: this.field.z }, pos.x, pos.z);
         const along = rwy.designator === this.field.runway ? near.local.along : this.field.runwayLength - near.local.along;
         if (time >= (this.noFinalUntil ?? 0) && Math.abs(turn(rwy.heading, state.heading)) < 20 * Math.PI / 180 && along > -6000 && along < 200 && Math.abs(near.local.cross) < 400 && agl < 600) {
           this.phase = 'final'; this.lowest = agl;
           // A join instruction still waiting is overtaken by the final call.
           this.pending = this.pending.filter(m => !/report final\.$/.test(m.text));
-          this.say('pilot', tower(this.field), `Tower, ${cs.full}, final runway ${rwy.designator}.`, time);
-          this.say('tower', tower(this.field), `${cs.short}, runway ${rwy.designator}, cleared to land, ${windCall(wind)}.`, time, 2);
+          this.offer('final', tower(this.field), `Tower, ${cs.full}, final runway ${rwy.designator}.`, time,
+            [['tower', tower(this.field), `${cs.short}, runway ${rwy.designator}, cleared to land, ${windCall(wind)}.`, 2]], () => { this.clearedLand = true; this.calledInbound = true; });
         }
         void at;
         break; }
       case 'final': {
         this.lowest = Math.min(this.lowest, agl);
-        if (state.grounded) { this.phase = 'landed'; this.landed = true; this.say('tower', tower(this.field), `${cs.short}, welcome to ${this.field.name}. Taxi to the apron, monitor ground ${frequencies(this.field).ground}.`, time, 1.5); break; }
-        if (agl > this.lowest + 60 && state.verticalSpeed > 1.5) { this.phase = 'arrival'; this.noFinalUntil = time + 45;
+        if (state.grounded) { this.phase = 'landed'; this.landed = true; this.prompt = null;
+          this.say('tower', tower(this.field), this.clearedLand ? `${cs.short}, welcome to ${this.field.name}. Taxi to the apron, monitor ground ${frequencies(this.field).ground}.` : `${cs.short}, you landed without a clearance! Call final next time. Taxi to the apron, monitor ground ${frequencies(this.field).ground}.`, time, 1.5); break; }
+        if (agl > this.lowest + 60 && state.verticalSpeed > 1.5) { this.phase = 'arrival'; this.noFinalUntil = time + 45; this.prompt = null; this.clearedLand = false;
           this.say('pilot', tower(this.field), `${cs.full}, going around.`, time); this.say('tower', tower(this.field), `${cs.short}, roger, climb runway heading, report downwind.`, time, 2); }
         break; }
       case 'landed':
         if (!state.grounded && agl > 40) { this.phase = 'departure'; this.calledReady = true; this.say('tower', tower(this.field), `${cs.short}, airborne again, contact Departure ${frequencies(this.field).departure}.`, time, 1); break; }
-        if (stationary && this.still > 1.5) { this.phase = 'parked'; this.calledReady = false; }
+        if (stationary && this.still > 1.5) { this.phase = 'parked'; this.calledReady = false; this.clearedTakeoff = false; }
         break;
     }
 
@@ -186,7 +261,9 @@ export class AirTraffic {
     return this.flush(time);
   }
 
-  snapshot() { return { phase: this.phase, field: this.field?.id ?? null, station: this.station ? { ...this.station } : null, log: this.log.map(m => ({ ...m })) }; }
+  snapshot() { return { phase: this.phase, field: this.field?.id ?? null, station: this.station ? { ...this.station } : null, log: this.log.map(m => ({ ...m })),
+    prompt: this.prompt ? { id: this.prompt.id, station: this.prompt.station, text: this.prompt.text } : null, holding: !!this.holding, clearedTakeoff: this.clearedTakeoff, clearedLand: this.clearedLand,
+    taxi: this.taxi ? { runway: this.taxi.runway, hold: { ...this.taxi.hold } } : null, auto: this.auto }; }
 }
 
 /** The call another aircraft makes (or hears) as it enters a phase, for the overheard channel; null when it says nothing. */

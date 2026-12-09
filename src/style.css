@@ -616,14 +616,21 @@ body.in-menu .flight-stage{height:100%}
 @media(max-width:550px){.daily-stats{grid-template-columns:repeat(2,1fr)}.daily-name{font-size:20px}.daily-entry{margin:0 -13px;padding:9px 13px 11px}}
 
 /* The radio (src/atc.js): the tower's calls under the glareshield, the latest line bright, older ones fading. */
-.radio{position:absolute;top:236px;left:50%;transform:translateX(-62%);width:min(430px,calc(100% - 660px));min-width:330px;padding:8px 12px 7px;z-index:3;pointer-events:none}
+.radio{position:absolute;top:168px;left:50%;transform:translateX(-50%);width:min(470px,calc(100% - 820px));min-width:360px;padding:8px 12px 7px;z-index:3;pointer-events:none}
 .radio-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;font-size:11px;color:var(--muted)}
 .radio-station{display:inline-flex;align-items:center;gap:7px}.radio-station svg{width:14px;height:14px;color:var(--accent)}.radio-station b{font-family:var(--numbers);font-weight:500;font-size:13px;letter-spacing:1px;color:var(--foreground)}
 .radio-station span{font-family:var(--numbers);font-size:13px;color:var(--accent)}.radio-phase{font-size:11px;letter-spacing:.5px;text-transform:uppercase}
 .radio-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .radio-log li{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:11.5px;line-height:1.4;color:var(--subtle)}.radio-log li:not(.latest){opacity:.75}
-.radio-log li b{font-weight:500;white-space:nowrap;color:var(--subtle)}.radio-log li.latest{color:var(--foreground)}.radio-log li.latest b{color:var(--accent)}
+.radio-log li b{font-weight:500;white-space:nowrap;max-width:118px;overflow:hidden;text-overflow:ellipsis;color:var(--subtle)}.radio-log li.latest{color:var(--foreground)}.radio-log li.latest b{color:var(--accent)}
 .radio-log li.pilot b{color:hsl(199 70% 74%)}.radio-log li.pilot.latest b{color:hsl(199 80% 80%)}.radio-log li.traffic{font-style:italic}
 .hide-hud .radio{display:none}
 @media(max-width:1150px){.radio{top:auto;bottom:188px;left:16px;transform:none;width:min(420px,calc(100% - 32px));min-width:0}}
 @media(max-width:800px){.radio{display:none}}
+
+/* Transmit: the pilot's waiting call, sent with X or the button; the taxi guide is drawn in the world. */
+.radio-transmit{pointer-events:auto;display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:7px 10px;border-radius:6px;background:var(--accent);color:var(--accent-dark);font-size:12px;font-weight:600;text-align:left}
+.radio-transmit:hover{background:hsl(77 88% 72%)}.radio-transmit kbd{background:var(--accent-dark);color:var(--accent);border:0;border-radius:4px;padding:1px 6px;font-size:11px}
+.radio-transmit em{font-style:normal;font-weight:400;color:hsl(77 65% 18%);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes radio-pulse{50%{box-shadow:0 0 0 4px hsl(77 88% 67% / .35)}}.radio-transmit{animation:radio-pulse 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.radio-transmit{animation:none}}
