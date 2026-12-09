@@ -24,9 +24,22 @@ export const CITY = Object.freeze({
   // east-west every `street`; every fourth avenue is a tree-lined boulevard.
   grid: Object.freeze({ x0: 49500, z0: -10000, x1: 56100, z1: -200, avenue: 112, street: 92, boulevardEvery: 4,
     widths: Object.freeze({ avenue: 16, street: 12, boulevard: 28 }) }),
-  // The old town: lanes in rings about the cathedral square, crossed by radial lanes.
-  oldTown: Object.freeze({ x: 50720, z: -6350, radius: 440, rings: Object.freeze([135, 255, 375]), lanes: 7, lane: 6, square: Object.freeze([120, 90]) }),
-  cathedral: Object.freeze({ name: 'Cathédrale de Calmeterre', x: 50720, z: -6350, height: 72, radius: 60 }),
+  // The old town: lanes in rings about the cathedral square, crossed by radial
+  // lanes, on the 110 m terrace right up to the lip of the gorge.
+  oldTown: Object.freeze({ x: 50400, z: -6400, radius: 440, rings: Object.freeze([135, 255, 375]), lanes: 7, lane: 6, square: Object.freeze([120, 90]) }),
+  cathedral: Object.freeze({ name: 'Cathédrale de Calmeterre', x: 50400, z: -6400, height: 72, radius: 60 }),
+  // The promenade along the gorge rim west of the old town: paving `setback`
+  // metres in from where the ground first reaches `rim` metres, a balustrade on
+  // the gorge side and plane trees on the town side, joined to the old town by lanes.
+  promenade: Object.freeze({ name: 'Promenade de la Falaise', from: -7500, to: -5500, rim: 104, setback: 14, width: 8, scan: Object.freeze([49000, 50800]), lanes: Object.freeze([-6900, -6400, -5900]), gardens: 2 }),
+  // The Pont de la Calme: a cable-stayed bridge over the gorge south of
+  // downtown, its deck `from` to `to` metres along `dir` from (x, z), `deck`
+  // metres up, hung from two pylons `rise` metres over it; `approaches` are the
+  // grid junctions its ramps run to on either bank.
+  bridge: Object.freeze({ name: 'Pont de la Calme', x: 52400, z: -2800, dir: Object.freeze([Math.SQRT1_2, -Math.SQRT1_2]), from: -230, to: 360, deck: 103, width: 16,
+    pylons: Object.freeze([-110, 250]), rise: 72, stays: Object.freeze({ every: 20, count: 7 }), approaches: Object.freeze([[51964, -1536], [52972, -3652]]) }),
+  // A lattice television mast on the hill east of the city, lit at the top.
+  mast: Object.freeze({ name: 'Émetteur de la Calme', x: 56000, z: -9200, height: 180, legs: 3, foot: 9 }),
   // The station stands where the Ligne de la Calme starts, its hall along the
   // first 110 m of track on the south-west side and its square beyond the hall.
   station: Object.freeze({ name: 'Gare de Calmeterre', x: 52300, z: -5500, dir: Object.freeze([.534, .845]), hall: Object.freeze([110, 36, 11, 18]), square: Object.freeze([100, 70]) }),
@@ -83,6 +96,33 @@ export function urban(x, z) {
 
 /** True where the city is built up: no wood, hedge, orchard, farm, hamlet or village house stands here. */
 export const inCity = (x, z) => urban(x, z) >= SPARSE * .3;
+
+// The ground under the city, for the terrain shader: `cityCover` is urban()
+// in GLSL (the same hash and noise as farmland's, so the two agree), 1 over the
+// old town and the estate, 0 in the park; `cityGround` greys the meadow toward
+// paved plots and yards by it, so the city reads as a city from 30 km, however
+// coarse the terrain tiles are drawn there.
+const g = n => Number.isInteger(n) ? `${n}.` : `${n}`;
+export const cityShader = /* glsl */`
+float cityCover(vec2 p) {
+  if (abs(p.x - ${g(CITY.x)}) > 4300. || abs(p.y - ${g(CITY.z)}) > 5600.) return 0.;
+  float d = distance(p, vec2(${g(CITY.x)}, ${g(CITY.z)})) * (.86 + farmNoise(p * .0012 + vec2(5., 9.)) * .28);
+  float cover = 1. - smoothstep(${g(CITY.inner)}, ${g(CITY.suburbs)}, d);
+  cover = max(cover, 1. - smoothstep(${g(CITY.oldTown.radius)}, ${g(CITY.oldTown.radius + 70)}, distance(p, vec2(${g(CITY.oldTown.x)}, ${g(CITY.oldTown.z)}))));
+  vec2 e = (p - vec2(${g(CITY.industry.x)}, ${g(CITY.industry.z)})) / vec2(${g(CITY.industry.rx + 60)}, ${g(CITY.industry.rz + 60)});
+  cover = max(cover, 1. - smoothstep(.9, 1.05, length(e)));
+  vec2 k = (p - vec2(${g(CITY.park.x)}, ${g(CITY.park.z)})) / vec2(${g(CITY.park.rx)}, ${g(CITY.park.rz)});
+  return cover * smoothstep(.9, 1.15, length(k));
+}
+vec3 cityGround(vec3 ground, vec2 p, float height, float slope, float grain) {
+  // Only the terraces are built on: the gorge's walls and floor stay as they are.
+  float cover = cityCover(p) * smoothstep(80., 96., height) * (1. - smoothstep(.12, .3, slope));
+  if (cover <= .001) return ground;
+  // Paved plots and yards in the centre, gardens between the houses further out.
+  vec3 paved = vec3(.24, .235, .22) * (.88 + grain * .24);
+  return mix(ground, paved, cover * (.6 + .38 * smoothstep(.3, 1., cover)));
+}
+`;
 
 /** A building's four ground corners, for an `angle` that turns its local z axis along its street. */
 export function cornersOf({ x, z, w, d, angle }) {
@@ -234,6 +274,66 @@ function oldTown(place, streets) {
   });
 }
 
+/** Distance from (x, z) to the segment ab. */
+export function segmentDistance(x, z, [ax, az], [bx, bz]) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2));
+  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+}
+
+/**
+ * The bridge: its deck ends, pylons (each with the ground under it) and its two
+ * approach ramps, polylines of [x, z, y] from the deck's height down (or up) to
+ * the road's height at a grid junction, never below the ground.
+ */
+export function bridgePlan() {
+  const b = CITY.bridge, [dx, dz] = b.dir, at = t => [b.x + dx * t, b.z + dz * t];
+  const ends = [at(b.from), at(b.to)];
+  const pylons = b.pylons.map(t => { const [x, z] = at(t); return { x, z, t, ground: groundHeight(x, z) }; });
+  const approaches = ends.map((end, i) => {
+    const target = b.approaches[i], points = resample([end, target], 16), road = groundHeight(target[0], target[1]) + .95;
+    return { points: points.map(([x, z], k) => [x, z, Math.max(groundHeight(x, z) + .95, b.deck + (road - b.deck) * k / (points.length - 1))]), width: 14, kind: 'ramp' };
+  });
+  return { ends, pylons, approaches, deck: b.deck, water: Math.min(...[0, .25, .5, .75, 1].map(s => groundHeight(ends[0][0] + (ends[1][0] - ends[0][0]) * s, ends[0][1] + (ends[1][1] - ends[0][1]) * s))) };
+}
+
+/**
+ * The promenade: its paving's points along the gorge rim, the balustrade's
+ * posts ([x, z, angle] every 12 m on the gorge side), its trees and the lanes
+ * joining it to the old town.
+ */
+export function promenadePlan() {
+  const p = CITY.promenade, rim = [];
+  // The rim on the town's side: walking west from the town, the last ground still `rim` metres up.
+  for (let z = p.from; z <= p.to; z += 12) {
+    let x = p.scan[1];
+    while (x > p.scan[0] && groundHeight(x - 4, z) >= p.rim) x -= 4;
+    rim.push([x, z]);
+  }
+  // The rim is noisy ground: the paving takes a running average of it.
+  const points = rim.map(([, z], i) => { const slice = rim.slice(Math.max(0, i - 3), i + 4); return [slice.reduce((s, q) => s + q[0], 0) / slice.length + p.setback, z]; });
+  // Lanes from the paving straight toward the cathedral, as far as the old town's outer ring.
+  const o = CITY.oldTown, lanes = p.lanes.map(z => {
+    const from = points.reduce((best, q) => Math.abs(q[1] - z) < Math.abs(best[1] - z) ? q : best), dx = o.x - from[0], dz = o.z - from[1], l = Math.hypot(dx, dz), reach = l - (o.radius - 50);
+    return { points: resample([from, [from[0] + dx / l * reach, from[1] + dz / l * reach]], 8), width: o.lane, kind: 'lane' };
+  });
+  const onLane = (x, z) => lanes.some(l => segmentDistance(x, z, l.points[0], l.points.at(-1)) < 7);
+  const posts = [], trees = [];
+  points.forEach(([x, z], i) => {
+    if (i === 0) return;
+    const [px, pz] = points[i - 1], l = Math.hypot(x - px, z - pz), ux = (x - px) / l, uz = (z - pz) / l, mx = (x + px) / 2, mz = (z + pz) / 2;
+    // The gorge lies to the left of the path (it runs south to north with the gorge west of it): the balustrade there, the trees to the right.
+    posts.push([mx - uz * (p.width / 2 - .4), mz + ux * (p.width / 2 - .4), Math.atan2(ux, uz), l]);
+    if (i % 2 === 0) { const t = hash(i, 909), tx = x + uz * (p.width / 2 + 3), tz = z - ux * (p.width / 2 + 3); trees.push([tx, groundHeight(tx, tz) - 2, tz, .7 + t * .3, t, 1, .75 + t * .15]); }
+    // The gardens between the promenade and the old town: trees scattered over the lawns.
+    for (let n = 0; n < p.gardens; n++) {
+      const k = hash(i * 7 + n, 313), off = 25 + hash(i * 7 + n, 317) * 110, gx = x + uz * off + ux * (k - .5) * 10, gz = z - ux * off + uz * (k - .5) * 10;
+      if (groundHeight(gx, gz) < p.rim || Math.hypot(gx - CITY.oldTown.x, gz - CITY.oldTown.z) < CITY.oldTown.radius + 12 || onLane(gx, gz)) continue;
+      trees.push([gx, groundHeight(gx, gz) - 2, gz, .6 + k * .5, hash(i * 7 + n, 331), 1]);
+    }
+  });
+  return { points, width: p.width, posts, trees, lanes };
+}
+
 /**
  * The city's plan: `buildings` ({ x, z, w, d, angle, base, top, kind, roof,
  * floors, bay, look }, `angle` turning local z along the street so `d` is the
@@ -246,7 +346,9 @@ export function cityPlan(blocked = () => false) {
   const buildings = [], streets = [], trees = [], plazas = [];
   // Ground the city keeps open: the station, the park, the stadium and the cathedral square.
   const reserved = (x, z) => onStation(x, z) || inEllipse(x, z, CITY.park, 10) || Math.hypot(x - CITY.stadium.x, z - CITY.stadium.z) < CITY.stadium.rx + CITY.stadium.clear - 30 || onCathedralSquare(x, z, 2);
-  const clear = b => !reserved(b.x, b.z) && !blocked(b.x, b.z) && cornersOf(b).every(([x, z]) => !blocked(x, z));
+  // The bridge's ramps run from its deck ends to a grid junction on each bank; nothing is built within 14 m of them.
+  const bridge = bridgePlan(), nearRamp = (x, z) => bridge.approaches.some(a => segmentDistance(x, z, a.points[0], a.points.at(-1)) < 14 + CITY.bridge.width / 2);
+  const clear = b => !reserved(b.x, b.z) && !nearRamp(b.x, b.z) && !blocked(b.x, b.z) && cornersOf(b).every(([x, z]) => !blocked(x, z) && !nearRamp(x, z));
   const place = (b, limit) => {
     const f = footing(b, limit);
     if (!f || !clear(b)) return false;
@@ -270,7 +372,8 @@ export function cityPlan(blocked = () => false) {
   }
   // Streets along every built block, on dry ground; boulevards get a row of trees down the middle.
   const isBuilt = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && built[j * nx + i] === 1;
-  const dry = pts => pts.every(([x, z]) => groundHeight(x, z) >= 28);
+  // Streets keep to the terraces: none runs down the gorge's walls.
+  const dry = pts => pts.every(([x, z]) => groundHeight(x, z) >= 95);
   for (let i = 0; i <= nx; i++) for (let j = 0; j < nz; j++) {
     if (!isBuilt(i - 1, j) && !isBuilt(i, j)) continue;
     const points = resample([[ax(i), sz(j)], [ax(i), sz(j + 1)]], 16);
@@ -285,6 +388,17 @@ export function cityPlan(blocked = () => false) {
     if (dry(points)) streets.push({ points, width: W.street, kind: 'street' });
   }
   oldTown(place, streets);
+  // The promenade's lanes and trees, and the bridge's ramps, join the streets; a
+  // ramp runs on along the ground to the nearest street where its junction was not built.
+  const promenade = promenadePlan();
+  for (const ramp of bridge.approaches) {
+    const [ex, ez] = ramp.points.at(-1);
+    let best = null, near = 400;
+    for (const s of streets) if (s.kind !== 'lane') for (const [x, z] of s.points) { const d = Math.hypot(x - ex, z - ez); if (d < near) { near = d; best = [x, z]; } }
+    if (best && near > 4) for (const [x, z] of resample([[ex, ez], best], 16).slice(1)) ramp.points.push([x, z, groundHeight(x, z) + .95]);
+  }
+  streets.push(...promenade.lanes, ...bridge.approaches);
+  trees.push(...promenade.trees);
   // The park's trees, thickest at its edges round open lawns.
   const p = CITY.park;
   for (let n = 0; n < p.trees; n++) {
@@ -295,5 +409,5 @@ export function cityPlan(blocked = () => false) {
   const s = CITY.station, [dx, dz] = s.dir, px = -dz, pz = dx, hall = { x: s.x + dx * 55 + px * 30, z: s.z + dz * 55 + pz * 30 };
   plazas.push({ x: CITY.cathedral.x, z: CITY.cathedral.z, w: CITY.oldTown.square[0], d: CITY.oldTown.square[1], rot: 0 });
   plazas.push({ x: hall.x + px * (s.hall[1] / 2 + s.square[1] / 2 + 2), z: hall.z + pz * (s.hall[1] / 2 + s.square[1] / 2 + 2), w: s.square[0], d: s.square[1], rot: Math.atan2(-dz, dx) });
-  return { buildings, streets, trees, plazas, hall: { ...hall, rot: Math.atan2(-dz, dx) } };
+  return { buildings, streets, trees, plazas, hall: { ...hall, rot: Math.atan2(-dz, dx) }, bridge, promenade, mast: { ...CITY.mast, ground: groundHeight(CITY.mast.x, CITY.mast.z) } };
 }

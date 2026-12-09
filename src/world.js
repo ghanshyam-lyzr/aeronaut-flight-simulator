@@ -3,7 +3,7 @@ import { AIRFIELD } from './airfield.js';
 import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } from './airports.js';
 import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
-import { inCity } from './city.js';
+import { inCity, cityShader } from './city.js';
 import { buildCity } from './city-scenery.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
@@ -126,7 +126,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + canopyShader + vineyardShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -184,6 +184,8 @@ function makeTerrainMaterial() {
       // Below the usual line the fresh snow is a thin, patchy dusting.
       float dusting=alpineSnow*(1.-smoothstep(1500.,1700.,p.y));
       snow*=mix(1.,.45+.45*smoothstep(.35,.75,grain*.7+detail*.3),dusting);
+      // Calmeterre's paved plots and yards grey the ground under the city (city.js).
+      ground=cityGround(ground,p.xz,p.y,slope,grain);
       snow*=1.-smoothstep(.40,.77,slope);
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
       float beach=1.-smoothstep(12.,38.,p.y);
@@ -2440,7 +2442,7 @@ export function createWorld(scene, renderer, workers = null) {
   // main menu, which draws only its hangar: one a frame from the first update(), or
   // all at once by finish() (main.js calls it before any flight). In this order, so
   // the villages draw the same numbers from the sequences as they always did.
-  let built = null;
+  let built = null, city = null;
   const behind = [
     () => {
       buildVillages(scene);
@@ -2450,7 +2452,7 @@ export function createWorld(scene, renderer, workers = null) {
     () => buildFarmsteads(scene),
     () => buildHamlets(scene),
     // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
-    () => buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }),
+    () => { city = buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }); },
     () => { built = buildLandmarks(scene); },
   ];
   const finish = () => { while (behind.length) behind.shift()(); };
@@ -2677,6 +2679,7 @@ export function createWorld(scene, renderer, workers = null) {
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     for (const field of fields) field.animate?.(time);
     built?.update(time);
+    city?.update(time);
     if (behind.length) behind.shift()();
     // Once all of it is built, browsers that compile shaders in parallel compile its shaders in the
     // background, so leaving the menu does not stall on them; a fresh camera sees every light.
