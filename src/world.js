@@ -7,6 +7,7 @@ import { inCity } from './city.js';
 import { buildCity } from './city-scenery.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
+import { synthesiseSurfaces, surfaceShader, SURFACE_TILE } from './terrain-surfaces.js';
 import { createRainShafts } from './rain-shafts.js';
 import { makeWettable, setWet, WETNESS } from './wet-surfaces.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
@@ -87,7 +88,18 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
 export const FRESH_SNOW = Object.freeze({ clear: 0, golden: 0, overcast: 1, drop: 500 });
 // Alpenglow: in the low golden-hour sun the high snow facing it glows pink.
 export const ALPENGLOW = Object.freeze({ clear: 0, golden: 1, overcast: 0, from: 1500, full: 2100, color: Object.freeze([.7, .24, .32]) });
-const terrainWeather = { alpineSnow: { value: 0 }, alpineGlow: { value: 0 }, alpineSun: { value: new THREE.Vector3(0, 1, 0) } };
+// The synthesised ground textures (src/terrain-surfaces.js), made the first time Balanced or High needs them.
+let surfaces = null;
+const SURFACE_MEAN_FALLBACK = { grass: [.12, .19, .05], dry: [.26, .21, .09] };
+/** Turns the textured ground on or off for the terrain `material`, synthesising the textures the first time. */
+function texturedGround(material, on) {
+  if (on && !surfaces) { surfaces = synthesiseSurfaces(); terrainWeather.terrainAlbedo.value = surfaces.albedo; terrainWeather.terrainNormal.value = surfaces.normal; }
+  if (Boolean(material.defines?.TERRAIN_TEXTURES) === on) return;
+  material.defines ??= {};
+  if (on) material.defines.TERRAIN_TEXTURES = 1; else delete material.defines.TERRAIN_TEXTURES;
+  material.needsUpdate = true;
+}
+const terrainWeather = { terrainAlbedo: { value: null }, terrainNormal: { value: null }, alpineSnow: { value: 0 }, alpineGlow: { value: 0 }, alpineSun: { value: new THREE.Vector3(0, 1, 0) } };
 
 const terrainShader = /* glsl */`
 uniform float alpineSnow, alpineGlow;
@@ -104,7 +116,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + farmlandShader + canopyShader + vineyardShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + canopyShader + vineyardShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -128,9 +140,23 @@ function makeTerrainMaterial() {
       rock*=.85+detail*.28;
       float cliff=smoothstep(.15,.52,slope);
       cliff=max(cliff,smoothstep(1050.,1750.,p.y)*.65);
-      vec3 ground=mix(meadow,rock,cliff);
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
-      ground=mix(ground,rock,scree);
+      #ifdef TERRAIN_TEXTURES
+        // Real surfaces: grass and dry-grass detail over the meadow colour (which carries the fields, woods and
+        // vineyards), rock projected from three sides on cliffs, loose scree on the high slopes.
+        surfaceDistance=length(vViewPosition);
+        vec3 surfaceN=normalize(vAlpineNormal);
+        vec3 rockW=pow(abs(surfaceN),vec3(4.)); rockW/=rockW.x+rockW.y+rockW.z;
+        float dryW=smoothstep(.45,.85,pasture);
+        // The texture's tufts and hollows, exaggerated a little so they still read from cruise height.
+        meadow*=pow(mix(surfaceAlbedo(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)*GRASS_DETAIL,surfaceAlbedo(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)*DRY_DETAIL,dryW),vec3(1.6))*.9;
+        if(cliff>.01)rock=rockAlbedo(p,rockW)*(.92+strata*.16);
+        vec3 ground=mix(meadow,rock,cliff);
+        if(scree>.01)ground=mix(ground,surfaceAlbedo(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.),scree);
+      #else
+        vec3 ground=mix(meadow,rock,cliff);
+        ground=mix(ground,rock,scree);
+      #endif
       float snowDrop=alpineSnow*${FRESH_SNOW.drop}.;
       float snow=smoothstep(1580.-snowDrop,1870.-snowDrop*.5,p.y+(broad-.5)*330.+grain*38.);
       // Below the usual line the fresh snow is a thin, patchy dusting.
@@ -138,9 +164,14 @@ function makeTerrainMaterial() {
       snow*=mix(1.,.45+.45*smoothstep(.35,.75,grain*.7+detail*.3),dusting);
       snow*=1.-smoothstep(.40,.77,slope);
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
-      ground=mix(ground,snowColor,snow);
       float beach=1.-smoothstep(12.,38.,p.y);
-      ground=mix(ground,vec3(.40,.44,.30)*( .9+grain*.17),beach*.72);
+      #ifdef TERRAIN_TEXTURES
+        if(snow>.01){snowColor=surfaceAlbedo(SNOW_LAYER,p.xz,${SURFACE_TILE.snow}.)*mix(vec3(.86,.9,.95),vec3(1.06),max(vAlpineNormal.y,0.));ground=mix(ground,snowColor,snow);}
+        if(beach>.01)ground=mix(ground,surfaceAlbedo(SAND_LAYER,p.xz,${SURFACE_TILE.sand}.),beach*.72);
+      #else
+        ground=mix(ground,snowColor,snow);
+        ground=mix(ground,vec3(.40,.44,.30)*( .9+grain*.17),beach*.72);
+      #endif
       diffuseColor.rgb*=ground;
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
@@ -151,6 +182,16 @@ function makeTerrainMaterial() {
       float alpineDet = dot(alpineDx,alpineR1);
       vec3 alpineGradient = sign(alpineDet) * (dFdx(alpineBump)*alpineR1 + dFdy(alpineBump)*alpineR2);
       normal = normalize(abs(alpineDet)*normal - alpineGradient);
+      #ifdef TERRAIN_TEXTURES
+        // Each surface's normal map bends the ground's normal (already shaped by the broad relief), blended as its
+        // colour was.
+        vec3 bend=mix(flatBend(surfaceNormal(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)),flatBend(surfaceNormal(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)),dryW)*.8;
+        if(cliff>.01)bend=mix(bend,rockBend(p,rockW)*1.2,cliff);
+        if(scree>.01)bend=mix(bend,flatBend(surfaceNormal(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.)),scree);
+        if(snow>.01)bend=mix(bend,flatBend(surfaceNormal(SNOW_LAYER,p.xz,${SURFACE_TILE.snow}.))*.6,snow);
+        if(beach>.01)bend=mix(bend,flatBend(surfaceNormal(SAND_LAYER,p.xz,${SURFACE_TILE.sand}.)),beach*.72);
+        normal=normalize(mat3(viewMatrix)*normalize(normal*mat3(viewMatrix)+bend));
+      #endif
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`
       #include <emissivemap_fragment>
@@ -2351,6 +2392,7 @@ export function createWorld(scene, renderer) {
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
+  let wantTextures = false;
   function setQuality(value = 'high') {
     quality = value;
     forestMeshes.forEach(mesh => thinStand(mesh, density()));
@@ -2359,6 +2401,10 @@ export function createWorld(scene, renderer) {
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
     // Rain falls only from the clouds this quality draws; Performance draws none.
     rain.setEnabled(value !== 'low');
+    // Real ground textures on Balanced and High; Performance keeps the flat shading. They are synthesised on the
+    // first frame that still wants them, so a Performance start (set right after this world's own High) never pays.
+    wantTextures = value !== 'low';
+    if (!wantTextures || surfaces) texturedGround(terrainMeshes[0].material, wantTextures);
     setWet(wettable, value !== 'low');
     // Shadows only under the clouds this quality draws; Performance has none.
     const shaded = value !== 'low';
@@ -2480,6 +2526,7 @@ export function createWorld(scene, renderer) {
     }
   }
   function update(dt, time, position, wind = CALM_SOCK) {
+    if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
     lake.material.uniforms.time.value = time * .48;
     if (position) {
       sun.target.position.copy(position); sun.position.copy(position).addScaledVector(sunDirection, 7000);
