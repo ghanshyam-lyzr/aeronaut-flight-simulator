@@ -58,6 +58,13 @@ const clearance = (name, flag, tip = null) => ({ kind: 'clearance', name, flag, 
 /** A circuit waypoint in a field's runway frame: `along` from the primary threshold, `cross` to its right. */
 const circuitPoint = (name, airportId, along, cross, agl = 300, radius = 400) => { const a = airportById(airportId), p = runwayPoint(along, cross, a); return waypoint(name, Math.round(p.x), Math.round(p.z), { agl, radius }); };
 const standStart = airport => ({ kind: 'stand', airport });
+const imcStart = airport => ({ kind: 'imc', airport });
+/** A hover objective over a field's apron. */
+/** A hover objective over a point of a field's runway frame. */
+const runwayHover = (airportId, name, along, cross = 0, opts = {}) => { const a = airportById(airportId), p = runwayPoint(along, cross, a); return hover(name, Math.round(p.x), Math.round(p.z), { radius: 40, maxAgl: 15, seconds: 3, ...opts }); };
+const apronHover = (airportId, name, opts = {}) => { const a = airportById(airportId), s = Math.sin(a.heading), c = Math.cos(a.heading);
+  const along = (a.apron.along[0] + a.apron.along[1]) / 2 - a.runwayLength / 2, cross = (a.apron.cross[0] + a.apron.cross[1]) / 2;
+  return hover(name, Math.round(a.x + along * s + cross * c), Math.round(a.z - along * c + cross * s), { radius: 30, maxAgl: 12, seconds: 10, ...opts }); };
 const figure = (name, figureId) => ({ kind: 'figure', name, figure: figureId });
 
 const runwayStart = (airport, runway = null) => ({ kind: 'runway', airport, runway });
@@ -341,6 +348,31 @@ export const MISSIONS = Object.freeze([
       'Pass this and you graduate: a career rating, and every mission in the catalog is yours.'],
     aircraft: fixedWing('trainer'), start: runwayStart('alpine-field', '18'), par: 720,
     objectives: [takeoff('Take off'), waypoint('The Narrows', 100, 11500, { agl: 350, radius: 600 }), overhead('serein-lakeside'), land('serein-lakeside')] }),
+
+  mission({ id: 'lesson-9-crosswind-landing', kind: 'lesson', lesson: 9, name: 'Crosswind landing', region: 'central-valley', difficulty: 2,
+    tagline: 'A gusty crosswind on final for runway 36: crab into it, straighten in the flare, and land with the clearance.',
+    briefing: ['The wind is set to gusts from the west for this lesson and your own wind returns afterwards. On final the runway slides sideways: turn the nose into the wind until it stops, hold the glide path, and about ten feet up press the rudder to straighten before the wheels touch.',
+      'Report final when the panel offers it and land only with the clearance. The wind instrument shows the crosswind component.'],
+    aircraft: fixedWing('trainer'), start: approachStart('alpine-field'), par: 120, wind: 'gusts',
+    objectives: [clearance('Report final, get cleared', 'clearedLand', 'Transmit the final call'), land('alpine-field')] }),
+  mission({ id: 'lesson-10-engine-failure', kind: 'lesson', lesson: 10, name: 'Engine failure', region: 'central-valley', difficulty: 3,
+    tagline: 'The engine stops at 900 m over the lake, two kilometres south of the field. Glide to runway 36 and land.',
+    briefing: ['The engine has failed as the lesson begins: the master caution sounds and the glide ring on the map shows how far you can reach. Pitch for best glide, about 65 kt, and point at the field; too fast or too slow wastes height.',
+      'Turn final high rather than low, flaps once the runway is made, and land. There is no restart.'],
+    aircraft: fixedWing('trainer'), start: airStart(900, 1200, 0, 820), par: 200, failures: Object.freeze(['engine']),
+    objectives: [land('alpine-field')] }),
+  mission({ id: 'lesson-11-imc-approach', kind: 'lesson', lesson: 11, name: 'Instrument approach', region: 'central-valley', difficulty: 3,
+    tagline: 'In cloud on the ILS for runway 36, the autopilot flying: monitor it, call final, and land when you break out.',
+    briefing: ['You start 20 km out in an overcast at 400 ft with the autopilot coupled to the ILS: the needles show the localizer and glide slope, the glareshield shows APR. Watch the altitude and the needles; the MINIMUMS callout tells you when to look up.',
+      'Transmit the final call when offered. Breaking out of cloud, disconnect the autopilot (Z) or let it fly to the flare, and land. The cloud clears when the lesson ends.'],
+    aircraft: fixedWing('trainer'), start: imcStart('alpine-field'), par: 480,
+    objectives: [clearance('Call final on the ILS', 'clearedLand', 'Transmit when the panel offers it'), land('alpine-field')] }),
+  mission({ id: 'lesson-12-hover-school', kind: 'lesson', lesson: 12, name: 'Hover school', region: 'central-valley', difficulty: 2,
+    tagline: 'The Laret H4: hold a hover over the apron, hover-taxi to the runway threshold, and set down again.',
+    briefing: ['You start in a hover over the Alpine Field apron in the helicopter. Hold it within 30 m and under 12 m for ten seconds: small cyclic inputs, collective for height, pedals (Q and E) to point where you look.',
+      'Then hover-taxi to the beacon at the runway threshold, come back, and set down inside the circle on the apron with a slow, steady collective.'],
+    aircraft: rotorcraft('helicopter'), start: hoverStart('alpine-field'), par: 300,
+    objectives: [apronHover('alpine-field', 'Hold a hover for 10 s'), runwayHover('alpine-field', 'Hover-taxi to the threshold', 60), apronHover('alpine-field', 'Hover over the apron again', { seconds: 6 }), apron('alpine-field', 'Set down on the apron')] }),
 
   mission({ id: 'aerobatic-interceptor-climb', kind: 'aerobatic', name: 'Interceptor climb', region: 'central-valley', difficulty: 3,
     tagline: 'The Taris F12: a zoom climb to 4,000 m, a loop over the Divide and a return to Alpine Field.',

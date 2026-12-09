@@ -47,7 +47,7 @@ export class MissionRun {
     this.status = 'idle'; this.mission = null; this.next = 0; this.elapsed = 0; this.reason = ''; this.aircraft = null;
     this.lastTime = 0; this.previous = null; this.event = null; this.progress = null; this.rough = 0; this.stalls = 0; this.missed = 0;
     this.touchdown = null; this.profile = null; this.result = null; this.splits = []; this.ceilingTime = 0; this.floorTime = 0;
-    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null;
+    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = [];
   }
 
   get active() { return this.status === 'flying'; }
@@ -69,7 +69,7 @@ export class MissionRun {
       const field = resolveAirport(start.airport, start.runway ?? undefined).field, p = runwayPoint(100, 0, field);
       s = flight.runwayStart(p.x, flight.groundAt(p.x, p.z) + clearance, p.z, field.heading);
       this.field = field;
-    } else if (start.kind === 'approach') {
+    } else if (start.kind === 'approach' || start.kind === 'imc') {
       const field = resolveAirport(start.airport, start.runway ?? undefined).field, m = new LandingMission(field);
       s = m.start(flight); m.cancel(); this.field = field; this.airborne = true;
     } else if (start.kind === 'hover') {
@@ -105,12 +105,14 @@ export class MissionRun {
     return {};
   }
 
-  fail(reason) { this.status = 'failed'; this.reason = reason; }
+  fail(reason) { this.status = 'failed'; this.reason = reason; const o = this.objective; if (o) this.report.push({ index: o.index, name: o.name, kind: o.kind, time: this.elapsed - (this.splits.at(-1) ?? 0), resets: this.progress?.resets ?? 0, failed: true, reason }); }
 
   complete() { this.status = 'complete'; this.result = scoreRun(this.mission, this); const id = this.mission.id;
     this.result.newBest = !(id in this.best) || this.result.score > this.best[id]; if (this.result.newBest) this.best[id] = this.result.score; }
 
   advance() {
+    const o = this.objective;
+    this.report.push({ index: o.index, name: o.name, kind: o.kind, time: this.elapsed - (this.splits.at(-1) ?? 0), resets: this.progress?.resets ?? 0, failed: false, reason: '' });
     this.splits.push(this.elapsed); this.event = { type: 'objective', index: this.next, time: this.elapsed, name: this.objective.name };
     this.next++; this.progress = this.freshProgress(this.objective);
     if (this.next >= this.total) this.complete();
@@ -265,6 +267,6 @@ export class MissionRun {
   snapshot() {
     return { status: this.status, mission: this.mission?.id ?? null, next: this.next, total: this.total, elapsed: this.elapsed, splits: [...this.splits],
       reason: this.reason, aircraft: this.aircraft, rough: this.rough, stalls: this.stalls, missed: this.missed, result: this.result && { ...this.result },
-      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event } };
+      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })) };
   }
 }

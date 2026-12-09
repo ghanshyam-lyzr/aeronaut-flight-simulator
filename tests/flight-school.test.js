@@ -7,7 +7,7 @@ import { MISSIONS, MISSION_POOL, missionById } from '../src/mission-catalog.js';
 import { MissionRun } from '../src/mission.js';
 import { recordMission } from '../src/mission-progress.js';
 import { ratingsFor } from '../src/career.js';
-import { missionCardView, missionBriefMarkup } from '../src/mission-screens.js';
+import { missionCardView, missionBriefMarkup, missionResultView } from '../src/mission-screens.js';
 import { LESSONS, lessonStatus, isLocked, nextLesson, schoolSummary, graduated, schoolCardMarkup, schoolScreenMarkup } from '../src/flight-school.js';
 
 const done = ids => Object.fromEntries(ids.map(id => [id, { score: 1200, stars: 2, completions: 1, time: 100, date: '2026-12-09T10:00:00Z' }]));
@@ -18,10 +18,14 @@ function run(missionId) {
   return { mission, flight, m, s, fly };
 }
 
-test('eight lessons in order, all in the trainer, each a mission with objectives, never in the daily pool', () => {
-  assert.equal(LESSONS.length, 8);
-  LESSONS.forEach((m, i) => { assert.equal(m.lesson, i + 1); assert.equal(m.kind, 'lesson'); assert.equal(m.aircraft.recommended, 'trainer'); assert.ok(m.objectives.length >= 2 && m.briefing.length === 2); });
-  assert.ok(MISSION_POOL.every(m => m.kind !== 'lesson') && MISSION_POOL.length === MISSIONS.length - 8);
+test('twelve lessons in order, in the trainer (the last in the helicopter), each a mission with objectives, never in the daily pool', () => {
+  assert.equal(LESSONS.length, 12);
+  LESSONS.forEach((m, i) => { assert.equal(m.lesson, i + 1); assert.equal(m.kind, 'lesson'); assert.equal(m.aircraft.recommended, m.lesson === 12 ? 'helicopter' : 'trainer'); assert.ok(m.objectives.length >= 1 && m.briefing.length === 2); });
+  assert.ok(MISSION_POOL.every(m => m.kind !== 'lesson') && MISSION_POOL.length === MISSIONS.length - 12);
+  assert.equal(missionById('lesson-9-crosswind-landing').wind, 'gusts');
+  assert.deepEqual([...missionById('lesson-10-engine-failure').failures], ['engine']);
+  assert.equal(missionById('lesson-11-imc-approach').start.kind, 'imc');
+  assert.equal(missionById('lesson-12-hover-school').start.kind, 'hover');
   assert.equal(LESSONS[0].start.kind, 'stand');
   const kinds = new Set(LESSONS.flatMap(m => m.objectives.map(o => o.kind)));
   for (const k of ['clearance', 'takeoff', 'altitude', 'steady', 'turn', 'descend', 'waypoint', 'land', 'slow']) assert.ok(kinds.has(k), k);
@@ -35,7 +39,7 @@ test('lessons unlock one at a time, the next is named, and passing them all grad
   assert.ok(status[0].passed && status[1].passed && status[2].next && !status[2].locked && status[3].locked);
   assert.equal(nextLesson(done([LESSONS[0].id, LESSONS[1].id])).lesson, 3);
   const all = done(LESSONS.map(m => m.id)), sum = schoolSummary(all);
-  assert.ok(sum.graduated && graduated(all) && sum.passed === 8 && sum.next === null && sum.stars === 16);
+  assert.ok(sum.graduated && graduated(all) && sum.passed === 12 && sum.next === null && sum.stars === 24);
   assert.equal(ratingsFor(all).find(r => r.id === 'graduate').earned, true);
   assert.equal(ratingsFor(done([LESSONS[0].id])).find(r => r.id === 'graduate').earned, false);
   assert.equal(schoolSummary({}).passed, 0);
@@ -45,9 +49,9 @@ test('the school screen and card name every lesson, lock the ones ahead and show
   const html = schoolScreenMarkup(done([LESSONS[0].id]), { typeId: 'bush' });
   for (const m of LESSONS) assert.ok(html.includes(`data-mission="${m.id}"`), m.id);
   assert.ok(html.includes('class="lesson passed"') && html.includes('class="lesson next"') && html.includes('class="lesson locked"') && html.includes('Pass lesson 2 first'));
-  assert.ok(html.includes('1 <small>of 8') && html.includes('Student'));
+  assert.ok(html.includes('1 <small>of 12') && html.includes('Student'));
   assert.ok(schoolScreenMarkup(done(LESSONS.map(m => m.id))).includes('Graduated'));
-  assert.match(schoolCardMarkup({}), /0 of 8 lessons passed/); assert.match(schoolCardMarkup({}), /Next: lesson 1, Taxi and take-off/);
+  assert.match(schoolCardMarkup({}), /0 of 12 lessons passed/); assert.match(schoolCardMarkup({}), /Next: lesson 1, Taxi and take-off/);
   assert.match(schoolCardMarkup(done(LESSONS.map(m => m.id))), /Graduated/);
   const brief = missionBriefMarkup({ mission: LESSONS[0], type: FLEET.trainer, progress: {}, availability: { available: true, reason: '' } });
   assert.ok(brief.includes('Call Ground for taxi: press x when the transmit row appears.') && brief.includes('id="start-mission"'));
@@ -99,4 +103,20 @@ test('clearance objectives read the radio context; steady, turn, descend and slo
 test('recording a lesson unlocks the next one', () => {
   const p = recordMission({}, LESSONS[0].id, { score: 1000, stars: 1, time: 200 }).progress;
   assert.ok(!isLocked(LESSONS[1], p) && isLocked(LESSONS[2], p));
+});
+
+test('the run keeps a report per objective for the debrief: time taken, restarts, and the one that failed', () => {
+  const two = run('lesson-2-straight-and-level');
+  two.fly(null, 5); two.fly({ x: two.s.position.x, y: two.s.position.y + 60, z: two.s.position.z }, 1); two.fly(null, 41);
+  assert.equal(two.m.report.length, 1); assert.equal(two.m.report[0].resets, 1); assert.ok(two.m.report[0].time > 40 && !two.m.report[0].failed);
+  two.fly(null, 1, { crashed: true, crashReason: 'Flew into terrain' });
+  assert.equal(two.m.report.length, 2); assert.ok(two.m.report[1].failed && two.m.report[1].reason === 'Flew into terrain');
+  const view = missionResultView(two.m, FLEET.trainer, {});
+  assert.equal(view.debrief.length, 2); assert.equal(view.debrief[0].note, '1 restart'); assert.equal(view.debrief[1].note, 'Flew into terrain');
+  assert.equal(view.status, 'Lesson not passed'); assert.equal(view.retryLabel, 'Fly the lesson again');
+  assert.ok(two.m.snapshot().report.length === 2);
+  const one = run('lesson-1-taxi-and-take-off'); one.m.setContext({ taxiCleared: true, atHold: true, clearedTakeoff: true }); one.fly(null, 1); one.fly(null, 1); one.fly(null, 1);
+  one.m.elapsed = 100; one.m.complete();
+  const passed = missionResultView(one.m, FLEET.trainer, {});
+  assert.match(passed.status, /^Lesson passed · (pass|merit|distinction)$/); assert.equal(passed.next.label, 'Lesson 2 · Straight and level');
 });
