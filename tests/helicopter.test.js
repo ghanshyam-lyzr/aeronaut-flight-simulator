@@ -54,7 +54,8 @@ test('cyclic translates forward, backward, left and right without needing airspe
   for (const [control, axis, sign] of [[{ pitch: -1 }, 'z', -1], [{ pitch: 1 }, 'z', 1], [{ roll: -1 }, 'x', -1], [{ roll: 1 }, 'x', 1]]) {
     const f = helicopter(), s = f.state, start = s.position.clone(); fly(f, 8, control);
     assert.ok((s.position[axis] - start[axis]) * sign > 60);
-    assert.ok(s.speed > 20); assert.ok(Math.abs(s.position.y - start.y) < 0.01);
+    // Hover collective holds height in the hover; moving into clean air adds translational lift, so it climbs a little.
+    assert.ok(s.speed > 20); assert.ok(s.position.y - start.y > 2 && s.position.y - start.y < 15, `climbed ${s.position.y - start.y} m`);
     assert.equal(s.heading, 0, 'bank is lateral cyclic, not a coordinated fixed-wing turn');
     assert.equal(s.stalled, false); assert.equal(s.crashed, false);
   }

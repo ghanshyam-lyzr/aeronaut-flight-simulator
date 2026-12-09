@@ -104,7 +104,8 @@ test('cyclic flies forward, backward and sideways without airspeed; yaw is indep
   for (const [control, axis, sign] of [[{ pitch: -1 }, 'z', -1], [{ pitch: 1 }, 'z', 1], [{ roll: -1 }, 'x', -1], [{ roll: 1 }, 'x', 1]]) {
     const flight = flying(), s = flight.state, start = s.position.clone(); fly(flight, 8, control);
     assert.ok((s.position[axis] - start[axis]) * sign > 35, `${axis} ${sign}: ${s.position[axis] - start[axis]}`);
-    assert.ok(s.speed > 10); assert.ok(Math.abs(s.position.y - start.y) < 0.05);
+    // Translational lift climbs it a little at hover collective (src/handling.js translationalLift).
+    assert.ok(s.speed > 10); assert.ok(s.position.y - start.y > 1 && s.position.y - start.y < 10, `climbed ${s.position.y - start.y} m`);
     assert.equal(s.heading, 0); assert.equal(s.stalled, false); assert.equal(s.crashed, false);
     const h4 = fly(flying('helicopter'), 8, control);
     assert.ok(Math.abs(s.position[axis] - start[axis]) < Math.abs(h4.position[axis] - start[axis]), 'heavier: covers less ground');

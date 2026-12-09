@@ -1,5 +1,5 @@
 import { Vector3, MathUtils } from 'three';
-import { angularResponse } from './handling.js';
+import { angularResponse, translationalLift, translationalShare } from './handling.js';
 
 const { clamp, lerp } = MathUtils;
 const mix = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
@@ -46,6 +46,7 @@ export function stepHelicopter(flight, dt, controls) {
   s.stalled = s.afterburner = false;
   s.throttle = clamp(s.throttle + controls.throttle * dt * f.throttleRate, 0, 1);
 
+  const translation = 1 + translationalLift(flight.type) * translationalShare(Math.hypot(v.x - w.x, v.z - w.z));
   let pitchTarget, rollTarget, yawTarget;
   if (s.autopilot) {
     // Brake into the captured hover point. Desired acceleration is rotated into the cabin frame.
@@ -59,7 +60,8 @@ export function stepHelicopter(flight, dt, controls) {
     rollTarget = (Math.atan2(local.x, g) - s.bank) * 3;
     yawTarget = clamp(angleError(flight.holdHeading, s.heading) * 1.5, -f.yawRate, f.yawRate);
     const verticalAcceleration = clamp((flight.holdAltitude - s.position.y) * 0.36 - v.y * 0.95, -3, 3);
-    const collective = f.hoverCollective * (1 + verticalAcceleration / g);
+    // Feed-forward: the extra lift of translation (and of the wind over a held hover) needs less collective.
+    const collective = f.hoverCollective * (1 + verticalAcceleration / g) / translation;
     // Lead the slower rotor's lift response, but move the lever continuously from its
     // current setting. Engaging assist must not snap collective by tens of percent.
     const target = clamp(collective + (collective - s.spool) / f.collectiveResponse, 0.2, 0.9);
@@ -93,6 +95,9 @@ export function stepHelicopter(flight, dt, controls) {
   up.set(0, 1, 0).applyQuaternion(s.quaternion);
   // Modest tilt compensation keeps every helicopter accessible while translating.
   const lift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 / Math.max(0.6, up.y);
+  // Moving through clean air (translational lift; the tiltrotor's wing too) lifts the aircraft, never pushes it:
+  // accelerating out of the hover climbs unless the collective comes down.
+  const extraLift = g * s.spool / f.hoverCollective * s.rotorSpeed ** 2 * (translation - 1);
   const ground = flight.groundAt(s.position.x, s.position.z) + f.groundClearance;
   if (s.grounded) {
     v.set(0, 0, 0);
@@ -114,7 +119,7 @@ export function stepHelicopter(flight, dt, controls) {
   v.x += (up.x * lift - airX * drag) * dt;
   v.z += (up.z * lift - airZ * drag) * dt;
   const parachute = AUTOROTATION_DRAG * s.rotorSpeed ** 2 * autorotationShare(s.spool, f.hoverCollective) * Math.max(0, -v.y);
-  v.y += (up.y * lift - g - v.y * 0.8 + parachute) * dt;
+  v.y += (up.y * lift + extraLift - g - v.y * 0.8 + parachute) * dt;
   s.position.addScaledVector(v, dt);
   s.distance += Math.hypot(v.x, v.z) * dt;
   s.speed = air.copy(v).sub(w).length(); // true airspeed, including sideways/backwards/vertical flight
