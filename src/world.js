@@ -39,6 +39,14 @@ function regionRandom() { regionSeed = (Math.imul(regionSeed, 1664525) + 1013904
 // And the outer regions beyond the Divide draw from a third, so neither moves.
 let outerSeed = 5550113;
 function outerRandom() { outerSeed = (Math.imul(outerSeed, 1664525) + 1013904223) | 0; return (outerSeed >>> 0) / 4294967296; }
+// The clouds draw from where the villages left the three sequences, so they stay
+// where they were while the villages are built later, behind the main menu.
+const CLOUD_SEEDS = Object.freeze([586911337, 1644821739, -620414671]);
+function withSeeds(seeds, build) {
+  const saved = [randomSeed, regionSeed, outerSeed];
+  [randomSeed, regionSeed, outerSeed] = seeds;
+  try { return build(); } finally { [randomSeed, regionSeed, outerSeed] = saved; }
+}
 const { x: airportX, z: airportZ, elevation: airportY } = AIRFIELD;
 export { groundHeight };
 
@@ -2428,14 +2436,26 @@ export function createWorld(scene, renderer, workers = null) {
   // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
   const wet = { wetness: { value: 0 }, wetSky: { value: scene.fog.color } }, wettable = [];
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet)))), airfield = fields[0];
-  buildVillages(scene);
-  const roadSurface = scene.getObjectByName('roads')?.material;
-  if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
-  buildFarmsteads(scene);
-  buildHamlets(scene);
-  // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
-  buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) });
-  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene), built = buildLandmarks(scene);
+  // The villages, farms, hamlets, Calmeterre and the landmarks are built behind the
+  // main menu, which draws only its hangar: one a frame from the first update(), or
+  // all at once by finish() (main.js calls it before any flight). In this order, so
+  // the villages draw the same numbers from the sequences as they always did.
+  let built = null;
+  const behind = [
+    () => {
+      buildVillages(scene);
+      const roadSurface = scene.getObjectByName('roads')?.material;
+      if (roadSurface) { const road = makeWettable(roadSurface, wet); wettable.push(road); setWet([road], quality !== 'low'); }
+    },
+    () => buildFarmsteads(scene),
+    () => buildHamlets(scene),
+    // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
+    () => buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }),
+    () => { built = buildLandmarks(scene); },
+  ];
+  const finish = () => { while (behind.length) behind.shift()(); };
+  let compiled = false;
+  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -2656,12 +2676,16 @@ export function createWorld(scene, renderer, workers = null) {
     if (position) { grazing.update(position); birds.update(time, position); }
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     for (const field of fields) field.animate?.(time);
-    built.update(time);
+    built?.update(time);
+    if (behind.length) behind.shift()();
+    // Once all of it is built, browsers that compile shaders in parallel compile its shaders in the
+    // background, so leaving the menu does not stall on them; a fresh camera sees every light.
+    else if (!compiled) { compiled = true; if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {}); }
   }
   setWeather('clear');
   setQuality('high');
   updateDetail(new THREE.Vector3(0, 0, 1900));
   grow(Infinity);
-  return { heightAt: surfaceHeight, update, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt };
 }
