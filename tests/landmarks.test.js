@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene, Box3, Vector3, Matrix4 } from 'three';
-import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions, gondolaPositions } from '../src/landmarks.js';
+import { STRUCTURES, CHURCHES, CHURCH, LIGHT, lampLevel, churchGround, onLandmark, CABLEWAYS, CABLE, cabinPositions, gondolaPositions, RAIL, RAILWAYS, RAIL_ROUTES, trainDistance } from '../src/landmarks.js';
 import { buildLandmarks, HARBOUR } from '../src/landmark-scenery.js';
 import { buildVillages, groundHeight, outerTrees } from '../src/world.js';
 import { WORLD } from '../src/regions.js';
@@ -90,6 +90,37 @@ test('the Mont Argent gondola climbs from Lake Azure on short spans, its cabins 
   assert.ok(Math.abs(moved - c.speed * 10) < 1e-6, `moved ${moved} m in 10 s`);
 });
 
+test('the Ligne de la Calme runs from Calmeterre to Saint-Aubry on dry ground, at a gentle grade, over one viaduct', () => {
+  assert.equal(RAIL_ROUTES.length, RAILWAYS.length);
+  const route = RAIL_ROUTES[0], { samples } = route;
+  assert.ok(route.length > 25000, `${(route.length / 1000).toFixed(1)} km`);
+  let viaduct = 0, bank = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i];
+    assert.equal(regionAt(p.x, p.z).id, 'eastern-lowlands');
+    assert.ok(clearOfFields(p.x, p.z), `clear of every field at ${p.d.toFixed(0)} m`);
+    assert.ok(p.y >= p.ground + RAIL.bed - 1e-9 && p.y >= WATER_LEVEL + RAIL.flood, 'never under the ground or the water');
+    if (i) assert.ok(Math.abs(p.y - samples[i - 1].y) <= RAIL.grade * (p.d - samples[i - 1].d) + 1e-9, `grade at ${p.d.toFixed(0)} m`);
+    if (p.y - p.ground >= RAIL.bridge) viaduct += RAIL.step; else bank = Math.max(bank, p.y - p.ground);
+  }
+  assert.ok(viaduct > 300 && viaduct < 700, `${viaduct} m of viaduct over the Calme`);
+  assert.ok(bank < RAIL.bridge, 'embankments stay lower than a viaduct');
+  // No village house stands on the track, and no tree grows on it.
+  for (const p of samples.filter((_, i) => i % 7 === 0)) {
+    assert.ok(!VILLAGES.some(([x, z, spread]) => Math.hypot(p.x - x, p.z - z) < spread / 2), 'outside the villages');
+    assert.ok(onLandmark(p.x + 4, p.z) && onLandmark(p.x, p.z - 4));
+  }
+  // The train shuttles: waiting at Calmeterre, then out to Saint-Aubry, waiting, and back.
+  assert.equal(trainDistance(route, 0), 0);
+  assert.equal(trainDistance(route, RAIL.dwell - 1), 0);
+  const run = route.length / RAIL.speed + 20, period = 2 * (run + RAIL.dwell);
+  assert.ok(Math.abs(trainDistance(route, RAIL.dwell + run) - route.length) < 1e-6);
+  assert.ok(Math.abs(trainDistance(route, period / 2 + RAIL.dwell / 2) - route.length) < 1e-6);
+  assert.equal(trainDistance(route, period), 0);
+  const mid = trainDistance(route, RAIL.dwell + run / 2);
+  assert.ok(Math.abs(mid - route.length / 2) < 1e-6, 'halfway at half time');
+});
+
 test('nearly every village has one church, near its centre on flat dry ground', () => {
   assert.ok(CHURCHES.length >= VILLAGES.length - 3, `${CHURCHES.length} of ${VILLAGES.length}`);
   assert.equal(new Set(CHURCHES.map(c => c.village)).size, CHURCHES.length);
@@ -144,7 +175,8 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
   const scene = new Scene(), built = buildLandmarks(scene);
   try {
     const meshes = []; built.group.traverse(m => { if (m.isMesh) meshes.push(m); });
-    assert.ok(meshes.length <= 20, `${meshes.length} draws`);
+    // Static parts merge by material; lamps, cabins, the gondola fleet and the train each add one.
+    assert.ok(meshes.length <= 22, `${meshes.length} draws`);
     assert.equal(built.lamps.length, STRUCTURES.filter(s => s.type === 'lighthouse').length);
     // Each lamp sits atop its tower.
     for (const [i, s] of STRUCTURES.filter(s => s.type === 'lighthouse').entries()) {
@@ -185,6 +217,19 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
         assert.ok(Math.abs(p.y - gondola.at(u).y) < 1e-3);
         if (Math.min(u, 1 - u) * gondola.plan > 60) assert.ok(p.y - gondola.spec.hang - 2.3 > groundHeight(p.x, p.z) + 4, `gondola cabin ${i} at t=${t}`);
       });
+    }
+    // The train's cars ride the track.
+    const [cars] = built.trains, route = RAIL_ROUTES[0];
+    assert.equal(cars.count, 5);
+    for (const t of [0, 300, 700]) {
+      built.update(t);
+      const mat = new Matrix4(), q = new Vector3();
+      for (let k = 0; k < cars.count; k++) {
+        cars.getMatrixAt(k, mat); q.setFromMatrixPosition(mat);
+        const near = route.samples.reduce((best, p) => Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(best.x - q.x, best.z - q.z) ? p : best);
+        assert.ok(Math.hypot(near.x - q.x, near.z - q.z) < RAIL.step && Math.abs(near.y - q.y) < 1, `car ${k} on the track at t=${t}`);
+        assert.ok(mat.elements.every(Number.isFinite), `car ${k} has a finite transform at t=${t}`);
+      }
     }
     // The cabins ride their cables and their floors stay well above the slope.
     assert.equal(built.cabins.length, 2);

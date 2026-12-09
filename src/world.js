@@ -8,7 +8,7 @@ import { createSunFlare } from './sun-flare.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
-import { nearChurch, onLandmark } from './landmarks.js';
+import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
@@ -749,7 +749,8 @@ export function hedgerowTrees(i, j) {
 const ROAD_CELL = 20;
 let roadCells = null;
 const roadCell = (x, z) => Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL);
-export const nearRoad = (x, z) => (roadCells ??= markRoads(builtRoads().roads)).has(roadCell(x, z));
+// The railway counts as a road here, so farmsteads, hedgerows and groves keep off its track too.
+export const nearRoad = (x, z) => (roadCells ??= markRoads([...builtRoads().roads, ...RAIL_ROUTES.map(r => r.samples.map(p => [p.x, p.z]))])).has(roadCell(x, z));
 // The roads are laid out once: their bridges from the full centrelines, then each stopped at the water.
 let roadCache = null;
 function builtRoads() {

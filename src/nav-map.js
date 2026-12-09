@@ -4,7 +4,7 @@
 // navigation.js; this file only draws. One tile cache serves every map.
 import { WORLD } from './regions.js';
 import { chartRoads } from './world.js';
-import { mapAirports, mapPlaces, mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
+import { mapAirports, mapPlaces, mapSymbols, cableHazards, chartRails, RAIL_SPAN, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
 
 // ---- Tile cache ---------------------------------------------------------------
 
@@ -71,7 +71,7 @@ export class NavigationMap {
   constructor(canvas, { heightAt, compact = false, quality = 'high' }) {
     cache.heightAt = heightAt;
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.compact = compact; this.view = null; this.pending = 0;
-    this.places = mapPlaces(); this.symbols = mapSymbols(); this.cables = cableHazards(); this.roads = chartRoads();
+    this.places = mapPlaces(); this.symbols = mapSymbols(); this.cables = cableHazards(); this.roads = chartRoads(); this.rails = chartRails();
     this.colors = { accent: token('--accent'), ink: token('--background'), ivory: token('--foreground'), muted: token('--muted') };
     // The canvas's CSS size as the browser reports it after each layout. The HUD
     // has just rewritten its readouts when the map draws, so reading clientWidth
@@ -164,6 +164,15 @@ export class NavigationMap {
           for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(a[0] - uy * k * 3, a[1] + ux * k * 3); ctx.lineTo(a[0] - uy * k * 6 - ux * 3, a[1] + ux * k * 6 - uy * 3); ctx.stroke(); }
         }
       }
+      ctx.restore();
+    }
+
+    // Railways, as charts draw them: a dark line broken by pale dashes.
+    if (span <= RAIL_SPAN) for (const rail of this.rails) {
+      ctx.save(); ctx.lineJoin = 'round';
+      const trace = () => { ctx.beginPath(); rail.points.forEach(([x, z], i) => { const q = view.project(x, z); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke(); };
+      ctx.strokeStyle = 'hsl(210 8% 9% / .85)'; ctx.lineWidth = 3.2; trace();
+      ctx.strokeStyle = 'hsl(38 30% 92%)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); trace();
       ctx.restore();
     }
 

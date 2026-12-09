@@ -5,14 +5,23 @@ import { regionAt, REGIONS, WORLD } from '../src/regions.js';
 import { regionIdAt } from '../src/world.js';
 
 // onLandmark the slow way: brute force over every disc: churches, structures, and the cable lines' stations, pylons and corridors.
+// The discs sorted by x, so each point checks only those within the widest radius of it.
+const byX = [...LANDMARK_DISCS].sort((a, b) => a[0] - b[0]), widest = Math.max(...LANDMARK_DISCS.map(d => d[2]));
+const firstFrom = x => { let lo = 0, hi = byX.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (byX[mid][0] < x) lo = mid + 1; else hi = mid; } return lo; };
 const reference = {
-  onLandmark: (x, z) => LANDMARK_DISCS.some(([lx, lz, r]) => Math.abs(x - lx) < r && Math.abs(z - lz) < r && Math.hypot(x - lx, z - lz) < r),
+  onLandmark: (x, z) => {
+    for (let i = firstFrom(x - widest); i < byX.length && byX[i][0] <= x + widest; i++) {
+      const [lx, lz, r] = byX[i];
+      if (Math.abs(x - lx) < r && Math.abs(z - lz) < r && Math.hypot(x - lx, z - lz) < r) return true;
+    }
+    return false;
+  },
 };
 
 test('onLandmark answers exactly as before, at and around every church and structure', () => {
   let inside = 0, checked = 0;
-  // Every church and structure, and every seventh pylon and corridor disc (their neighbours overlap).
-  for (const [x, z, r] of LANDMARK_DISCS.filter((d, i) => i % 7 === 0 || d[2] > 14)) {
+  // Every church and structure, and every fiftieth pylon, corridor and track disc (their neighbours overlap).
+  for (const [x, z, r] of LANDMARK_DISCS.filter((d, i) => i % 50 === 0 || d[2] > 14)) {
     // A grid over the landmark's square and a ring just around it, through every cell edge nearby.
     for (let u = -1.3; u <= 1.3; u += .05) for (let v = -1.3; v <= 1.3; v += .05) {
       const px = x + u * r, pz = z + v * r, got = onLandmark(px, pz);

@@ -33,6 +33,13 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **Cabins**: 36 yellow cabins circle continuously at 5 m/s, up one cable and down the other, as one instanced draw.
   - **Trees** keep off a 14 m corridor under every cable line (the cable car's too), as a lift line is cleared.
   - **Shared numbers**: `cableSpec` merges a line's own numbers (station height, sag, clearance, pylon height, gauge) over `CABLE`.
+- **Ligne de la Calme**: a 29.6 km railway across the Calmeterre plain (`RAILWAYS`, `railRoute`, `trainDistance` in `landmarks.js`; `railway` in `landmark-scenery.js`).
+  - **The route**: from Calmeterre town south past Calmeterre International, west of its approaches, to Saint-Aubry. It crosses the Calme on a 499 m viaduct 74 m above the river, which has cut a gorge into the terraces.
+  - **Track**: ballast and two rails. It is laid on the ground and raised where the land falls away faster than 3%, so dips become earth embankments (under 15 m) and the gorge a viaduct of stone piers. The terrain can't be cut, so the track climbs with the land.
+  - **Stations**: one at each end, a platform and a station house.
+  - **The train**: a red power car and four green coaches, one instanced draw. It shuttles between the stations at 32 m/s, easing in and out and waiting 40 s at each.
+  - **Keeping clear**: farmsteads, hedgerows and groves treat the track as a road (`nearRoad`), and forest trees keep off it (`LANDMARK_DISCS`).
+  - **The map**: the chart draws it as a dark line broken by pale dashes, from 80 km.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -61,6 +68,9 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![The Ligne de la Calme's viaduct over the Calme](landmarks/ligne-de-la-calme-viaduct.png)
+![The train on the plain](landmarks/ligne-de-la-calme-train.png)
 
 ![The Mont Argent gondola from the valley](landmarks/telecabine-mont-argent.png)
 ![A pylon and cabins](landmarks/telecabine-pylon.png)

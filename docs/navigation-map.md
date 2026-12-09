@@ -86,3 +86,9 @@ The chart draws the road network the world builds (`chartRoads` in `world.js`), 
 
 ![Roads beside Lake Azure and the lakeside bridge](navigation-map-symbols/roads-lake-azure.png)
 ![The valley roads at 60 km](navigation-map-symbols/roads-alpine-valley.png)
+
+## Railways
+
+The Ligne de la Calme is drawn as charts draw railways: a dark line broken by pale dashes, at spans of 80 km and under (`chartRails`, `RAIL_SPAN`).
+
+![The Ligne de la Calme on the chart](navigation-map-symbols/railway-calme.png)
