@@ -164,7 +164,7 @@ test('outcomes and landings round-trip, and unknown outcomes are dropped rather 
   assert.equal(flightOutcome({ outcome: 'ground', landings: 0 }).label, 'On the ground');
   assert.equal(flightOutcome(aloft).label, 'Ended in the air');
   assert.equal(flightOutcome(unknown), null);
-  assert.deepEqual(logHighlights([landed, crashed, unknown, flight({ maxAltitude: 4000, outcome: 'ground', landings: 1 })]), { flights: 4, landings: 3, highest: 4000 });
+  assert.deepEqual(logHighlights([landed, crashed, unknown, flight({ maxAltitude: 4000, outcome: 'ground', landings: 1 })]), { flights: 4, landings: 3, highest: 4000, smoothest: null });
 });
 
 test('recordFlight keeps the outcome of a new flight', () => {
@@ -205,4 +205,14 @@ test('a route frames the chart around its centre at the smallest zoom step that 
   assert.equal(routeFraming([[0, 0], [50, 0]], ZOOM_SPANS).zoom, 0, 'a short hop uses the closest step');
   assert.equal(routeFraming([[-70000, 0], [70000, 0]], ZOOM_SPANS).zoom, ZOOM_SPANS.length - 1);
   assert.equal(routeFraming(null, ZOOM_SPANS), null);
+});
+
+test('the gentlest touchdown is kept per flight and the smoothest across the log', async () => {
+  const { logHighlights } = await import('../src/flight-log.js');
+  const storage = new MemoryStorage();
+  saveFlights([flight({ bestSink: 0.9 }), flight({ bestSink: -1 }), flight({ bestSink: 'soft' }), flight({ bestSink: 2.4 }), flight()], storage);
+  const loaded = loadFlights(storage);
+  assert.deepEqual(loaded.map(f => f.bestSink), [0.9, undefined, undefined, 2.4, undefined]);
+  assert.equal(logHighlights(loaded).smoothest, 0.9);
+  assert.equal(logHighlights([flight()]).smoothest, null);
 });
