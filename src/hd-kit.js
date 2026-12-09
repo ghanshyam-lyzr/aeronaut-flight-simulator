@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { batchStaticMeshes } from './static-batch.js';
 
 // Shared kit for the high-detail aircraft (Mira T2, Brenta B6, …): a lofted superellipse hull, NACA lifting surfaces with
 // moving spans, hull-skin patches, struts, paddle propellers, PBR materials and the control-surface animator. Every
@@ -178,7 +179,48 @@ export function createHdKit(group, stations) {
     }
     return stair;
   }
-  return { surfaces, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair };
+  /**
+   * A turbofan from its inlet at `z` aft over `length`: a fixed fan cowl, a translating reverser sleeve ('thrust
+   * reverser', `travel` metres aft when open) over dark cascades ('reverser cascade'), a metal inlet lip and dark duct,
+   * a spinning 'turbofan fan' (blades and spinner batched inside it), and a core nozzle with its plug. Cowl and sleeve
+   * take `materials.paint`, so liveries reach them.
+   */
+  function turbofan({ x, y, z, radius: R, length: L, blades = 20, split = 0.45 }, materials) {
+    const r = t => R * (1.03 + 0.07 * Math.sin(Math.PI * Math.min(1, t * 1.6)) - 0.3 * t * t);
+    const cowl = (t0, t1, rows, parent) => part(grid(rows, 32, (u, v) => {
+      const t = mix(t0, t1, u), a = v * Math.PI * 2;
+      return new THREE.Vector3(x + r(t) * Math.cos(a), y + r(t) * Math.sin(a), z + t * L);
+    }), materials.paint, parent);
+    cowl(0, split, 10);
+    const sleeve = new THREE.Group(); sleeve.name = 'thrust reverser'; group.add(sleeve);
+    cowl(split, 1, 12, sleeve);
+    part(new THREE.CylinderGeometry(r(split) * 0.93, r(split) * 0.93, L * 0.2, 32, 1, true).rotateX(Math.PI / 2).translate(x, y, z + L * (split + 0.1)), materials.dark, group, 'reverser cascade');
+    part(new THREE.TorusGeometry(R, R * 0.055, 8, 36).translate(x, y, z), materials.metal);
+    part(new THREE.CylinderGeometry(R * 0.985, R * 0.985, L * 0.3, 32, 1, true).rotateX(Math.PI / 2).translate(x, y, z + L * 0.15), materials.dark);
+    part(new THREE.CircleGeometry(R * 0.98, 32).translate(x, y, z + L * 0.28), materials.dark);
+    const fan = new THREE.Group(); fan.name = 'turbofan fan'; fan.position.set(x, y, z + R * 0.3); group.add(fan);
+    for (let i = 0; i < blades; i++) {
+      const a = i * Math.PI * 2 / blades, blade = part(new THREE.BoxGeometry(R * 0.17, R * 0.72, R * 0.03), materials.metal, fan);
+      blade.position.set(-Math.sin(a) * R * 0.55, Math.cos(a) * R * 0.55, 0); blade.rotation.set(0, 0.5, a);
+    }
+    part(new THREE.ConeGeometry(R * 0.24, R * 0.5, 24).rotateX(-Math.PI / 2).translate(0, 0, -R * 0.15), materials.dark, fan);
+    batchStaticMeshes(fan);
+    const core = r(1) * 0.66;
+    part(new THREE.CylinderGeometry(core * 0.82, core, L * 0.24, 28, 1, true).rotateX(Math.PI / 2).translate(x, y, z + L * 1.09), materials.metal);
+    part(new THREE.ConeGeometry(core * 0.62, L * 0.26, 24).rotateX(Math.PI / 2).translate(x, y, z + L * 1.3), materials.dark);
+    return { fan, sleeve, travel: L * 0.18 };
+  }
+  /** A ground-spoiler panel on a wing's upper skin, hinged at its leading edge, painted on top over a grey well. */
+  function spoiler(spec, t0, t1, u0, u1, material, wellMaterial) {
+    const point = (t, u) => sectionPoint(spec, t, u, true).add(new THREE.Vector3(0, 0.012, 0));
+    const hinge = point(t0, u0), axis = point(t1, u0).sub(hinge).normalize();
+    if (axis.x < 0) axis.negate();
+    const pivot = new THREE.Group(); pivot.name = 'ground spoiler'; pivot.position.copy(hinge); group.add(pivot);
+    const geometry = grid(6, 3, (u, v) => point(mix(t0, t1, u), mix(u0, u1, v)).sub(hinge), (spec.side ?? 1) < 0);
+    part(geometry, material, pivot); part(geometry.clone().translate(0, -0.02, 0), wellMaterial, pivot);
+    return { pivot, axis };
+  }
+  return { surfaces, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
 }
 
 /**
