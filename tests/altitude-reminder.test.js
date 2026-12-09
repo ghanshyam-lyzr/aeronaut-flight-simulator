@@ -155,3 +155,14 @@ test('real controller reset/start paths are detected by the monitor', () => {
     assert.equal(m.target, null);
   }
 });
+
+test('metric units name the target in whole metres; the reminder itself stays in feet', async () => {
+  const { reminderValue, reminderUnit } = await import('../src/altitude-reminder.js');
+  assert.equal(reminderValue(5000, 'metric'), 1524);
+  assert.equal(reminderValue(5000, 'aviation'), 5000);
+  assert.equal(reminderUnit('metric'), 'm');
+  assert.equal(altitudeReminderNotice({ alert: 'approach', suppressed: false, target: 4921 }, 'metric'), 'Approaching 1,500 m MSL');
+  assert.equal(altitudeReminderNotice({ alert: 'deviation', suppressed: false, target: 5000 }), 'Altitude deviation from 5,000 ft MSL');
+  // A metric entry of 1,500 m is stored as 4,921 ft and reads back as 1,500 m.
+  assert.equal(reminderValue(Math.round(1500 * FT), 'metric'), 1500);
+});
