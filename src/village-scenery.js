@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
 import { WATER_LEVEL } from './regions.js';
 import { villageSquares, quays, villageCharacter, QUAY } from './villages.js';
+import { shoreHamlets } from './shore-hamlets.js';
 
 const plain = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...options });
 
@@ -95,6 +96,12 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
   }
   // Each village's own: a market hall by the square, a walled churchyard with a lychgate, a boathouse and a bathing jetty by the lake.
   const characters = villageCharacter();
+  // A jetty: planks on posts from the lake bed, straight out from the shore.
+  const jettyParts = j => {
+    const [dx, dz] = j.dir, ry = Math.atan2(dx, dz), bed = WATER_LEVEL - 3.5;
+    parts.add(new THREE.BoxGeometry(2.4, .22, j.length).translate(0, 0, j.length / 2), m.deck, j.x, j.deck, j.z, ry);
+    for (let t = 2; t < j.length; t += 4) for (const side of [-1, 1]) parts.add(new THREE.CylinderGeometry(.12, .12, j.deck - bed, 5).translate(side * 1.05, (j.deck - bed) / 2, t), m.timber, j.x, bed, j.z, ry);
+  };
   const gable = (w, rise, l) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.6, 0, -.6, .6, 0, -.6, 0, .55, -.6, -.6, 0, .6, 0, .55, .6, .6, 0, .6, -.6, 0, -.6, 0, .55, -.6, 0, .55, .6, -.6, 0, -.6, 0, .55, .6, -.6, 0, .6, .6, 0, -.6, .6, 0, .6, 0, .55, .6, .6, 0, -.6, 0, .55, .6, 0, .55, -.6]), 3)); g.computeVertexNormals(); return g.scale(w / 1.2, rise / .55, l / 1.2); };
   for (const c of characters) {
     if (c.hall) {
@@ -124,12 +131,10 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
       parts.add(new THREE.BoxGeometry(b.w, 3.6, b.d).translate(0, 1.8, 0), m.timber, b.x, b.y, b.z, b.rot);
       parts.add(gable(b.w + 1.2, (b.w + 1.2) * .5, b.d + 1).translate(0, 3.6, 0), m.shingle, b.x, b.y, b.z, b.rot);
     }
-    if (c.jetty) {
-      const j = c.jetty, [dx, dz] = j.dir, ry = Math.atan2(dx, dz), bed = WATER_LEVEL - 3.5;
-      parts.add(new THREE.BoxGeometry(2.4, .22, j.length).translate(0, 0, j.length / 2), m.deck, j.x, j.deck, j.z, ry);
-      for (let t = 2; t < j.length; t += 4) for (const side of [-1, 1]) parts.add(new THREE.CylinderGeometry(.12, .12, j.deck - bed, 5).translate(side * 1.05, (j.deck - bed) / 2, t), m.timber, j.x, bed, j.z, ry);
-    }
+    if (c.jetty) jettyParts(c.jetty);
   }
+  // The shore hamlets' jetties (shore-hamlets.js); their houses are the kit's, built by world.js.
+  for (const h of shoreHamlets()) jettyParts(h.jetty);
   group.add(...parts.meshes('village landmarks'));
   // Benches round the fountain, a bus shelter at the rim, yews in the churchyards.
   const benchGeometry = benchShape();
@@ -142,7 +147,7 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
   group.add(instanced('village lamps', lamps, lampGeometry(), plain(0x2f3a30, { roughness: .6, metalness: .3 }), (p, d) => { d.position.y = p.y; }));
   group.add(instanced('quay bollards', list.flatMap(q => q.bollards.map(([x, z]) => ({ x, z, y: q.deck }))), bollardGeometry(), plain(0x2b2d30, { roughness: .5, metalness: .5 }), (p, d) => { d.position.y = p.y; }));
   const hulls = [[.95, .95, .92], [.2, .35, .6], [.7, .15, .12], [.15, .4, .3], [.9, .85, .6]];
-  group.add(instanced('moored boats', list.flatMap(q => q.boats), boatGeometry(), plain(0xffffff, { roughness: .6 }), (b, d) => { d.position.y = WATER_LEVEL - .25; d.rotation.y = b.rot; const s = .8 + b.look * .5; d.scale.set(s, s, s); },
+  group.add(instanced('moored boats', [...list.flatMap(q => q.boats), ...shoreHamlets().flatMap(h => h.boats)], boatGeometry(), plain(0xffffff, { roughness: .6 }), (b, d) => { d.position.y = WATER_LEVEL - .25; d.rotation.y = b.rot; const s = .8 + b.look * .5; d.scale.set(s, s, s); },
     (b, c) => c.setRGB(...hulls[Math.floor(b.look * hulls.length) % hulls.length])));
   for (const s of squares) for (const [x, z] of s.trees) { const t = Math.abs(Math.sin(x * .37 + z * .11)); trees.push([x, groundHeight(x, z) - 2, z, .6 + t * .3, t, 1, .7 + t * .2]); }
   if (plant && trees.length) { const stand = plant(trees); stand.name = 'village trees'; group.add(stand); }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { villageSquares, onSquare, quays, villageCharacter, villageName, SQUARE, QUAY, CHARACTER } from '../src/villages.js';
 import { buildVillageCharacter } from '../src/village-scenery.js';
+import { shoreHamlets, nearestShore, SHORE } from '../src/shore-hamlets.js';
 import { buildVillages, villageStreets, STREETS } from '../src/world.js';
 import { groundHeight } from '../src/terrain.js';
 import { VILLAGES, WATER_LEVEL } from '../src/regions.js';
@@ -79,7 +80,7 @@ test('the squares and quays are a dozen draws, the boats and lamps instanced', (
   assert.ok(meshes.length <= 20, `${meshes.length} draws`);
   const by = name => meshes.find(m => m.name === name);
   assert.equal(by('village squares').count, squares.length);
-  assert.equal(by('moored boats').count, list.reduce((n, q) => n + q.boats.length, 0));
+  assert.equal(by('moored boats').count, list.reduce((n, q) => n + q.boats.length, 0) + shoreHamlets().reduce((n, h) => n + h.boats.length, 0));
   assert.equal(by('quay bollards').count, list.reduce((n, q) => n + q.bollards.length, 0));
   assert.equal(by('village lamps').count, squares.length * SQUARE.lamps + list.reduce((n, q) => n + q.lamps.length, 0));
   assert.ok(meshes.filter(m => m.name === 'village landmarks').length >= 3, 'fountains, memorials and quays merged by material');
@@ -123,4 +124,28 @@ test('each village has a character of its own: a market hall, a walled churchyar
     }
   }
   assert.deepEqual(villageCharacter(), list);
+});
+
+test('Port Serein and Bellarive have a shore hamlet on their nearest shore, with a jetty out to deep water', () => {
+  const hamlets = shoreHamlets();
+  assert.equal(hamlets.length, SHORE.villages.length);
+  for (const h of hamlets) {
+    const [cx, cz] = VILLAGES[h.village], [lx, lz] = h.dir, [dx, dz] = h.jetty.dir;
+    assert.ok(groundHeight(h.x, h.z) <= WATER_LEVEL + 1.5 && groundHeight(h.x - lx * 60, h.z - lz * 60) <= WATER_LEVEL, 'the shore, with open water off it');
+    assert.ok(Math.hypot(h.x - cx, h.z - cz) < SHORE.reach, 'the shore nearest the village');
+    assert.ok(h.houses.length >= 5, `${h.houses.length} houses`);
+    for (const o of h.houses) {
+      assert.ok(groundHeight(o.x, o.z) >= WATER_LEVEL + 2 && o.base < groundHeight(o.x, o.z) && o.top - groundHeight(o.x, o.z) > 5, 'houses on dry ground');
+      assert.ok((o.x - h.x) * lx + (o.z - h.z) * lz > 20, 'houses stand back from the shore');
+    }
+    assert.ok(Math.abs(dx + lx) < 1e-9 && Math.abs(dz + lz) < 1e-9, 'the jetty runs out from the shore');
+    assert.ok(h.jetty.length >= SHORE.jetty[0] && h.jetty.length <= SHORE.jetty[1] + 2);
+    const end = [h.jetty.x + dx * h.jetty.length, h.jetty.z + dz * h.jetty.length];
+    assert.ok(groundHeight(...end) < WATER_LEVEL, 'the jetty ends over water');
+    for (const b of h.boats) assert.ok(groundHeight(b.x, b.z) < WATER_LEVEL - 1, 'boats afloat');
+  }
+  assert.ok(hamlets.some(h => h.boats.length === 2), 'boats at the deeper jetty');
+  const near = nearestShore(-1800, -3100);
+  assert.ok(near && near.s < 200, 'the shore finder finds a lakeside village\'s own shore');
+  assert.deepEqual(shoreHamlets(), hamlets);
 });

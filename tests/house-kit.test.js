@@ -34,6 +34,8 @@ test('a thousand houses are a handful of instanced draws, every wall with its wi
     if (name !== 'farmsteads') assert.ok(part('roof').length === 2, `${name}: some roofs are hipped`);
     assert.equal(count('chimney'), list.filter(h => h.kind === 'house').length, `${name}: every house (not barn or shed) has a chimney`);
     for (const m of walls) { const f = m.geometry.getAttribute('facade'); for (let i = 0; i < m.count; i++) assert.ok(f.getX(i) >= 1 && f.getY(i) >= 1 && f.getZ(i) >= 1); }
+    // Roofs carry the covering atlas (three tiles high) with their own repeats per instance.
+    for (const m of part('roof')) { assert.ok(m.material.map && m.material.map.image.height === 192, `${name}: roofs textured`); const f = m.geometry.getAttribute('facade'); assert.ok(f && f.itemSize === 3); for (let i = 0; i < m.count; i++) assert.ok(f.getX(i) >= 1 && f.getY(i) >= 1 && f.getZ(i) >= 0 && f.getZ(i) <= 2); }
     // The houses' tiles are two high: a door on the ground floor, shutters above; a shed's is one.
     for (const m of walls) assert.ok(m.material.map && m.material.map.image.width === 64 && m.material.map.image.height === (m.material === materials.shed ? 64 : 128), `${name}: ${m.name} textured`);
   }
@@ -48,7 +50,7 @@ test('a thousand houses are a handful of instanced draws, every wall with its wi
 test('every kit house stands on its ground, roof over walls', () => {
   const materials = kitMaterials(), group = buildHouses('hamlets', hamlet, materials), matrix = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
   group.traverse(m => {
-    if (!m.isInstancedMesh || !m.geometry.getAttribute('facade')) return;
+    if (!m.isInstancedMesh || m.userData.part !== 'walls') return;
     for (let i = 0; i < m.count; i++) {
       m.getMatrixAt(i, matrix); matrix.decompose(p, q, s);
       const g = groundHeight(p.x, p.z);
