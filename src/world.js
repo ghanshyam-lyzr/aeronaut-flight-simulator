@@ -35,7 +35,7 @@ import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
-import { createVolumetricClouds, synthesiseCloudGround } from './volumetric-clouds.js';
+import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1382,9 +1382,18 @@ uniform sampler2D cloudShadowMap;
 uniform vec4 cloudShadowFrame;
 uniform vec3 cloudShadowSun;
 uniform float cloudShadowStrength;
+// The weather's cloud deck (volumetric-clouds.js) shades the ground where its cells are, from the same noise.
+uniform sampler3D cloudDeckNoise;
+uniform vec4 cloudDeck; // middle height, coverage threshold, 1 / scale, 1 when it casts
 float cloudShade(vec3 p) {
   vec2 c = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudShadowFrame.w - p.y);
-  return 1. - cloudShadowStrength * texture2D(cloudShadowMap, (c - cloudShadowFrame.xy) * cloudShadowFrame.z).r;
+  float shade = texture2D(cloudShadowMap, (c - cloudShadowFrame.xy) * cloudShadowFrame.z).r;
+  if (cloudDeck.w > 0. && p.y < cloudDeck.x) {
+    vec2 d = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudDeck.x - p.y);
+    float cover = texture(cloudDeckNoise, vec3(d.x, 0., d.y) * cloudDeck.z + vec3(${DECK_OFFSET.join(', ')})).r;
+    shade = max(shade, smoothstep(cloudDeck.y - .02, cloudDeck.y + .14, cover));
+  }
+  return 1. - cloudShadowStrength * shade;
 }
 #endif
 `;
@@ -2584,6 +2593,9 @@ export function createWorld(scene, renderer, workers = null) {
   // Balanced and High draw the clouds as lit volumes; the sprites stay for Performance.
   // They stop at the ground, so the mountains stand in front of and through them.
   const volumes = createVolumetricClouds(scene, clouds, { sunDirection, sunColor: sun.color, bounds: WORLD, worker: workers?.clouds, ground: () => synthesiseCloudGround(groundHeight, WORLD) });
+  // The deck's cells shade the ground too; the shadow map keeps the single clouds the deck does not stand in for.
+  Object.assign(cloudShadows, volumes.shadow);
+  const drawShadows = () => { if (quality !== 'low') shadowMap.draw(clouds.filter(cloud => !volumes.takesOver(cloud))); };
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
   // Trees are instanced, so their world position includes the instance matrix.
@@ -2633,6 +2645,7 @@ export function createWorld(scene, renderer, workers = null) {
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
     volumes.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
+    drawShadows();
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   let wantTextures = false;
@@ -2656,7 +2669,7 @@ export function createWorld(scene, renderer, workers = null) {
     setWet(wettable, value !== 'low');
     // Shadows only under the clouds this quality draws; Performance has none.
     const shaded = value !== 'low';
-    if (shaded) shadowMap.draw(clouds);
+    drawShadows();
     for (const { material } of clouds) if (Boolean(material.defines?.CLOUD_LIGHT) !== shaded) {
       material.defines ??= {};
       if (shaded) material.defines.CLOUD_LIGHT = 1; else delete material.defines.CLOUD_LIGHT;

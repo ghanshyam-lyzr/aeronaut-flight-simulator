@@ -63,14 +63,14 @@ test('the volumes replace the sprites only once the noise is there, and never on
 });
 
 test('the boxes are drawn farthest first, and only for the clouds in range', () => {
-  const scene = new THREE.Scene(), clouds = [sprite(0, 3000, 0, 4000, 0), sprite(20000, 3000, 0, 4000, 1), sprite(5000, 3000, 0, 4000, 2), sprite(-9000, 3000, 0, 4000, 3)];
+  const scene = new THREE.Scene(), clouds = [0, 20000, 5000, -9000].map((x, i) => sprite(x, 3000, 0, 4000, i, 'towering'));
   clouds[3].visible = false;
   const volumes = createVolumetricClouds(scene, clouds, { sunDirection: new THREE.Vector3(0, 1, 0), sunColor: new THREE.Color(1, 1, 1), noise: tinyNoise });
   volumes.setWeather('clear'); volumes.setQuality('medium'); volumes.update(0);
   const camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1000, 0); camera.updateMatrixWorld();
   volumes.mesh.onBeforeRender({ getRenderTarget: () => null }, scene, camera);
-  assert.equal(volumes.count, 3);
-  const xs = [0, 1, 2].map(i => volumes.mesh.geometry.attributes.cloudBase.getX(i));
+  assert.equal(volumes.count, 4, 'the deck and three clouds');
+  const xs = [1, 2, 3].map(i => volumes.mesh.geometry.attributes.cloudBase.getX(i));
   assert.deepEqual(xs, [20000, 5000, 0]);
   assert.equal(volumes.mesh.material.uniforms.steps.value, CLOUD_VOLUME.medium.steps);
   volumes.mesh.onBeforeRender({ getRenderTarget: () => ({}) }, scene, camera);
@@ -80,8 +80,9 @@ test('the boxes are drawn farthest first, and only for the clouds in range', () 
 const sun = () => ({ sunDirection: new THREE.Vector3(0, 1, 0), sunColor: new THREE.Color(1, 1, 1), noise: tinyNoise });
 const kindsOf = mesh => Array.from({ length: mesh.geometry.instanceCount }, (_, i) => mesh.geometry.attributes.cloudBase.getW(i));
 
-test('overcast spreads a thick deck the peaks rise through; golden hour a high thin one; clear none', () => {
-  assert.equal(CLOUD_DECK.clear, null);
+test('overcast spreads a thick deck the peaks rise through; golden hour a high thin one; clear a field of cumulus', () => {
+  assert.ok(CLOUD_DECK.clear.cover < .45 && CLOUD_DECK.clear.scale < CLOUD_DECK.overcast.scale, 'scattered, smaller cells');
+  assert.ok(CLOUD_DECK.clear.alone, 'the field stands in for the single cumulus');
   assert.ok(CLOUD_DECK.overcast.cover > .6 && CLOUD_DECK.overcast.base < 3500, 'a low, mostly closed deck');
   assert.ok(CLOUD_DECK.golden.base > 5000 && CLOUD_DECK.golden.height < CLOUD_DECK.overcast.height, 'a high, thin layer');
   const b = deckBox(new THREE.Vector3(1234, 900, -5678), CLOUD_DECK.overcast);
@@ -105,9 +106,26 @@ test('on overcast the deck draws first and takes over all but the towering cloud
   const camera = new THREE.PerspectiveCamera(); camera.position.set(0, 1000, 0); camera.updateMatrixWorld();
   volumes.mesh.onBeforeRender({ getRenderTarget: () => null }, scene, camera);
   assert.deepEqual(kindsOf(volumes.mesh), [3, 1]);
-  volumes.setWeather('clear');
+  volumes.setWeather('golden');
   volumes.mesh.onBeforeRender({ getRenderTarget: () => null }, scene, camera);
-  assert.deepEqual(kindsOf(volumes.mesh).sort(), [0, 1]);
+  assert.deepEqual(kindsOf(volumes.mesh), [3, 1, 0], 'the high layer leaves the single clouds be');
+});
+
+test('the deck casts shadows from the same cells, only while the volumes draw, and takes over the single clouds\' own', () => {
+  const scene = new THREE.Scene(), clouds = [sprite(0, 3000, 0, 4000, 0), sprite(9000, 3100, 0, 5000, 1, 'towering')];
+  const volumes = createVolumetricClouds(scene, clouds, sun());
+  volumes.setWeather('clear'); volumes.setQuality('high');
+  assert.equal(volumes.shadow.cloudDeck.value.w, 0, 'no noise yet, no deck shadow');
+  volumes.update(0);
+  const deck = volumes.shadow.cloudDeck.value;
+  assert.equal(deck.w, 1);
+  assert.ok(deck.x > CLOUD_DECK.clear.base && deck.x < CLOUD_DECK.clear.base + CLOUD_DECK.clear.height);
+  assert.equal(deck.z, 1 / CLOUD_DECK.clear.scale);
+  assert.equal(deck.y, volumes.mesh.material.uniforms.deckThreshold.value, 'the shadow thresholds the noise as the cloud does');
+  assert.equal(volumes.shadow.cloudDeckNoise, volumes.mesh.material.uniforms.cloudNoise, 'one noise for both');
+  assert.equal(volumes.takesOver(clouds[0]), true); assert.equal(volumes.takesOver(clouds[1]), false);
+  volumes.setQuality('low');
+  assert.equal(volumes.shadow.cloudDeck.value.w, 0); assert.equal(volumes.takesOver(clouds[0]), false);
 });
 
 test('the cloud the eye is in goes to the inside draw, which keeps nearby things in front', () => {
