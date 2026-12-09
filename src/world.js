@@ -5,6 +5,7 @@ import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve,
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
+import { createRainShafts } from './rain-shafts.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
@@ -1788,7 +1789,7 @@ export function createWorld(scene, renderer) {
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
   buildFarmsteads(scene);
-  const clouds = buildClouds(scene), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -1838,6 +1839,7 @@ export function createWorld(scene, renderer) {
       const kind = cloudKind(cloud.userData.index, golden ? 'golden' : overcast ? 'overcast' : 'clear');
       cloud.material.map = clouds.textures[kind]; cloud.userData.kind = kind; cloud.scale.y = cloud.userData.size * CLOUD_SHAPES[kind];
     }
+    rain.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
@@ -1848,6 +1850,8 @@ export function createWorld(scene, renderer) {
     outerStands.forEach(mesh => { if (mesh) thinStand(mesh, density()); });
     const counts = CLOUD_COUNT[value] ?? CLOUD_COUNT.high;
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
+    // Rain falls only from the clouds this quality draws; Performance draws none.
+    rain.setEnabled(value !== 'low');
     // Shadows only under the clouds this quality draws; Performance has none.
     const shaded = value !== 'low';
     if (shaded) shadowMap.draw(clouds);
@@ -1975,6 +1979,7 @@ export function createWorld(scene, renderer) {
       if (pendingTiles.length || pendingStands.length) grow();
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
+    rain.update(time);
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
