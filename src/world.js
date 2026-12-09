@@ -12,7 +12,7 @@ const houseMaterials = () => (houseKit ??= kitMaterials());
 import { Sky } from 'three/addons/objects/Sky.js';
 import { createSunFlare } from './sun-flare.js';
 import { createWaterReflection } from './water-reflection.js';
-import { synthesiseSurfaces, surfaceShader, SURFACE_TILE, MOUNTAIN } from './terrain-surfaces.js';
+import { synthesiseSurfaces, surfaceTextures, surfaceShader, SURFACE_TILE, MOUNTAIN } from './terrain-surfaces.js';
 import { createRainShafts } from './rain-shafts.js';
 import { makeWettable, setWet, WETNESS } from './wet-surfaces.js';
 import { createGlowMaterial, runwayGlow, GLOW_INTENSITY } from './runway-glow.js';
@@ -109,11 +109,26 @@ let surfaces = null;
 const SURFACE_MEAN_FALLBACK = { grass: [.12, .19, .05], dry: [.26, .21, .09] };
 /** Turns the textured ground on or off for the terrain `material`, synthesising the textures the first time. */
 function texturedGround(material, on) {
-  if (on && !surfaces) { surfaces = synthesiseSurfaces(); terrainWeather.terrainAlbedo.value = surfaces.albedo; terrainWeather.terrainNormal.value = surfaces.normal; }
+  if (on && !surfaces) useSurfaces(synthesiseSurfaces());
   if (Boolean(material.defines?.TERRAIN_TEXTURES) === on) return;
   material.defines ??= {};
   if (on) material.defines.TERRAIN_TEXTURES = 1; else delete material.defines.TERRAIN_TEXTURES;
   material.needsUpdate = true;
+}
+function useSurfaces(made) { surfaces = made; terrainWeather.terrainAlbedo.value = surfaces.albedo; terrainWeather.terrainNormal.value = surfaces.normal; }
+/**
+ * Synthesise the ground textures in a worker started by `start` (surface-worker.js), handing them to `ready` when
+ * they arrive unless they were made meanwhile. True while the worker is at it.
+ */
+function surfacesInWorker(start, ready) {
+  let worker;
+  try { worker = start?.(); } catch { worker = null; }
+  if (!worker || surfaces) return () => false;
+  let busy = true;
+  worker.onmessage = ({ data }) => { busy = false; worker.terminate(); if (!surfaces) { useSurfaces(surfaceTextures(data)); ready(); } };
+  worker.onerror = event => { event.preventDefault?.(); busy = false; worker.terminate(); };
+  worker.postMessage(null);
+  return () => busy;
 }
 const terrainWeather = { terrainAlbedo: { value: null }, terrainNormal: { value: null }, alpineSnow: { value: 0 }, alpineGlow: { value: 0 }, alpineSun: { value: new THREE.Vector3(0, 1, 0) } };
 
@@ -1682,10 +1697,25 @@ function airportDetail(field, position) {
   for (const child of field.group.children) if (!child.isPoints) child.visible = near;
 }
 
-function airports(scene, glow, prepare = () => {}) {
+/**
+ * Every field: Alpine Field built at once, the others as their data now (position
+ * included) and their scene later, by the functions in `later`, one field each,
+ * which give the field its group, windsock and (the hub) its traffic.
+ */
+function airports(scene, glow, prepare = () => {}, later = null) {
   const materials = { ...airportMaterials(), glow };
   prepare(materials);
-  return AIRPORTS.map(a => a === ALPINE_FIELD ? alpineField(scene, materials) : networkField(scene, a, materials));
+  return AIRPORTS.map(a => {
+    if (a === ALPINE_FIELD) return alpineField(scene, materials);
+    if (!later) return networkField(scene, a, materials);
+    const field = { ...a, position: new THREE.Vector3(a.x, a.elevation, a.z), windsock: null };
+    later.push(() => {
+      const built = networkField(scene, a, materials);
+      field.windsock = built.windsock; withGroup(field, built.group);
+      if (built.animate) Object.defineProperty(field, 'animate', { value: built.animate });
+    });
+    return field;
+  });
 }
 
 /** The roads' centrelines ([x, z] points), before they stop at the water. */
@@ -2326,6 +2356,8 @@ function buildBoats(scene) {
 
 /** `workers` (world-workers.js) start the forest and terrain workers; without them the main thread builds everything. */
 export function createWorld(scene, renderer, workers = null) {
+  // The ground textures are synthesised in a worker from the start, alongside the world's own building.
+  const synthesising = surfacesInWorker(workers?.surfaces, () => { if (wantTextures) texturedGround(terrainMeshes[0].material, true); });
   scene.background = new THREE.Color(0xa5c5d3);
   scene.fog = new THREE.FogExp2(0xb8d3dd, .000043);
   const sky = new Sky(); sky.scale.setScalar(380000); scene.add(sky);
@@ -2416,13 +2448,17 @@ export function createWorld(scene, renderer, workers = null) {
   reflection.skip(() => forestMeshes, () => [...outerStands.values()]);
   // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
   const wet = { wetness: { value: 0 }, wetSky: { value: scene.fog.color } }, wettable = [];
-  const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet)))), airfield = fields[0];
+  // With workers (a browser), every field but Alpine Field is built behind the main menu too (see behind).
+  const fieldsLater = workers ? [] : null;
+  const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet))), fieldsLater), airfield = fields[0];
   // The villages, farms, hamlets, Calmeterre and the landmarks are built behind the
   // main menu, which draws only its hangar: one a frame from the first update(), or
   // all at once by finish() (main.js calls it before any flight). In this order, so
   // the villages draw the same numbers from the sequences as they always did.
   let built = null, city = null;
   const behind = [
+    // Each field, then a detail pass at once, which hides it if it is beyond AIRPORT_DRAWN.
+    ...(fieldsLater ?? []).map(build => () => { build(); lastLodX = Infinity; }),
     () => {
       buildVillages(scene);
       const roadSurface = scene.getObjectByName('roads')?.material;
@@ -2434,7 +2470,13 @@ export function createWorld(scene, renderer, workers = null) {
     () => { city = buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }); },
     () => { built = buildLandmarks(scene); },
   ];
-  const finish = () => { while (behind.length) behind.shift()(); };
+  // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
+  const finish = () => {
+    while (behind.length) behind.shift()();
+    grow(Infinity);
+    // A flight never waits for the textures' worker: what it has not delivered yet is made here, as before.
+    if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
+  };
   let compiled = false;
   const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
@@ -2565,7 +2607,7 @@ export function createWorld(scene, renderer, workers = null) {
     { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2 + GROVE_CELLS ** 2, wanted: () => true, plant: plantOrchards, thin: true, far: ORCHARD_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => ORCHARD_RANGE[quality] ?? ORCHARD_RANGE.high },
   ];
   function updateDetail(position) {
-    for (const field of fields) airportDetail(field, position);
+    for (const field of fields) if (field.group) airportDetail(field, position);
     const forestRange = FOREST_RANGE[quality] ?? FOREST_RANGE.high, full = FULL_RANGE[quality] ?? FULL_RANGE.high;
     pendingTiles.length = 0;
     for (const mesh of terrainMeshes) {
@@ -2642,7 +2684,7 @@ export function createWorld(scene, renderer, workers = null) {
     }
   }
   function update(dt, time, position, wind = CALM_SOCK) {
-    if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
+    if (wantTextures && !surfaces && !synthesising()) texturedGround(terrainMeshes[0].material, true);
     lake.material.uniforms.time.value = time * .48;
     if (position) {
       sun.target.position.copy(position); sun.position.copy(position).addScaledVector(sunDirection, 7000);
@@ -2658,7 +2700,7 @@ export function createWorld(scene, renderer, workers = null) {
     traffic.update(time, 1.5, position);
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); }
-    fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
+    fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
     for (const field of fields) field.animate?.(time);
     built?.update(time);
     city?.update(time);
@@ -2670,7 +2712,9 @@ export function createWorld(scene, renderer, workers = null) {
   setWeather('clear');
   setQuality('high');
   updateDetail(new THREE.Vector3(0, 0, 1900));
-  grow(Infinity);
+  // In a browser the main menu opens first and draws none of this: it grows a little each
+  // frame until finish() builds the rest before any flight. Elsewhere it is built now.
+  if (!workers) grow(Infinity);
   return { heightAt: surfaceHeight, update, finish, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt };
 }

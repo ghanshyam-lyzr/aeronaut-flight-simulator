@@ -148,6 +148,11 @@ const toSrgb = c => { const x = clamp01(c); return Math.round(255 * (x <= .00313
  * mean colour of each albedo layer. Deterministic for the same size and seed.
  */
 export function synthesiseSurfaces(size = SURFACE_SIZE, seed = 4711) {
+  return surfaceTextures(synthesiseSurfaceData(size, seed));
+}
+
+/** The textures' pixels as plain arrays, `{ albedo, normal, mean, size }`: no three.js, so a worker can make them (surface-worker.js). */
+export function synthesiseSurfaceData(size = SURFACE_SIZE, seed = 4711) {
   const layerBytes = size * size * 4, albedo = new Uint8Array(layerBytes * SURFACES.length), normal = new Uint8Array(layerBytes * SURFACES.length);
   const make = recipes(seed), rgb = new Float32Array(3), heights = new Float32Array(size * size), mean = {};
   SURFACES.forEach((name, layer) => {
@@ -168,6 +173,11 @@ export function synthesiseSurfaces(size = SURFACE_SIZE, seed = 4711) {
       normal[base + i + 2] = Math.round((1 / len * .5 + .5) * 255); normal[base + i + 3] = Math.round(heights[y * size + x] * 255);
     }
   });
+  return { albedo, normal, mean, size };
+}
+
+/** The two texture arrays from synthesiseSurfaceData's pixels. */
+export function surfaceTextures({ albedo, normal, mean, size }) {
   const texture = (data, srgb) => {
     const t = new THREE.DataArrayTexture(data, size, size, SURFACES.length);
     t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
