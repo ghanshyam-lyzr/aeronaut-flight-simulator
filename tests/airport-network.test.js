@@ -32,12 +32,12 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: eleven distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 11);
+test('the registry: twelve distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 12);
   assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
-    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'sorre-meadow', 'pic-blanc']);
+    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'plan-de-vauclair', 'sorre-meadow', 'pic-blanc']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'farm', 'altiport']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'alpage', 'farm', 'altiport']));
   assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);
@@ -69,8 +69,9 @@ test('the registry: eleven distinct fields with stable ids, truthful runway numb
 
 test('the outer regions each get a field of their own character', () => {
   const outer = ['eastern-lowlands', 'southern-coast', 'western-highlands', 'northern-glaciers'];
-  // The Aurin coast has two: the estuary strip and the jet airport at Aurin Côte.
-  assert.deepEqual(outer.map(r => AIRPORTS.filter(a => a.region === r).length), [1, 2, 1, 1]);
+  // The Aurin coast has two, the estuary strip and the jet airport at Aurin Côte; the
+  // glaciers two, the altiport and the pasture strip on the Plan de Vauclair.
+  assert.deepEqual(outer.map(r => AIRPORTS.filter(a => a.region === r).length), [1, 2, 1, 2]);
   const cote = airportById('aurin-cote');
   assert.ok(cote.runwayLength >= 3000 && cote.runwayWidth >= 45 && cote.surface === 'asphalt' && cote.lit);
   // The international field is the longest in the network, wide and paved for the big jets.

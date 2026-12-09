@@ -13,6 +13,7 @@ Adds eight fictional fields to Alpine Field, all landable, graded into the terra
 | `aurin-estuary` | QAAE | Aurin Estuary | southern-coast | coastal | 34000, 55750 | 38 m | 09 / 27 (090° / 270°) | 1,800 × 30 m | asphalt, lit |
 | `aurin-cote` | QAAC | Aurin Côte | southern-coast | commercial | 11000, 44000 | 53 m | 10 / 28 (100° / 280°) | 3,000 × 45 m | asphalt, lit |
 | `col-de-vauclair` | QACV | Col de Vauclair | northern-range | pass | 100, -34700 | 1,785 m | 36 / 18 (000° / 180°) | 900 × 20 m | asphalt |
+| `plan-de-vauclair` | QAPV | Plan de Vauclair | northern-glaciers | alpage | -4000, -50000 | 1,483 m | 10 / 28 (095° / 275°) | 1,200 × 30 m | grass |
 | `sorre-meadow` | QASM | Sorre Meadow | western-highlands | farm | −49000, 23000 | 703 m | 02 / 20 (020° / 200°) | 900 × 30 m | grass |
 | `pic-blanc` | QAPB | Altiport du Pic Blanc | northern-glaciers | altiport | −19500, −51750 | 1,718 m | 10 / 28 (100° / 280°) | 750 × 20 m | asphalt |
 
@@ -94,4 +95,14 @@ The Northern Range's first field, and the highest in the network.
 
 ![Col de Vauclair from the south](airfields/col-de-vauclair-approach.png)
 ![The refuge and hangar](airfields/col-de-vauclair-refuge.png)
+
+## Plan de Vauclair
+
+A grass strip on the summer pastures of the Val Vauclair floor, on the site surveyed for it (`AIRPORT_SITES` id `plan-de-vauclair`, renamed from `vauclair-altiport` so the field shares its site's id).
+- **The strip**: 1,200 × 30 m of mown grass at 1,483 m.
+- **Buildings** (kind `alpage`): a herders' chalet on a stone ground floor, a long timber barn and hay racks. They stand on the north side, toward the middle of the trough, so the grading keeps clear of the steep south wall.
+- **Approaches**: along the valley only.
+- **Aircraft**: being grass, it takes the light aircraft, turboprops and transports that fly from grass.
+
+![Plan de Vauclair](airfields/plan-de-vauclair.png)
 

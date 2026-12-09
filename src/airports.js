@@ -111,6 +111,13 @@ export const AIRPORTS = Object.freeze([
     caution: 'The highest field, at 1,785 m between ridges: approaches along the pass only, light and short-field aircraft.',
   }),
   field({
+    id: 'plan-de-vauclair', ident: 'QAPV', name: 'Plan de Vauclair', kind: 'alpage', region: 'northern-glaciers',
+    x: -4000, z: -50000, elevation: 1483, headingDegrees: 95, runwayLength: 1200, runwayWidth: 30, surface: 'grass', lit: false,
+    apron: { along: [380, 650], cross: [-140, -35] },
+    summary: 'A mown strip on the summer pastures of the Val Vauclair floor at 1,483 m, beside a herders\' chalet, with the glaciers above.',
+    caution: 'Grass at 1,483 m with the trough walls 2 km either side: approaches along the valley only.',
+  }),
+  field({
     id: 'sorre-meadow', ident: 'QASM', name: 'Sorre Meadow', kind: 'farm', region: 'western-highlands',
     x: -49000, z: 23000, elevation: 703, headingDegrees: 20, runwayLength: 900, runwayWidth: 30, surface: 'grass', lit: false,
     apron: { along: [320, 520], cross: [40, 110] },
