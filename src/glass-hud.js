@@ -38,7 +38,7 @@ export function createGlassHud(root, api) {
       <div class="ghud-cell ghud-hdg-cell"><small>HDG</small><b id="ghud-hdg-cell">360</b></div>
       <div class="ghud-cell ghud-g-cell"><small>G</small><b id="ghud-g">1.0</b></div>
       <div class="ghud-cell ghud-wind"><small>Wind</small><b><span id="ghud-wind">0</span><svg id="ghud-wind-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5v-11M4.5 7 8 3l3.5 4"/></svg></b></div>
-      <div class="ghud-clock"><span id="ghud-time">00:00</span><button id="ghud-reset" aria-label="Restart flight (R)" title="Restart flight (R)">${SVG('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}</button><button id="ghud-pause" aria-label="Pause flight (P)" title="Pause flight (P)">${SVG('<path d="M8 5v14M16 5v14"/>')}</button></div>
+      <div class="ghud-clock"><span id="ghud-time">00:00</span><button id="ghud-reset" aria-label="Restart flight (R)" title="Restart flight (R)">${SVG('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}</button><button id="ghud-photo" aria-label="Photo mode (O)" title="Photo mode (O)">${SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>')}</button><button id="ghud-pause" aria-label="Pause flight (P)" title="Pause flight (P)">${SVG('<path d="M8 5v14M16 5v14"/>')}</button></div>
     </div>`;
   root.append(el);
   // The mode chip lives outside the HUD so it still shows when H has hidden everything.
@@ -46,7 +46,7 @@ export function createGlassHud(root, api) {
   let chipTimer = 0;
   const $ = id => el.querySelector(`#${id}`), text = id => document.getElementById(id)?.textContent?.trim() ?? '';
   const canvases = { speed: el.querySelector('.ghud-speed canvas'), alt: el.querySelector('.ghud-alt canvas'), heading: el.querySelector('.ghud-heading canvas') };
-  for (const [id, target] of [['ghud-alt-btn', 'altitude-bug'], ['ghud-hdg-btn', 'heading-bug'], ['ghud-gear', 'gear-btn'], ['ghud-flaps', 'flaps-btn'], ['ghud-trim', 'trim-btn'], ['ghud-reset', 'reset-btn'], ['ghud-pause', 'pause-btn']])
+  for (const [id, target] of [['ghud-alt-btn', 'altitude-bug'], ['ghud-hdg-btn', 'heading-bug'], ['ghud-gear', 'gear-btn'], ['ghud-flaps', 'flaps-btn'], ['ghud-trim', 'trim-btn'], ['ghud-reset', 'reset-btn'], ['ghud-pause', 'pause-btn'], ['ghud-photo', 'photo-btn']])
     $(id).onclick = () => api.press(target);
 
   function fit(canvas) {

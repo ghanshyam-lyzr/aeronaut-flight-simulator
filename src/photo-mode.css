@@ -1,0 +1,62 @@
+/* Photo mode (src/photo-mode.js): the flight's interface steps away and the frame is the world; a frosted panel on
+   the right and a shutter bar at the bottom. Overlays preview the look over the live canvas. */
+body.photo-mode .topbar{display:none!important}
+body.photo-mode .flight-stage{height:100%!important}
+body.photo-mode .flight-stage>:not(#world):not(.photo-mode-root):not(.scene-vignette){display:none!important}
+body.photo-mode .scene-vignette{opacity:0}
+/* No z-index: the root must not be a stacking context, or the warmth layer's soft-light would blend with nothing
+   instead of the canvas. It paints above the world by coming last in the stage. */
+.photo-mode-root{position:absolute;inset:0;color:var(--foreground);font-family:var(--font);pointer-events:none}
+.photo-mode-root[hidden]{display:none}
+.photo-mode-root svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.photo-drag{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:none}.photo-drag:active{cursor:grabbing}
+.photo-warmth,.photo-blur,.photo-vignette{position:absolute;inset:0;pointer-events:none}
+.photo-warmth{mix-blend-mode:soft-light}
+.photo-blur{-webkit-mask-image:radial-gradient(ellipse at center,transparent 38%,#000 82%);mask-image:radial-gradient(ellipse at center,transparent 38%,#000 82%)}
+.photo-vignette{background:radial-gradient(ellipse at center,transparent 42%,rgb(0 0 0 / var(--vignette,0)) 100%)}
+.photo-frame{position:absolute;pointer-events:none}
+.photo-frame.cropped{box-shadow:0 0 0 100vmax hsl(210 30% 3% / .88);outline:1px solid hsl(0 0% 100% / .25)}
+.photo-grid{position:absolute;inset:0}.photo-grid[hidden]{display:none}
+.photo-grid i{position:absolute;background:hsl(0 0% 100% / .35)}
+.photo-grid i:nth-child(1),.photo-grid i:nth-child(2){top:0;bottom:0;width:1px}.photo-grid i:nth-child(1){left:33.333%}.photo-grid i:nth-child(2){left:66.666%}
+.photo-grid i:nth-child(3),.photo-grid i:nth-child(4){left:0;right:0;height:1px}.photo-grid i:nth-child(3){top:33.333%}.photo-grid i:nth-child(4){top:66.666%}
+.photo-hint{position:absolute;left:24px;top:20px;margin:0;padding:7px 14px;border-radius:999px;background:hsl(210 18% 8% / .5);border:1px solid hsl(0 0% 100% / .12);backdrop-filter:blur(12px);font-size:12px;color:hsl(60 20% 97% / .82)}
+
+/* The panel. */
+.photo-panel{position:absolute;top:20px;right:20px;bottom:110px;width:300px;overflow:auto;padding:18px 20px 14px;border-radius:16px;pointer-events:auto;background:hsl(210 18% 8% / .62);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 18px 50px hsl(210 30% 2% / .35);scrollbar-width:thin;transition:transform .25s,opacity .25s}
+.photo-mode-root.panel-hidden .photo-panel,.photo-mode-root.panel-hidden .photo-hint{opacity:0;transform:translateX(20px);pointer-events:none}
+.photo-kicker{display:flex;align-items:center;gap:7px;margin:0 0 3px;font-size:12px;color:var(--accent)}
+.photo-panel h2{margin:0 0 10px;font-size:22px;font-weight:500;letter-spacing:-.4px}
+.photo-panel h3{margin:16px 0 8px;font-size:11px;font-weight:500;color:var(--subtle);text-transform:uppercase;letter-spacing:1.2px}
+.photo-chips{display:flex;flex-wrap:wrap;gap:6px}
+.photo-chips button{height:28px;padding:0 11px;border-radius:999px;border:1px solid hsl(0 0% 100% / .16);background:hsl(0 0% 100% / .04);color:var(--foreground);font:inherit;font-size:12px;cursor:pointer}
+.photo-chips button:hover{border-color:var(--accent)}
+.photo-chips button[aria-checked=true]{background:var(--accent);border-color:var(--accent);color:var(--background)}
+.photo-sliders{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.photo-slider{display:flex;flex-direction:column;gap:4px;font-size:12px;color:hsl(60 20% 97% / .82)}
+.photo-slider>span{display:flex;justify-content:space-between}
+.photo-slider output{font-family:var(--numbers);font-size:13px;color:var(--foreground)}
+.photo-slider input{width:100%;accent-color:var(--accent);height:16px;margin:0}
+.photo-toggle{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:hsl(60 20% 97% / .82)}.photo-toggle input{accent-color:var(--accent)}
+
+/* The shutter bar. */
+.photo-bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:8px 10px;border-radius:999px;pointer-events:auto;background:hsl(210 18% 8% / .55);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(16px)}
+.photo-bar button{display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;color:var(--foreground);background:none;border:0;cursor:pointer;padding:8px 12px;border-radius:999px}
+.photo-bar button:hover{background:hsl(0 0% 100% / .08)}
+.photo-bar kbd{font-family:var(--numbers);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid hsl(0 0% 100% / .25);color:var(--muted)}
+.photo-shutter{width:64px;height:64px;padding:0!important;justify-content:center;border-radius:50%!important;border:3px solid var(--foreground)!important}
+.photo-shutter i{width:48px;height:48px;border-radius:50%;background:var(--foreground);transition:transform .12s,background .12s}
+.photo-shutter:hover i{background:var(--accent)}.photo-shutter:active i{transform:scale(.88)}
+.photo-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.photo-flash.on{animation:photo-flash .5s ease-out}
+@keyframes photo-flash{0%{opacity:.75}100%{opacity:0}}
+.photo-saved{position:absolute;left:24px;bottom:22px;margin:0;width:220px;padding:6px;border-radius:12px;pointer-events:auto;background:hsl(210 18% 8% / .7);border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(14px);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s}
+.photo-saved[hidden]{display:none}.photo-saved.show{opacity:1;transform:none}
+.photo-saved img{display:block;width:100%;border-radius:8px}
+.photo-saved figcaption{padding:6px 4px 2px;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-saved b{color:var(--accent);font-weight:600}
+@media(prefers-reduced-motion:reduce){.photo-flash.on{animation:none}}
+@media(max-width:640px){
+  .photo-panel{top:auto;left:10px;right:10px;bottom:96px;width:auto;max-height:42%}
+  .photo-bar{bottom:12px;gap:6px}.photo-bar kbd{display:none}.photo-shutter{width:56px;height:56px}.photo-shutter i{width:42px;height:42px}
+  .photo-hint{display:none}.photo-saved{left:10px;bottom:auto;top:12px;width:150px}
+}

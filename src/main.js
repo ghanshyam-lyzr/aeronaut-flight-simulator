@@ -29,6 +29,7 @@ import { CloudDeck } from './imc.js';
 import { Systems } from './systems.js';
 import { createSystemsPanel } from './systems-panel.js';
 import { createGlassHud } from './glass-hud.js';
+import { createPhotoMode } from './photo-mode.js';
 import { nextHudMode } from './hud-ladder.js';
 import { AIRPORTS, suitability } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
@@ -704,7 +705,18 @@ for(const event of ['pointerdown','keydown'])window.addEventListener(event,e=>{i
 $('sound-btn').onclick=async()=>{const on=await setSound(!audio.enabled);toast(on?'Flight sound on':'Flight sound off');};
 $('fullscreen-btn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch{toast('Open the preview in its own tab for fullscreen.');}};
 document.addEventListener('fullscreenchange',()=>iconButton('fullscreen-btn',document.fullscreenElement?'minimize':'maximize'));
-$('photo-btn').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download=`aeronaut-${Date.now()}.png`;a.href=renderer.domElement.toDataURL('image/png');a.click();toast('Flight photo saved');};
+// Photo mode (src/photo-mode.js): the flight holds still without the pause card, the interface steps away, and a
+// camera of its own orbits the aircraft. O, the camera button and the glass HUD's camera open it; Esc returns.
+let photoPaused=false,photoExposure=renderer.toneMappingExposure;
+const photoMode=createPhotoMode(document.querySelector('.flight-stage'),{canvas:renderer.domElement,
+ // The shutter draws one frame at least at the screen's own resolution (up to 2×), then hands the quality's ratio back.
+ render:()=>{renderer.setPixelRatio(Math.max(qualityRatio(settings.quality),Math.min(2,devicePixelRatio||1),1));updateCamera(0);renderer.render(scene,camera);},
+ shot:()=>{resolution.setBase(qualityRatio(settings.quality),settings.quality);sceneDirty=true;},
+ radius:()=>aircraftRadius(),baseExposure:()=>photoExposure,setExposure:v=>{renderer.toneMappingExposure=v;sceneDirty=true;},heightAt:world.heightAt,changed:()=>{sceneDirty=true;},
+ enter:()=>{photoPaused=paused;photoExposure=renderer.toneMappingExposure;paused=true;clearControls();closeHeadingSelect();altitudeControls?.close();$('pause-overlay').hidden=true;document.body.classList.add('photo-mode');resize();sceneDirty=true;},
+ exit:()=>{document.body.classList.remove('photo-mode');paused=false;if(photoPaused)setPaused(true);initialCamera=true;resize();sceneDirty=true;}});
+function openPhotoMode(){if(menuState.open||dialog.open||flight.state.crashed||activities.finished)return;photoMode.open();}
+$('photo-btn').onclick=openPhotoMode;
 $('nav-flight').onclick=()=>{if($('main-dialog').open)$('main-dialog').close();};
 
 const dialog=$('main-dialog');
@@ -930,15 +942,16 @@ function showDialog(type){
 document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showDialog(b.dataset.dialog));
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(2,'0')+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(Math.floor(t)%60).padStart(2,'0')}`;}
-const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI'];
+const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyO','KeyR','KeyN','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI'];
 window.addEventListener('keydown',e=>{
+ if(photoMode.active&&!dialog.open){if(photoMode.key(e))e.preventDefault();return;}
  if(dialog.open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
  if(worldMap.isOpen())return;
  if(menuState.open){if(!e.repeat&&!e.target.closest?.('.main-menu button')&&mainMenu.key(e))e.preventDefault();else if(e.key==='Enter'&&e.target.closest?.('.main-menu button'))return;return;}
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
@@ -1205,6 +1218,7 @@ function menuCamera(dt){
 }
 function updateCamera(dt){
  if(menuState.open){menuCamera(dt);return;}
+ if(photoMode.active){photoMode.place(camera,flight.state,aircraftRadius());camera.updateProjectionMatrix();return;}
  // The touchdown settle is added after aiming and taken off again first, so lagging views never accumulate it.
  camera.position.sub(settleOffset);settleOffset.set(0,0,0);
  const s=flight.state,scale=flight.type.cameraScale??1;horizontalEuler.set(0,-s.heading,0);horizontalQuat.setFromEuler(horizontalEuler);
