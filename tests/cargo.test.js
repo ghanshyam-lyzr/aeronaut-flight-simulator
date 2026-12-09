@@ -12,6 +12,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const type = FLEET.cargo, f = type.flight, knots = v => v * 1.94384;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -147,7 +148,7 @@ test('cargo: brief 30/100 ms taps stay small and match across 10–120 Hz frame 
 
 test('cargo: transport silhouette, four propellers, multi-wheel gear clearance, moving surfaces and disposal', () => {
   const a = createAircraft('cargo'), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: f.cruiseSpeed };
-  a.update(0.01, 0, s); const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  a.update(0.01, 0, s); const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(Math.abs(size.x - CARGO_DESIGN.span) < 0.5 && size.z > 29 && size.z < 31.5 && size.y > 11 && size.y < 13, JSON.stringify(size));
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet runway top');
   // Deep hold: tall, boxy body whose belly sweeps up into the rear ramp.

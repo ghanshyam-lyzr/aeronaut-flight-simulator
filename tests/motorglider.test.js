@@ -9,6 +9,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'motorglider', type = FLEET[id], f = type.flight, knots = v => v * 1.94384, fpm = v => v * 196.85;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -184,7 +185,7 @@ test('quiet small-prop voice on the propeller bus; no gear horn; mutes on crash'
 
 test('slender airframe: span, ground contact, stopped/turning prop, moving surfaces, wheels and disposal', () => {
   const a = createAircraft(id), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: 0, spool: 0 };
-  a.update(0.01, 0, s); const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  a.update(0.01, 0, s); const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(Math.abs(size.x - 18.1) < 0.2, `span ${size.x}`); assert.ok(size.z > 7 && size.z < 7.6); assert.ok(size.y < 2.4);
   assert.ok(size.x / size.z > 2.3, 'very long wings for the fuselage');
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet runway top');

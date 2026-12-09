@@ -38,3 +38,23 @@ for (const id of EXPANDED_AIRCRAFT) test(`${id}: red left, green right and white
   const released = new Set(), resources = new Set(); for (const s of [...nav, ...strobes, ...beacons]) { resources.add(s.material); resources.add(s.material.map); }
   resources.forEach(r => r.addEventListener('dispose', () => released.add(r))); a.dispose(); assert.equal(released.size, resources.size);
 });
+
+// Custom-model aircraft light their own coloured bulbs through the same rig.
+const CUSTOM = ['canard', 'utility', 'cargo', 'cityliner', 'racer', 'pushpull', 'motorglider'];
+for (const id of CUSTOM) test(`${id}: its wingtip bulbs glow red and green with flashing white strobes, dark after a crash`, () => {
+  const a = createAircraft(id), nav = sprites(a, 'nav'), strobes = sprites(a, 'strobe'), beacons = sprites(a, 'beacon');
+  const tips = nav.filter(s => Math.abs(s.position.x) > 0.5).sort((p, q) => p.position.x - q.position.x);
+  assert.equal(tips.length, 2); assert.equal(strobes.length, 2);
+  const hue = s => s.material.color.getHSL({}).h;
+  assert.ok(hue(tips[0]) < 0.05 || hue(tips[0]) > 0.95, 'left red'); assert.ok(hue(tips[1]) > 0.3 && hue(tips[1]) < 0.45, 'right green');
+  for (const s of strobes) assert.ok(tips.some(t => Math.abs(t.position.x - s.position.x) < 1e-9), 'strobe at a wingtip');
+  if (id === 'utility') assert.equal(beacons.length, 1, 'the red fin-top bulb flashes as a beacon');
+  const state = { flightTime: 1, spool: 0.7, speed: 50, bank: 0, pitch: 0, heading: 0, gearDown: true, flaps: 0 };
+  const seen = new Map([...strobes, ...beacons].map(s => [s, new Set()]));
+  for (let i = 0; i < 150; i++) { a.update(0.01, 0.7, state); for (const [s, set] of seen) set.add(s.material.opacity); }
+  for (const [s, set] of seen) assert.deepEqual([...set].sort(), [0, 1], `${s.name} flashes`);
+  assert.ok(nav.every(s => s.material.opacity > 0.8));
+  a.update(0.01, 0.7, { ...state, crashed: true }); assert.ok(a.lights.every(l => l.opacity === 0));
+  const released = new Set(), resources = new Set(); for (const s of [...nav, ...strobes, ...beacons]) { resources.add(s.material); resources.add(s.material.map); }
+  resources.forEach(r => r.addEventListener('dispose', () => released.add(r))); a.dispose(); assert.equal(released.size, resources.size);
+});

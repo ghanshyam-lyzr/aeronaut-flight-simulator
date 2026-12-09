@@ -10,6 +10,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'utility', type = FLEET[id], f = type.flight;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -145,7 +146,7 @@ test('brief 30/100 ms taps stay small and frame-rate independent on every axis',
 test('distinct airframe: bounded size, five-blade prop, fixed tricycle gear, moving surfaces and disposal', () => {
   const a = createAircraft(id), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: f.cruiseSpeed };
   assert.match(a.group.name, /Veyra U9/);
-  a.update(0.01, 0, s); const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  a.update(0.01, 0, s); const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(size.x > 15 && size.x < 17, `span ${size.x}`); assert.ok(size.z > 12.5 && size.z < 14.5, `length ${size.z}`); assert.ok(size.y < 5.5);
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet the runway top');
   let meshes = 0, triangles = 0; const rotors = [], tyres = [], gears = [];

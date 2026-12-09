@@ -10,6 +10,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile, TOUCHDOWN_ZONE } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'cityliner', type = FLEET[id], f = type.flight;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -204,7 +205,7 @@ test('landing mission failures: hard landing and gear-up landing fail, then retr
 test('distinct airframe: four underwing fans, T-tail, tricycle gear that retracts, moving surfaces and disposal', () => {
   const a = createAircraft(id), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: f.cruiseSpeed, spool: 0 };
   assert.match(a.group.name, /Valnera Q100 — A-VQ10/);
-  a.update(0.01, 0, s); const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  a.update(0.01, 0, s); const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(size.x > 25.5 && size.x < 27.5, `span ${size.x}`); assert.ok(size.z > 28 && size.z < 31, `length ${size.z}`); assert.ok(size.y < 10);
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet the raised runway top');
   let meshes = 0, triangles = 0;
