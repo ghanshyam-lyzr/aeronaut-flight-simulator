@@ -12,7 +12,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
-import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt } from './farmland.js';
+import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
@@ -658,14 +658,14 @@ function stand(geometries, material, trees) {
   for (const tree of trees) kinds[(tree[5] ?? broadleaf(tree[0], tree[1] + 2, tree[2])) ? 'broadleaf' : 'conifer'].push(tree);
   const meshes = Object.entries(kinds).filter(([, list]) => list.length).map(([kind, list]) => {
     const mesh = new THREE.InstancedMesh(geometries[kind], material, list.length);
-    list.forEach(([x, y, z, size, tone], i) => {
+    list.forEach(([x, y, z, size, tone, , scale], i) => {
       dummy.rotation.y = tone * 8;
       if (kind === 'conifer') {
         dummy.position.set(x, y, z); dummy.scale.set(size, size * (1.0 + tone * .3), size);
         color.setHSL(.265 + tone * .047, .27 + tone * .16, .13 + tone * .075);
       } else {
         // Broad crowns, wider than tall, in fresher greens; one in nine is turning gold or russet.
-        const turn = hash(Math.floor(x * 8) + 7, Math.floor(z * 8) + 3), s = .9 + size * .55;
+        const turn = hash(Math.floor(x * 8) + 7, Math.floor(z * 8) + 3), s = scale ?? .9 + size * .55;
         dummy.position.set(x, y + 1, z); dummy.scale.set(s * (1.05 + tone * .3), s * (.95 + tone * .35), s * (1.2 - tone * .25));
         if (turn < .11) color.setHSL(.07 + turn * .5, .52 + tone * .15, .2 + tone * .07);
         else color.setHSL(.2 + tone * .07 + turn * .03, .36 + turn * .16, .14 + tone * .1);
@@ -776,6 +776,51 @@ export function* plantGroves(i, j) {
   }
   return trees;
 }
+// Orchards (see orchardSpots): the fallow fields within ORCHARD_NEAR of a farm,
+// village or hamlet are planted with rows of small fruit trees. Planted per
+// GROVE_CELL within ORCHARD_RANGE, simpler beyond ORCHARD_FAR.
+export const ORCHARD_RANGE = { high: 3000, medium: 2200, low: 1400 }, ORCHARD_FAR = 1200, ORCHARD_NEAR = 700;
+let homesteads = null;
+/** True within ORCHARD_NEAR of a farmstead, a village or a hamlet (looked up on a 1 km grid). */
+export function nearHomestead(x, z) {
+  if (!homesteads) {
+    homesteads = new Map();
+    const add = (px, pz) => { const key = Math.floor(px / 1000) * 100003 + Math.floor(pz / 1000); if (!homesteads.has(key)) homesteads.set(key, []); homesteads.get(key).push([px, pz]); };
+    for (const f of farmsteads()) add(f.x, f.z);
+    for (const h of hamlets()) add(h.x, h.z);
+    for (const [vx, vz] of VILLAGES) add(vx, vz);
+  }
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const [px, pz] of homesteads.get(Math.floor(x / 1000 + dx) * 100003 + Math.floor(z / 1000 + dz)) ?? []) if (Math.hypot(px - x, pz - z) < ORCHARD_NEAR) return true;
+  return false;
+}
+/** One grove cell's orchard trees ([x, y, z, size, tone, broadleaf, scale] each), the same every time. */
+export function* plantOrchards(i, j) {
+  const trees = [];
+  for (const spots of orchardSpots(WORLD.minX + i * GROVE_CELL, WORLD.minZ + j * GROVE_CELL, GROVE_CELL)) {
+    // A block's orchards are near a home or not as a whole, near enough: test its first tree.
+    if (!spots.length || !nearHomestead(...spots[0])) { yield; continue; }
+    for (let n = 0; n < spots.length; n++) {
+      if (n % 100 === 99) yield;
+      const [x, z] = spots[n];
+      if (nearRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z) || nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea)) continue;
+      const h = groundHeight(x, z);
+      if (h < 24 || farmable(0, h) <= .5) continue;
+      if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
+      const k = q => hash(Math.floor(x * 4) + q, Math.floor(z * 4) + q * 3);
+      trees.push([x, h - 1.5, z, 0, k(1), true, .36 + k(2) * .1]);
+    }
+    yield;
+  }
+  return trees;
+}
+/** All of one grove cell's orchard trees at once. */
+export function orchardTrees(i, j) {
+  const planting = plantOrchards(i, j);
+  let step;
+  while (!(step = planting.next()).done);
+  return step.value;
+}
+
 /** All of one grove cell's trees at once. */
 export function groveTrees(i, j) {
   const planting = plantGroves(i, j);
@@ -2260,6 +2305,7 @@ export function createWorld(scene, renderer) {
     { size: WORLD.tileSize, cells: WORLD.tiles, offset: 0, wanted: outerCell, plant: plantCell, far: FOREST_FAR, lag: FULL_LAG, lead: FULL_LEAD, range: () => FOREST_RANGE[quality] ?? FOREST_RANGE.high },
     { size: HEDGE_CELL, cells: HEDGE_CELLS, offset: WORLD.tiles ** 2, wanted: () => true, plant: plantHedgerows, far: HEDGE_FAR, lag: HEDGE_CELL, lead: HEDGE_CELL / 4, range: () => HEDGE_RANGE[quality] ?? HEDGE_RANGE.high },
     { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2, wanted: () => true, plant: plantGroves, far: GROVE_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => GROVE_RANGE[quality] ?? GROVE_RANGE.high },
+    { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2 + GROVE_CELLS ** 2, wanted: () => true, plant: plantOrchards, far: ORCHARD_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => ORCHARD_RANGE[quality] ?? ORCHARD_RANGE.high },
   ];
   function updateDetail(position) {
     for (const field of fields) airportDetail(field, position);
