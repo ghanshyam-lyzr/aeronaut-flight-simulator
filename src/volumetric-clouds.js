@@ -10,8 +10,10 @@ import * as THREE from 'three';
  * dark flat bases, from above as lit tops, and flown into, where the world whites out.
  *
  * The cloud positions, kinds and drift stay those of the sprites (which the shadows and rain shafts follow too); the
- * sprites are only hidden. All boxes are one instanced draw, sorted far to near every frame. Performance keeps the
- * sprites and never synthesises the noise.
+ * sprites are only hidden. All boxes are one instanced draw, sorted far to near every frame, and the clouds the camera
+ * is inside a second one. Overcast and golden hour add a deck: a layer around the camera with gaps in it. The march
+ * stops at the ground (a coarse height map of the world), so clouds sit among the mountains, peaks rise through the
+ * deck and a ridge in front hides the cloud behind it. Performance keeps the sprites and never synthesises the noise.
  */
 
 /** Ray-march steps through a cloud and towards the sun, per quality; Performance draws no volumes. */
@@ -26,7 +28,25 @@ export const VOLUME_SHAPE = Object.freeze({
   towering: Object.freeze({ width: .62, height: .62, depth: .56 }),
   stratus: Object.freeze({ width: 1, height: .085, depth: .86 }),
 });
-const KINDS = ['cumulus', 'towering', 'stratus'];
+const KINDS = ['cumulus', 'towering', 'stratus', 'deck'];
+/**
+ * The weather's cloud deck, a layer that fills the sky around the camera (m): overcast spreads a thick grey deck the
+ * peaks rise through and the aircraft climbs through into sunshine; golden hour has a high layer of altocumulus.
+ * `cover` is the share of the sky it covers; `alone` hides the single clouds it takes over (all but the towers).
+ */
+export const CLOUD_DECK = Object.freeze({
+  clear: null,
+  golden: Object.freeze({ base: 5600, height: 520, cover: .42, alone: false }),
+  overcast: Object.freeze({ base: 2700, height: 1250, cover: .8, alone: true }),
+});
+/** How far the deck reaches around the camera (m), and how far a pixel marches through it. */
+const DECK_REACH = 36000, DECK_MARCH = 30000;
+/** Metres the deck's coverage noise tiles over. */
+const DECK_SCALE = 16000;
+/** The terrain height map the clouds stop at: texels a side. */
+export const GROUND_SIZE = 512;
+/** From inside a cloud, everything nearer than this (m) — the aircraft, the cockpit — stays in front of it. */
+const INSIDE_DEPTH = 150;
 /** The cloud's base sits this share of the sprite's width below the sprite's centre (where the rain shafts start, too). */
 const BASE_DROP = .08;
 /** Light of each weather: sun strength, the sky's light on tops and on bellies (linear RGB) and the extinction per metre. */
@@ -111,6 +131,30 @@ export function synthesiseCloudNoise(size = NOISE_SIZE, seed = 1913) {
   return data;
 }
 
+/** The terrain's heights on a `size`² grid over `bounds` (world.js's WORLD), row by row along z, for the clouds to stop at. */
+export function synthesiseCloudGround(heightAt, bounds, size = GROUND_SIZE) {
+  const heights = new Float32Array(size * size);
+  for (let j = 0, i = 0; j < size; j++) for (let k = 0; k < size; k++, i++) {
+    heights[i] = heightAt(bounds.minX + (k + .5) / size * bounds.size, bounds.minZ + (j + .5) / size * bounds.size);
+  }
+  return heights;
+}
+function groundTexture(heights) {
+  const size = Math.round(Math.sqrt(heights.length)), half = new Uint16Array(heights.length);
+  for (let i = 0; i < heights.length; i++) half[i] = THREE.DataUtils.toHalfFloat(heights[i]);
+  const texture = new THREE.DataTexture(half, size, size, THREE.RedFormat, THREE.HalfFloatType);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+/** The shape-noise value below which `cover` of the deck's sky stays clear. */
+export function deckThreshold(noise, cover) {
+  const values = [];
+  for (let i = 0; i < noise.length; i += 2 * 61) values.push(noise[i] / 255);
+  values.sort((a, b) => a - b);
+  return values[Math.min(values.length - 1, Math.max(0, Math.floor((1 - cover) * values.length)))];
+}
+
 function noiseTexture(data, size = NOISE_SIZE) {
   const texture = new THREE.Data3DTexture(data, size, size, size);
   texture.format = THREE.RGFormat; texture.type = THREE.UnsignedByteType;
@@ -121,15 +165,14 @@ function noiseTexture(data, size = NOISE_SIZE) {
 }
 
 const vertexShader = /* glsl */`
-  attribute vec4 cloudBase; // centre of the base x, y, z; kind (0 cumulus, 1 towering, 2 stratus)
+  attribute vec4 cloudBase; // centre of the base x, y, z; kind (0 cumulus, 1 towering, 2 stratus, 3 deck)
   attribute vec4 cloudSize; // width, height, depth; seed
   varying vec3 vWorld, vBoxMin, vBoxMax;
-  varying float vKind, vSeed, vInside;
+  varying float vKind, vSeed;
   void main() {
     vec3 lo = cloudBase.xyz - vec3(cloudSize.x * .5, 0., cloudSize.z * .5), hi = lo + cloudSize.xyz;
     vec3 world = mix(lo, hi, position + .5);
     vWorld = world; vBoxMin = lo; vBoxMax = hi; vKind = cloudBase.w; vSeed = cloudSize.w;
-    vInside = distance(clamp(cameraPosition, lo, hi), cameraPosition) < .5 ? 1. : 0.;
     gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
   }
 `;
@@ -137,23 +180,36 @@ const vertexShader = /* glsl */`
 const fragmentShader = /* glsl */`
   precision highp sampler3D;
   uniform sampler3D cloudNoise;
+  uniform sampler2D cloudGround;
+  uniform vec4 cloudGroundFrame; // world min x, min z, 1 / size, 1 when the map is there
+  uniform mat4 cloudProjection;  // the camera's projection, for the depth of a point
   uniform vec3 sunDirection, sunLight, skyTop, skyBottom;
-  uniform float time, steps, lightSteps, extinction;
+  uniform float time, steps, lightSteps, extinction, deckThreshold;
   #ifdef USE_FOG
     uniform vec3 fogColor;
     uniform float fogDensity;
   #endif
   varying vec3 vWorld, vBoxMin, vBoxMax;
-  varying float vKind, vSeed, vInside;
+  varying float vKind, vSeed;
 
   // Henyey-Greenstein, scaled so that scattering the same way in every direction is 1.
   float hg(float c, float g) { float g2 = g * g; return (1. - g2) / pow(1. + g2 - 2. * g * c, 1.5); }
 
+  float groundAt(vec2 xz) { return texture(cloudGround, (xz - cloudGroundFrame.xy) * cloudGroundFrame.z).r; }
+
   // The cloud's envelope for its kind at q (0–1 across the box): 1 in the core, 0 outside. warp is low-frequency noise
   // that makes the outline and the height of the tops uneven.
-  float envelope(vec3 q, float warp) {
+  float envelope(vec3 q, float warp, vec3 p) {
+    float h = q.y;
+    if (vKind > 2.5) {
+      // The deck: cells of cloud and gaps where the coverage noise is low, flat-based, thicker where it is dense.
+      float cover = texture(cloudNoise, vec3(p.x, 0., p.z) / ${DECK_SCALE}. + vec3(.31, .5, .77)).r;
+      float cell = smoothstep(deckThreshold - .05, deckThreshold + .12, cover);
+      float top = mix(.4, 1., smoothstep(deckThreshold, deckThreshold + .3, cover));
+      return cell * smoothstep(0., .1, h) * (1. - smoothstep(top * .55, top, h));
+    }
     vec2 xz = q.xz * 2. - 1.;
-    float h = q.y, r = length(xz) + (warp - .4) * .8;
+    float r = length(xz) + (warp - .4) * .8;
     if (vKind > 1.5) {
       // Stratus: a sheet of uneven thickness with a ragged edge.
       float top = .45 + warp * .6;
@@ -168,9 +224,10 @@ const fragmentShader = /* glsl */`
   // Density at world point p: 0 outside the cloud, up to 1 in its core. Without detail for the light march.
   float density(vec3 p, bool detailed, float detailAmount) {
     vec3 q = (p - vBoxMin) / (vBoxMax - vBoxMin);
+    if (any(lessThan(q, vec3(0.))) || any(greaterThan(q, vec3(1.)))) return 0.;
     vec3 offset = vec3(vSeed * 17.31, vSeed * 3.7, vSeed * 11.13);
     float warp = texture(cloudNoise, p / ${SHAPE_SCALE * 2.5}. + offset).r;
-    float shell = envelope(q, warp);
+    float shell = envelope(q, warp, p);
     if (shell < .01) return 0.;
     vec3 stretch = vKind > 1.5 ? vec3(1., 2.5, 1.) : vec3(1.);
     float shape = texture(cloudNoise, p * stretch / ${SHAPE_SCALE}. + offset + vec3(time * .0012, 0., 0.)).r;
@@ -184,12 +241,19 @@ const fragmentShader = /* glsl */`
   }
 
   void main() {
-    if (vInside < .5 && !gl_FrontFacing) discard;   // from outside, the box's near side; from inside, its far side
     vec3 rd = normalize(vWorld - cameraPosition);
     vec3 inv = 1. / (rd + vec3(equal(rd, vec3(0.))) * 1e-6);
     vec3 a = (vBoxMin - cameraPosition) * inv, b = (vBoxMax - cameraPosition) * inv;
     vec3 tNear = min(a, b), tFar = max(a, b);
     float t0 = max(max(max(tNear.x, tNear.y), tNear.z), 0.), t1 = min(min(tFar.x, tFar.y), tFar.z);
+    #ifdef CLOUD_INSIDE
+      // Inside the box the far side is drawn, but whatever is just in front of the eye (the aircraft, the cockpit)
+      // must still hide the cloud: test the depth of a point a little way ahead instead.
+      vec4 ahead = cloudProjection * viewMatrix * vec4(cameraPosition + rd * min(t1, ${INSIDE_DEPTH}.), 1.);
+      gl_FragDepth = clamp(ahead.z / ahead.w * .5 + .5, 0., 1.);
+      t0 = 0.;
+    #endif
+    if (vKind > 2.5) t1 = min(t1, t0 + ${DECK_MARCH}.);
     if (t1 <= t0) discard;
     float n = max(4., floor(steps * mix(1., .4, smoothstep(9000., 40000., t0))));
     float dt = (t1 - t0) / n;
@@ -203,6 +267,8 @@ const fragmentShader = /* glsl */`
       if (float(i) >= n || transmit < .02) break;
       float t = t0 + (float(i) + jitter) * dt;
       vec3 p = cameraPosition + rd * t;
+      // The ray has reached the ground: the mountain hides the rest of the cloud.
+      if (cloudGroundFrame.w > .5 && p.y < 5400. && p.y < groundAt(p.xz)) break;
       float d = density(p, true, detailAmount);
       if (d <= .003) continue;
       // Towards the sun: how much cloud the light crosses to reach this point.
@@ -236,55 +302,93 @@ const fragmentShader = /* glsl */`
   }
 `;
 
+/** True when `eye` is inside the box (with `margin` metres to spare, so a box face never clips at the near plane). */
+export function insideBox(eye, b, margin = 2) {
+  return Math.abs(eye.x - b.x) < b.width / 2 + margin && Math.abs(eye.z - b.z) < b.depth / 2 + margin && eye.y > b.y - margin && eye.y < b.y + b.height + margin;
+}
+/** The deck's box around `eye` for `deck` (CLOUD_DECK's entry), snapped to a 500 m grid. */
+export function deckBox(eye, deck) {
+  return { x: Math.round(eye.x / 500) * 500, y: deck.base, z: Math.round(eye.z / 500) * 500, width: DECK_REACH * 2, height: deck.height, depth: DECK_REACH * 2 };
+}
+
 /**
  * Volumes for `clouds` (the sprites of world.js). `sunDirection` and `sunColor` are the live sun's; the sprites stay
  * the clouds' data (position, size, kind, enabled, visible within range) and are hidden while the volumes draw.
- * `worker` starts a cloud-noise-worker.js that makes the noise off the main thread; until it delivers, the sprites
- * stay. Without one, the noise is made on the first frame that wants volumes.
+ * `worker` starts a cloud-noise-worker.js that makes the noise and the ground's height map off the main thread; until
+ * it delivers, the sprites stay. Without one, `noise()` and `ground()` make them on the first frame that wants volumes.
+ * `bounds` is the world the height map covers.
  */
-export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, worker = null, noise = synthesiseCloudNoise } = {}) {
-  const box = new THREE.BoxGeometry(1, 1, 1), geometry = new THREE.InstancedBufferGeometry();
-  geometry.index = box.index; geometry.setAttribute('position', box.getAttribute('position'));
-  const base = new THREE.InstancedBufferAttribute(new Float32Array(clouds.length * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const size = new THREE.InstancedBufferAttribute(new Float32Array(clouds.length * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('cloudBase', base); geometry.setAttribute('cloudSize', size);
-  geometry.instanceCount = 0;
+export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, bounds = null, worker = null, noise = synthesiseCloudNoise, ground = null } = {}) {
+  const box = new THREE.BoxGeometry(1, 1, 1);
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    cloudNoise: { value: null }, sunDirection: { value: new THREE.Vector3(0, 1, 0) }, sunLight: { value: new THREE.Color() },
-    skyTop: { value: new THREE.Color() }, skyBottom: { value: new THREE.Color() },
+    cloudNoise: { value: null }, cloudGround: { value: null }, cloudGroundFrame: { value: new THREE.Vector4() }, cloudProjection: { value: new THREE.Matrix4() },
+    sunDirection: { value: new THREE.Vector3(0, 1, 0) }, sunLight: { value: new THREE.Color() },
+    skyTop: { value: new THREE.Color() }, skyBottom: { value: new THREE.Color() }, deckThreshold: { value: .5 },
     time: { value: 0 }, steps: { value: CLOUD_VOLUME.high.steps }, lightSteps: { value: CLOUD_VOLUME.high.light }, extinction: { value: VOLUME_LIGHT.clear.extinction },
   }]);
-  const material = new THREE.ShaderMaterial({
-    vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
-  });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.name = 'volumetric-clouds'; mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.visible = false;
-  scene.add(mesh);
-  let settings = CLOUD_VOLUME.high, light = VOLUME_LIGHT.clear;
+  if (bounds) uniforms.cloudGroundFrame.value.set(bounds.minX, bounds.minZ, 1 / bounds.size, 0);
+  // Two draws sharing the uniforms: the clouds seen from outside (their near faces), then those the eye is in.
+  function layer(inside) {
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = box.index; geometry.setAttribute('position', box.getAttribute('position'));
+    const base = new THREE.InstancedBufferAttribute(new Float32Array((clouds.length + 1) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    const size = new THREE.InstancedBufferAttribute(new Float32Array((clouds.length + 1) * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('cloudBase', base); geometry.setAttribute('cloudSize', size);
+    geometry.instanceCount = 0;
+    const material = new THREE.ShaderMaterial({
+      vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, fog: true,
+      side: inside ? THREE.BackSide : THREE.FrontSide, defines: inside ? { CLOUD_INSIDE: 1 } : {},
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = inside ? 'volumetric-clouds-inside' : 'volumetric-clouds'; mesh.frustumCulled = false; mesh.renderOrder = inside ? -1 : -2; mesh.visible = false;
+    scene.add(mesh);
+    let n = 0;
+    return {
+      mesh,
+      clear() { n = 0; },
+      add(b, kind, seed) { base.setXYZW(n, b.x, b.y, b.z, KINDS.indexOf(kind)); size.setXYZW(n, b.width, b.height, b.depth, seed); n++; },
+      done() { geometry.instanceCount = n; base.needsUpdate = size.needsUpdate = true; },
+      get count() { return n; },
+    };
+  }
+  const outside = layer(false), within = layer(true), mesh = outside.mesh;
+  let settings = CLOUD_VOLUME.high, light = VOLUME_LIGHT.clear, deck = CLOUD_DECK.clear, noiseData = null;
   const eye = new THREE.Vector3(), order = [];
 
-  /** Fills the instances with the clouds in range, farthest first, so they blend over one another correctly. */
+  /**
+   * Fills the instances: the deck first (it lies behind or around everything else), then the clouds in range,
+   * farthest first, so they blend over one another correctly; each in the draw for outside or inside.
+   */
   function place(camera) {
     eye.setFromMatrixPosition(camera.matrixWorld);
+    outside.clear(); within.clear();
+    if (deck) { const b = deckBox(eye, deck); (insideBox(eye, b) ? within : outside).add(b, 'deck', 0); }
     order.length = 0;
-    for (const cloud of clouds) if (cloud.visible && cloud.userData.enabled !== false) order.push(cloud);
+    for (const cloud of clouds) {
+      if (!cloud.visible || cloud.userData.enabled === false) continue;
+      if (deck?.alone && cloud.userData.kind !== 'towering') continue;
+      order.push(cloud);
+    }
     order.sort((a, b) => b.position.distanceToSquared(eye) - a.position.distanceToSquared(eye));
     order.forEach((cloud, i) => {
       const kind = cloud.userData.kind ?? 'cumulus', b = cloudBox(cloud, kind);
-      base.setXYZW(i, b.x, b.y, b.z, KINDS.indexOf(kind));
-      size.setXYZW(i, b.width, b.height, b.depth, ((cloud.userData.index ?? i) * .618034) % 1);
+      (insideBox(eye, b) ? within : outside).add(b, kind, ((cloud.userData.index ?? i) * .618034) % 1);
     });
-    geometry.instanceCount = order.length; base.needsUpdate = size.needsUpdate = true;
+    outside.done(); within.done();
   }
   let busy = false;
-  function useNoise(data) { if (!uniforms.cloudNoise.value) uniforms.cloudNoise.value = noiseTexture(data); show(); }
+  function useData({ noise: data, ground: heights }) {
+    if (data && !uniforms.cloudNoise.value) { noiseData = data; uniforms.cloudNoise.value = noiseTexture(data); refreshDeck(); }
+    if (heights && !uniforms.cloudGround.value && bounds) { uniforms.cloudGround.value = groundTexture(heights); uniforms.cloudGroundFrame.value.w = 1; }
+    show();
+  }
   try {
     const started = worker?.();
     if (started) {
       busy = true;
-      started.onmessage = ({ data }) => { busy = false; started.terminate(); useNoise(data); };
+      started.onmessage = ({ data }) => { if (data.done || !bounds) { busy = false; started.terminate(); } useData(data); };
       started.onerror = event => { event.preventDefault?.(); busy = false; started.terminate(); };
-      started.postMessage(null);
+      started.postMessage(bounds);
     }
   } catch { busy = false; }
   mesh.onBeforeRender = (renderer, _scene, camera) => {
@@ -292,18 +396,19 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     // The water's mirror draws them again at a fraction of the resolution: fewer steps there.
     const mirrored = renderer.getRenderTarget() !== null;
     uniforms.steps.value = Math.round(settings.steps * (mirrored ? .5 : 1)); uniforms.lightSteps.value = mirrored ? 2 : settings.light;
-    uniforms.sunDirection.value.copy(sunDirection);
+    uniforms.sunDirection.value.copy(sunDirection); uniforms.cloudProjection.value.copy(camera.projectionMatrix);
     uniforms.sunLight.value.copy(sunColor).multiplyScalar(light.sun);
   };
+  function refreshDeck() { if (deck && noiseData) uniforms.deckThreshold.value = deckThreshold(noiseData, deck.cover); }
   /** Volumes once quality wants them and the noise is there; the sprites otherwise. */
   function show() {
     const volumes = Boolean(settings && uniforms.cloudNoise.value);
-    mesh.visible = volumes;
+    outside.mesh.visible = within.mesh.visible = volumes;
     for (const cloud of clouds) cloud.material.visible = !volumes;
   }
 
   return {
-    mesh,
+    mesh, inside: within.mesh,
     /** Volumes on Balanced and High (more steps), sprites on Performance. */
     setQuality(value) {
       settings = value in CLOUD_VOLUME ? CLOUD_VOLUME[value] : CLOUD_VOLUME.high;
@@ -311,14 +416,19 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     },
     setWeather(value) {
       light = VOLUME_LIGHT[value] ?? VOLUME_LIGHT.clear;
+      deck = value in CLOUD_DECK ? CLOUD_DECK[value] : null;
       uniforms.skyTop.value.setRGB(...light.top); uniforms.skyBottom.value.setRGB(...light.bottom);
       uniforms.extinction.value = light.extinction;
+      refreshDeck();
     },
     update(time) {
       uniforms.time.value = time;
-      if (settings && !busy && !uniforms.cloudNoise.value) useNoise(noise());
+      if (settings && !busy && !uniforms.cloudNoise.value) useData({ noise: noise(), ground: ground?.() ?? null });
     },
-    get enabled() { return mesh.visible; },
-    get count() { return geometry.instanceCount; },
+    get enabled() { return outside.mesh.visible; },
+    get count() { return outside.count + within.count; },
+    get insideCount() { return within.count; },
+    /** True once the clouds know where the ground is. */
+    get grounded() { return uniforms.cloudGroundFrame.value.w > 0; },
   };
 }
