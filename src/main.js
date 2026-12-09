@@ -55,7 +55,7 @@ import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wi
 import { landingReport, landingGrade, runwayTouchdown, runwayTouchdownText } from './landing-rate.js';
 import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
 import { createMainMenu } from './main-menu.js';
-import { createMenuHangar } from './menu-hangar.js';
+import { createMenuHangar, menuShot, MENU_SHOTS } from './menu-hangar.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
 import { FirstFlightCoach } from './first-flight.js';
@@ -998,10 +998,12 @@ function showCrashDebrief(){const s=flight.state,t=s.touchdown,p=t?.position,d=c
  $('crash-summary').textContent=`${formatTime(s.flightTime)} flown · ${(s.distance/1852).toFixed(1)} NM`;$('crash-practice').hidden=d.kind!=='landing';$('crash-overlay').hidden=false;}
 // Main menu (src/main-menu.js): the game opens here. The flight is held still with the selected aircraft parked on the
 // selected runway; the camera circles it slowly, framed beside the menu. Any flight start from elsewhere leaves the menu.
-const menuState={open:false,parking:false,angle:0.7,parkedAt:'',radius:{},hangar:null,hangarKey:''};
+const menuState={open:false,parking:false,parkedAt:'',radius:{},hangar:null,hangarKey:'',shot:0,shotStart:0};
+const menuReducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const shotSeconds=()=>menuReducedMotion?.matches?16:9;
 const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.type,airport:()=>({name:selection.airport.name,ident:selection.airport.ident,runway:selection.runway}),
  units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
- selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();},
+ selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();},weather:()=>`${weatherData[settings.weather].label} · ${weatherData[settings.weather].time}`,environment:()=>showDialog('environment'),
  takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
  mission:kind=>{closeMainMenu();showDialog(kind);},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
 function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;buildMenuHangar();sceneDirty=true;}
@@ -1021,21 +1023,20 @@ const MENU_LAYER=5;
 function openMainMenu(){
  if(menuState.open)return;if(dialog.open)dialog.close();closeHeadingSelect();altitudeControls?.close();
  paused=false;$('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;missionResultShown=false;
- menuState.open=true;parkForMenu();document.body.classList.add('in-menu');clearControls();resize();mainMenu.open();
+ menuState.open=true;menuState.shot=0;menuState.shotStart=frameTime;parkForMenu();document.body.classList.add('in-menu');clearControls();resize();mainMenu.open();
 }
 function closeMainMenu(){if(!menuState.open)return;menuState.open=false;world.finish();disposeMenuHangar();document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
 function leaveMenuForFlight(){if(menuState.open&&!menuState.parking)closeMainMenu();}
-const menuBox=new THREE.Box3(),menuSphere=new THREE.Sphere(),menuLook=new THREE.Vector3();
+const menuBox=new THREE.Box3(),menuSphere=new THREE.Sphere(),menuLook=new THREE.Vector3(),menuOrigin=new THREE.Vector3(),menuUp=new THREE.Vector3(0,1,0);
 function menuCamera(dt){
- const s=flight.state,id=flight.type.id;
- // A slow swing behind the aircraft, so the valley it is about to fly up stays the backdrop (runways point along it).
- // Inside the hangar: a slow swing across the front quarter, the lit hangar behind the aircraft. The reach sideways
- // stays inside the arch and the distance short of the door, for every aircraft size.
- const r=aircraftRadius(),portrait=camera.aspect<1,d=r*(portrait?2.6:2.1),a=-s.heading+Math.PI-(portrait?.25+Math.sin(menuState.angle)*.12:.42+Math.sin(menuState.angle)*.2);
- camera.up.set(0,1,0);camera.fov=portrait?46:34;
- camera.position.set(s.position.x+Math.sin(a)*d,s.position.y+r*.32+1.2,s.position.z+Math.cos(a)*d);
- camera.position.y=Math.max(camera.position.y,world.heightAt(camera.position.x,camera.position.z)+1.4);
- menuLook.set(s.position.x,s.position.y+r*.15,s.position.z);camera.lookAt(menuLook);
+ // Directed shots (src/menu-hangar.js menuShot): front quarter, side profile, out of the door, cut in turn with a dip
+ // to dark; each drifts slowly. Poses are in the hangar's frame, turned and moved to the parked aircraft.
+ const s=flight.state,r=aircraftRadius(),portrait=camera.aspect<1,floor=menuState.hangar?menuState.hangar.group.position.y:world.heightAt(s.position.x,s.position.z);
+ let elapsed=frameTime-menuState.shotStart;
+ if(elapsed>shotSeconds()){menuState.shot=(menuState.shot+1)%MENU_SHOTS.length;menuState.shotStart=frameTime;elapsed=0;if(!menuReducedMotion?.matches)mainMenu.cut();}
+ const pose=menuShot(menuState.shot,elapsed/shotSeconds(),r,s.position.y-floor,portrait);
+ const place=(p,v)=>v.set(p.x,p.y,p.z).applyAxisAngle(menuUp,-s.heading).add(menuOrigin.set(s.position.x,floor,s.position.z));
+ camera.up.set(0,1,0);camera.fov=pose.fov;place(pose.position,camera.position);camera.lookAt(place(pose.target,menuLook));
  const w=stageWidth,h=stageHeight;
  // Desktop puts the aircraft right of the menu's type; a phone lifts it above the buttons.
  if(portrait)camera.setViewOffset(w,h,0,h*.17,w,h);else camera.setViewOffset(w,h,-w*.2,h*.02,w,h);
@@ -1083,7 +1084,7 @@ const clock=new THREE.Clock();
 function tick(){
  requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.25);frameTime+=dt;
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
- if(menuState.open&&!document.hidden){menuState.angle+=dt*.11;sceneDirty=true;}
+ if(menuState.open&&!document.hidden)sceneDirty=true;
  if(canFly){
   controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;flight.update(step,autopilot.command(flight,step,inputs));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
@@ -1111,5 +1112,5 @@ if(query.has('mission')&&missionById(query.get('mission'))){if(!catalogAvailabil
 if(menuFirst)openMainMenu();
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
-Object.assign(window.aeronaut,{openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open});
+Object.assign(window.aeronaut,{openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
 $('pause-menu').onclick=()=>openMainMenu();document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();openMainMenu();});

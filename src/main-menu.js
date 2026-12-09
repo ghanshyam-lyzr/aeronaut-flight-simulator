@@ -46,6 +46,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export function createMainMenu(root, api) {
   root.innerHTML = `<section class="main-menu" id="main-menu" aria-label="Main menu" hidden>
   <div class="menu-shade" aria-hidden="true"></div>
+  <div class="menu-fade" id="menu-fade" aria-hidden="true"></div>
   <header class="menu-brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><span>AERONAUT</span></header>
   <div class="menu-main">
     <p class="menu-kicker" id="menu-kicker"></p>
@@ -65,7 +66,7 @@ export function createMainMenu(root, api) {
     </nav>
   </div>
   <aside class="menu-panel" id="menu-panel" hidden><button class="menu-panel-close" id="menu-panel-close" aria-label="Close panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="menu-panel-body"></div></aside>
-  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · Enter to fly</span></footer>
+  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>Change</em></button><button id="menu-weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="menu-weather-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · Enter to fly</span></footer>
 </section>`;
   const $ = id => root.querySelector(`#${id}`), menu = $('main-menu');
   let panel = null;
@@ -79,6 +80,7 @@ export function createMainMenu(root, api) {
     $('menu-takeoff-detail').textContent = `Take off from ${a.name} · runway ${a.runway}`;
     const catalog = api.catalog?.(); $('menu-missions-detail').textContent = catalog ? `${catalog.count} missions · ${catalog.kinds.slice(0, 4).join(', ')}, and training` : 'Landings, gates, crosswind, stall recovery';
     $('menu-airport-label').textContent = `${a.name} · ${a.ident} · runway ${a.runway}`;
+    $('menu-weather-label').textContent = api.weather?.() ?? '';
     const c = careerSummary(api.flights(), api.records(), api.fleet);
     $('menu-career-detail').textContent = c.flights ? `${api.formatTime(c.time)} flown · ${c.landings} landing${c.landings === 1 ? '' : 's'}` : 'Your pilot record starts with your first flight';
     if (panel) showPanel(panel);
@@ -115,6 +117,7 @@ export function createMainMenu(root, api) {
   $('menu-air').onclick = () => api.airStart();
   $('menu-settings').onclick = () => api.settings();
   $('menu-airport').onclick = () => api.explore();
+  $('menu-weather').onclick = () => api.environment?.();
   $('menu-panel-close').onclick = hidePanel;
   root.querySelectorAll('[data-menu-panel]').forEach(b => { b.onclick = () => panel === b.dataset.menuPanel ? hidePanel() : showPanel(b.dataset.menuPanel); });
   menu.addEventListener('keydown', e => {
@@ -126,6 +129,8 @@ export function createMainMenu(root, api) {
     open() { menu.hidden = false; render(); $('menu-takeoff').focus({ preventScroll: true }); },
     close() { menu.hidden = true; hidePanel(); },
     refresh: render,
+    /** A cut between camera shots (or to a new aircraft): the frame dips to dark and eases back. */
+    cut() { const f = $('menu-fade'); f.classList.remove('cut'); void f.offsetWidth; f.classList.add('cut'); },
     isOpen: () => !menu.hidden,
     /** Keys that reach the menu while nothing inside it has focus (main.js forwards them). */
     key(e) {
