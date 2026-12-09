@@ -189,3 +189,111 @@ export function airportDiagram(airport) {
   const ap = airport.apron, f = footprint(airport);
   return { runways, apron: quad(ap.along[0], ap.along[1], ap.cross[0], ap.cross[1]), footprint: f, surface: airport.surface };
 }
+
+// ---- Air starts -------------------------------------------------------------------------------------------------
+
+/** Heights above the ground a pilot can start at, in metres. */
+export const AIR_START_HEIGHTS = Object.freeze([
+  Object.freeze({ id: 'low', label: 'Low', agl: 300 }), Object.freeze({ id: 'cruise', label: 'Cruise', agl: 900 }), Object.freeze({ id: 'high', label: 'High', agl: 2000 }),
+]);
+
+/** Heading (radians clockwise from north) from one point to another. */
+export const headingToward = (from, to) => ((Math.atan2(to.x - from.x, -(to.z - from.z)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+
+/**
+ * Starting altitude for an air start at (x, z) flying `heading`: `agl` above the ground there, and never less than
+ * half of it above the highest ground in the first 3 km ahead, so a start never faces a wall.
+ */
+export function airStartHeight(heightAt, x, z, heading, agl) {
+  let ahead = -Infinity;
+  for (let d = 250; d <= 3000; d += 250) ahead = Math.max(ahead, heightAt(x + Math.sin(heading) * d, z - Math.cos(heading) * d));
+  return Math.round(Math.max(heightAt(x, z) + agl, ahead + agl / 2));
+}
+
+/** The named place nearest (x, z) from a list of { name, x, z }, with its distance and the bearing from it to the point. */
+export function nearestPlace(places, x, z) {
+  let best = null, d2 = Infinity;
+  for (const p of places) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < d2) { d2 = d; best = p; } }
+  return best && { place: best, distance: Math.sqrt(d2), bearing: headingToward(best, { x, z }) };
+}
+
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** "north-east" for a heading in radians. */
+export const compassWord = heading => COMPASS[Math.round(((heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (Math.PI / 4)) % 8];
+/** Three-digit magnetic-style heading text: "090". */
+export const headingText = heading => String(Math.round(((heading * 180 / Math.PI) % 360 + 360) % 360) || 360).padStart(3, '0');
+
+// ---- Missions layer ---------------------------------------------------------------------------------------------
+
+/**
+ * Catalog missions as the map draws them: each route (start, then every positioned objective, a landing at its
+ * field) and a badge where the route first leaves its start, so missions from one airport fan out.
+ */
+export function missionRoutes(missions) {
+  return missions.map(m => {
+    const s = m.start, start = s.kind === 'air' ? { x: s.x, z: s.z } : AIRPORTS.find(a => a.id === s.airport);
+    const points = [[start.x, start.z]];
+    for (const o of m.objectives) {
+      const p = o.kind === 'land' ? AIRPORTS.find(a => a.id === o.airport) : Number.isFinite(o.x) && Number.isFinite(o.z) ? o : null;
+      if (p && (p.x !== points.at(-1)[0] || p.z !== points.at(-1)[1])) points.push([p.x, p.z]);
+    }
+    const next = points[1] ?? points[0], t = points.length > 1 ? .55 : 0;
+    // A route that never leaves its start (a hover, an aerobatic box) keeps its badge on the start.
+    const badge = { x: start.x + (next[0] - start.x) * t, z: start.z + (next[1] - start.z) * t };
+    return { id: m.id, kind: m.kind, name: m.name, difficulty: m.difficulty, region: m.region, points, badge };
+  });
+}
+
+// ---- Search -----------------------------------------------------------------------------------------------------
+
+const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/**
+ * Airports, regions and places matching `query` (accents and case ignored), best first: names that start with it,
+ * then words that do, then anything containing it; airports before regions before places. At most `limit`.
+ */
+export function searchMap(query, { airports = [], regions = [], places = [] } = {}, limit = 7) {
+  const q = fold(query.trim());
+  if (!q) return [];
+  const score = name => { const n = fold(name); return n.startsWith(q) ? 0 : n.split(/[\s'’-]+/).some(w => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : null; };
+  const all = [...airports.map(a => ({ type: 'airport', id: a.id, name: a.name, detail: `${a.ident} · ${a.regionName}`, x: a.x, z: a.z, rank: 0 })),
+    ...regions.map(r => ({ type: 'region', id: r.id, name: r.name, detail: `Region · ${r.kind}`, rank: 1 })),
+    ...places.map(p => ({ type: 'place', id: p.name, name: p.name, detail: p.kind, x: p.x, z: p.z, rank: 2 }))];
+  const airportIdents = new Map(airports.map(a => [fold(a.ident), a.id]));
+  return all.map(r => ({ ...r, score: r.type === 'airport' && airportIdents.get(q) === r.id ? -1 : score(r.name) }))
+    .filter(r => r.score !== null).sort((a, b) => a.score - b.score || a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
+// ---- Weather over the map ---------------------------------------------------------------------------------------
+
+/** How the map shows each weather preset: cloud cover (0–1) and a soft-light colour grade over the land. */
+export const CLOUD_TILE = 70400; // metres one cloud texture spans before it repeats: half the world
+export const MAP_WEATHER = Object.freeze({
+  clear: Object.freeze({ cover: .14, grade: null }),
+  golden: Object.freeze({ cover: .26, grade: Object.freeze({ color: 'hsl(28 95% 55%)', alpha: .6 }) }),
+  overcast: Object.freeze({ cover: .74, grade: Object.freeze({ color: 'hsl(212 14% 40%)', alpha: .75 }) }),
+});
+
+/**
+ * A tileable cloud field `size` pixels square: fractal value noise on wrapping lattices, thresholded so that `cover`
+ * of it is at least half opaque, with soft edges. Returns alpha bytes (0–255), one per pixel.
+ */
+export function cloudField(cover, size = 512, seed = 7) {
+  let state = seed;
+  const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const octaves = [[6, .42], [12, .28], [24, .16], [48, .09], [96, .05]].map(([period, weight]) => ({ period, weight, lattice: Float32Array.from({ length: period * period }, random) }));
+  const values = new Float32Array(size * size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    let v = 0;
+    for (const { period, weight, lattice } of octaves) {
+      const x = i / size * period, y = j / size * period, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), x1 = (ix + 1) % period, y1 = (iy + 1) % period;
+      const a = lattice[iy * period + ix], b = lattice[iy * period + x1], c = lattice[y1 * period + ix], d = lattice[y1 * period + x1];
+      v += weight * (a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy);
+    }
+    values[j * size + i] = v;
+  }
+  const sorted = Float32Array.from(values).sort(), at = q => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))];
+  const edge = at(Math.max(0, 1 - cover - .1)), soft = Math.max(.02, at(Math.min(1, 1 - cover + .1)) - edge), alpha = new Uint8ClampedArray(size * size);
+  for (let k = 0; k < values.length; k++) { const t = Math.min(1, Math.max(0, (values[k] - edge) / soft)); alpha[k] = Math.round(t * t * (3 - 2 * t) * 255); }
+  return alpha;
+}
