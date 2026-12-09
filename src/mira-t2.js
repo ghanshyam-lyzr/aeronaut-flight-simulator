@@ -5,6 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
 
 // High-detail Mira T2: an original four-seat high-wing trainer. Metres; nose towards -Z, y up, tail +Z. No downloaded
 // assets: every surface is lofted or extruded here. Tyres meet the runway top (0.925 − groundClearance) exactly.
@@ -23,57 +24,15 @@ const HULL = [
   [1.3, 0.45, 0.6, 0.44, 0.16, 2.7], [2.4, 0.29, 0.42, 0.28, 0.26, 2.4], [3.4, 0.15, 0.26, 0.15, 0.34, 2.1],
   [3.98, 0.04, 0.09, 0.05, 0.38, 2],
 ];
-function station(z) {
-  let i = 0;
-  while (i < HULL.length - 2 && z > HULL[i + 1][0]) i++;
-  const a = HULL[i], b = HULL[i + 1], u = clamp((z - a[0]) / (b[0] - a[0]), 0, 1), s = u * u * (3 - 2 * u);
-  return { w: mix(a[1], b[1], s), top: mix(a[2], b[2], s), bottom: mix(a[3], b[3], s), y: mix(a[4], b[4], s), n: mix(a[5], b[5], s) };
-}
-/** A point on the hull, `lift` metres proud of it. Angle 0 is the right side, π/2 the roof, π the left side, 3π/2 the belly. */
-function hull(z, angle, lift = 0) {
-  const st = station(z), c = Math.cos(angle), s = Math.sin(angle), e = 2 / st.n;
-  return new THREE.Vector3(Math.sign(c) * Math.abs(c) ** e * (st.w + lift), st.y + Math.sign(s) * Math.abs(s) ** e * ((s >= 0 ? st.top : st.bottom) + lift), z);
-}
 export const MIRA = Object.freeze({ span: 11.3, wingY: 0.97, wingLE: -1.95, rootChord: 1.6, tipChord: 1.1, tailZ: 2.85, wheel: 0.3, noseWheel: 0.24 });
 
 export function createMiraT2() {
   const type = aircraftType('trainer'), group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
-  const physical = (color, roughness, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness, metalness: 0.1, clearcoat: 0.9, clearcoatRoughness: 0.18, side: THREE.DoubleSide, ...extra });
-  const standard = (color, roughness, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
-  const materials = {
-    paint: physical(palette.white, 0.32), accent: physical(palette.blue, 0.3), stripe: physical(palette.lime, 0.34),
-    glass: new THREE.MeshPhysicalMaterial({ color: palette.glass, roughness: 0.04, metalness: 0.6, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
-    metal: standard(palette.metal, 0.28, 0.9), rubber: standard(palette.rubber, 0.9, 0), dark: standard(palette.dark, 0.55, 0.3),
-    tips: standard(palette.tips, 0.45, 0.1), blades: standard(palette.dark, 0.42, 0.35),
-    disc: new THREE.MeshBasicMaterial({ color: palette.dark, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
-  };
-  const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] };
-  function part(geometry, material, parent = group, name = '') {
-    const mesh = new THREE.Mesh(geometry, material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
-  }
-  function grid(rows, cols, vertex, flip = false) {
-    const positions = new Float32Array((rows + 1) * (cols + 1) * 3), indices = [];
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) positions.set(vertex(i / rows, j / cols).toArray(), (i * (cols + 1) + j) * 3);
-    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-      const a = i * (cols + 1) + j, b = a + cols + 1;
-      indices.push(...(flip ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1]));
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(positions, 3)); g.setIndex(indices); g.computeVertexNormals(); return g;
-  }
-  /** A patch of hull skin between two stations and two angles, `lift` metres proud. */
-  const skin = (z0, z1, a0, a1, lift, rows = 12, cols = 10) => grid(rows, cols, (u, v) => hull(mix(z0, z1, u), mix(a0, a1, v), lift), a0 > Math.PI / 2);
-  function rod(a, b, radius, material = materials.metal, parent = group, flat = 1) {
-    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b), geometry = new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 10);
-    geometry.scale(1, 1, flat);
-    const m = part(geometry, material, parent);
-    m.position.copy(start).add(end).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize()); return m;
-  }
-  function ellipsoid(at, scale, material, parent = group, segments = [24, 14]) {
-    const m = part(new THREE.SphereGeometry(1, ...segments), material, parent); m.position.set(...at); m.scale.set(...scale); return m;
-  }
+  const materials = hdMaterials({ white: palette.white, accent: palette.blue, stripe: palette.lime, glass: palette.glass, tips: palette.tips });
+  const kit = createHdKit(group, HULL), { surfaces, hull, part, skin, rod, ellipsoid, sectionPoint, surfaceGeometry, liftingSurface } = kit;
 
   // ── Fuselage: one smooth loft, the cowl inlets and exhaust, and a sweeping two-tone cheat line ──────────────────────
-  part(grid(72, 44, (u, v) => hull(mix(HULL[0][0], HULL.at(-1)[0], u), v * Math.PI * 2)), materials.paint);
+  kit.fuselage(materials.paint);
   for (const [a0, a1, mat] of [[-0.2, -0.07, materials.accent], [-0.29, -0.235, materials.stripe]]) {
     for (const side of [0, Math.PI]) {
       const [lo, hi] = side ? [Math.PI - a1, Math.PI - a0] : [a0, a1];
@@ -105,54 +64,6 @@ export function createMiraT2() {
   const grip = hull(-0.72, Math.PI + 0.08, 0.05).sub(hinge); rod(grip.toArray(), grip.clone().setZ(grip.z + 0.1).toArray(), 0.015, materials.metal, door); // door handle
 
   // ── Wing and tail: NACA-section lifting surfaces lofted along their span, with flaps, ailerons, elevators and rudder ─
-  function airfoil(u, chord, thick, camber) {
-    const t = 5 * thick * chord * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1015 * u ** 4);
-    const c = camber * chord * (u < 0.4 ? (2 * 0.4 * u - u * u) / 0.16 : ((1 - 0.8) + 2 * 0.4 * u - u * u) / 0.36);
-    return [c, t];
-  }
-  function sectionPoint(spec, t, u, top) {
-    const s = spec.section(t), [c, th] = airfoil(u, s.chord, spec.thick, spec.camber ?? 0), offset = c + (top ? th : -th);
-    const p = new THREE.Vector3(s.x, s.y, s.z + s.chord * u);
-    if (spec.vertical) p.x += offset; else p.y += offset;
-    p.x *= spec.side ?? 1; return p;
-  }
-  function surfaceGeometry(spec, t0, t1, u0, u1, segments = 16, ring = 32) {
-    const vertices = [], indices = [];
-    for (let i = 0; i <= segments; i++) for (let j = 0; j <= ring; j++) {
-      const a = j / ring * Math.PI * 2, u = u0 + (u1 - u0) * (1 - Math.cos(a)) * 0.5;
-      vertices.push(...sectionPoint(spec, mix(t0, t1, i / segments), u, a <= Math.PI).toArray());
-    }
-    for (let i = 0; i < segments; i++) for (let j = 0; j < ring; j++) { const a = i * (ring + 1) + j, b = a + ring + 1; indices.push(a, a + 1, b, b, a + 1, b + 1); }
-    for (const end of [0, segments]) {
-      const base = vertices.length / 3;
-      for (let j = 0; j < ring; j++) vertices.push(...vertices.slice((end * (ring + 1) + j) * 3, (end * (ring + 1) + j) * 3 + 3));
-      for (let j = 1; j < ring - 1; j++) end ? indices.push(base, base + j + 1, base + j) : indices.push(base, base + j, base + j + 1);
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)); g.setIndex(indices); g.computeVertexNormals();
-    // Mirroring flips winding: probe one upper-surface normal and turn the faces outward if needed.
-    const probe = Math.floor(segments / 2) * (ring + 1) + Math.floor(ring / 4), n = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, probe);
-    if (n.dot(spec.vertical ? new THREE.Vector3(spec.side ?? 1, 0, 0) : new THREE.Vector3(0, 1, 0)) < 0) {
-      const index = g.index.array; for (let k = 0; k < index.length; k += 3) [index[k + 1], index[k + 2]] = [index[k + 2], index[k + 1]];
-      g.computeVertexNormals();
-    }
-    return g;
-  }
-  /** A lifting surface whose aft part between `hinge` and the trailing edge moves on named spans; the rest is fixed. */
-  function liftingSurface(spec, movable, material, movingMaterial, hingeAt) {
-    let edge = 0;
-    part(surfaceGeometry(spec, 0, 1, 0, hingeAt, 24), material);
-    for (const [, t0, t1] of movable) { if (t0 > edge) part(surfaceGeometry(spec, edge, t0, hingeAt, 1, 3), material); edge = t1; }
-    if (edge < 1) part(surfaceGeometry(spec, edge, 1, hingeAt, 1, 3), material);
-    for (const [name, t0, t1, side = 1] of movable) {
-      const h0 = sectionPoint(spec, t0, hingeAt, true).add(sectionPoint(spec, t0, hingeAt, false)).multiplyScalar(0.5);
-      const h1 = sectionPoint(spec, t1, hingeAt, true).add(sectionPoint(spec, t1, hingeAt, false)).multiplyScalar(0.5);
-      const axis = h1.clone().sub(h0).normalize();
-      if (spec.vertical ? axis.y < 0 : axis.x < 0) axis.negate();
-      const pivot = new THREE.Group(); pivot.name = name; pivot.position.copy(h0); group.add(pivot);
-      part(surfaceGeometry(spec, t0, t1, hingeAt + 0.006, 1, 8).translate(-h0.x, -h0.y, -h0.z), movingMaterial, pivot);
-      surfaces[name === 'flap' ? 'flaps' : name === 'aileron' ? 'ailerons' : name === 'elevator' ? 'elevators' : 'rudder'].push({ pivot, axis, side, angle: 0 });
-    }
-  }
   const half = MIRA.span / 2;
   for (const side of [-1, 1]) {
     // Constant-chord inner panel, tapered outer panel with a straight leading edge and 1.7° dihedral.
@@ -216,20 +127,7 @@ export function createMiraT2() {
   rod([0.05, -0.75, -3.08], [0.05, -0.92, -3.1], 0.012, materials.metal); // torque link
 
   // ── Propeller: a lathed spinner, two twisted paddle blades with yellow tips, and a blur disc at speed ─────────────────
-  const prop = new THREE.Group(); prop.name = 'propeller'; prop.position.set(0, -0.02, -4.0); group.add(prop);
-  const spinner = part(new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return new THREE.Vector2(0.21 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.0005, -t * 0.42); }), 24), materials.accent, prop);
-  spinner.rotation.x = Math.PI / 2; // the lathe's -Y axis now points forward along -Z
-  const paddle = (r0, r1, chord) => {
-    const shape = new THREE.Shape(); shape.moveTo(r0, -chord * 0.7); shape.lineTo(r1 * 0.45, -chord); shape.quadraticCurveTo(r1, -chord * 0.85, r1, 0);
-    shape.quadraticCurveTo(r1, chord * 0.7, r1 * 0.45, chord * 0.75); shape.lineTo(r0, chord * 0.5); shape.closePath();
-    return new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -0.0125);
-  };
-  for (let i = 0; i < 2; i++) {
-    const arm = new THREE.Group(); arm.rotation.z = i * Math.PI; prop.add(arm);
-    const blade = part(paddle(0.14, 0.86, 0.085), materials.blades, arm, 'blade'); blade.rotation.x = 0.32;
-    const tipCap = part(new THREE.BoxGeometry(0.1, 0.1, 0.03), materials.tips, arm, 'blade tip'); tipCap.position.x = 0.9; tipCap.rotation.x = 0.32;
-  }
-  const disc = part(new THREE.CircleGeometry(0.95, 40), materials.disc, prop, 'prop disc'); disc.castShadow = false; disc.renderOrder = 2;
+  const prop = kit.propeller([0, -0.02, -4.0], { blades: 2, radius: 0.95, chord: 0.085, spinner: 0.21, spinnerMaterial: materials.accent, materials });
 
   // ── Exterior lights through the shared rig: red, green and white position lights, wingtip strobes, a fin beacon ────
   const rig = createLightRig(group, MIRA.span), tipAt = side => [side * (half + 0.17), MIRA.wingY + 0.2, MIRA.wingLE + 0.35];
@@ -245,8 +143,8 @@ export function createMiraT2() {
   // Fixed parts draw once per material; pivots, wheels, the door, the propeller and the lights keep their own nodes.
   batchStaticMeshes(group);
 
-  let flapAngle = 0, previous = null, doorOpening = 0;
-  const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
+  const animate = createSurfaceAnimator(surfaces);
+  let doorOpening = 0;
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
@@ -256,20 +154,7 @@ export function createMiraT2() {
       // Past about a third of power the blades smear into a faint disc.
       materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
       doorOpening = swingDoor(door, doorOpening, state, dt, -1);
-      if (dt > 0) {
-        previous ??= { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
-        const delta = key => Math.atan2(Math.sin((state[key] ?? 0) - previous[key]), Math.cos((state[key] ?? 0) - previous[key])) / dt;
-        const active = state.grounded || state.crashed ? 0 : 1, ease = (a, b) => mix(a, b, 1 - Math.exp(-8 * dt));
-        deflection.ailerons = ease(deflection.ailerons, clamp(delta('bank') * 0.45, -0.4, 0.4) * active);
-        deflection.elevators = ease(deflection.elevators, clamp(-delta('pitch') * 1.3, -0.4, 0.4) * active);
-        deflection.rudder = ease(deflection.rudder, clamp((delta('heading') - 9.81 * Math.tan(state.bank ?? 0) / Math.max(state.speed ?? 0, 24)) * 2, -0.35, 0.35) * active);
-        previous = { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
-        flapAngle += clamp((state.flaps ?? 0) * Math.PI / 12 - flapAngle, -dt * 0.22, dt * 0.22);
-      }
-      for (const [name, list] of Object.entries(surfaces)) for (const s of list) {
-        s.angle = name === 'flaps' ? flapAngle : name === 'ailerons' ? -deflection.ailerons * s.side : deflection[name];
-        s.pivot.quaternion.setFromAxisAngle(s.axis, s.angle);
-      }
+      animate(dt, state);
     },
     get gearPosition() { return 1; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
