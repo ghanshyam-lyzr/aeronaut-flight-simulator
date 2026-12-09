@@ -44,7 +44,7 @@ import { NavigationMap } from './nav-map.js';
 import { crashDebrief } from './crash-debrief.js';
 import { measure, formatMeasure, withUnit, unitLabel } from './units.js';
 import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wind.js';
-import { landingReport, landingGrade } from './landing-rate.js';
+import { landingReport, landingGrade, runwayTouchdown, runwayTouchdownText } from './landing-rate.js';
 import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
@@ -140,7 +140,7 @@ function updateTouchdown(){
  const record=touchdown.update(flight.state);if(!record)return;flightLandings++;
  // Free flight reports each landing's rate and grade (src/landing-rate.js); missions score touchdowns themselves.
  {const r0=touchdownResponse(record,flight.type);if(flightBestSink===null||r0.sink<flightBestSink)flightBestSink=r0.sink;
-  if(activities.kind==='free'&&landing.status==='idle'&&course.status==='idle'){const l=landingReport(r0.sink,r0.severity,settings.units),rec=recordLanding(landingRecords,flight.type.id,r0.sink);if(rec.improved||rec.first){landingRecords=rec.records;saveRecords(landingRecords);}toast(rec.improved?`${l.text} · Personal best`:l.text,l.tone);}}
+  if(activities.kind==='free'&&landing.status==='idle'&&course.status==='idle'){const l=landingReport(r0.sink,r0.severity,settings.units),rec=recordLanding(landingRecords,flight.type.id,r0.sink);if(rec.improved||rec.first){landingRecords=rec.records;saveRecords(landingRecords);}const where=runwayTouchdownText(runwayTouchdown(AIRPORTS,record.position,record.heading));toast(rec.improved?`${l.text} · Personal best`:l.text,l.tone,where);}}
  const r=touchdownResponse(record,flight.type),out=touchdownOutputs({paused,dialogOpen:dialog.open,hidden:document.hidden,soundOn:audio.enabled,audioRunning:audio.context?.state==='running',reducedMotion:!!reducedMotion?.matches});
  const sound=out.sound&&audio.playTouchdown(r.sound);
  tyreSmoke.emit(record,flight.type,flight.state,world.heightAt,groundVelocity(flight.state,flight.type)??smokeStill,settings.quality);
@@ -201,7 +201,7 @@ function setWind(value,notify=true){
 function setQuality(value){settings.quality=value;contrails.setEnabled(value!=='low');renderer.setPixelRatio(Math.min(devicePixelRatio,value==='high'?1.75:value==='medium'?1.2:.85));renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
 setWeather(weatherData[settings.weather]?settings.weather:'clear',false);setQuality(settings.quality);
 applyDisplay();
-function toast(message,tone=''){$('toast').textContent=message;$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
+function toast(message,tone='',detail=''){$('toast').textContent=message;if(detail){const d=document.createElement('small');d.textContent=detail;$('toast').append(d);}$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
 function iconButton(id,icon){$(id).innerHTML=`<i data-lucide="${icon}"></i>`;refreshIcons();}
 // Pause card: the flight so far (where, how long, how far, how high) and the keys that resume or restart it.
 function showPauseSummary(){const s=flight.state,p=s.position,u=settings.units,agl=Math.max(0,p.y-world.heightAt(p.x,p.z)),free=activities.kind==='free'&&landing.status==='idle'&&course.status==='idle';

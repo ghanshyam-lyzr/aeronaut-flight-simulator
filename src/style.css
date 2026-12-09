@@ -431,3 +431,5 @@ button.log-route{padding:0;border:1px solid transparent;cursor:pointer;transitio
 .toast[data-tone=signal]{color:var(--accent)}.toast[data-tone=caution]{color:var(--danger)}
 /* Personal-best landing under an aircraft in the Explore roster. */
 .aircraft-options .weather-option>div>span.roster-best{color:var(--foreground);margin-top:3px;font-variant-numeric:tabular-nums}.aircraft-options .weather-option>div>span.roster-best.signal{color:var(--accent)}.aircraft-options .weather-option>div>span.roster-best.caution{color:var(--danger)}
+/* A touchdown on a runway adds its position on a second, quieter line. */
+.toast small{display:block;margin-top:4px;font-size:11px;color:var(--muted)}
