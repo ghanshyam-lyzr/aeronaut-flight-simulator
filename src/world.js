@@ -34,6 +34,7 @@ import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
+import { createVolumetricClouds } from './volumetric-clouds.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -2542,6 +2543,8 @@ export function createWorld(scene, renderer, workers = null) {
   };
   const cloudLighting = { cloudSun: { value: sunDirection }, cloudSunColor: { value: sun.color }, cloudLight: { value: new THREE.Vector3() } };
   lightClouds(clouds, cloudLighting);
+  // Balanced and High draw the clouds as lit volumes; the sprites stay for Performance.
+  const volumes = createVolumetricClouds(scene, clouds, { sunDirection, sunColor: sun.color, worker: workers?.clouds });
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
   // Trees are instanced, so their world position includes the instance matrix.
@@ -2590,6 +2593,7 @@ export function createWorld(scene, renderer, workers = null) {
     terrainWeather.alpineGlow.value = ALPENGLOW[golden ? 'golden' : overcast ? 'overcast' : 'clear']; terrainWeather.alpineSun.value.copy(sunDirection);
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
+    volumes.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   let wantTextures = false;
@@ -2602,6 +2606,7 @@ export function createWorld(scene, renderer, workers = null) {
     clouds.forEach(cloud => { cloud.userData.enabled = cloud.userData.rank < counts[cloud.userData.tier]; });
     // Rain falls only from the clouds this quality draws; Performance draws none.
     rain.setEnabled(value !== 'low');
+    volumes.setQuality(value);
     // Real reflections on Balanced and High; Performance keeps the sky-tinted water.
     reflection.setQuality(value);
     if (Boolean(lake.material.defines.WATER_REFLECTION) !== reflection.enabled) { if (reflection.enabled) lake.material.defines.WATER_REFLECTION = 1; else delete lake.material.defines.WATER_REFLECTION; lake.material.needsUpdate = true; }
@@ -2751,6 +2756,7 @@ export function createWorld(scene, renderer, workers = null) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
+    volumes.update(time);
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
