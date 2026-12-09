@@ -67,7 +67,13 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
 #endif
 `;
 
+// Fresh snow: under an overcast sky a dusting reaches below the usual snow line,
+// lying patchy on the gentler ground. 0 in other weathers (see setWeather).
+export const FRESH_SNOW = Object.freeze({ clear: 0, golden: 0, overcast: 1, drop: 500 });
+const terrainWeather = { alpineSnow: { value: 0 } };
+
 const terrainShader = /* glsl */`
+uniform float alpineSnow;
 varying vec3 vAlpinePosition;
 varying vec3 vAlpineNormal;
 float alpineHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -77,6 +83,7 @@ float alpineNoise(vec2 p) { vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return 
 function makeTerrainMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .96, metalness: 0, dithering: true });
   mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
     shader.fragmentShader = terrainShader + farmlandShader + canopyShader + shader.fragmentShader;
@@ -103,7 +110,11 @@ function makeTerrainMaterial() {
       vec3 ground=mix(meadow,rock,cliff);
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
       ground=mix(ground,rock,scree);
-      float snow=smoothstep(1580.,1870.,p.y+(broad-.5)*330.+grain*38.);
+      float snowDrop=alpineSnow*${FRESH_SNOW.drop}.;
+      float snow=smoothstep(1580.-snowDrop,1870.-snowDrop*.5,p.y+(broad-.5)*330.+grain*38.);
+      // Below the usual line the fresh snow is a thin, patchy dusting.
+      float dusting=alpineSnow*(1.-smoothstep(1500.,1700.,p.y));
+      snow*=mix(1.,.45+.45*smoothstep(.35,.75,grain*.7+detail*.3),dusting);
       snow*=1.-smoothstep(.40,.77,slope);
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
       ground=mix(ground,snowColor,snow);
@@ -1984,6 +1995,7 @@ export function createWorld(scene, renderer) {
     }
     rain.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     wet.wetness.value = WETNESS[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
+    terrainWeather.alpineSnow.value = FRESH_SNOW[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
