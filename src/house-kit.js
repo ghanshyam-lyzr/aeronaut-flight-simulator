@@ -52,6 +52,8 @@ function balcony() {
 export function houseLook(h) {
   const style = regionStyle(h.x, h.z), t = hash(Math.floor(h.x * 2) + 11, Math.floor(h.z * 2) + 7), k = h.look ?? t, wall = new THREE.Color(), roof = new THREE.Color();
   const chimney = new THREE.Color().setHSL(t < .5 ? .04 : .08, t < .5 ? .35 : .05, t < .5 ? .36 : .55);
+  // A shop is a house whose ground floor is a shopfront: the same kit with the shop tiles.
+  const shop = h.kind === 'shop' ? 'Shop' : '';
   if (h.kind === 'barn' || h.kind === 'shed') {
     // Barns in weathered or oxblood timber, sheds in cladding; grey or rust roofs; no chimney.
     const timber = h.kind === 'barn';
@@ -65,18 +67,18 @@ export function houseLook(h) {
     // Chalets: honey to dark timber over a pale stone plinth, under low deep eaves of weathered shingle or slate.
     wall.setHSL(.07 + t * .03, .42 + k * .2, .3 + k * .2);
     roof.setHSL(t < .5 ? .06 : .6, t < .5 ? .3 : .05, t < .5 ? .23 + t * .06 : .26);
-    return { kit: 'timber', wall, roof, plinth: true, balcony: !hip, hip, chimney, eaves: 1.34, pitch: .4 };
+    return { kit: 'timber' + shop, wall, roof, plinth: !shop, balcony: !hip && !shop, hip, chimney, eaves: 1.34, pitch: .4 };
   }
   if (style === 'stone') {
     // Stone farmhouses in grey to warm buff, under slate or stone-flag roofs.
     wall.setHSL(.09, .08 + k * .12, .5 + t * .18);
     roof.setHSL(.6, .05, .22 + t * .08);
-    return { kit: 'stone', wall, roof, plinth: false, balcony: false, hip, chimney, eaves: 1.12, pitch: .62 };
+    return { kit: 'stone' + shop, wall, roof, plinth: false, balcony: false, hip, chimney, eaves: 1.12, pitch: .62 };
   }
   // Rendered houses in cream, white, ochre or pink, under terracotta, slate or brown.
   if (k < .4) wall.setHSL(.1 + t * .04, .18 + t * .14, .7 + t * .12); else if (k < .65) wall.setHSL(.1, .05, .86); else if (k < .85) wall.setHSL(.09, .4, .58 + t * .08); else wall.setHSL(.03, .35, .76);
   roof.setHSL(t < .6 ? .025 + t * .03 : t < .85 ? .6 : .07, t < .6 ? .4 : t < .85 ? .06 : .25, t < .6 ? .27 + t * .08 : .23);
-  return { kit: 'render', wall, roof, plinth: false, balcony: false, hip, chimney, eaves: 1.1, pitch: .55 };
+  return { kit: 'render' + shop, wall, roof, plinth: false, balcony: false, hip, chimney, eaves: 1.1, pitch: .55 };
 }
 
 /**
@@ -100,7 +102,7 @@ export function buildHouses(name, houses, materials = kitMaterials()) {
     if (material.map) geometry.setAttribute('facade', new THREE.InstancedBufferAttribute(facade, 3));
     mesh.computeBoundingSphere(); mesh.name = name; mesh.userData.part = part; group.add(mesh);
   };
-  for (const kit of ['timber', 'stone', 'render', 'shed']) {
+  for (const kit of ['timber', 'stone', 'render', 'shed', 'timberShop', 'stoneShop', 'renderShop']) {
     instanced('walls', looks.filter(l => l.look.kit === kit), unitBox(), materials[kit], (h, look, d) => { d.scale.set(h.w, h.top - h.base, h.d); }, look => look.wall);
   }
   // A chalet's stone plinth wraps its ground floor; its roof's eaves reach out over the balcony.
@@ -125,6 +127,9 @@ export function kitMaterials() {
     stone: facadeMaterial('stone', { roughness: .95 }, true),
     render: facadeMaterial('punched', { roughness: .92 }, true),
     shed: facadeMaterial('shed', { roughness: .7, metalness: .1 }),
+    timberShop: facadeMaterial('timber', { roughness: .85 }, 'shop'),
+    stoneShop: facadeMaterial('stone', { roughness: .95 }, 'shop'),
+    renderShop: facadeMaterial('punched', { roughness: .92 }, 'shop'),
     plinth: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95 }),
     roof: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .88, side: THREE.DoubleSide }),
     wood: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8 }),

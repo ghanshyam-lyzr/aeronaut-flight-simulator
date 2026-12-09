@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { villageSquares, onSquare, quays, SQUARE, QUAY } from '../src/villages.js';
+import { buildVillageCharacter } from '../src/village-scenery.js';
+import { buildVillages, villageStreets, STREETS } from '../src/world.js';
+import { groundHeight } from '../src/terrain.js';
+import { VILLAGES, WATER_LEVEL } from '../src/regions.js';
+import { CHURCHES, CHURCH } from '../src/landmarks.js';
+import { inCity } from '../src/city.js';
+
+const squares = villageSquares(), list = quays();
+
+test('nearly every village has a square beside its church, on level dry ground, with trees and lamps', () => {
+  const outside = VILLAGES.filter(([x, z]) => !inCity(x, z)).length;
+  assert.ok(squares.length >= outside - 4, `${squares.length} squares for ${outside} villages`);
+  assert.equal(new Set(squares.map(s => s.village)).size, squares.length);
+  assert.ok(squares.some(s => s.kind === 'fountain') && squares.some(s => s.kind === 'memorial'));
+  for (const s of squares) {
+    assert.ok(!inCity(s.x, s.z) && s.radius >= 16 && s.radius <= SQUARE.radius);
+    const heights = [groundHeight(s.x, s.z)];
+    for (let a = 0; a < 8; a++) heights.push(groundHeight(s.x + Math.cos(a * Math.PI / 4) * s.radius, s.z + Math.sin(a * Math.PI / 4) * s.radius));
+    assert.ok(Math.min(...heights) >= 28 && Math.max(...heights) - Math.min(...heights) <= SQUARE.flat * 2.5, `square ${s.village} on a slope or in the water`);
+    assert.ok(Math.abs(s.y - heights.reduce((a, b) => a + b) / heights.length) < 1e-9);
+    const church = CHURCHES.find(c => c.village === s.village);
+    assert.equal(s.church, church ?? null);
+    if (church) assert.ok(Math.hypot(church.x - s.x, church.z - s.z) >= s.radius + 20, `square ${s.village} over its church`);
+    assert.equal(s.trees.length, SQUARE.trees); assert.equal(s.lamps.length, SQUARE.lamps);
+    for (const [x, z] of s.trees) assert.ok(Math.hypot(x - s.x, z - s.z) > s.radius, 'trees stand off the paving');
+    for (const [x, z] of s.lamps) assert.ok(Math.hypot(x - s.x, z - s.z) < s.radius, 'lamps stand on the paving');
+  }
+  assert.deepEqual(villageSquares(), squares);
+});
+
+test("Lake Azure's two villages have a quay on the shore, boats afloat off it, bollards and lamps on its deck", () => {
+  assert.equal(list.length, QUAY.villages.length);
+  for (const q of list) {
+    const [dx, dz] = q.dir, [ax, az] = q.along;
+    assert.ok(Math.abs(dx * ax + dz * az) < 1e-9 && Math.abs(Math.hypot(ax, az) - 1) < 1e-9);
+    assert.ok(groundHeight(q.x, q.z) >= WATER_LEVEL + 1 && groundHeight(q.x, q.z) < WATER_LEVEL + 4, 'the wall stands at the water\'s edge');
+    assert.ok(groundHeight(q.x - dx * 30, q.z - dz * 30) < WATER_LEVEL, 'open water off the quay');
+    assert.ok(groundHeight(q.x + dx * 60, q.z + dz * 60) > WATER_LEVEL + 3, 'the village\'s land behind it');
+    assert.ok(q.deck >= WATER_LEVEL + 1.5 && q.deck <= WATER_LEVEL + 5);
+    assert.ok(q.boats.length >= 3 && q.bollards.length >= 10 && q.lamps.length >= 5 && q.trees.length >= 6, `quay ${q.village}: ${q.boats.length} boats, ${q.trees.length} trees`);
+    for (const b of q.boats) assert.ok(groundHeight(b.x, b.z) < WATER_LEVEL - .5, `boat at ${b.x.toFixed(0)}, ${b.z.toFixed(0)} aground`);
+    for (const [x, z] of [...q.bollards, ...q.lamps]) assert.ok(Math.abs((x - q.x) * dx + (z - q.z) * dz) < QUAY.width, 'on the quay');
+    for (const [x, z] of q.trees) assert.ok(groundHeight(x, z) >= WATER_LEVEL + 1, 'trees on dry ground');
+    const [cx, cz] = VILLAGES[q.village];
+    assert.ok(Math.hypot(cx - q.x, cz - q.z) < 400, 'the quay is the village\'s own');
+  }
+  assert.deepEqual(quays(), list);
+});
+
+test('no house stands on a square, and each village\'s main street is wider and fronted by shops', () => {
+  for (const s of squares) assert.ok(onSquare(s.x, s.z) && !onSquare(s.x + s.radius + 40, s.z + s.radius + 40));
+  const streets = villageStreets(squares.map(s => ({ x: s.x, z: s.z, w: s.radius * 2 + 10, d: s.radius * 2 + 10 })));
+  for (const street of streets) for (const o of street.houses) assert.ok(!onSquare(o.x, o.z, 2), `street house on a square at ${o.x.toFixed(0)}, ${o.z.toFixed(0)}`);
+  const mains = streets.filter(s => s.main);
+  assert.ok(mains.length >= VILLAGES.length - 2, 'one main street per village');
+  const shops = mains.flatMap(s => s.houses.filter(h => h.shop)), others = streets.flatMap(s => s.houses.filter(h => !h.shop));
+  assert.ok(shops.length > 100 && others.length > shops.length, `${shops.length} shops`);
+  for (const h of shops) assert.ok(h.top - groundHeight(h.x, h.z) > 9, 'shops are three storeys');
+  assert.ok(STREETS.main > STREETS.width);
+  // Built, the squares keep the villages' own houses off as well.
+  const scene = new THREE.Scene();
+  try {
+    buildVillages(scene);
+    const matrix = new THREE.Matrix4(), p = new THREE.Vector3();
+    for (const name of ['villages', 'village streets']) scene.children.find(o => o.name === name).traverse(m => {
+      if (!m.isInstancedMesh || !m.geometry.getAttribute('facade')) return;
+      for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, matrix); p.setFromMatrixPosition(matrix); for (const s of squares) assert.ok(Math.hypot(p.x - s.x, p.z - s.z) > s.radius + 1, `${name} house on square ${s.village}`); }
+    });
+  } finally { scene.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); if (m.isInstancedMesh) m.dispose(); }); }
+});
+
+test('the squares and quays are a dozen draws, the boats and lamps instanced', () => {
+  const scene = new THREE.Scene(), group = buildVillageCharacter(scene), meshes = [];
+  group.traverse(o => { if (o.isMesh) meshes.push(o); });
+  assert.ok(meshes.length <= 14, `${meshes.length} draws`);
+  const by = name => meshes.find(m => m.name === name);
+  assert.equal(by('village squares').count, squares.length);
+  assert.equal(by('moored boats').count, list.reduce((n, q) => n + q.boats.length, 0));
+  assert.equal(by('quay bollards').count, list.reduce((n, q) => n + q.bollards.length, 0));
+  assert.equal(by('village lamps').count, squares.length * SQUARE.lamps + list.reduce((n, q) => n + q.lamps.length, 0));
+  assert.ok(meshes.filter(m => m.name === 'village landmarks').length >= 3, 'fountains, memorials and quays merged by material');
+});
