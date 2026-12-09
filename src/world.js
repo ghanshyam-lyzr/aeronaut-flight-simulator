@@ -70,10 +70,13 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
 // Fresh snow: under an overcast sky a dusting reaches below the usual snow line,
 // lying patchy on the gentler ground. 0 in other weathers (see setWeather).
 export const FRESH_SNOW = Object.freeze({ clear: 0, golden: 0, overcast: 1, drop: 500 });
-const terrainWeather = { alpineSnow: { value: 0 } };
+// Alpenglow: in the low golden-hour sun the high snow facing it glows pink.
+export const ALPENGLOW = Object.freeze({ clear: 0, golden: 1, overcast: 0, from: 1500, full: 2100, color: Object.freeze([.7, .24, .32]) });
+const terrainWeather = { alpineSnow: { value: 0 }, alpineGlow: { value: 0 }, alpineSun: { value: new THREE.Vector3(0, 1, 0) } };
 
 const terrainShader = /* glsl */`
-uniform float alpineSnow;
+uniform float alpineSnow, alpineGlow;
+uniform vec3 alpineSun;
 varying vec3 vAlpinePosition;
 varying vec3 vAlpineNormal;
 float alpineHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -130,6 +133,12 @@ function makeTerrainMaterial() {
       float alpineDet = dot(alpineDx,alpineR1);
       vec3 alpineGradient = sign(alpineDet) * (dFdx(alpineBump)*alpineR1 + dFdy(alpineBump)*alpineR2);
       normal = normalize(abs(alpineDet)*normal - alpineGradient);
+    `);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */`
+      #include <emissivemap_fragment>
+      // The snow facing the low sun glows, strongest on the highest summits.
+      float alpineFacing = max(dot(normalize(vAlpineNormal), alpineSun), 0.);
+      totalEmissiveRadiance += vec3(${ALPENGLOW.color.join(', ')}) * alpineGlow * snow * alpineFacing * smoothstep(${ALPENGLOW.from}., ${ALPENGLOW.full}., p.y);
     `);
   };
   return mat;
@@ -2187,6 +2196,7 @@ export function createWorld(scene, renderer) {
     rain.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     wet.wetness.value = WETNESS[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     terrainWeather.alpineSnow.value = FRESH_SNOW[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
+    terrainWeather.alpineGlow.value = ALPENGLOW[golden ? 'golden' : overcast ? 'overcast' : 'clear']; terrainWeather.alpineSun.value.copy(sunDirection);
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
   }
