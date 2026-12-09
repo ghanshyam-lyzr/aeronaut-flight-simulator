@@ -50,6 +50,12 @@ uniform float fogFar;
 #endif
 #endif
 `;
+// Aerial perspective: a thin layer of blue scattered light that thickens with
+// distance (away from the sun), so ridge behind ridge recedes into blue as in real
+// mountain air, even on a clear day when the haze itself is light. Looking towards
+// the sun it stays warm. Its colour is the haze colour shifted towards blue, so
+// overcast greys and golden-hour peach shift by the same proportion.
+export const AERIAL = Object.freeze({ near: 4000, far: 25000, amount: .25, tint: Object.freeze([.72, .87, 1.18]) });
 THREE.ShaderChunk.fog_fragment = /* glsl */`
 #ifdef USE_FOG
   float fogDistance = length(vFogView);
@@ -61,6 +67,9 @@ THREE.ShaderChunk.fog_fragment = /* glsl */`
     float fogFactor = 1. - exp(-fogDensity * fogDensity * fogDistance * fogDistance * clamp(fogLayer, .3, 2.2));
     float fogSun = pow(max(dot(normalize(vec3(fogRay.x, 0., fogRay.z) + 1e-4), vec3(-.622, 0., -.783)), 0.), 6.);
     fogTint *= mix(vec3(1.), vec3(1.09, 1.03, .9), fogSun * .8);
+    float aerial = smoothstep(${AERIAL.near}., ${AERIAL.far}., fogDistance) * (1. - fogSun);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * vec3(${AERIAL.tint.join(', ')}), aerial * ${AERIAL.amount});
+    fogTint *= mix(vec3(1.), vec3(${AERIAL.tint.join(', ')}), aerial);
   #else
     float fogFactor = smoothstep(fogNear, fogFar, fogDistance);
   #endif
