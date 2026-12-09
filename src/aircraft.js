@@ -19,7 +19,7 @@ import { createRacer, createRacerCockpit } from './racer.js';
 import { createPushpull, createPushpullCockpit } from './pushpull.js';
 import { createTandem, createTandemCockpit } from './tandem.js';
 import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
-import { createVelaCockpit } from './vela-cockpit.js';
+import { createGlassCockpit } from './glass-cockpit.js';
 import { createTrainerCockpit } from './trainer-cockpit.js';
 import { createUltralight, createUltralightCockpit } from './ultralight.js';
 import { createGyro, createGyroCockpit } from './gyro.js';
@@ -499,7 +499,7 @@ export function createCockpit(type = 'jet') {
   if (type === 'interceptor') return createInterceptorCockpit();
   if (type === 'helicopter') return createHelicopterCockpit();
   if (type === 'transport') return createTransportCockpit();
-  if (type !== 'fighter' && type !== 'airliner') return createVelaCockpit();
+  if (type !== 'fighter' && type !== 'airliner') return createGlassCockpit('jet');
   const fighter = type === 'fighter', airliner = type === 'airliner';
   const info = aircraftType(type);
   const cockpit = new THREE.Group();
