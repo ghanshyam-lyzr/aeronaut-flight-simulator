@@ -6,6 +6,8 @@ import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITE
 import { inCity, cityShader } from './city.js';
 import { buildCity } from './city-scenery.js';
 import { buildHouses, kitMaterials } from './house-kit.js';
+import { villageSquares, onSquare } from './villages.js';
+import { buildVillageCharacter } from './village-scenery.js';
 // The house kit's materials, shared by the villages, their streets, the hamlets and the farms.
 let houseKit = null;
 const houseMaterials = () => (houseKit ??= kitMaterials());
@@ -1792,7 +1794,7 @@ function gableRoof() {
 // storeys. Drawn from hashes, not the villages' sequences, so the original
 // houses and everything planted after them keep their places. A street house
 // keeps off an original house, a church's ground, an airfield, the roads and water.
-export const STREETS = Object.freeze({ streets: [3, 3], length: [.32, .2], spacing: [19, 8], setback: [8, 4], width: 6 });
+export const STREETS = Object.freeze({ streets: [3, 3], length: [.32, .2], spacing: [19, 8], setback: [8, 4], width: 6, main: 9, shops: .62 });
 /** Each village's streets: { points: [[x, z]], houses: [{ x, z, w, d, base, top, angle, look }] } each. */
 export function villageStreets(existing = []) {
   const grid = new Map(), cell = (x, z) => Math.floor(x / 50) * 100003 + Math.floor(z / 50);
@@ -1805,7 +1807,8 @@ export function villageStreets(existing = []) {
     if (inCity(cx, cz)) return;
     const k = q => hash(v * 211 + q, 7741 + q * 13), count = STREETS.streets[0] + Math.floor(k(1) * (STREETS.streets[1] + 1)), turn = k(2) * Math.PI * 2;
     for (let n = 0; n < count; n++) {
-      const angle = turn + n * Math.PI * 2 / count + (k(10 + n) - .5) * .6, length = spread * (STREETS.length[0] + k(20 + n) * STREETS.length[1]);
+      // The first street is the main street: wider, and its nearer houses are shops of three storeys.
+      const main = n === 0, angle = turn + n * Math.PI * 2 / count + (k(10 + n) - .5) * .6, length = spread * (STREETS.length[0] + k(20 + n) * STREETS.length[1]);
       const ux = Math.cos(angle), uz = Math.sin(angle), points = [], houses = [];
       // The street bends a little as it leaves the village.
       const bend = (k(30 + n) - .5) * .5, at = t => { const a = angle + bend * t * t; return [cx + Math.cos(a) * length * t, cz + Math.sin(a) * length * t]; };
@@ -1821,10 +1824,10 @@ export function villageStreets(existing = []) {
         const g = groundHeight(x, z), gx = (groundHeight(x + 8, z) - g) / 8, gz = (groundHeight(x, z + 8) - g) / 8;
         if (g < 28 || Math.hypot(gx, gz) > .35) continue;
         const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => g + (gx * (ax * dd * a - az * w * b) + gz * (az * dd * a + ax * w * b)) / 2);
-        const storeys = q(4) < .14 ? 3 : 2, house = { x, z, w, d: dd, base: Math.min(...corners) - 1.2, top: g + storeys * 3.1 + q(5) * 1.2, angle: Math.atan2(az, ax), look: q(6), r };
+        const shop = main && t < STREETS.shops, storeys = shop || q(4) < .14 ? 3 : 2, house = { x, z, w, d: dd, base: Math.min(...corners) - 1.2, top: g + storeys * 3.1 + q(5) * 1.2, angle: Math.atan2(az, ax), look: q(6), r, shop };
         houses.push(house); occupy(house);
       }
-      streets.push({ points, houses });
+      streets.push({ points, houses, main });
     }
   });
   return streets;
@@ -1832,15 +1835,15 @@ export function villageStreets(existing = []) {
 function buildStreets(scene, existing, bodyGeo, roofGeo) {
   const streets = villageStreets(existing), houses = streets.flatMap(s => s.houses);
   // Each house fronts the street, its ridge along it, in its region's kit (house-kit.js).
-  const kit = buildHouses('village streets', houses.map(o => ({ x: o.x, z: o.z, base: o.base, top: o.top, w: o.w, d: o.d, rot: Math.PI / 2 - o.angle, kind: 'house', look: o.look })), houseMaterials());
+  const kit = buildHouses('village streets', houses.map(o => ({ x: o.x, z: o.z, base: o.base, top: o.top, w: o.w, d: o.d, rot: Math.PI / 2 - o.angle, kind: o.shop ? 'shop' : 'house', look: o.look })), houseMaterials());
   // The streets: narrow paved ribbons a touch below the roads, so a road crossing one draws over it.
-  const positions = [], indices = [], half = STREETS.width / 2;
-  for (const { points } of streets) points.forEach(([x, z], k) => {
+  const positions = [], indices = [];
+  for (const { points, main } of streets) { const half = (main ? STREETS.main : STREETS.width) / 2; points.forEach(([x, z], k) => {
     const [nx, nz] = points[Math.min(k + 1, points.length - 1)], [px, pz] = points[Math.max(k - 1, 0)], l = Math.hypot(nx - px, nz - pz) || 1, ox = (nz - pz) / l * half, oz = -(nx - px) / l * half, base = positions.length / 3;
     const y = Math.max(groundHeight(x, z) + .8, 13.6);
     for (const sign of [-1, 1]) positions.push(x + ox * sign, y, z + oz * sign);
     if (k < points.length - 1) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
-  });
+  }); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geo.setIndex(indices); geo.computeVertexNormals();
   const paving = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x86857c, roughness: 1, side: THREE.DoubleSide }));
   paving.name = 'village streets';
@@ -1858,7 +1861,7 @@ export function buildVillages(scene) {
       const x = cx + (rand() - .5) * spread, z = cz + (rand() - .5) * spread, y = groundHeight(x, z);
       if (y < 28 || y > ceiling || Math.abs(groundHeight(x + 12, z) - y) > 10) continue;
       spots.push({ x, y, z, w: 13 + rand() * 12, h: 9 + rand() * 9, d: 17 + rand() * 18, rot: rand() * .45, outer,
-        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) && !inCity(x, z) });
+        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) && !inCity(x, z) && !onSquare(x, z) });
     }
   });
   // Every house draws its colours, so the sequence stays as it was; one on an airfield,
@@ -1891,7 +1894,8 @@ export function buildVillages(scene) {
   const ribbons = new THREE.Mesh(geo, asphalt); ribbons.name = 'roads'; scene.add(ribbons);
   buildBridges(scene, bridges, asphalt);
   // The villages' own streets and houses, after the roads.
-  buildStreets(scene, spots.filter(s => s.clear), bodyGeo, roofGeo);
+  // The squares keep the street houses off too.
+  buildStreets(scene, [...spots.filter(s => s.clear), ...villageSquares().map(s => ({ x: s.x, z: s.z, w: s.radius * 2 + 10, d: s.radius * 2 + 10 }))], bodyGeo, roofGeo);
 }
 
 // A bridge's deck: the road's height at each bank, raised in a gentle arch so
@@ -2514,6 +2518,8 @@ export function createWorld(scene, renderer, workers = null) {
     },
     () => buildFarmsteads(scene),
     () => buildHamlets(scene),
+    // The villages' squares, with their fountains and memorials, and Lake Azure's quays.
+    () => buildVillageCharacter(scene, { plant: trees => stand(forest.geometries, forest.material, trees) }),
     // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
     () => { city = buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }); },
     () => { built = buildLandmarks(scene); },

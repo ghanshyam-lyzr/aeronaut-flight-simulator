@@ -17,13 +17,14 @@ const TILE = 64;
 // cladding with a clerestory band. The wall is white, so the instance colour is
 // the render; the glass stays dark whatever the tint.
 function facadeTexture(kind, ground = false) {
-  // With `ground`, the tile is two high: a ground floor with a door below the upper floors' tile,
-  // which carries shutters either side of its window (the fragment shader picks the row).
+  // With `ground`, the tile is two high: a ground floor with a door (or, for 'shop', a shop window under
+  // an awning) below the upper floors' tile, which carries shutters either side of its window (the
+  // fragment shader picks the row).
   const rows = ground ? 2 : 1, data = new Uint8Array(TILE * TILE * rows * 4);
   for (let y = 0; y < TILE * rows; y++) for (let x = 0; x < TILE; x++) {
     const floor = ground && y < TILE ? 'ground' : 'upper', yy = y % TILE, xx = floor === 'ground' && x >= 28 ? x - 12 : x;
     let r = 255, g = 255, b = 255;
-    const door = floor === 'ground' && x >= 6 && x < 22 && yy >= 2 && yy < 38;
+    const door = ground !== 'shop' && floor === 'ground' && x >= 6 && x < 22 && yy >= 2 && yy < 38, shop = ground === 'shop' && floor === 'ground';
     const shutters = floor === 'upper' && (kind === 'punched' || kind === 'timber') && ((x >= 9 && x < 15) || (x >= 49 && x < 55));
     if (kind === 'punched') {
       if (xx >= 16 && xx < 48 && yy >= 18 && yy < 50) {
@@ -50,6 +51,16 @@ function facadeTexture(kind, ground = false) {
     } else {
       const light = (x >> 2) & 1; r = g = b = light ? 236 : 212;
       if (yy < 6) r = g = b = 118; else if (yy >= 44 && yy < 54) { r = 96; g = 106; b = 118; }
+    }
+    // A shopfront: plate glass with a door in the middle under a striped awning and a fascia.
+    if (shop) {
+      if (yy >= 40 && yy < 50) { const stripe = ((x + 2) >> 2) & 1, warm = kind === 'timber'; r = stripe ? 238 : warm ? 150 : 180; g = stripe ? 232 : warm ? 55 : 45; b = stripe ? 220 : warm ? 40 : 40; }
+      else if (yy >= 50 && yy < 54) { r = g = b = 90; }
+      else if (x >= 4 && x < 60 && yy >= 4 && yy < 40) {
+        if (x >= 27 && x < 37) { r = 70; g = 52; b = 40; if (yy > 20 && yy < 36 && x > 28 && x < 36) { r = 40; g = 46; b = 56; } }
+        else if (x < 6 || x >= 58 || x === 20 || x === 44 || yy < 6 || yy >= 38) { r = g = b = 60; }
+        else { const sky = yy >= 30; r = sky ? 120 : 44; g = sky ? 140 : 52; b = sky ? 160 : 64; }
+      }
     }
     // A plank door in a pale frame, with a step below it.
     if (door) { if (x < 8 || x >= 20 || yy >= 36) { r = g = b = 205; } else if (yy < 4) { r = g = b = 120; } else { const grain = (x & 3) === 0; r = grain ? 96 : 76; g = grain ? 66 : 50; b = grain ? 44 : 32; } }
@@ -85,7 +96,7 @@ export function facadeMaterial(kind, options = {}, ground = false) {
       }
       #endif`);
   };
-  material.customProgramCacheKey = () => `facade-${kind}-${ground ? 'ground' : 'plain'}`;
+  material.customProgramCacheKey = () => `facade-${kind}-${ground === 'shop' ? 'shop' : ground ? 'ground' : 'plain'}`;
   return material;
 }
 
