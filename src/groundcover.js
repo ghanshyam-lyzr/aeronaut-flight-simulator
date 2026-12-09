@@ -27,10 +27,10 @@ export const BALES = Object.freeze({
   perFrame: 1,
 });
 // The tuft atlas: a 256 square cell for each kind, side by side.
-export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry', 'maize', 'rape', 'young', 'fern']);
-const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6], maize: [1.1, 2.3], rape: [1, 1.3], young: [.8, .32], fern: [1.5, .9] };
+export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry', 'maize', 'rape', 'young', 'fern', 'reeds']);
+const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6], maize: [1.1, 2.3], rape: [1, 1.3], young: [.8, .32], fern: [1.5, .9], reeds: [1.1, 2] };
 // What each crop's ground grows (classifyGround's cover names).
-const CROP_TUFT = { wheat: 2, dry: 3, maize: 4, rape: 5, young: 6 };
+const CROP_TUFT = { wheat: 2, dry: 3, maize: 4, rape: 5, young: 6, reeds: 8 };
 
 /**
  * One cell's cover: { tufts: [[x, y, z, kind, scale, turn, shade]], rocks: [[x, y, z, size, turn, shade]],
@@ -157,6 +157,7 @@ export function paintTuftAtlas() {
     const rand = painter(4421 + k * 53), x0 = k * 256, base = 250;
     if (kind === 'maize' || kind === 'rape' || kind === 'young') { paintCrop(c, kind, x0, base, rand); return; }
     if (kind === 'fern') { paintFern(c, x0, base, rand); return; }
+    if (kind === 'reeds') { paintReeds(c, x0, base, rand); return; }
     const color = { grass: [88, 130, 52], flowers: [90, 134, 54], wheat: [206, 172, 90], dry: [168, 158, 96] }[kind];
     const blades = kind === 'wheat' ? 70 : 150;
     for (let b = 0; b < blades; b++) {
@@ -184,6 +185,18 @@ export function paintTuftAtlas() {
     }
   });
   return canvas;
+}
+
+/** Reeds and bulrushes: tall straight stems and long leaves, a few brown seed heads among them. */
+function paintReeds(c, x0, base, rand) {
+  for (let b = 0; b < 46; b++) {
+    const root = x0 + 128 + (rand() - .5) * 150, lean = (rand() - .5) * .35, height = 170 + rand() * 75, tipX = root + Math.sin(lean) * height, tipY = base - Math.cos(lean) * height;
+    c.strokeStyle = rgb(96 + rand() * 40, 118 + rand() * 30, 58 + rand() * 16); c.lineWidth = 2.2 + rand() * 1.8;
+    c.beginPath(); c.moveTo(root, base); c.quadraticCurveTo(root + Math.sin(lean) * height * .4, base - height * .55, tipX, tipY); c.stroke();
+    if (b % 7 === 0) {
+      c.fillStyle = rgb(96, 64, 36); c.beginPath(); c.ellipse(tipX, tipY + 22, 4.5, 17, lean, 0, Math.PI * 2); c.fill();
+    }
+  }
 }
 
 /** A fern: fronds arching up and out from one root, each a stalk with leaflets down both sides, shorter towards its tip. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AIRFIELD } from './airfield.js';
 import { AIRPORTS, ALPINE_FIELD, footprint, localCoordinates, inProtectedArea } from './airports.js';
-import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve, westValleyCurve, calmeCurve } from './terrain.js';
+import { groundHeight, surfaceHeight, heightGrid, fbm, noise, hash, valleyCurve, westValleyCurve, calmeCurve, riverBankShader, riverX, riverHalf, nearRiver } from './terrain.js';
 import { WORLD, CORE, SHAPES, REGIONS, ROUTES, LANDMARKS, VILLAGES, AIRPORT_SITES, WATER_LEVEL, regionAt, inWorld } from './regions.js';
 import { inCity, cityShader } from './city.js';
 import { buildCity } from './city-scenery.js';
@@ -30,6 +30,7 @@ import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { meadowShader, meadowBloom } from './meadows.js';
+import { buildRiver } from './rivers.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -154,7 +155,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + meadowShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -178,6 +179,8 @@ function makeTerrainMaterial() {
       #endif
       meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture,cover);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
+      // The Vérane's shingle banks and the lusher grass along it (terrain.js).
+      meadow=riverBanks(meadow,p.xz,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
       float cliff=smoothstep(.15,.52,slope);
@@ -781,7 +784,7 @@ export function plantForest() {
     if (ap < 1.5) continue;
     if (fbm(x * .001, z * .001) < .29 || random() > .81) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32) continue;
+    if (slope > 1.32 || inRiver(x, z)) continue;
     const ix = Math.min(5, Math.max(0, Math.floor((x + 9800) / 3267))), iz = Math.min(5, Math.max(0, Math.floor((z + 13100) / 4367)));
     buckets[iz * 6 + ix].push([x, h - 2, z, .6 + random() * 1.0, random()]); count++;
   }
@@ -798,7 +801,7 @@ export function plantForest() {
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32) continue;
+    if (slope > 1.32 || inRiver(x, z)) continue;
     const ix = Math.min(cells - 1, Math.floor((x - CORE.minX) / cell)), iz = Math.min(cells - 1, Math.floor((z - CORE.minZ) / cell));
     regional[iz * cells + ix].push([x, h - 2, z, .6 + size, tone]); planted++;
   }
@@ -914,7 +917,7 @@ function* plantCell(i, j) {
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h)) continue;
+    if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h) || inRiver(x, z)) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
   }
   return trees;
@@ -933,7 +936,7 @@ export function* plantHedgerows(i, j) {
     for (const [x, z] of spots) {
       const h = groundHeight(x, z);
       // Flat ground is the most farmable there is, so ground too high or low to farm even flat needs no slope (two more heights).
-      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z)) continue;
+      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z) || inRiver(x, z)) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
       const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);
@@ -975,7 +978,7 @@ export function* plantGroves(i, j) {
       const h = groundHeight(x, z);
       if (canopyAt(x, z, h) < .55) continue;
       const slope = 1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16);
-      if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h)) continue;
+      if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h) || inRiver(x, z)) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
       if (VILLAGES.some(([cx, cz, spread]) => Math.abs(x - cx) < spread * .6 && Math.abs(z - cz) < spread * .6)) continue;
       trees.push([x, h - 2, z, .6 + hash(gi + 11, gj + 13) * .8, hash(gi + 17, gj + 19)]);
@@ -1010,7 +1013,7 @@ export function* plantOrchards(i, j) {
     for (let n = 0; n < spots.length; n++) {
       if (n % 100 === 99) yield;
       const [x, z] = spots[n];
-      if (nearRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea)) continue;
+      if (nearRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || inRiver(x, z)) continue;
       const h = groundHeight(x, z);
       if (h < 24 || farmable(0, h) <= .5) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
@@ -1051,6 +1054,8 @@ const ROAD_CELL = 20;
 let roadCells = null;
 const roadCell = (x, z) => Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL);
 // The railway counts as a road here, so farmsteads, hedgerows and groves keep off its track too.
+/** Whether (x, z) is in the Vérane or on its banks, where no tree stands. */
+export const inRiver = (x, z) => nearRiver(x, z) && (Math.abs(x - riverX(z)) < riverHalf(z) + 8 || groundHeight(x, z) < WATER_LEVEL);
 export const nearRoad = (x, z) => (roadCells ??= markRoads([...builtRoads().roads, ...RAIL_ROUTES.map(r => r.samples.map(p => [p.x, p.z]))])).has(roadCell(x, z));
 // The roads are laid out once: their bridges from the full centrelines, then each stopped at the water.
 let roadCache = null;
@@ -2415,6 +2420,12 @@ function classifyAt(x, z) {
     coverSlopes.set(key, slope);
   }
   lastCoverSlope = slope;
+  // The Vérane: nothing grows in its water; reeds stand along its edges.
+  if (nearRiver(x, z)) {
+    const d = Math.abs(x - riverX(z)) - riverHalf(z);
+    if (d < 2 || y < WATER_LEVEL + 1.5) return null;
+    if (d < 7) return { y, cover: 'reeds' };
+  }
   // Boulders on the steep ground below the high peaks and on the scree above the meadows; snow lies on the gentle ground higher up.
   if (slope > .4) return { y, cover: y < 2600 ? 'rock' : null };
   if (y > 1400 && slope > .12) return { y, cover: 'rock' };
@@ -2532,6 +2543,8 @@ export function createWorld(scene, renderer, workers = null) {
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   shareCoarse(terrainBlocks);
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
+  // The Vérane, running down Val Verdance into Lac Vérane; its water shares the lake's sun, sky and clock.
+  scene.add(buildRiver(lake.material.uniforms));
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };

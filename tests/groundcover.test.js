@@ -79,7 +79,7 @@ test("a bush is a broadleaf's standing cards without the level crown card", () =
   for (let k = 0; k < bush.index.count; k++) assert.equal(bush.attributes.card.getX(bush.index.getX(k)), CARDS.broadleafSide);
 });
 
-const spot = { maize: [-23117, 2978], rape: [-22365, 10446], young: [-21679, 7429], hay: [-23215, 10320] };
+const spot = { maize: [-23117, 2978], rape: [-22430, 8741], young: [-21679, 7429], hay: [-23215, 10320] };
 
 test('maize, rape and young cereal grow their own plants', () => {
   for (const [crop, kind] of [['maize', 'maize'], ['rape', 'rape'], ['young', 'young']]) {

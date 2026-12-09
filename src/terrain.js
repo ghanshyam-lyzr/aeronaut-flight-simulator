@@ -37,6 +37,72 @@ const OXBOWS = L.oxbows.map(([x, z, r, open]) => [x, z, r, Math.sin(open), -Math
 // Lava flows: [ux, uz, length, half-width, thickness], (ux, uz) along the bearing.
 const FLOWS = H.flows.map(([bearing, length, width, thick]) => [Math.sin(bearing), -Math.cos(bearing), length, width, thick]);
 
+// The Vérane: Val Verdance's river. It rises at the head of the valley, winds down
+// the meadow floor (swinging round Verdance Meadow's runway), runs faster down the
+// valley's long fall and spreads into Lac Vérane at its foot. Its surface keeps
+// a little under the floor it crosses; the ground is cut into a channel under it,
+// with banks that rise from the water's edge, and the lake is carved below the
+// world's water level, so the lake water fills it.
+export const RIVER = Object.freeze({
+  from: -17500,            // z of the spring
+  mouth: 23000,            // z where it meets the lake's level
+  meander: [[170, .0011, .7], [95, .0029, 2.1], [55, .0068, .3]],   // [metres, per metre, phase]
+  half: [3, 15],           // half-width at the spring and the mouth, metres
+  depth: [.8, 2.6],        // water depth at the channel's middle
+  drop: 1.7,               // metres from the floor down to the water
+  bank: 12,                // the bank's run from the water's edge up to the meadow
+  level: 10.25,            // the water's height where it reaches the lake
+  avoid: { x: -23900, z: -3100, reach: [1700, 3000], offset: 950 },   // well clear of Verdance Meadow's graded field
+  lake: { x: -17700, z: 24300, rx: 1500, rz: 1000, bed: -7 },
+  step: 250,               // metres between the surface's knots
+  to: 23250,               // z of the last knot, in the lake
+});
+const riverMeander = z => { const [m0, m1, m2] = RIVER.meander; return m0[0] * Math.sin(z * m0[1] + m0[2]) + m1[0] * Math.sin(z * m1[1] + m1[2]) + m2[0] * Math.sin(z * m2[1] + m2[2]); };
+const AVOID_SIDE = riverMeander(RIVER.avoid.z) < 0 ? -1 : 1;
+/** x of the Vérane's middle at z (from its spring to its mouth). */
+export function riverX(z) {
+  const wc = westValleyCurve(z), A = RIVER.avoid;
+  const meander = riverMeander(z);
+  return mix(wc - (noise(wc * .0006 + 7, z * .0006 + 3) - .5) * 700 + meander, A.x + AVOID_SIDE * A.offset + meander * .3, 1 - smooth(A.reach[0], A.reach[1], Math.abs(z - A.z)));
+}
+/** The river's half-width and depth at z, narrow and shallow at its spring. */
+export const riverHalf = z => mix(RIVER.half[0], RIVER.half[1], smooth(RIVER.from, RIVER.mouth, z)) * (.4 + .6 * smooth(RIVER.from, RIVER.from + 800, z));
+const riverDepth = z => mix(RIVER.depth[0], RIVER.depth[1], smooth(RIVER.from, RIVER.mouth, z)) * smooth(RIVER.from - 100, RIVER.from + 500, z);
+/**
+ * The water's height at z, worked out once from the ground along the river's line
+ * (riverKnots, below): a little under the lowest ground near each knot, linear
+ * between knots RIVER.step apart. The drawn water (rivers.js) lies on the drawn
+ * ground where that is higher: its grid is coarser than the channel.
+ */
+export function riverSurface(z) {
+  const knots = riverKnots;
+  let y = knots[0];
+  for (let i = 1; i < knots.length; i++) y += (knots[i] - knots[i - 1]) / RIVER.step * clamp(z - (RIVER.from + (i - 1) * RIVER.step), 0, RIVER.step);
+  return y;
+}
+let riverKnots = null;
+/** Whether (x, z) is within reach of the Vérane's channel and banks or of its lake (a generous test). */
+export function nearRiver(x, z) {
+  const k = RIVER.lake;
+  if (Math.hypot((x - k.x) / k.rx, (z - k.z) / k.rz) < 1.45) return true;
+  return z > RIVER.from - 200 && z < RIVER.to + 200 && Math.abs(x - riverX(z)) < 400;
+}
+function riverCarve(x, z, h) {
+  const half = riverHalf(z), d = Math.abs(x - riverX(z)), bank = RIVER.bank;
+  if (d >= half + bank * 6) return h;
+  const surface = riverSurface(z);
+  if (d < half) return Math.min(h, surface - riverDepth(z) * (1 - (d / half) * (d / half)));
+  // Ground lower than the bank's top is raised to it, so the water never spills; a higher bank runs further back.
+  const raised = Math.max(h, surface + 1), run = bank + (raised - surface) * 1.5;
+  if (d < half + run) return mix(surface, raised, smooth(half, half + run, d));
+  return mix(raised, h, smooth(half + run, half + run + bank, d));
+}
+function lakeCarve(x, z, h) {
+  const k = RIVER.lake, ex = (x - k.x) / k.rx, ez = (z - k.z) / k.rz, e = Math.sqrt(ex * ex + ez * ez) + (noise(x * .0012 + 11, z * .0012 + 3) - .5) * .25;
+  if (e >= 1.25) return h;
+  return Math.min(h, mix(k.bed + e * e * 10, h, smooth(.55, 1.2, e)));
+}
+
 /** The central lake's centreline: x of the valley floor at z. */
 export const valleyCurve = z => Math.sin(z * .00028) * 480 + Math.sin(z * .00074) * 170;
 /** The western valley's centreline. */
@@ -277,8 +343,25 @@ export function referenceHeight(x, z) {
     const ec = Math.max(Math.abs(dx * g.cos + dz * g.sin - g.cross) - g.halfCross, 0) / g.blendCross;
     h = mix(h, g.airport.elevation, 1 - smooth(0, 1, Math.sqrt(ea * ea + ec * ec)));
   }
+  // Last, the Vérane's channel and Lac Vérane (riverKnots is null while the river's own profile is measured).
+  if (riverKnots && z > RIVER.from - 200 && z < RIVER.lake.z + RIVER.lake.rz * 1.5 && Math.abs(x - westCurve) < 3500) h = lakeCarve(x, z, riverCarve(x, z, h));
   return h;
 }
+
+// The river's surface knots, from the ground along its line before it is cut: each
+// a little under the lowest ground within half a knot either side (so the channel is
+// cut a few metres into the floor it crosses), easing to the lake's level at the
+// mouth, and rounded so the GLSL and C++ twins hold the same numbers.
+riverKnots = (() => {
+  const knots = [], n = Math.round((RIVER.to - RIVER.from) / RIVER.step);
+  for (let i = 0; i <= n; i++) {
+    let low = Infinity;
+    for (let z = RIVER.from + (i - .5) * RIVER.step; z <= RIVER.from + (i + .5) * RIVER.step; z += 25) low = Math.min(low, referenceHeight(riverX(z), z));
+    const lake = smooth(RIVER.mouth - 2500, RIVER.mouth, RIVER.from + i * RIVER.step);
+    knots.push(Math.round(mix(low - RIVER.drop, RIVER.level, lake) * 100) / 100);
+  }
+  return knots;
+})();
 
 // The JS implementation remains the fallback and behavioral reference.
 export function groundHeight(x, z) {
@@ -300,6 +383,37 @@ export function heightGrid(target, x, z, dx, dz, width, height, heightAt = groun
 // ---- GLSL twin -------------------------------------------------------------
 const f = n => { const s = String(n); return /[.e]/.test(s) ? s : `${s}.`; };
 const v = n => `(${f(n)})`;
+
+// The Vérane and its lake (riverX, riverSurface, riverCarve, lakeCarve), with the surface's knots written out.
+function glslRiver() {
+  const [m0, m1, m2] = RIVER.meander, A = RIVER.avoid, k = RIVER.lake;
+  const knots = riverKnots.slice(1).map((y, i) => `  y += ${v((y - riverKnots[i]) / RIVER.step)} * clamp(z - ${v(RIVER.from + i * RIVER.step)}, 0., ${v(RIVER.step)});`).join('\n');
+  return `float groundRiverX(float z) {
+  float wc = ${v(W.x)} + sin(z * ${v(W.f1)} + ${v(W.p1)}) * ${v(W.a1)} + sin(z * ${v(W.f2)}) * ${v(W.a2)} + groundSmooth(${v(W.bendFrom)}, ${v(W.bendTo)}, z) * ${v(W.bend)};
+  float meander = ${v(m0[0])} * sin(z * ${v(m0[1])} + ${v(m0[2])}) + ${v(m1[0])} * sin(z * ${v(m1[1])} + ${v(m1[2])}) + ${v(m2[0])} * sin(z * ${v(m2[1])} + ${v(m2[2])});
+  return mix(wc - (groundNoise(wc * .0006 + 7., z * .0006 + 3.) - .5) * 700. + meander, ${v(A.x + AVOID_SIDE * A.offset)} + meander * .3, 1. - groundSmooth(${v(A.reach[0])}, ${v(A.reach[1])}, abs(z - ${v(A.z)})));
+}
+float groundRiverSurface(float z) {
+  float y = ${v(riverKnots[0])};
+${knots}
+  return y;
+}
+float groundRiver(float x, float z, float h) {
+  float halfW = mix(${v(RIVER.half[0])}, ${v(RIVER.half[1])}, groundSmooth(${v(RIVER.from)}, ${v(RIVER.mouth)}, z)) * (.4 + .6 * groundSmooth(${v(RIVER.from)}, ${v(RIVER.from + 800)}, z));
+  float d = abs(x - groundRiverX(z)), bank = ${v(RIVER.bank)};
+  if (d >= halfW + bank * 6.) return h;
+  float surface = groundRiverSurface(z);
+  if (d < halfW) return min(h, surface - mix(${v(RIVER.depth[0])}, ${v(RIVER.depth[1])}, groundSmooth(${v(RIVER.from)}, ${v(RIVER.mouth)}, z)) * groundSmooth(${v(RIVER.from - 100)}, ${v(RIVER.from + 500)}, z) * (1. - (d / halfW) * (d / halfW)));
+  float raised = max(h, surface + 1.), run = bank + (raised - surface) * 1.5;
+  if (d < halfW + run) return mix(surface, raised, groundSmooth(halfW, halfW + run, d));
+  return mix(raised, h, groundSmooth(halfW + run, halfW + run + bank, d));
+}
+float groundRiverLake(float x, float z, float h) {
+  float ex = (x - ${v(k.x)}) / ${v(k.rx)}, ez = (z - ${v(k.z)}) / ${v(k.rz)}, e = sqrt(ex * ex + ez * ez) + (groundNoise(x * .0012 + 11., z * .0012 + 3.) - .5) * .25;
+  if (e >= 1.25) return h;
+  return min(h, mix(${v(k.bed)} + e * e * 10., h, groundSmooth(.55, 1.2, e)));
+}`;
+}
 
 function glslCorridor(route, i, name = 'groundCorridor') {
   const segments = route.points.slice(0, -1).map(([ax, az, ay], k) => {
@@ -411,6 +525,35 @@ ${T.cirques.map(([cx, cz, r, floor]) => `    {
 }
 `;
 
+// For the terrain's colour: the Vérane's line and width (riverLineX, riverLineHalf), with
+// noise of its own so it stands apart from the height shader. riverBanks() paints the
+// gravel at the water's edge and the lusher grass along it.
+export const riverBankShader = (() => {
+  const [m0, m1, m2] = RIVER.meander, A = RIVER.avoid;
+  return /* glsl */`
+float riverLineHash(float x, float z) { uint h = uint(int(x)) * 374761393u + uint(int(z)) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u; return float(h) / 4294967295.; }
+float riverLineNoise(float x, float z) { float ix = floor(x), iz = floor(z), fx = x - ix, fz = z - iz, sx = fx * fx * (3. - 2. * fx), sz = fz * fz * (3. - 2. * fz); return mix(mix(riverLineHash(ix, iz), riverLineHash(ix + 1., iz), sx), mix(riverLineHash(ix, iz + 1.), riverLineHash(ix + 1., iz + 1.), sx), sz); }
+float riverLineX(float z) {
+  float wc = ${v(W.x)} + sin(z * ${v(W.f1)} + ${v(W.p1)}) * ${v(W.a1)} + sin(z * ${v(W.f2)}) * ${v(W.a2)} + smoothstep(${v(W.bendFrom)}, ${v(W.bendTo)}, z) * ${v(W.bend)};
+  float meander = ${v(m0[0])} * sin(z * ${v(m0[1])} + ${v(m0[2])}) + ${v(m1[0])} * sin(z * ${v(m1[1])} + ${v(m1[2])}) + ${v(m2[0])} * sin(z * ${v(m2[1])} + ${v(m2[2])});
+  return mix(wc - (riverLineNoise(wc * .0006 + 7., z * .0006 + 3.) - .5) * 700. + meander, ${v(A.x + AVOID_SIDE * A.offset)} + meander * .3, 1. - smoothstep(${v(A.reach[0])}, ${v(A.reach[1])}, abs(z - ${v(A.z)})));
+}
+float riverLineHalf(float z) { return mix(${v(RIVER.half[0])}, ${v(RIVER.half[1])}, smoothstep(${v(RIVER.from)}, ${v(RIVER.mouth)}, z)) * (.4 + .6 * smoothstep(${v(RIVER.from)}, ${v(RIVER.from + 800)}, z)); }
+vec3 riverBanks(vec3 ground, vec2 p, float grain) {
+  if (p.y < ${v(RIVER.from - 100)} || p.y > ${v(RIVER.to + 100)} || abs(p.x - ${v(W.x + 2000)}) > 9000.) return ground;
+  float d = abs(p.x - riverLineX(p.y)), halfW = riverLineHalf(p.y);
+  if (d > halfW + 40.) return ground;
+  // Shingle and sand at the water's edge, darker where it is wet; then a strip of lusher grass and sedge.
+  float shingle = halfW + 3. + riverLineNoise(p.x * .08, p.y * .08) * 4. + grain * 2.;
+  vec3 stones = mix(vec3(.36, .34, .29), vec3(.5, .47, .4), grain) * (.85 + riverLineNoise(p.x * .9, p.y * .9) * .3);
+  stones = mix(stones * .62, stones, smoothstep(halfW + .5, halfW + 2.5, d));
+  vec3 lush = ground * vec3(.78, 1.02, .82);
+  ground = mix(ground, lush, 1. - smoothstep(shingle + 4., shingle + 16., d));
+  return mix(stones, ground, smoothstep(shingle - 1., shingle + 1., d));
+}
+`;
+})();
+
 // groundHeight, bit for bit, so the lake knows its own depth along every shore.
 export const groundShader = /* glsl */`
 float groundHash(float x, float z) { uint h = uint(int(x)) * 374761393u + uint(int(z)) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u; return float(h) / 4294967295.; }
@@ -427,6 +570,7 @@ float groundSegment(float x, float z, float h, float detail, float ax, float az,
 ${CARVED.map((route, i) => glslCorridor(route, i)).join('\n')}
 ${OUTER_CARVED.map((route, i) => glslCorridor(route, i, 'groundOuterCorridor')).join('\n')}
 ${glslOuter}
+${glslRiver()}
 float groundHeight(float x, float z) {
   float curve = sin(z * .00028) * 480. + sin(z * .00074) * 170.;
   float dist = abs(x - curve + (groundNoise(x * .00055, z * .00055) - .5) * 230.);
@@ -481,6 +625,7 @@ ${GRADED_AIRPORTS.map(g => `  {
     float ec = max(abs(dx * ${v(g.cos)} + dz * ${v(g.sin)} - ${v(g.cross)}) - ${v(g.halfCross)}, 0.) / ${v(g.blendCross)};
     h = mix(h, ${v(g.airport.elevation)}, 1. - groundSmooth(0., 1., sqrt(ea * ea + ec * ec)));
   }`).join('\n')}
+  if (z > ${v(RIVER.from - 200)} && z < ${v(RIVER.lake.z + RIVER.lake.rz * 1.5)} && abs(x - westCurve) < 3500.) h = groundRiverLake(x, z, groundRiver(x, z, h));
   return h;
 }
 `;
