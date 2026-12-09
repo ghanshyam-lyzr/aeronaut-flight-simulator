@@ -301,12 +301,12 @@ export function mapPlaces() {
 }
 
 // Chart symbols for built landmarks, drawn whether or not their names fit: a
-// lighthouse's star, the castle's battlements, the harbour's anchor. Cable lines
+// lighthouse's star, the castle's battlements, the harbour's anchor, the abbey's cross. Cable lines
 // are marked as aviation charts mark them, as hazards to low flight.
-export const SYMBOL_KINDS = Object.freeze(['lighthouse', 'castle', 'harbour']);
+export const SYMBOL_KINDS = Object.freeze(['lighthouse', 'castle', 'harbour', 'abbey']);
 export const SYMBOL_SPAN = 30000, CABLE_SPAN = 45000;
 
-/** The point symbols: { kind, name, x, z } for each lighthouse, castle and harbour. */
+/** The point symbols: { kind, name, x, z } for each lighthouse, castle, harbour and abbey. */
 export const mapSymbols = () => STRUCTURES.filter(s => SYMBOL_KINDS.includes(s.type)).map(s => ({ kind: s.type, name: s.name, x: s.x, z: s.z }));
 
 /** Each cable line as a chart hazard: its name, kind, and stations and pylons in order ({ x, z }). */

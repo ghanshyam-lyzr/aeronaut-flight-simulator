@@ -1,6 +1,6 @@
 # Built landmarks
 
-Lighthouses, a harbour, a cable car, a gondola, a castle and village churches give pilots things to find and fly to by sight.
+Lighthouses, a harbour, a cable car, a gondola, a castle, an abbey and village churches give pilots things to find and fly to by sight.
 They are defined in `src/landmarks.js` (pure data, no three.js) and built by `src/landmark-scenery.js`.
 
 | Name | Kind | Where |
@@ -11,6 +11,7 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
 | Vieux-Port d'Aurin | harbour | The shore below Aurin, 800 m east of its lighthouse |
 | Téléphérique de Vauclair | cable car | Vauclair village, up the trough's south wall to a summit station at 2,330 m |
 | Télécabine du Mont Argent | gondola | From the Lake Azure shore near Alpine Field up Mont Argent's shoulder to 1,405 m |
+| Abbaye de Verdance | abbey | The floor of Val Verdance, between the valley road and Verdance village |
 | Phare des Écueils | lighthouse | The southern cliff of Les Écueils, in the Mer d'Aurin |
 | Phare de Lisse | lighthouse | The shore below Lisse, where the way into the Fjord de Lisse starts |
 
@@ -53,6 +54,12 @@ They are defined in `src/landmarks.js` (pure data, no three.js) and built by `sr
   - **The timetable** (`timetable` in `landmarks.js`): the train waits 40 s at each terminus and 25 s at each halt, easing out of and into every stop, on the way out and on the way back.
   - **Stops**: each stop is where the front of the train stands. That is a train's length (`RAIL.train`, 110 m) out from the first station and half a train past each halt, so the whole train stands beside its platform. Before this, the cars bunched up at the start of the line while the train waited there.
   - **Stations**: every stop gets a platform and a station house beside where the train stands. The chart marks every station with a small pale square on the line.
+- **Abbaye de Verdance** (`abbey` in `landmark-scenery.js`): a walled abbey on the valley floor.
+  - **The church**: it faces east, with a west tower under a slate spire, transepts and a rounded apse.
+  - **The cloister**: a lawned garth south of the nave, closed by three tiled ranges and a lean-to walk along the nave.
+  - **The precinct**: a 150 × 120 m wall with a gate on the west.
+  - **Clearances**: trees, hamlets, farms and orchards keep off its grounds (`radius` 95).
+  - **The chart** marks it with a cross.
 - **Churches**: each village gets a nave and a tower with a slate spire, up to 48 m high. The site is the flat, dry ground nearest the village centre (`churchSites`).
   - 24 of the 26 villages have one. The village beside Alpine Field and the one on the steep slope above Lake Azure have no ground that qualifies.
   - Villages beyond the Divide use grey stone; the valleys use limewash.
@@ -81,6 +88,8 @@ Where a road meets water, a bridge carries it from bank to bank (`roadBridges` a
 ![The viaduct up close](landmarks/viaduc-d-aurin.png)
 
 ## Pictures
+
+![The Abbaye de Verdance](landmarks/abbaye-de-verdance.png)
 
 ![The Ligne de Verdance's train in the Lower Verdance](landmarks/ligne-de-verdance.png)
 

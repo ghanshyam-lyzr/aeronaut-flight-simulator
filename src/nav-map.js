@@ -50,6 +50,11 @@ function drawSymbol(ctx, kind, x, y) {
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 2 : 5.2, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
     ctx.closePath();
     ctx.fillStyle = 'hsl(48 96% 64%)';
+  } else if (kind === 'abbey') {
+    // A cross, as charts mark a church or monastery.
+    ctx.moveTo(-1.4, -5.5); ctx.lineTo(1.4, -5.5); ctx.lineTo(1.4, -2.6); ctx.lineTo(4.2, -2.6); ctx.lineTo(4.2, .2); ctx.lineTo(1.4, .2); ctx.lineTo(1.4, 5.5);
+    ctx.lineTo(-1.4, 5.5); ctx.lineTo(-1.4, .2); ctx.lineTo(-4.2, .2); ctx.lineTo(-4.2, -2.6); ctx.lineTo(-1.4, -2.6); ctx.closePath();
+    ctx.fillStyle = 'hsl(36 40% 86%)';
   } else if (kind === 'castle') {
     // A keep with three merlons.
     ctx.moveTo(-5, 4.5); ctx.lineTo(-5, -4.5); ctx.lineTo(-3, -4.5); ctx.lineTo(-3, -2.5); ctx.lineTo(-1, -2.5); ctx.lineTo(-1, -4.5); ctx.lineTo(1, -4.5);
