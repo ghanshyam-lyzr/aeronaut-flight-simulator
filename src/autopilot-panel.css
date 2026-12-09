@@ -1,0 +1,31 @@
+/* Autopilot glareshield: graphite strip, chartreuse for active modes, ivory for armed, Barlow Condensed values. */
+.ap-panel{position:absolute;top:80px;left:50%;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font-family:var(--font)}
+.ap-panel[hidden]{display:none}
+.ap-fma{display:flex;gap:0;pointer-events:none;background:var(--scrim,hsl(210 8% 9% / .72));border:1px solid var(--border,hsl(210 5% 26%));border-radius:6px;overflow:hidden}
+.ap-fma span{font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:.6px;padding:3px 12px;color:var(--signal,hsl(77 88% 67%));border-left:1px solid var(--border,hsl(210 5% 26%));min-width:0}
+.ap-fma span:first-child{border-left:0}
+.ap-fma span:empty{display:none}
+.ap-fma [data-fma="armed"]{color:var(--foreground,hsl(60 9% 96%))}
+.ap-panel:not(.engaged) .ap-fma [data-fma="ap"]{color:var(--muted,hsl(210 5% 68%))}
+.ap-strip{display:flex;align-items:stretch;pointer-events:auto;background:var(--panel,hsl(210 7% 12% / .92));border:1px solid var(--border,hsl(210 5% 26%));border-radius:10px;padding:5px;gap:4px;box-shadow:0 6px 18px hsl(0 0% 0% / .35)}
+.ap-master{display:flex;align-items:center;gap:7px;padding:0 12px;height:38px;border-radius:6px;border:1px solid var(--border,hsl(210 5% 26%));background:var(--surface-raised,hsl(210 5% 18%));color:var(--foreground,hsl(60 9% 96%));font:600 13px var(--font);letter-spacing:.8px;cursor:pointer;transition:background .16s,color .16s}
+.ap-led{width:8px;height:8px;border-radius:50%;background:var(--subtle,hsl(210 5% 48%));transition:background .16s,box-shadow .16s}
+.ap-master.on{color:var(--signal,hsl(77 88% 67%))}
+.ap-master.on .ap-led{background:var(--signal,hsl(77 88% 67%));box-shadow:0 0 8px var(--signal,hsl(77 88% 67%))}
+.ap-cell{display:flex;align-items:center;gap:2px;padding:0 4px 0 2px;height:38px;border-radius:6px;border:1px solid transparent;background:var(--surface,hsl(210 7% 14%));transition:border-color .16s}
+.ap-cell.active{border-color:var(--signal,hsl(77 88% 67%))}
+.ap-cell.armed{border-color:var(--foreground,hsl(60 9% 96%));border-style:dashed}
+.ap-cell.disabled{opacity:.45}
+.ap-mode{height:30px;padding:0 9px;border:0;border-radius:5px;background:transparent;color:var(--muted,hsl(210 5% 68%));font:600 12px var(--font);letter-spacing:.8px;cursor:pointer}
+.ap-mode:hover{color:var(--foreground,hsl(60 9% 96%))}
+.ap-cell.active .ap-mode{color:var(--signal,hsl(77 88% 67%))}
+.ap-step{width:22px;height:30px;border:0;border-radius:5px;background:transparent;color:var(--muted,hsl(210 5% 68%));font-size:16px;line-height:1;cursor:pointer}
+.ap-step:hover{background:var(--surface-soft,hsl(210 4% 23%));color:var(--foreground,hsl(60 9% 96%))}
+.ap-value{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:500;min-width:34px;text-align:right;color:var(--foreground,hsl(60 9% 96%));font-variant-numeric:tabular-nums}
+.ap-value.wide{min-width:54px}
+.ap-unit{font-size:11px;color:var(--subtle,hsl(210 5% 48%));margin:0 2px 0 3px;align-self:center}
+.ap-dest{font-family:'Barlow Condensed',sans-serif;font-size:17px;color:var(--foreground,hsl(60 9% 96%));max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px}
+/* Fit between the mission panel and the map tools on laptop screens. */
+@media(max-width:1500px){.ap-unit,.ap-dest{display:none}.ap-mode{padding:0 6px}.ap-step{width:18px}.ap-value{font-size:20px;min-width:32px}.ap-value.wide{min-width:48px}.ap-master{padding:0 9px}.ap-strip{gap:3px;padding:4px}}
+@media(max-width:1150px){.ap-panel{top:74px}.ap-cell[data-cell="nav"]{display:none}}
+@media(max-width:800px){.ap-panel{display:none}}
