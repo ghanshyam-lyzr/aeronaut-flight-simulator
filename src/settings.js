@@ -24,7 +24,7 @@ export const VOLUME = Object.freeze({ min: 0, max: 1, step: 0.05 });
 export const DISPLAY = Object.freeze(['showHud', 'showInstruments', 'showHints', 'showCrosshair', 'showMap']);
 // The flight-path marker is an opt-in aid, not a panel: off by default, so it is not one of the DISPLAY keys that
 // H and "Show hidden panels" turn back on, and leaving it off never counts as something hidden.
-export const FEATURES = Object.freeze(['showFlightPath']);
+export const FEATURES = Object.freeze(['showFlightPath', 'glassHud']);
 
 const DEFAULTS = Object.freeze({
   quality: 'high', invertPitch: false, mouseSteering: false, units: 'aviation',
@@ -34,6 +34,8 @@ const DEFAULTS = Object.freeze({
   volume: 1, muted: true,
   showHud: true, showInstruments: true, showHints: true, showCrosshair: true, showMap: true,
   showFlightPath: false,
+  // The glass HUD (src/glass-hud.js): tapes around the view and a systems bar instead of the classic instrument strip.
+  glassHud: true,
   weather: 'clear', wind: 'calm', aircraft: 'jet', mapFraming: 'route', mapZoom: 3,
 });
 

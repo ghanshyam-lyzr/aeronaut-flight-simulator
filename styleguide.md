@@ -185,3 +185,19 @@ The card's preview opens in **3D** (a 3D / Chart switch sits at its top right; C
 - an air start hangs a chartreuse dart at its starting altitude with a dashed line down to the ground.
 
 Mission badges crowded at one airport fan out in a ring around it, clear of its pin.
+
+## Glass HUD — the flight view
+In flight on screens wider than 800 px, the instruments are frosted glass over the world, not a dark strip under it (`src/glass-hud.js`, `src/glass-hud.css`; Settings → Glass HUD, on by default; off restores the classic shell).
+- **Chrome recedes.** The top bar floats over the sky on a soft dark fade, without its navigation (the main menu and pause card carry it): just the brand mark and round glass buttons for sound, settings and fullscreen. The key-hint row, the weather card and the scene label leave the flight view, and the mission panel drops its activity list in free flight. The remaining panels (mission, map, camera, autopilot) are translucent with a 14 px backdrop blur and a hairline light border. This is a deliberate exception to "no backdrop blur" for the flight view only.
+- **Tapes.** Speed (left) and altitude (right) stand 330 px and 246 px either side of the view's centre, 250 px tall and fading at both ends. Each has a dark readout box with ivory digits (Barlow Condensed 27 px).
+  - Speed: red/amber envelope bands, a chartreuse 6-second trend line, and GS plus Mach (jets) under it.
+  - Altitude: the altitude reminder's chartreuse bug, R (height above ground, green, amber below 300 m) under it, and a vertical-speed dot beside it on a scale that is linear to ±1,000 fpm and compressed to ±6,000.
+  - Clicking the altitude readout opens the altitude reminder beside the tape.
+- **Heading tape** above the systems bar: ±35°, cardinals in chartreuse, the selected heading as a chartreuse caret. Its readout opens the heading selector above it.
+- **Systems bar** at the bottom centre, a glass pill:
+  - a power arc and percentage (Thrust with AB on jets, Power on propellers, Collective in teal on rotorcraft, with Rotor % and a Drift vector);
+  - Gear with three green lights when down, hidden for fixed gear and skids;
+  - Flaps, Trim (hidden when not applicable), G and Wind with its relative arrow;
+  - the clock with round restart and pause buttons.
+  Every button presses the classic control, which stays in the page.
+- Phones keep the touch layout for now.
