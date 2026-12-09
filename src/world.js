@@ -750,10 +750,24 @@ export function* plantHedgerows(i, j) {
   }
   return trees;
 }
+// The groves and orchards are planted row by row, so a stand drawing only its
+// first share of trees would drop whole rows. Shuffled (the same way each
+// time), any first share is spread evenly over the cell.
+function shuffled(trees, i, j) {
+  for (let k = trees.length - 1; k > 0; k--) {
+    const m = Math.floor(hash(i * 7919 + k, j * 104729 + 17) * (k + 1));
+    [trees[k], trees[m]] = [trees[m], trees[k]];
+  }
+  return trees;
+}
+// Their stands thin out towards the edge of their range, so the dense woods
+// give way to the scattered forest over a kilometre or two, not at a line.
+export const thinning = (distance, range) => 1 - .7 * smooth(range * .4, range, distance);
+
 // Groves: near the camera the woodland floor (canopyAt) is filled with more
 // trees, a jittered grid of them, so a stand is solid woods up close as well as
 // from the air. Planted per GROVE_CELL within GROVE_RANGE, simpler beyond GROVE_FAR.
-export const GROVE_RANGE = { high: 3000, medium: 2200, low: 1400 }, GROVE_FAR = 1500, GROVE_SPACING = 24;
+export const GROVE_RANGE = { high: 3800, medium: 2800, low: 1600 }, GROVE_FAR = 1500, GROVE_SPACING = 24;
 export const GROVE_CELL = WORLD.tileSize / 4, GROVE_CELLS = WORLD.tiles * 4;
 /** One grove cell's trees ([x, y, z, size, tone] each), the same every time. */
 export function* plantGroves(i, j) {
@@ -774,7 +788,7 @@ export function* plantGroves(i, j) {
     }
     if (b % 4 === 3) yield;
   }
-  return trees;
+  return shuffled(trees, i, j);
 }
 // Orchards (see orchardSpots): the fallow fields within ORCHARD_NEAR of a farm,
 // village or hamlet are planted with rows of small fruit trees. Planted per
@@ -811,7 +825,7 @@ export function* plantOrchards(i, j) {
     }
     yield;
   }
-  return trees;
+  return shuffled(trees, i, j);
 }
 /** All of one grove cell's orchard trees at once. */
 export function orchardTrees(i, j) {
@@ -2304,8 +2318,8 @@ export function createWorld(scene, renderer) {
   const LAYERS = [
     { size: WORLD.tileSize, cells: WORLD.tiles, offset: 0, wanted: outerCell, plant: plantCell, far: FOREST_FAR, lag: FULL_LAG, lead: FULL_LEAD, range: () => FOREST_RANGE[quality] ?? FOREST_RANGE.high },
     { size: HEDGE_CELL, cells: HEDGE_CELLS, offset: WORLD.tiles ** 2, wanted: () => true, plant: plantHedgerows, far: HEDGE_FAR, lag: HEDGE_CELL, lead: HEDGE_CELL / 4, range: () => HEDGE_RANGE[quality] ?? HEDGE_RANGE.high },
-    { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2, wanted: () => true, plant: plantGroves, far: GROVE_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => GROVE_RANGE[quality] ?? GROVE_RANGE.high },
-    { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2 + GROVE_CELLS ** 2, wanted: () => true, plant: plantOrchards, far: ORCHARD_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => ORCHARD_RANGE[quality] ?? ORCHARD_RANGE.high },
+    { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2, wanted: () => true, plant: plantGroves, thin: true, far: GROVE_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => GROVE_RANGE[quality] ?? GROVE_RANGE.high },
+    { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2 + GROVE_CELLS ** 2, wanted: () => true, plant: plantOrchards, thin: true, far: ORCHARD_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => ORCHARD_RANGE[quality] ?? ORCHARD_RANGE.high },
   ];
   function updateDetail(position) {
     for (const field of fields) airportDetail(field, position);
@@ -2332,7 +2346,7 @@ export function createWorld(scene, renderer) {
         if (mesh) { scene.remove(mesh); mesh.dispose(); mesh.children.forEach(child => child.dispose()); }
         outerStands.delete(key);
       } else if (mesh === undefined && distance < range + layer.lead) pendingStands.push({ i, j, key, distance, layer, planting: plantings.get(key) });
-      else if (mesh) { mesh.visible = distance < range; standDetail(mesh, distance, layer.far); }
+      else if (mesh) { mesh.visible = distance < range; standDetail(mesh, distance, layer.far); if (layer.thin) thinStand(mesh, density() * thinning(distance, range)); }
     };
     for (const layer of LAYERS) for (let j = 0; j < layer.cells; j++) for (let i = 0; i < layer.cells; i++) if (layer.wanted(i, j)) visit(i, j, layer);
     // A cell half planted and no longer wanted starts again next time.
@@ -2367,7 +2381,7 @@ export function createWorld(scene, renderer) {
       const { key, distance, layer } = next, trees = step.value;
       const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
       if (mesh) {
-        thinStand(mesh, density()); standDetail(mesh, distance, layer.far);
+        thinStand(mesh, density() * (layer.thin ? thinning(distance, layer.range()) : 1)); standDetail(mesh, distance, layer.far);
         mesh.visible = distance < layer.range();
         scene.add(mesh);
       }
