@@ -13,6 +13,7 @@ import { buildLandmarks } from './landmark-scenery.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
+import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1567,6 +1568,96 @@ function buildFleet(scene) {
   return { update, routes, meshes };
 }
 
+// Traffic (see traffic.js): the roads as unbroken runs for vehicles to drive,
+// over the bridges too. A run stops where the road stops short of an airfield
+// or the ribbon has a gap. The ribbon is straight between centreline points up
+// to 90 m apart, so a run is sampled every TRAFFIC_STEP metres at the higher of
+// the ribbon and the ground, and over a bridge at the deck's arch. Yields every
+// a few dozen points with the runs finished so far, so they can be laid out
+// over frames after the world loads.
+const TRAFFIC_STEP = 25;
+export function* planTrafficRuns() {
+  const { roads, bridges } = builtRoads(), onBridge = new Map();
+  for (const bridge of bridges) {
+    let d = 0;
+    bridge.path.forEach((p, k) => { if (k) d += Math.hypot(p[0] - bridge.path[k - 1][0], p[1] - bridge.path[k - 1][1]); onBridge.set(p, { bridge, d }); });
+  }
+  const surface = (x, z) => Math.max(groundHeight(x, z) + 1.1, 14);
+  let ready = [], count = 0;
+  for (const line of roads) {
+    let run = [], prev = null;
+    const end = () => { if (run.length > 1) ready.push(makeRun(run)); run = []; };
+    for (const p of line) {
+      if (++count % 40 === 0) yield ready.splice(0);
+      const [x, z] = p;
+      if (nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield) || (prev && Math.hypot(x - prev[0], z - prev[1]) >= 400)) { end(); prev = null; }
+      if (nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield)) continue;
+      if (!prev) { run.push([x, z, surface(x, z)]); prev = p; continue; }
+      const a = onBridge.get(prev), b = onBridge.get(p), bridge = a && b && a.bridge === b.bridge ? b.bridge : null;
+      // The ribbon runs straight from the previous centreline point's surface to this one's.
+      const ya = surface(prev[0], prev[1]), yb = surface(x, z), n = Math.max(1, Math.ceil(Math.hypot(x - prev[0], z - prev[1]) / (bridge ? 20 : TRAFFIC_STEP)));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, px = prev[0] + (x - prev[0]) * t, pz = prev[1] + (z - prev[1]) * t;
+        if (bridge) { run.push([px, pz, bridge.deck((a.d + (b.d - a.d) * t) / bridge.length) + .46]); continue; }
+        const ribbon = ya + (yb - ya) * t, ground = surface(px, pz);
+        // Where the ground rises well through the ribbon the road is buried in the hillside: no traffic there.
+        if (ground > ribbon + 4) { end(); continue; }
+        run.push([px, pz, Math.max(ribbon, ground)]);
+      }
+      prev = p;
+    }
+    end();
+  }
+  yield ready;
+}
+/** All the traffic runs at once. */
+export function trafficRuns() {
+  const runs = [];
+  for (const some of planTrafficRuns()) runs.push(...some);
+  return runs;
+}
+function buildTraffic(scene) {
+  // Noses along +z, wheels on the road.
+  const car = mergeGeometries([new THREE.BoxGeometry(1.8, .75, 4.3).translate(0, .62, 0), new THREE.BoxGeometry(1.6, .62, 2.2).translate(0, 1.3, -.25)].map(g => g.deleteAttribute('uv')));
+  const lorry = mergeGeometries([new THREE.BoxGeometry(2.4, 2.4, 2.2).translate(0, 1.55, 3.6), new THREE.BoxGeometry(2.5, 3.2, 7.6).translate(0, 2.05, -1.4)].map(g => g.deleteAttribute('uv')));
+  const mesh = (geometry, capacity) => {
+    const m = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45, metalness: .2 }), capacity);
+    m.count = 0; m.frustumCulled = false; m.name = 'traffic'; scene.add(m);
+    return m;
+  };
+  const meshes = { car: mesh(car, 1200), lorry: mesh(lorry, 300) }, lists = { car: [], lorry: [] }, color = new THREE.Color(), dummy = new THREE.Object3D();
+  const planning = planTrafficRuns();
+  let runs = 0, planned = false;
+  function add(v) {
+    const kind = v.lorry ? 'lorry' : 'car', list = lists[kind], m = meshes[kind], k = v.look;
+    if (list.length >= m.instanceMatrix.count) return;
+    // Cars in white, silver, black, red, blue or the odd yellow; lorries with white, red or blue boxes.
+    if (v.lorry) color.setHSL(k < .55 ? 0 : k < .78 ? .99 : .6, k < .55 ? 0 : k < .78 ? .65 : .55, k < .55 ? .88 : k < .78 ? .38 : .35);
+    else if (k < .28) color.setHSL(0, 0, .85); else if (k < .5) color.setHSL(.6, .04, .55); else if (k < .66) color.setHSL(0, 0, .07);
+    else if (k < .8) color.setHSL(.99, .7, .35); else if (k < .94) color.setHSL(.61, .6, .3); else color.setHSL(.13, .8, .5);
+    m.setColorAt(list.length, color); m.instanceColor.needsUpdate = true;
+    list.push(v); m.count = list.length;
+  }
+  function update(time, budget) {
+    if (!planned && budget > 0) {
+      const start = performance.now();
+      while (performance.now() - start < budget) {
+        const step = planning.next();
+        if (step.done) { planned = true; break; }
+        for (const run of step.value) runVehicles(run, runs++).forEach(add);
+      }
+    }
+    for (const kind of ['car', 'lorry']) {
+      lists[kind].forEach((v, i) => {
+        const { x, y, z, heading } = vehiclePose(v, time);
+        dummy.position.set(x, y, z); dummy.rotation.set(0, Math.PI / 2 - heading, 0); dummy.updateMatrix(); meshes[kind].setMatrixAt(i, dummy.matrix);
+      });
+      meshes[kind].instanceMatrix.needsUpdate = true;
+    }
+  }
+  return { update };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -1659,7 +1750,7 @@ export function createWorld(scene, renderer) {
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
   buildFarmsteads(scene);
-  const clouds = buildClouds(scene), boats = buildBoats(scene), fleet = buildFleet(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -1848,6 +1939,7 @@ export function createWorld(scene, renderer) {
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2);
+    traffic.update(time, 1.5);
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
