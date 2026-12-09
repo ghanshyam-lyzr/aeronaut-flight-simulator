@@ -86,6 +86,12 @@ export const SHAPES = Object.freeze({
   // it the knolls rise `relief` metres per unit of noise. The walls close in again
   // `edge` metres from the world's centre.
   lakes: { x: 50000, z: -52500, rx: 15500, rz: 13000, flow: 1.2, scale: .0007, water: .47, relief: 500, floor: -25, edge: 66000 },
+  // La Calotte: an ice cap over the north-west corner. Inside a noisy ellipse the
+  // ice is a smooth dome, `top` metres high at its heart and `rim` at its edge;
+  // the old ranges lie buried `bury` metres deep under it, so only their highest
+  // summits break through as nunataks. The walls close in again `edge` metres from
+  // the world's centre.
+  icecap: { x: -55000, z: -56500, rx: 14500, rz: 11500, top: 3050, rim: 2450, bury: 1300, edge: 66000 },
 });
 
 // Low corridors between regions, flyable below the ridgelines (and by
@@ -156,6 +162,8 @@ export const REGIONS = Object.freeze([
     summary: "The Mer d'Aurin: an inland sea with a rocky archipelago, a coastal plain on its north shore and the Fjord de Lisse." },
   { id: 'western-highlands', name: 'Cendre Highlands', kind: 'volcanic tableland', bounds: [-66000, -40000, -37000, 37000], elevation: [550, 1400],
     summary: 'A lava tableland near 760 m: a caldera with its crater lake, lava tongues and cinder cones.' },
+  { id: 'ice-cap', name: 'La Calotte', kind: 'ice cap', bounds: [-70400, -70400, -42000, -44000], elevation: [2400, 3300],
+    summary: 'An ice cap at the head of Vauclair: a smooth white dome near 3,000 m over buried ranges, their highest summits standing through it as nunataks.' },
   { id: 'lake-district', name: 'Les Mille Lacs', kind: 'lake district', bounds: [40000, -68000, 68000, -43000], elevation: [10, 300],
     summary: 'A lowland scoured by the ice north of Lac Long: hundreds of long lakes between knolls of smoothed rock and forest, walled in by the high ranges.' },
   { id: 'northern-glaciers', name: 'Vauclair Glaciers', kind: 'glacial valley', bounds: [-46000, -66000, 46000, -39000], elevation: [10, 2400],
@@ -225,6 +233,9 @@ export const LANDMARKS = Object.freeze([
   { name: 'Lac des Pins', type: 'lake', region: 'lake-district', x: 51000, z: -61500 },
   { name: 'Roc Poli', type: 'butte', region: 'lake-district', x: 50750, z: -50000 },
   { name: 'Saint-Ours-des-Lacs', type: 'village', region: 'lake-district', x: 52500, z: -48500 },
+  { name: 'Dôme de la Calotte', type: 'glacier', region: 'ice-cap', x: -55000, z: -56500 },
+  { name: 'Nunatak de la Vigie', type: 'peak', region: 'ice-cap', x: -54800, z: -50800 },
+  { name: 'Pointe Noire', type: 'peak', region: 'ice-cap', x: -60600, z: -53000 },
   { name: 'Pas des Lacs', type: 'gorge', region: 'outer-ranges', x: 47500, z: -42800, y: 500 },
 ]);
 

@@ -15,7 +15,7 @@ export function noise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx =
 export function fbm(x, z) { return noise(x, z) * .55 + noise(x * 2.03 + 17, z * 2.03 + 31) * .27 + noise(x * 4.13 + 51, z * 4.13 + 11) * .12 + noise(x * 8.17, z * 8.17) * .06; }
 function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
 
-const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K, lakes: M } = SHAPES;
+const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K, lakes: M, icecap: I } = SHAPES;
 // The way the ice flowed across the lake district, for its long lakes.
 const FLOW_C = Math.cos(M.flow), FLOW_S = Math.sin(M.flow);
 // Four widths (plus the wobble of up to 370 m) from its line a corridor has
@@ -213,6 +213,16 @@ function outerHeight(x, z, h) {
         top = mix(C.bed, C.rim, smooth(C.r * .72, C.r, dc)) + k[3] * smooth(k[2], k[2] * .15, Math.sqrt((x - k[0]) ** 2 + (z - k[1]) ** 2));
       } else top = mix(top, C.rim, smooth(C.r * 2.7, C.r, dc));
       h = mix(h, top, weight);
+    }
+  }
+  // La Calotte: a smooth dome of ice over the buried ranges, their highest summits standing through it.
+  if (x < -38000 && z < -40000) {
+    const e = Math.sqrt(((x - I.x) / I.rx) ** 2 + ((z - I.z) / I.rz) ** 2) + (noise(x * .0003 + 401, z * .0003 + 409) - .5) * .25;
+    const weight = (1 - smooth(.78, 1.02, e)) * (1 - smooth(I.edge - 2500, I.edge + 2500, Math.max(-x, -z) + (noise(x * .0005 + 419, z * .0005 + 421) - .5) * 3000));
+    if (weight > 0) {
+      // Long swells in the ice and the wind's ripples on it.
+      const dome = I.top - (I.top - I.rim) * Math.min(e, 1) ** 2 + (fbm(x * .0005 + 431, z * .0005 + 433) - .5) * 70 + (noise(x * .004 + 439, z * .004 + 443) - .5) * 6;
+      h = mix(h, Math.max(dome, h - I.bury), weight);
     }
   }
   // Mer d'Aurin: a coastal plain along the north shore, the sea bed and its islands.
@@ -497,6 +507,15 @@ ${FLOWS.map(([ux, uz, length, width, thick]) => `      {
         top = mix(${v(H.caldera.bed)}, ${v(H.caldera.rim)}, groundSmooth(${v(H.caldera.r * .72)}, ${v(H.caldera.r)}, dc)) + ${v(H.caldera.island[3])} * groundSmooth(${v(H.caldera.island[2])}, ${v(H.caldera.island[2] * .15)}, length(vec2(x - ${v(H.caldera.island[0])}, z - ${v(H.caldera.island[1])})));
       } else top = mix(top, ${v(H.caldera.rim)}, groundSmooth(${v(H.caldera.r * 2.7)}, ${v(H.caldera.r)}, dc));
       h = mix(h, top, weight);
+    }
+  }
+  if (x < -38000. && z < -40000.) {
+    float e = length(vec2((x - ${v(I.x)}) / ${v(I.rx)}, (z - ${v(I.z)}) / ${v(I.rz)})) + (groundNoise(x * .0003 + 401., z * .0003 + 409.) - .5) * .25;
+    float weight = (1. - groundSmooth(.78, 1.02, e)) * (1. - groundSmooth(${v(I.edge - 2500)}, ${v(I.edge + 2500)}, max(-x, -z) + (groundNoise(x * .0005 + 419., z * .0005 + 421.) - .5) * 3000.));
+    if (weight > 0.) {
+      float reach = min(e, 1.);
+      float dome = ${v(I.top)} - ${v(I.top - I.rim)} * (reach * reach) + (groundFbm(x * .0005 + 431., z * .0005 + 433.) - .5) * 70. + (groundNoise(x * .004 + 439., z * .004 + 443.) - .5) * 6.;
+      h = mix(h, max(dome, h - ${v(I.bury)}), weight);
     }
   }
   if (z > ${v(S.north - 700)}) {
