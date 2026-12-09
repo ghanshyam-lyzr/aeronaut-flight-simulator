@@ -6,6 +6,9 @@ export const FLIGHTS_KEY = 'aeronaut-flights';
 export const MAX_FLIGHTS = 20;
 export const OUTCOMES = ['crashed', 'ground', 'air'];
 const MAX_LANDINGS = 999;
+// A saved flight keeps a small sketch of where it went: whole-metre [x, z] points inside the world, at most this many.
+export const ROUTE_POINTS = 48;
+const WORLD_HALF = 70400;
 const metric = value => Number.isFinite(value) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, value)) : 0;
 function dateString(value) {
   // Saved dates are ISO strings. Date.parse alone silently rolls February 30 into March.
@@ -28,6 +31,8 @@ function normalizeFlight(value) {
     entry.outcome = value.outcome;
     entry.landings = Number.isFinite(value.landings) ? Math.min(MAX_LANDINGS, Math.max(0, Math.floor(value.landings))) : 0;
   }
+  const route = normalizeRoute(value.route);
+  if (route) entry.route = route;
   return entry;
 }
 
@@ -82,4 +87,41 @@ export function flightOutcome(entry) {
 export function logHighlights(flights) {
   return normalizeFlights(flights).reduce((h, f) => ({ flights: h.flights + 1, landings: h.landings + (f.landings ?? 0), highest: Math.max(h.highest, f.maxAltitude) }),
     { flights: 0, landings: 0, highest: 0 });
+}
+
+const coord = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= WORLD_HALF;
+/** At least two valid [x, z] points (rounded to whole metres), capped at ROUTE_POINTS; anything else is no route. */
+export function normalizeRoute(value) {
+  if (!Array.isArray(value)) return null;
+  const route = [];
+  for (const p of value) {
+    if (!Array.isArray(p) || p.length !== 2 || !coord(p[0]) || !coord(p[1])) return null;
+    route.push([Math.round(p[0]) + 0, Math.round(p[1]) + 0]);
+    if (route.length === ROUTE_POINTS) break;
+  }
+  return route.length >= 2 ? route : null;
+}
+
+/** Evenly thin {x, z} trail points to at most `max`, always keeping the first and the last. */
+export function sketchRoute(points, max = ROUTE_POINTS) {
+  const valid = (points ?? []).filter(p => coord(p?.x) && coord(p?.z));
+  if (valid.length < 2) return null;
+  const n = Math.min(max, valid.length), out = [];
+  for (let i = 0; i < n; i++) { const p = valid[Math.round(i * (valid.length - 1) / (n - 1))]; out.push([Math.round(p.x) + 0, Math.round(p.z) + 0]); }
+  return out;
+}
+
+/**
+ * An SVG path for a route drawn north-up in a w × h box with padding, keeping its proportions. Short hops are drawn
+ * at the scale of `minSpan` metres so a circuit does not swell to fill the box. Returns the path and its end points.
+ */
+export function routeSketch(route, w = 56, h = 36, pad = 5, minSpan = 1500) {
+  if (!route || route.length < 2) return null;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of route) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+  const span = Math.max(maxX - minX, (maxZ - minZ) * (w - 2 * pad) / (h - 2 * pad), minSpan), scale = (w - 2 * pad) / span;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const pt = ([x, z]) => [+(w / 2 + (x - cx) * scale).toFixed(1), +(h / 2 + (z - cz) * scale).toFixed(1)];
+  const pts = route.map(pt);
+  return { d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(''), start: pts[0], end: pts[pts.length - 1] };
 }
