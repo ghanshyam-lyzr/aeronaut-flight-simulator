@@ -366,7 +366,7 @@ function railway(parts, m, route) {
   const piece = (geometry, hex, a, b, lift = 0) => parts.add(paint(geometry.applyMatrix4(aim(a, b, lift)), hex), m.painted, origin, 0, 0, 0, 0);
   for (let i = 0; i < samples.length - 1; i += 5) {
     const a = samples[i], b = samples[Math.min(i + 5, samples.length - 1)], length = Math.hypot(b.x - a.x, b.z - a.z) + .4;
-    const high = Math.max(a.y - a.ground, b.y - b.ground), viaduct = high >= RAIL.bridge;
+    const high = Math.max(a.y - a.ground, b.y - b.ground), viaduct = high >= RAIL.bridge || samples.slice(i, i + 6).some(p => p.river);
     track.box(4.4, .6, length, 0, 0, aim(a, b, -.7), 0x8a8478);
     for (const k of [-1, 1]) track.box(.18, .18, length, k * RAIL.gauge / 2, 0, aim(a, b, -.09), 0x4a4440);
     if (viaduct) {

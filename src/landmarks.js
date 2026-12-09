@@ -8,7 +8,7 @@
 // Metres; +x is east, +z is south. Structures are scenery, like houses and
 // hangars: they stand on the ground and are not obstacles in the flight model,
 // so each is kept low (a spire under 48 m, the rest under 45 m) and clear of every runway and its approaches.
-import { groundHeight } from './terrain.js';
+import { groundHeight, riverCrossing } from './terrain.js';
 import { VILLAGES, CORE, WATER_LEVEL, AIRPORT_SITES } from './regions.js';
 import { AIRPORTS, inProtectedArea } from './airports.js';
 import { inCity } from './city.js';
@@ -180,7 +180,7 @@ const landmarkKey = (i, j) => (i + 1000) * 4096 + j + 1000;
 // RAIL.flood above the water, and raised wherever the land falls away faster than
 // RAIL.grade, so dips become embankments; the terrain can't be cut, so the track
 // climbs with the land. Where the bed stands RAIL.bridge or more above the ground
-// (over the Calme's gorge) a viaduct carries it.
+// (over the Calme's gorge), or where it crosses the Vérane, a viaduct carries it.
 export const RAIL = Object.freeze({ step: 10, bed: .8, flood: 5, grade: .03, bridge: 15, gauge: 1.435, speed: 32, dwell: 40, halt: 25, ease: 12, train: 110, clear: 11 });
 export const RAILWAYS = Object.freeze([
   Object.freeze({ name: 'Ligne de la Calme', region: 'eastern-lowlands', stations: Object.freeze(['Calmeterre', 'Saint-Aubry']), livery: Object.freeze([0xc23e2f, 0x4a9a72]),
@@ -214,7 +214,9 @@ export function railRoute(line) {
     const [ax, az] = line.points[k], [bx, bz] = line.points[k + 1], span = Math.hypot(bx - ax, bz - az), n = Math.ceil(span / RAIL.step);
     for (let i = k ? 1 : 0; i <= n; i++) {
       const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, ground = groundHeight(x, z);
-      samples.push({ x, z, d: d + span * i / n, ground, y: Math.max(ground, WATER_LEVEL + RAIL.flood) + RAIL.bed });
+      // Over the Vérane the line keeps clear of the water on a bridge (riverCrossing).
+      const river = riverCrossing(x, z);
+      samples.push({ x, z, d: d + span * i / n, ground, y: Math.max(ground, WATER_LEVEL + RAIL.flood, river) + RAIL.bed, ...(river > -Infinity ? { river: true } : {}) });
     }
     d += span;
   }

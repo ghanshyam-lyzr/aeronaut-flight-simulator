@@ -73,3 +73,11 @@ test('nothing grows in the river; reeds line it, and no tree stands in it', () =
     assert.ok(nearRiver(x, z));
   }
 });
+
+test('the Ligne de Verdance crosses the river on viaducts, clear of the water', async () => {
+  const { RAIL_ROUTES } = await import('../src/landmarks.js');
+  const line = RAIL_ROUTES.find(r => r.line.name === 'Ligne de Verdance');
+  const over = line.samples.filter(p => p.river);
+  assert.ok(over.length >= 5);
+  for (const p of over) assert.ok(p.y > riverSurface(p.z) + 3 && p.y > groundHeight(p.x, p.z) + 3, `${p.z}`);
+});

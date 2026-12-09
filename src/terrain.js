@@ -87,6 +87,16 @@ export function nearRiver(x, z) {
   if (Math.hypot((x - k.x) / k.rx, (z - k.z) / k.rz) < 1.45) return true;
   return z > RIVER.from - 200 && z < RIVER.to + 200 && Math.abs(x - riverX(z)) < 400;
 }
+/**
+ * The least height a crossing over the Vérane at (x, z) must keep (its banks' top and
+ * 3 m clear), or -Infinity away from it.
+ */
+export function riverCrossing(x, z) {
+  if (!nearRiver(x, z) || z < RIVER.from || z > RIVER.to) return -Infinity;
+  const rx = riverX(z), half = riverHalf(z);
+  if (Math.abs(x - rx) > half + 6) return -Infinity;
+  return Math.max(groundHeight(rx - half - 14, z), groundHeight(rx + half + 14, z)) + 3;
+}
 function riverCarve(x, z, h) {
   const half = riverHalf(z), d = Math.abs(x - riverX(z)), bank = RIVER.bank;
   if (d >= half + bank * 6) return h;
