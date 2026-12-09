@@ -20,6 +20,6 @@ Overcast, from 1.2 km over the valley (a debug render of the real `createWorld`)
 ![Before](rain-shafts/before-overcast.png)
 ![After: rain falling to the lake](rain-shafts/after-overcast.png)
 
-From the game's default start at golden hour, virga trails under the towers far up the valley:
+From the game's default start at golden hour, virga trails under the towers far up the valley (captured before the streaks were softened):
 
 ![Virga at golden hour](rain-shafts/golden-virga-chase.png)
