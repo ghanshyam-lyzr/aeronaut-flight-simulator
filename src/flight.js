@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -396,7 +396,9 @@ export class FlightController {
     this.pitchRate = pitch.rate;
     this.rollRate = roll.rate;
     this.yawRate = yaw.rate;
-    this.rotationStep.set(pitch.angle, -yaw.angle, -roll.angle);
+    // A single propeller at high power and low airspeed yaws the nose left in the air too (right rudder holds it).
+    const yawAngle = yaw.angle + (s.grounded ? 0 : propTorqueAirRate(s.spool, s.speed, f.stallSpeed, propTorque(this.type)) * dt);
+    this.rotationStep.set(pitch.angle, -yawAngle, -roll.angle);
     // An aerobatic type flies a free body-axis attitude once airborne: no angle clamps and no self-leveling.
     const free = f.aerobatic && !s.grounded;
     if (free) {
@@ -488,7 +490,7 @@ export class FlightController {
     } else {
       // Banking produces a coordinated turn; yaw adds a small rudder correction.
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
-      s.heading = ((s.heading + turnRate * dt + yaw.angle) % TAU + TAU) % TAU;
+      s.heading = ((s.heading + turnRate * dt + yawAngle) % TAU + TAU) % TAU;
       // A steep bank needs back pressure: without it the tilted lift no longer holds height (src/handling.js).
       const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink - turnSink(s.bank), wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);

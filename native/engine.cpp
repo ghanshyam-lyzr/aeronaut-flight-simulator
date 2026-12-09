@@ -210,7 +210,10 @@ class Flight {
     auto pitch=angular(s.pitchRate,c.pitch*f.pitchRate,f.pitchResponse,dt), roll=angular(s.rollRate,c.roll*f.rollRate,f.rollResponse,dt), yaw=angular(s.yawRate,c.yaw*f.yawRate,f.yawResponse,dt);
     s.pitchRate=pitch.rate; s.rollRate=roll.rate; s.yawRate=yaw.rate;
     bool free=f.aerobatic && !s.grounded;
-    if(free) steerFree(dt,{pitch.angle,-yaw.angle,-roll.angle});
+    // In-air prop torque, matching src/handling.js propTorqueAirRate: from 75% spool; full to 1.2 × stall, then (1.2 × stall / v)⁴.
+    double pRatio=s.speed>0 ? min(1.,std::pow(1.2*f.stallSpeed/s.speed,4.)) : 0.;
+    double yawAngle=yaw.angle+(s.grounded || !f.propTorque || !(s.speed>0) ? 0. : -f.propTorque*clamp((s.spool-0.75)/0.25,0,1)*pRatio*dt);
+    if(free) steerFree(dt,{pitch.angle,-yawAngle,-roll.angle});
     else if(s.autopilot) {
       double desired=clamp(((s.holdAltitude-pos.y)*0.002-s.verticalSpeed*0.013)*f.autopilotGain,-0.16,0.16);
       s.pitch=damp(s.pitch,desired,0.85,dt); s.bank=damp(s.bank,clamp(angleError(s.holdHeading,s.heading)*1.6,-0.4,0.4),1.1,dt);
@@ -250,7 +253,7 @@ class Flight {
       pos=pos+V{dx,verticalDistance,dz};
       s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : std::hypot(forward.x,forward.z)*s.speed*dt;
     } else {
-      s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yaw.angle);
+      s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yawAngle);
       // Steep turns, matching src/handling.js turnSink: 3 m/s of sink per extra g a level turn would need.
       double levelTurnSink=turnSink+3*(1/max(0.2,cos(s.bank))-1);
       double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink-levelTurnSink,wheelHeight,f.wingspan);
