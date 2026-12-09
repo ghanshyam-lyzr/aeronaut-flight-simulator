@@ -11,6 +11,7 @@ import { disposeObject } from '../src/helicopter.js';
 import { groundHeight } from '../src/world.js';
 import { AIRFIELD, runwayPoint } from '../src/airfield.js';
 import { LandingMission, landingProfile } from '../src/landing-mission.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'canard', type = FLEET[id], f = type.flight, knots = v => v * 1.94384;
 const run = (flight, seconds, controls = {}) => { for (let i = 0; i < seconds * 120; i++) flight.update(1 / 120, controls); return flight.state; };
@@ -124,7 +125,7 @@ test('Neris P2 keeps 30/100 ms key taps small and frame-rate independent on ever
 test('Neris P2 canard layout: forewing ahead, swept aft wing, tip fins, rear prop clear of the ground', () => {
   const a = createAircraft(id), s = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: f.cruiseSpeed };
   a.update(0.01, 0, s); a.group.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(size.x > 8 && size.x < 9.5 && size.y < 3.2 && size.z > 6 && size.z < 7.5, JSON.stringify(size));
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet runway top');
   const named = name => { const list = []; a.group.traverse(o => { if (o.name === name) list.push(o); }); return list; };

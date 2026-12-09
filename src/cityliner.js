@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cityliner as type } from './cityliner-type.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -190,6 +191,8 @@ export function createCityliner() {
 
   // Batch only immutable root meshes. Fans, gear and control surfaces keep their own pivots.
   const batches = new Map(); group.updateMatrixWorld(true);
+  // The coloured bulbs glow; wingtip strobes and any red centreline beacon flash.
+  const rig = createLightRig(group, 2 * Math.max(...lights.map(l => Math.abs(l.position.x)))); rig.fromBulbs(lights);
   for (const mesh of [...group.children]) if (mesh.isMesh && !lights.includes(mesh)) {
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
@@ -218,6 +221,7 @@ export function createCityliner() {
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       // One simulated spool drives all four fans; small fans turn faster than the big airliner's.
       const spool = clamp(state.spool ?? throttle, 0, 1);
       for (const fan of fans) fan.rotation.z += dt * (10 + spool * 105);
@@ -250,6 +254,7 @@ export function createCityliner() {
     },
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() { disposeObject(group); },
   };

@@ -5,6 +5,7 @@ import { FLEET } from '../src/fleet.js';
 import { readFileSync } from 'node:fs';
 import { createPushpull, createPushpullCockpit } from '../src/pushpull.js';
 import { disposeObject } from '../src/helicopter.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'pushpull', type = FLEET[id], f = type.flight;
 const base = { gearDown: true, grounded: true, flightTime: 0, flaps: 0, bank: 0, pitch: 0, heading: 0, speed: 0, spool: 0 };
@@ -26,7 +27,7 @@ test('Cervin P6 is dispatched to its own factory and named for its type', () => 
 
 test('Cervin P6 silhouette: short pod, straight high wing, twin booms, high tailplane, tyres on the runway datum', () => {
   const a = createPushpull(); a.update(0.01, 0, base); a.group.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(size.x > 11.3 && size.x < 12.2, `span ${size.x}`);
   assert.ok(size.z > 9 && size.z < 10.5 && size.y > 3 && size.y < 4.2, JSON.stringify(size));
   assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, 'tyres meet runway top');

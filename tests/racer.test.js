@@ -4,6 +4,7 @@ import { Box3, Quaternion, Vector3, MathUtils } from 'three';
 import { FLEET } from '../src/fleet.js';
 import { createRacer, createRacerCockpit, RACER_FUSELAGE, RACER_COCKPIT, RACER_SIT } from '../src/racer.js';
 import { disposeObject } from '../src/helicopter.js';
+import { airframeBounds } from './airframe-bounds.js';
 
 const id = 'racer', type = FLEET[id];
 const named = (group, pattern) => { const found = []; group.traverse(o => { if (pattern.test(o.name)) found.push(o); }); return found; };
@@ -13,7 +14,7 @@ test('Rava R6 airframe: name, proportions, tyre datum and budget', () => {
   const a = createRacer();
   assert.equal(a.group.name, 'Rava R6 — A-RR06');
   a.update(0.01, 0, ground());
-  const box = new Box3().setFromObject(a.group), size = box.getSize(new Vector3());
+  const box = airframeBounds(a.group), size = box.getSize(new Vector3());
   assert.ok(Math.abs(RACER_FUSELAGE - 8.2) < 1e-9, 'fuselage 8.2 m');
   assert.ok(size.x > 8.4 && size.x < 8.9, `span ${size.x}`);
   assert.ok(size.z > 8.4 && size.z < 9.2, `length with spinner ${size.z}`);

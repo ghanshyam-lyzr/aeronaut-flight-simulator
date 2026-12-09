@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -154,6 +155,8 @@ export function createMotorglider() {
 
   // Batch only immutable root meshes. Moving prop, wheels and surfaces keep their own pivots.
   const batches = new Map(); group.updateMatrixWorld(true);
+  // The coloured bulbs glow; wingtip strobes and any red centreline beacon flash.
+  const rig = createLightRig(group, 2 * Math.max(...lights.map(l => Math.abs(l.position.x)))); rig.fromBulbs(lights);
   for (const mesh of [...group.children]) if (mesh.isMesh && !lights.includes(mesh)) {
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
@@ -168,6 +171,7 @@ export function createMotorglider() {
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent, materials.tip], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       // The small prop is stopped at idle and turns with engine spool; it never windmills in the glide.
       const spool = clamp(state.spool ?? throttle, 0, 1);
       prop.rotation.z += dt * (spool < type.propVoice.stopBelow ? 0 : 20 + spool * 150);
@@ -190,6 +194,7 @@ export function createMotorglider() {
     },
     get gearPosition() { return 1; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() { disposeObject(group); },
   };

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { racer as type } from './racer-type.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -201,6 +202,8 @@ export function createRacer() {
 
   // Batch only immutable root meshes. Propeller, gear and control surfaces keep their own pivots.
   const batches = new Map(); group.updateMatrixWorld(true);
+  // The coloured bulbs glow; wingtip strobes and any red centreline beacon flash.
+  const rig = createLightRig(group, 2 * Math.max(...lights.map(l => Math.abs(l.position.x)))); rig.fromBulbs(lights);
   for (const mesh of [...group.children]) if (mesh.isMesh && !lights.includes(mesh)) {
     const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     const flat = g.index ? g.toNonIndexed() : g; if (g !== flat) g.dispose();
@@ -216,6 +219,7 @@ export function createRacer() {
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
       if (!state.crashed) for (const r of rotors) r.rotation.z += dt * (8 + spool * 155);
@@ -248,6 +252,7 @@ export function createRacer() {
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get sit() { return stance.sit; },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { stance.root.visible = !enabled; },
     dispose() { disposeObject(stance.root); },
   };
