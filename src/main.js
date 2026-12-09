@@ -475,13 +475,22 @@ window.addEventListener('resize',placeHeadingSelect);
 altitudeControls=createAltitudeReminderUI({monitor:altitudeReminder,getState:()=>flight.state,finished:()=>activities.finished,clearControls,closeHeading:closeHeadingSelect});
 function setView(value,notify=true){sceneDirty=true;view=value;settings.camera=value;saveSettings();aircraft.setCockpit(view==='cockpit');if(cockpit)cockpit.visible=view==='cockpit';$('camera-label').textContent=({chase:'Chase camera',cockpit:'Cockpit view',orbit:'Orbit camera'})[view];initialCamera=true;if(notify)toast(`${$('camera-label').textContent}${view==='orbit'?' · drag to look around':''}`);}
 function cycleView(){const views=['chase','cockpit','orbit'];setView(views[(views.indexOf(view)+1)%views.length]);}
+// Map and HUD toggles follow the map, whose height grows with its rows: a row over its top-right corner when the
+// weather panel leaves room, otherwise a column beside its top-left. Phones and a hidden map keep the stylesheet's place.
+function placeRightTools(){const tools=document.querySelector('.right-tools'),map=$('map-panel'),stage=document.querySelector('.flight-stage'),env=document.querySelector('.environment-panel');if(!tools||!stage)return;
+ const clear=()=>{tools.classList.remove('above-map','beside-map');tools.style.top=tools.style.right=tools.style.bottom='';};
+ if(globalThis.matchMedia?.('(max-width: 550px)').matches||!map.offsetHeight){clear();return;}
+ const st=stage.getBoundingClientRect(),m=map.getBoundingClientRect(),e=env?.offsetHeight?env.getBoundingClientRect():null,size=37,gap=8;
+ const rowTop=m.top-st.top-gap-size,above=rowTop>=(e?e.bottom-st.top+gap:gap);
+ tools.classList.toggle('above-map',above);tools.classList.toggle('beside-map',!above);tools.style.bottom='auto';
+ tools.style.top=`${Math.round(above?rowTop:m.top-st.top)}px`;tools.style.right=`${Math.round(above?st.right-m.right:st.right-m.left+gap)}px`;}
 function toggleMap(){settings.showMap=!settings.showMap;applyDisplay();saveSettings();drawMap();}
 // Display preferences hide panels but never the stall, terrain and gear warnings, nor a mission card underway.
 // While any of them is hidden a restore button stays on screen; it and H show everything again (toggleDisplay).
 function applyDisplay(){
  if(!settings.showHud||!settings.showInstruments)altitudeControls?.close();
  const c=document.body.classList;c.toggle('hide-hud',!settings.showHud);c.toggle('hide-instruments',!settings.showInstruments);c.toggle('hide-hints',!settings.showHints);c.toggle('hide-crosshair',!settings.showCrosshair);
- $('map-panel').hidden=!settings.showMap;$('restore-hud').hidden=!anyDisplayHidden(settings);$('restore-hud').classList.toggle('partial',settings.showHud);placeRestore();sceneDirty=true;
+ $('map-panel').hidden=!settings.showMap;$('restore-hud').hidden=!anyDisplayHidden(settings);$('restore-hud').classList.toggle('partial',settings.showHud);placeRightTools();placeRestore();sceneDirty=true;
 }
 // With the flight panels shown, the restore button sits beside the map and HUD tools, wherever the layout puts them.
 function placeRestore(){
@@ -828,7 +837,7 @@ function updateCoach(notice){
  const s=flight.state,heli=!!flight.type.flight.rotorcraft,touch=!!globalThis.matchMedia?.('(pointer: coarse)').matches;
  const live=!paused&&!dialog.open&&!document.hidden&&!s.crashed&&!s.grounded&&activities.kind==='free'&&landing.status==='idle'&&course.status==='idle';
  if(coach.update(s,live)==='finished')coachDoneUntil=performance.now()+9000;
- const v=coach.view({heli,touch,aerobatic:!!flight.type.flight.aerobatic}),done=!v&&performance.now()<coachDoneUntil,show=!notice&&live&&(!!v||done);
+ const v=coach.view({heli,touch,aerobatic:!!flight.type.flight.aerobatic}),done=!v&&performance.now()<coachDoneUntil,show=!notice&&!flight.gearWarning&&live&&(!!v||done);
  const key=show?(v?`${v.id}|${flight.type.id}|${touch}`:'done'):'';if(key===coachShown)return;coachShown=key;
  $('coach').hidden=!show;if(!show)return;
  $('coach-count').textContent=v?`${v.index+1} of ${v.total}`:'Done';$('coach-title').textContent=v?v.title:'You have the aircraft.';
@@ -921,6 +930,7 @@ function tick(){
 function resize(){sceneDirty=true;placeRestore();const w=stageWidth=worldContainer.clientWidth,h=stageHeight=worldContainer.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);initialCamera=true;}
 window.addEventListener('resize',resize);
 window.addEventListener('beforeunload',saveFlight);
+if(globalThis.ResizeObserver){const ro=new ResizeObserver(()=>{placeRightTools();placeRestore();});ro.observe($('map-panel'));ro.observe(document.querySelector('.flight-stage'));const env=document.querySelector('.environment-panel');if(env)ro.observe(env);}else window.addEventListener('resize',placeRightTools);placeRightTools();
 setView(view,false);updateAircraftLabels();updateAirportUI();updateAssist();updateUI(0);updateCamera(1);renderer.render(scene,camera);updateFlightPath();tick();
 setTimeout(()=>{$('loading').classList.add('leaving');setTimeout(()=>$('loading').remove(),750);},500);
 // Expose read-only diagnostic snapshots for repeatable rendering and control checks.
