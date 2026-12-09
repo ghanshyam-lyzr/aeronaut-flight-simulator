@@ -30,7 +30,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 test('Sorna H8 is its own rotorcraft beside an unchanged Laret H4, with truthful wheel-gear text', () => {
   assert.equal(aircraftType(id), type); assert.equal(type.id, id); assert.equal(type.engine, 'rotor');
   assert.equal(f.rotorcraft, true); assert.equal(type.landingGear, 'wheels');
-  assert.deepEqual(EXPANDED_AIRCRAFT, ['trainer', 'bush', 'commuter', 'regional', 'widebody', 'aerobatic', 'warbird', 'twin']);
+  assert.deepEqual(EXPANDED_AIRCRAFT, ['trainer', 'bush', 'commuter', 'regional', 'widebody', 'aerobatic', 'warbird', 'jettrainer', 'twin']);
   for (const other of Object.values(FLEET)) if (other !== type) {
     assert.notEqual(other.registration, type.registration); assert.notEqual(other.name, type.name); assert.notEqual(other.badge, type.badge);
   }

@@ -203,7 +203,7 @@ const need = (length, width, surfaces = ANY) => Object.freeze({ length, width, s
 export const RUNWAY_NEEDS = Object.freeze({
   helicopter: need(0, 0), transport: need(0, 0), tandem: need(0, 0), tiltrotor: need(0, 0),
   gyro: need(200, 10), ultralight: need(250, 10), bush: need(250, 10), biplane: need(250, 10), motorglider: need(300, 12), trainer: need(350, 10), utility: need(350, 12), pushpull: need(350, 12),
-  canard: need(400, 10, PAVED), aerobatic: need(400, 10), warbird: need(400, 12), twin: need(400, 12), racer: need(400, 10, PAVED), commuter: need(700, 18), cityliner: need(700, 23, PAVED),
+  canard: need(400, 10, PAVED), aerobatic: need(400, 10), warbird: need(400, 12), twin: need(400, 12), jettrainer: need(500, 18, PAVED), racer: need(400, 10, PAVED), commuter: need(700, 18), cityliner: need(700, 23, PAVED),
   jet: need(700, 23, PAVED), regional: need(900, 30, PAVED), fighter: need(900, 23, PAVED), interceptor: need(1000, 23, PAVED), cargo: need(1000, 30),
   airliner: need(1100, 30, PAVED), widebody: need(1100, 45, PAVED),
 });

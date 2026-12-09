@@ -33,7 +33,7 @@ export function dampedDisplacement(current, target, response, dt) {
  */
 export const GROUND_TURN_RATE = Object.freeze({
   ultralight: 0.6, gyro: 0.5, bush: 0.5, trainer: 0.5, aerobatic: 0.5, biplane: 0.45, canard: 0.45, utility: 0.45,
-  pushpull: 0.45, racer: 0.45, twin: 0.45, warbird: 0.4, motorglider: 0.35, jet: 0.4, commuter: 0.35, fighter: 0.35, interceptor: 0.3,
+  pushpull: 0.45, racer: 0.45, twin: 0.45, warbird: 0.4, jettrainer: 0.35, motorglider: 0.35, jet: 0.4, commuter: 0.35, fighter: 0.35, interceptor: 0.3,
   cityliner: 0.3, regional: 0.3, airliner: 0.25, cargo: 0.25, widebody: 0.2,
 });
 // Wheel speed (m/s) at which nosewheel steering reaches its full taxi rate; standing still, the aircraft cannot pivot.
@@ -64,7 +64,7 @@ export function groundSteerRate(steer, speed, maxRate) {
  */
 export const WEATHERVANE = Object.freeze({
   biplane: 0.014, bush: 0.012, motorglider: 0.012, aerobatic: 0.011, racer: 0.01, warbird: 0.01, ultralight: 0.009,
-  trainer: 0.005, canard: 0.005, utility: 0.005, pushpull: 0.005, twin: 0.005, gyro: 0.005, jet: 0.004,
+  trainer: 0.005, canard: 0.005, utility: 0.005, pushpull: 0.005, twin: 0.005, gyro: 0.005, jet: 0.004, jettrainer: 0.004,
   commuter: 0.004, fighter: 0.003, interceptor: 0.003, regional: 0.003, cityliner: 0.003, airliner: 0.003,
   cargo: 0.003, widebody: 0.0025,
 });
@@ -132,7 +132,7 @@ export function propTorqueRate(spool, speed, gain) {
 /** Wingspan in metres, for ground effect. Close to each type's real-world class; arcade tuning, not certified data. */
 export const WINGSPAN = Object.freeze({
   ultralight: 10, gyro: 0, bush: 12, trainer: 11, aerobatic: 8, biplane: 9, canard: 8, utility: 16, pushpull: 12,
-  racer: 8, warbird: 12, twin: 12, motorglider: 18, jet: 14, commuter: 17, fighter: 10, interceptor: 13, cityliner: 28,
+  racer: 8, warbird: 12, twin: 12, jettrainer: 9.4, motorglider: 18, jet: 14, commuter: 17, fighter: 10, interceptor: 13, cityliner: 28,
   regional: 26, airliner: 36, cargo: 40, widebody: 60,
 });
 // Within a quarter wingspan of the runway, the wing cushions up to this fraction of the sink it would otherwise settle to.

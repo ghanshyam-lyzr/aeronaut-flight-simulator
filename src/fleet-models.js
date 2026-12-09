@@ -28,6 +28,9 @@ const designs = {
   warbird: { length: 9.8, radius: 0.74, height: 0.82, span: 11.3, wingY: -0.45, wingZ: -1.05, chord: 2.3, tip: 1.05, sweep: 0.35, dihedral: 0.32,
     tailSpan: 4.2, tailZ: 3.35, tailY: 0.25, fin: 1.6, accent: 'hsl(84, 22%, 30%)', stripe: 'hsl(45, 72%, 58%)', props: 1, blades: 4, propRadius: 1.62, wheel: 0.36, gearX: 2, gearZ: -1.35,
     tailwheel: true, bubble: true, radial: true },
+  jettrainer: { length: 11.2, radius: 0.62, height: 0.78, span: 9.4, wingY: -0.35, wingZ: -0.2, chord: 2.6, tip: 1.1, sweep: 1.1, dihedral: 0.25,
+    tailSpan: 4.2, tailZ: 3.9, tailY: 0.25, fin: 1.8, accent: 'hsl(352, 70%, 46%)', stripe: 'hsl(214, 60%, 38%)', props: 0, wheel: 0.32, gearX: 2.2, gearZ: 0.5,
+    noseZ: -3.6, bubble: true, jet: true },
   twin: { length: 9.6, radius: 0.68, height: 0.75, span: 11.6, wingY: -0.4, wingZ: -1.2, chord: 1.9, tip: 1.1, sweep: 0.25, dihedral: 0.35,
     tailSpan: 4.4, tailZ: 3.2, tailY: 0.3, fin: 1.7, accent: 'hsl(352, 55%, 38%)', stripe: 'hsl(40, 55%, 62%)', props: 2, blades: 3, propRadius: 0.95,
     engineX: 2.05, engineY: -0.25, engineZ: -1.6, nacelle: [0.4, 0.42, 1.6], wheel: 0.3, gearX: 2.05, gearZ: -0.6, noseZ: -3.3 },
@@ -107,7 +110,7 @@ export function createFleetAircraft(id) {
     for (const [y, mat] of [[-0.12, materials.accent], [-0.25, materials.stripe]]) {
       part(grid(48, 2, (u, v) => { const t = mix(0.13, 0.87, u), [rx, ry, cy] = section(t), a = y + (v - 0.5) * 0.075; return [side * (rx + 0.012) * Math.cos(a), cy + ry * Math.sin(a), (t - 0.5) * d.length]; }, side < 0), mat);
     }
-    const small = !!d.props && d.props === 1;
+    const small = (!!d.props && d.props === 1) || !!d.jet;
     const start = small ? 0.31 : 0.17, end = small ? 0.49 : 0.25;
     // The high-wing cabins hang the pilot's door on the left, hinged at its front edge; elsewhere the glazing is fixed.
     const patch = (lift, a0, a1, rows = 8) => grid(rows, 7, (u, v) => { const t = mix(start, end, u), [rx, ry, cy] = section(t), a = mix(a0, a1, v); return [side * (rx + lift) * Math.cos(a), cy + (ry + lift) * Math.sin(a), (t - 0.5) * d.length]; }, side < 0);
@@ -119,7 +122,7 @@ export function createFleetAircraft(id) {
         [patch(0.04, -0.2875, -0.2125, 2), materials.stripe], [patch(0.036, 0.22, 1.22), materials.glass]]) {
         part(geometry.translate(-hinge.x, -hinge.y, -hinge.z), material, cabinDoor);
       }
-    } else part(patch(0.025, 0.22, 1.22), materials.glass);
+    } else if (!d.jet) part(patch(0.025, 0.22, 1.22), materials.glass); // the jet trainer's bubble is its only glazing
     const stairSpan = side < 0 && stairDoor ? [(stairDoor[0] - 0.5) * d.length - 0.3, (stairDoor[0] - 0.5) * d.length + stairDoor[1] + 0.3] : null;
     if (stairSpan) {
       // Hull patch between two lifts and angles (0 is the side, π/2 the roof) over the door's length.
@@ -150,7 +153,8 @@ export function createFleetAircraft(id) {
   const canopy = new THREE.Group(); canopy.name = 'sliding canopy'; group.add(canopy);
   if (id === 'aerobatic') ellipsoid(0, 0.68, -0.15, 0.5, 0.6, 1, materials.glass, canopy);
   if (id === 'warbird') { ellipsoid(0, 0.74, 0.05, 0.46, 0.5, 1.05, materials.glass, canopy); ellipsoid(0, 0.62, 1.2, 0.22, 0.2, 1.5, materials.paint); }
-  const canopySlide = { aerobatic: 0.8, warbird: 0.9 }[id] ?? 0;
+  if (id === 'jettrainer') { ellipsoid(0, 0.66, -1.55, 0.44, 0.48, 1.75, materials.glass, canopy); ellipsoid(0, 0.58, 0.55, 0.24, 0.24, 1.6, materials.paint); }
+  const canopySlide = { aerobatic: 0.8, warbird: 0.9, jettrainer: 0.7 }[id] ?? 0;
 
   function wingSection(t, side, tail = false) {
     const half = (tail ? d.tailSpan : d.span) / 2;
@@ -253,6 +257,20 @@ export function createFleetAircraft(id) {
     ellipsoid(0, 0, -d.length * 0.36, d.radius * 0.85, d.height * 0.75, d.length * 0.14, materials.accent);
     propeller(0, 0, -d.length / 2 - 0.05, d.propRadius, d.blades);
     for (const side of [-1, 1]) rod([side * d.radius * 0.7, -0.4, -2.5], [side * d.radius * 0.8, -0.55, -2.15], 0.07, materials.dark);
+  }
+  if (d.jet) {
+    // One turbofan: cheek intakes either side of the rear cockpit, each showing a spinning fan, and a single tail nozzle.
+    for (const side of [-1, 1]) {
+      ellipsoid(side * d.radius * 0.92, 0.02, -0.9, 0.3, 0.38, 1.35, materials.paint);
+      const face = part(new THREE.CircleGeometry(0.26, 24), materials.dark); face.rotation.y = Math.PI; face.position.set(side * d.radius * 0.92, 0.02, -2.15); face.scale.y = 1.2;
+      const lip = part(new THREE.TorusGeometry(0.27, 0.035, 8, 24), materials.metal); lip.position.set(side * d.radius * 0.92, 0.02, -2.2); lip.scale.y = 1.2;
+      const fan = new THREE.Group(); fan.name = 'turbofan fan'; fan.position.set(side * d.radius * 0.92, 0.02, -2.12); group.add(fan); rotors.push(fan);
+      for (let i = 0; i < 12; i++) {
+        const blade = part(new THREE.BoxGeometry(0.05, 0.2, 0.02), materials.metal, fan);
+        blade.position.set(-Math.sin(i * Math.PI / 6) * 0.13, Math.cos(i * Math.PI / 6) * 0.13, 0); blade.rotation.set(0, 0.4, i * Math.PI / 6);
+      }
+    }
+    const nozzle = part(new THREE.CylinderGeometry(0.3, 0.34, 0.5, 24, 1, true), materials.dark); nozzle.rotation.x = Math.PI / 2; nozzle.position.set(0, 0.12, d.length / 2 - 0.05);
   }
   if (d.props === 2) for (const side of [-1, 1]) {
     const [nx, ny, nz] = d.nacelle ?? [0.62, 0.68, 2.1];
@@ -363,7 +381,7 @@ export function createFleetAircraft(id) {
         for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
       }
       rig.update(dt, state);
-      rotors.forEach((rotor, i) => { rotor.rotation.z += dt * (d.props ? 8 + spool * 155 : 12 + spool * 95) * (i % 2 ? -1 : 1); });
+      rotors.forEach((rotor, i) => { rotor.rotation.z += dt * (d.props ? 8 + spool * 155 : 12 + spool * 95) * (i % 2 && !d.jet ? -1 : 1); });
       const target = type.fixedGear || state.gearDown ? 1 : 0;
       if (type.fixedGear || state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
       else gearPosition += clamp(target - gearPosition, -dt / 4, dt / 4);

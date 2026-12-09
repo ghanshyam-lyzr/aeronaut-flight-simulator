@@ -5,7 +5,7 @@ import { EXPANDED_AIRCRAFT } from '../src/fleet-models.js';
 import { canopyOpen, CANOPY_TRAVEL_TIME } from '../src/sliding-canopy.js';
 import { createAircraft } from '../src/aircraft.js';
 
-const BUBBLES = { aerobatic: 0.8, warbird: 0.9, racer: 0.75 };
+const BUBBLES = { aerobatic: 0.8, warbird: 0.9, jettrainer: 0.7, racer: 0.75 };
 const parked = { flightTime: 0, grounded: true, speed: 0, spool: 0.05, throttle: 0, gearDown: true, flaps: 0, bank: 0, pitch: 0, heading: 0 };
 
 test('a canopy opens only when parked at idle on the ground', () => {

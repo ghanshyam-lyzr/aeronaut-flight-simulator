@@ -28,7 +28,8 @@ export const UPPER_LIMITS = Object.freeze({
   ultralight: { caution: 82, overspeed: 86 },   // level ~77 kt, full-power dive ceiling ~92 kt
   gyro: { caution: 93, overspeed: 98 },
   warbird: { caution: 320, overspeed: 340 },
-  twin: { caution: 248, overspeed: 258 },      // level ~241 kt, full-power dive ceiling ~271 kt   // level ~311 kt, vertical full-power dive ceiling ~360 kt         // level ~88 kt, full-power dive ceiling ~105 kt
+  twin: { caution: 248, overspeed: 258 },
+  jettrainer: { caution: 370, overspeed: 400 }, // level ~360 kt, vertical full-power dive ceiling ~428 kt      // level ~241 kt, full-power dive ceiling ~271 kt   // level ~311 kt, vertical full-power dive ceiling ~360 kt         // level ~88 kt, full-power dive ceiling ~105 kt
   biplane: { caution: 115, overspeed: 120 },
   cityliner: { caution: 265, overspeed: 275 },
   racer: { caution: 305, overspeed: 320 },

@@ -36,7 +36,7 @@ const snapshot = s => ({ position: s.position.toArray(), quaternion: s.quaternio
 test('only fixed-wing types that self-level have trim; it starts neutral and stays within ±8°', () => {
   assert.deepEqual(TRIMMED.length + FREE.length + ROTORCRAFT.length, ALL.length);
   assert.ok(TRIMMED.length >= 15, `${TRIMMED.length} trimmed types`);
-  assert.deepEqual(FREE.sort(), ['aerobatic', 'fighter', 'interceptor', 'warbird']);
+  assert.deepEqual(FREE.sort(), ['aerobatic', 'fighter', 'interceptor', 'jettrainer', 'warbird']);
   for (const id of TRIMMED) for (const direction of [1, -1]) {
     const flight = airborne(id), input = new FlightInputs(0);
     assert.equal(flight.state.pitchTrim, 0, `${id} starts neutral`);
