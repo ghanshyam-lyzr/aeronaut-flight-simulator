@@ -59,3 +59,20 @@ Crosswind increases groundspeed and drifts track without shortening the northwar
 Browser checks used `forge serve` on `0.0.0.0:5173`, Low quality and headless Chromium software WebGL at 1600×900, 1280×800 and 390×844. Map and chart labels fit with no horizontal document overflow and no console errors; phone chart content scrolls inside the existing dialog. A Serein Lakeside 16 mission kept its destination/estimate when Orvane Regional was selected on the chart, stated that the selection applied to the next flight, and returned to Orvane after cancellation. Chart framing/zoom, pause and the existing phone mission/map visibility remained intact. Navigation values stayed fixed while paused (map timing diagnostics may change as the canvas redraws).
 
 Screenshots for review in this thread’s VM are under `/tmp/forge-browser/wind-nav-{map-live,mission-chart}-{1600,1280,390}.png` (the phone mission map is intentionally hidden).
+
+## Landmark symbols and cable hazards
+
+The chart and minimap mark built landmarks (`mapSymbols`, `cableHazards`, `SYMBOL_KINDS` in `navigation.js`; drawn in `nav-map.js`). Symbols are drawn whether or not a name fits, and labels are kept clear of them.
+
+- **Lighthouses**: a yellow star, the chart sign for a light.
+- **The castle**: a small keep with battlements.
+- **The harbour**: an anchor.
+- These show at spans of 30 km and under (`SYMBOL_SPAN`).
+- **Cable lines**, the Vauclair cable car and the Mont Argent gondola, are marked as aviation charts mark them, as hazards to low flight:
+  - a red line from station to station
+  - a bar across each station
+  - a cross at every pylon, when there is room for them
+  - These show at spans of 45 km and under (`CABLE_SPAN`).
+
+![Mont Argent gondola on the chart](navigation-map-symbols/mont-argent-cable.png)
+![Phare d'Aurin and the Vieux-Port on the chart](navigation-map-symbols/aurin-symbols.png)

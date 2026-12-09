@@ -13,7 +13,9 @@ import {
   METRES_PER_NM, NAVIGATION, navigationDestination, bearingDistance, relativeBearing, degrees, formatNM, formatEte, navigationReadout,
   ZOOM_SPANS, createView, clampCentre, routeZoom, frameView, zoomFrom, inView, edgePointer, scaleBar,
   TILE_PIXELS, MAX_TILE_LEVEL, tileLevel, tilesFor, tile, parentTile, tileMetres, rasterTile, terrainColour, mapPlaces, mapAirports, placeLabels,
+  mapSymbols, cableHazards, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN,
 } from '../src/navigation.js';
+import { STRUCTURES, CABLEWAYS } from '../src/landmarks.js';
 
 const close = (a, b, tolerance = 1e-9) => Math.abs(a - b) < tolerance;
 const heightAt = (x, z) => Math.max(WATER_LEVEL, groundHeight(x, z)); // world.js heightAt
@@ -372,4 +374,21 @@ test('the map names every region, landmark and airport once, all inside the worl
   assert.ok(LANDMARKS.filter(l => l.type === 'peak').every(l => names.includes(l.name)));
   assert.equal(mapAirports('serein-lakeside').at(-1).id, 'serein-lakeside', 'the destination is drawn last, on top');
   assert.equal(mapAirports().length, AIRPORTS.length);
+});
+
+test('the map marks lighthouses, the castle and the harbour with symbols, and every cable line as a hazard', () => {
+  const symbols = mapSymbols();
+  for (const s of STRUCTURES.filter(s => SYMBOL_KINDS.includes(s.type))) assert.ok(symbols.some(m => m.name === s.name && m.kind === s.type && m.x === s.x && m.z === s.z), s.name);
+  assert.deepEqual(new Set(symbols.map(m => m.kind)), new Set(SYMBOL_KINDS));
+  const cables = cableHazards();
+  assert.equal(cables.length, CABLEWAYS.length);
+  for (const [i, c] of cables.entries()) {
+    const way = CABLEWAYS[i];
+    assert.equal(c.name, way.structure.name);
+    assert.deepEqual(c.points[0], { x: way.structure.x, z: way.structure.z }, 'starts at the valley station');
+    assert.ok(Math.hypot(c.points.at(-1).x - way.structure.to[0], c.points.at(-1).z - way.structure.to[1]) < 1e-6, 'ends at the top station');
+    assert.equal(c.points.length, way.supports.length, 'a cross at every pylon');
+  }
+  // Symbols show from 30 km, cable hazards from further out.
+  assert.ok(SYMBOL_SPAN <= CABLE_SPAN);
 });
