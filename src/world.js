@@ -844,10 +844,12 @@ function stand(geometries, material, trees) {
         dummy.position.set(x, y + 1, z); dummy.scale.set(size, size * (.95 + tone * .3), size);
         color.setHSL(.24 + tone * .08, .25, .74 + tone * .2);
       } else {
-        // Broad crowns in fresher greens; one in nine is turning gold.
+        // Broad crowns in fresher greens; one in nine is turning gold, and some of those russet. The tint
+        // goes above white, so it can lift the green leaves' red: gold is green leaves with a third of their blue.
         const turn = hash(Math.floor(x * 8) + 7, Math.floor(z * 8) + 3), s = scale ?? .9 + size * .55;
         dummy.position.set(x, y + 1.5, z); dummy.scale.set(s * (1 + tone * .2), s * (.95 + tone * .25), s * (1 + tone * .2));
-        if (turn < .11) color.setHSL(.12 + turn * .3, .85, .62 + tone * .1);
+        if (turn < .04) color.setRGB(2 + tone * .3, .78, .3);
+        else if (turn < .11) color.setRGB(1.75 + tone * .3, 1.12, .32);
         else color.setHSL(.2 + tone * .08, .3, .74 + tone * .18);
       }
       dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
@@ -947,7 +949,7 @@ export const thinning = (distance, range) => 1 - .7 * smooth(range * .4, range, 
 // Groves: near the camera the woodland floor (canopyAt) is filled with more
 // trees, a jittered grid of them, so a stand is solid woods up close as well as
 // from the air. Planted per GROVE_CELL within GROVE_RANGE, simpler beyond GROVE_FAR.
-export const GROVE_RANGE = { high: 3800, medium: 2800, low: 1600 }, GROVE_FAR = 1500, GROVE_SPACING = 24;
+export const GROVE_RANGE = { high: 3800, medium: 2800, low: 1600 }, GROVE_FAR = 1500, GROVE_SPACING = 19;
 export const GROVE_CELL = WORLD.tileSize / 4, GROVE_CELLS = WORLD.tiles * 4;
 /** One grove cell's trees ([x, y, z, size, tone] each), the same every time. */
 export function* plantGroves(i, j) {
