@@ -7,7 +7,9 @@ import { buildTile, SEGMENTS } from '../src/world.js';
 // normals, triangle indices (including skirts), and the exact bounding sphere.
 const expected = {
   full: '4da0b4db0471bfe366ce1d4ce629e8e4e9826a5fa2114182ecabff8db23070a2', // (8, 7), step 1
-  coarse: '6f3d9947715b2b82a6b43b4f1b2aed0568b1bf0646388593dae5c1f48eef1ebc', // (0, 0), step 4
+  // (0, 0), step 4: re-recorded when La Calotte's ice cap covered the north-west corner,
+  // from an uninterrupted build of the same tile.
+  coarse: '73a67c3ac7085bb941cd1fc5a0a09dcc983caaa83812a9200028b24786779683',
 };
 const digest = geometry => {
   const hash = createHash('sha256');

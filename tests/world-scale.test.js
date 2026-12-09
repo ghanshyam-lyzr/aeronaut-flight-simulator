@@ -248,6 +248,27 @@ test('Les Mille Lacs: a low lake district of long lakes and rock knolls, joined 
   assert.ok(visited.some((v, k) => v && at(k % cols, Math.floor(k / cols))[1] < -47000), 'water from Lac Long into the district');
 });
 
+test('La Calotte: a smooth ice dome near 3,000 m over buried ranges, nunataks standing through it', () => {
+  const { icecap: C } = SHAPES;
+  // Over 200 km² of gentle ice between 2,500 and 3,200 m.
+  let ice = 0;
+  grid(-66000, -44000, -65000, -48000, 500, (x, z) => {
+    const h = groundHeight(x, z);
+    if (h > 2500 && h < 3200 && Math.hypot(groundHeight(x + 20, z) - h, groundHeight(x, z + 20) - h) / 20 < .15) ice++;
+  });
+  assert.ok(ice * .25 > 200, `${ice * .25} km² of ice`);
+  // The dome: highest at its heart, falling toward its rim.
+  assert.ok(Math.abs(groundHeight(C.x, C.z) - C.top) < 120, `heart at ${groundHeight(C.x, C.z).toFixed(0)} m`);
+  for (const l of LANDMARKS.filter(l => l.region === 'ice-cap')) {
+    assert.equal(regionAt(l.x, l.z).id, 'ice-cap', l.name);
+    // A nunatak: rock standing 150 m or more above the ice a kilometre and a half round it.
+    if (l.type === 'peak') assert.ok(groundHeight(l.x, l.z) - Math.min(...[[1500, 0], [-1500, 0], [0, 1500], [0, -1500]].map(([a, b]) => groundHeight(l.x + a, l.z + b))) > 150, l.name);
+  }
+  // Its ice falls into the head of Val Vauclair, and the old ranges still wall it in to the north and west.
+  assert.ok(groundHeight(-40000, -58500) < 2300);
+  for (const [x, z] of [[-69000, -56000], [-56000, -69000]]) assert.ok(groundHeight(x, z) > 3200, `wall at ${x}, ${z}`);
+});
+
 test('Cendre is a volcanic tableland: caldera lake, cinder cones with craters, lava flows', () => {
   const { caldera: C, cones, elevation } = SHAPES.highlands;
   assert.ok(groundHeight(C.x - 900, C.z - 500) < WATER_LEVEL - 20, 'crater lake');
