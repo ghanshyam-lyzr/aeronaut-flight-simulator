@@ -31,6 +31,8 @@ function normalizeFlight(value) {
     entry.outcome = value.outcome;
     entry.landings = Number.isFinite(value.landings) ? Math.min(MAX_LANDINGS, Math.max(0, Math.floor(value.landings))) : 0;
   }
+  // The gentlest touchdown of the flight (sink, m/s), when it landed at all.
+  if (typeof value.bestSink === 'number' && Number.isFinite(value.bestSink) && value.bestSink >= 0 && value.bestSink <= 50) entry.bestSink = value.bestSink;
   const route = normalizeRoute(value.route);
   if (route) entry.route = route;
   return entry;
@@ -83,10 +85,11 @@ export function flightOutcome(entry) {
   return { label: entry.outcome === 'air' ? 'Ended in the air' : 'On the ground', tone: 'muted' };
 }
 
-/** Saved-history highlights: flight count, landings and the highest altitude reached (metres). */
+/** Saved-history highlights: flight count, landings, the highest altitude reached (metres) and the gentlest touchdown (m/s). */
 export function logHighlights(flights) {
-  return normalizeFlights(flights).reduce((h, f) => ({ flights: h.flights + 1, landings: h.landings + (f.landings ?? 0), highest: Math.max(h.highest, f.maxAltitude) }),
-    { flights: 0, landings: 0, highest: 0 });
+  return normalizeFlights(flights).reduce((h, f) => ({ flights: h.flights + 1, landings: h.landings + (f.landings ?? 0), highest: Math.max(h.highest, f.maxAltitude),
+    smoothest: f.bestSink === undefined ? h.smoothest : h.smoothest === null ? f.bestSink : Math.min(h.smoothest, f.bestSink) }),
+    { flights: 0, landings: 0, highest: 0, smoothest: null });
 }
 
 const coord = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= WORLD_HALF;
