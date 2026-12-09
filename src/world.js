@@ -1288,6 +1288,13 @@ function networkField(scene, airport, materials) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.6, 12), materials.roof); cap.position.set(row + side * 13, 15.3, along(.12)); group.add(cap);
     box(22, 5.5, 26, row, 2.75, along(.75), materials.timber); box(24, .6, 28, row, 5.9, along(.75), materials.roof);
     box(.4, 4.5, 22, row - side * 11.2, 2.4, along(.75), materials.barn);
+  } else if (kind === 'alpage') {
+    // A herders' chalet on a stone ground floor, a long timber barn and a hay rack, at the pasture's edge.
+    box(12, 3, 9, row + side * 3, 1.5, along(.25), materials.stone); box(12, 3.2, 9, row + side * 3, 4.6, along(.25), materials.timber);
+    gable(13.5, 4.5, 10, row + side * 3, 6.2, along(.25), materials.roof);
+    box(26, 5, 12, row, 2.5, along(.65), materials.timber); gable(27.5, 4.5, 13, row, 5, along(.65), materials.roof);
+    box(.4, 4, 18, row - side * 6.2, 2.1, along(.65), materials.barn);
+    for (const t of [.9, .94]) box(1.2, 2.4, 6, row + side * 6, 1.2, along(t), materials.timber);
   } else if (kind === 'pass') {
     // A stone mountain refuge with a timber upper floor and a flagpole, and a small hangar, under snow.
     box(14, 3.5, 10, row + side * 3, 1.75, along(.3), materials.stone); box(14, 3, 10, row + side * 3, 5, along(.3), materials.timber);

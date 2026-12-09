@@ -244,7 +244,7 @@ export const AIRPORT_SITES = Object.freeze([
     x: -49000, z: 23000, elevation: 703, headingDegrees: 20, runwayLength: 900, runwayWidth: 30, surface: 'grass',
     apron: { along: [320, 520], cross: [40, 110] },
     approach: 'Farmland of the Plaine de Sorre at 703 m; open tableland both ways, Puy de Sorre (210 m high) 10 km north-north-east.' }),
-  site({ id: 'vauclair-altiport', name: 'Plan de Vauclair', kind: 'mountain', region: 'northern-glaciers',
+  site({ id: 'plan-de-vauclair', name: 'Plan de Vauclair', kind: 'mountain', region: 'northern-glaciers',
     x: -4000, z: -50000, elevation: 1483, headingDegrees: 95, runwayLength: 1200, runwayWidth: 30, surface: 'asphalt',
     apron: { along: [380, 650], cross: [35, 140] },
     approach: 'On the outwash floor of Val Vauclair at 1,483 m: walls rise 350 m 2 km either side; approaches along the trough only.' }),

@@ -80,7 +80,7 @@ Headings are the primary runway's landing direction, true, clockwise from north 
 | Aurin Côte (`aurin-cote`) | Long commercial | 11000, 44000 | 53 m (51–57) | 10 / 28 (100° / 280°) | 3,000 × 45 m | Asphalt | 800–2200 / −480…−90 (north) | 10: 9523, 43740 · 28: 12477, 44260 |
 | Port d'Aurin (`port-aurin`) | Regional, lakeside | −7500, 45500 | 20 m (16–21) | 09 / 27 (085° / 265°) | 1,800 × 30 m | Asphalt | 600–1150 / −300…−60 (north) | 09: −8397, 45578 · 27: −6603, 45422 |
 | Sorre Meadow (`sorre-meadow`) | Rural grass | −49000, 23000 | 703 m (701–703) | 02 / 20 (020° / 200°) | 900 × 30 m | Grass | 320–520 / +40…+110 (east) | 02: −49154, 23423 · 20: −48846, 22577 |
-| Plan de Vauclair (`vauclair-altiport`) | Mountain | −4000, −50000 | 1,483 m (1,481–1,487) | 10 / 28 (095° / 275°) | 1,200 × 30 m | Asphalt | 380–650 / +35…+140 (south) | 10: −4598, −50052 · 28: −3402, −49948 |
+| Plan de Vauclair (`plan-de-vauclair`) | Mountain | −4000, −50000 | 1,483 m (1,481–1,487) | 10 / 28 (095° / 275°) | 1,200 × 30 m | Asphalt | 380–650 / +35…+140 (south) | 10: −4598, −50052 · 28: −3402, −49948 |
 
 **Grading footprint** (airports.js `footprint` + `GRADING`: flat to 250 m beyond the footprint, then easing back over 700 m along and 300 m across):
 
