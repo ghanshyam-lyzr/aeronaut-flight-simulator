@@ -22,6 +22,7 @@ import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
 import { createVelaCockpit } from './vela-cockpit.js';
 import { createUltralight, createUltralightCockpit } from './ultralight.js';
 import { createGyro, createGyroCockpit } from './gyro.js';
+import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -407,6 +408,12 @@ function createVela() {
   nav(0, 0.66, 7.6, '#fff6df');
   nav(0, 3.58, 6.6, '#ff583d', true);
   nav(0, -1.0, -0.6, '#ff583d', true);
+
+  // Parts fixed to the airframe or to one moving pivot (a control surface or gear leg) draw once per
+  // material there; the fans spin, so they stay apart.
+  const frames = [];
+  group.traverse(o => { if (o === group || (o.isGroup && !o.isMesh)) frames.push(o); });
+  for (const frame of frames) batchStaticMeshes(frame, engines.map(({ fan }) => fan));
 
   let clock = 0, gearPosition = 0, flapAngle = 0, lastBank = null, lastPitch = 0, lastHeading = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };

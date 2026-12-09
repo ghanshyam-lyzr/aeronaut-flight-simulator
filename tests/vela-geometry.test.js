@@ -7,7 +7,10 @@ import { disposeObject } from '../src/helicopter.js';
 // Recorded from 5515946 before changing Vela's grid storage. Covers the whole
 // procedural model, including lofts, windshield, topology, normals and UVs.
 // Browser-only canvas decals are checked separately by the browser benchmark.
-const expected = '26e3dbfdc058439376864415ce454d421f4d8d00bd8b56df2a2b7bf3bf90c746';
+// Re-recorded when its fixed parts were batched per material (static-batch.js):
+// the same 63,416 triangles in airframe space, every corner within 0.001 m, same
+// materials and shadow flags (see docs/aircraft-batching-performance.md).
+const expected = 'bc5b26d531461e41da6015bf5a53832f536bd105d877e243da436767811f888d';
 
 test('Vela construction preserves its complete geometry and initial transforms', () => {
   const aircraft = createAircraft('jet'), hash = createHash('sha256');

@@ -2,6 +2,7 @@ import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE } from './fleet-models.js';
+import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -344,6 +345,12 @@ export function create737() {
   }
   nav(-17.1, 0.05, 4.6, 'hsl(4, 100%, 60%)'); nav(17.1, 0.05, 4.6, 'hsl(158, 100%, 67%)');
   nav(0, 1.1, 19.6, 'hsl(48, 100%, 92%)'); nav(0, 2.0, -1, 'hsl(4, 100%, 60%)', true); nav(0, -2.2, -1, 'hsl(4, 100%, 60%)', true);
+
+  // Parts fixed to the airframe or to one moving pivot (a control surface, spoiler, gear leg or reverser
+  // sleeve) draw once per material there; the fans spin and the beacons flash, so they stay apart.
+  const moving = [...engines, ...navigation.map(({ bulb }) => bulb)], frames = [];
+  group.traverse(o => { if (o === group || (o.isGroup && !o.isMesh)) frames.push(o); });
+  for (const frame of frames) batchStaticMeshes(frame, moving);
 
   let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 }, turn = new THREE.Quaternion();
