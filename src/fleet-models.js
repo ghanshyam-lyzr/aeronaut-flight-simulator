@@ -5,7 +5,7 @@ import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createLightRig } from './aircraft-lights.js';
-import { slideCanopy, swingDoor } from './sliding-canopy.js';
+import { slideCanopy, swingDoor, lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -63,7 +63,9 @@ export function createFleetAircraft(id) {
   };
   const propTips = d.props ? materials.stripe.clone() : null; // Preserve blade safety markings when exterior paint changes.
   const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] }, gears = [], rotors = [], lights = [];
-  let cabinDoor = null;
+  let cabinDoor = null, airstair = null;
+  // Twin-engine cabins board through a rear left airstair door: its start along the hull and its width in metres.
+  const stairDoor = { twin: [0.6, 0.8], commuter: [0.62, 0.85] }[id];
   function part(geometry, material, parent = group, name = '') {
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -117,7 +119,25 @@ export function createFleetAircraft(id) {
         part(geometry.translate(-hinge.x, -hinge.y, -hinge.z), material, cabinDoor);
       }
     } else part(patch(0.025, 0.22, 1.22), materials.glass);
+    const stairSpan = side < 0 && stairDoor ? [(stairDoor[0] - 0.5) * d.length - 0.3, (stairDoor[0] - 0.5) * d.length + stairDoor[1] + 0.3] : null;
+    if (stairSpan) {
+      // Hull patch between two lifts and angles (0 is the side, π/2 the roof) over the door's length.
+      const t0 = stairDoor[0], t1 = t0 + stairDoor[1] / d.length, A0 = -0.75, A1 = 0.55;
+      const skin = (lift, a0, a1, rows = 4) => grid(rows, 6, (u, v) => { const t = mix(t0, t1, u), [rx, ry, cy] = section(t), a = mix(a0, a1, v); return [side * (rx + lift) * Math.cos(a), cy + (ry + lift) * Math.sin(a), (t - 0.5) * d.length]; }, true);
+      part(skin(0.016, A0, A1), materials.dark); // the doorway, hidden behind the shut door
+      const [rx, ry, cy] = section((t0 + t1) / 2), hinge = new THREE.Vector3(side * (rx + 0.036) * Math.cos(A0), cy + (ry + 0.036) * Math.sin(A0), (t0 + t1 - 1) / 2 * d.length);
+      airstair = new THREE.Group(); airstair.name = 'airstair door'; airstair.position.copy(hinge); group.add(airstair);
+      for (const [geometry, material] of [[skin(0.036, A0, A1), materials.paint], [skin(0.04, -0.1575, -0.0825, 2), materials.accent], [skin(0.04, -0.2875, -0.2125, 2), materials.stripe]]) {
+        part(geometry.translate(-hinge.x, -hinge.y, -hinge.z), material, airstair);
+      }
+      // Treads on the inner face: they face up once the door has folded down.
+      for (let i = 1; i <= 3; i++) {
+        const a = mix(A0, A1, i / 4), tread = part(new THREE.BoxGeometry(0.16, 0.03, stairDoor[1] * 0.8), materials.dark, airstair, 'airstair tread');
+        tread.position.set(side * (rx + 0.036) * Math.cos(a) - hinge.x - side * 0.08, cy + (ry + 0.036) * Math.sin(a) - hinge.y, 0);
+      }
+    }
     if (!small) for (let z = -d.length * 0.21; z < d.length * 0.27; z += id === 'widebody' ? 1.15 : 1.05) {
+      if (stairSpan && z > stairSpan[0] && z < stairSpan[1]) continue; // no cabin window where the door hangs
       ellipsoid(side * (d.radius + 0.015), d.height * 0.3, z, 0.025, 0.21, 0.14, materials.glass);
     }
     if (id === 'trainer' || id === 'bush') {
@@ -318,7 +338,7 @@ export function createFleetAircraft(id) {
   const pivots = [];
   group.traverse(o => { if (o !== group && o.isGroup && !o.isMesh && o.name !== 'propeller') pivots.push(o); });
   for (const pivot of pivots) batchStaticMeshes(pivot, lights);
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0, doorOpening = 0;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0, doorOpening = 0, stairOpening = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
   const stance = mountTailSit(group, axleY, d.gearZ), root = stance.root;
@@ -329,6 +349,7 @@ export function createFleetAircraft(id) {
       if (d.tailwheel) stance.update(dt, type, state);
       if (canopySlide) canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, canopySlide);
       if (cabinDoor) doorOpening = swingDoor(cabinDoor, doorOpening, state, dt, -1);
+      if (airstair) stairOpening = lowerAirstair(airstair, stairOpening, state, dt);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
       if (reversers.length) {
         reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
@@ -367,6 +388,7 @@ export function createFleetAircraft(id) {
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get canopy() { return canopySlide ? canopyOpening : null; },
     get door() { return cabinDoor ? doorOpening : null; },
+    get airstair() { return airstair ? stairOpening : null; },
     get sit() { return d.tailwheel ? stance.sit : 0; },
     setCockpit(enabled) { root.visible = !enabled; },
     dispose() { disposeObject(root); },

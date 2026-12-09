@@ -29,3 +29,14 @@ export function swingDoor(door, position, state, dt, side) {
   door.rotation.y = side * next * DOOR_SWING;
   return next;
 }
+
+/** Seconds for an airstair door to fold down or up, and how far it folds about its bottom hinge, radians (about 100°). */
+export const AIRSTAIR_TIME = 2.5, AIRSTAIR_DROP = 1.75;
+
+/** Folds a left-side airstair door outward and down about its bottom hinge (an axis along the fuselage). Returns 0 shut to 1 down. */
+export function lowerAirstair(stair, position, state, dt) {
+  const target = parkedAtIdle(state) ? 1 : 0;
+  const next = (state.flightTime ?? 1) < 0.05 ? target : position + THREE.MathUtils.clamp(target - position, -dt / AIRSTAIR_TIME, dt / AIRSTAIR_TIME);
+  stair.rotation.z = next * AIRSTAIR_DROP;
+  return next;
+}

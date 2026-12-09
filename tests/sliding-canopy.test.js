@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { EXPANDED_AIRCRAFT } from '../src/fleet-models.js';
 import { canopyOpen, CANOPY_TRAVEL_TIME } from '../src/sliding-canopy.js';
 import { createAircraft } from '../src/aircraft.js';
@@ -62,5 +62,47 @@ test('only the high-wing trainer and bush plane hang a swinging door', () => {
   for (const id of EXPANDED_AIRCRAFT) {
     const a = createAircraft(id); a.update(0.01, 0, parked);
     assert.equal(a.door, ['trainer', 'bush'].includes(id) ? 1 : null, id); a.dispose();
+  }
+});
+
+// Twin-engine cabins: a rear left airstair door folds down about its bottom hinge, treads up, when parked.
+for (const id of ['twin', 'commuter']) test(`${id}: the rear airstair door folds outward and down when parked and closes for flight`, () => {
+  const a = createAircraft(id), stair = a.group.getObjectByName('airstair door');
+  assert.ok(stair && stair.position.x < 0 && stair.position.z > 0, 'hung on the left, aft of the wing');
+  const treads = []; stair.traverse(o => { if (o.name === 'airstair tread') treads.push(o); }); assert.equal(treads.length, 3);
+  const box = () => { a.group.updateMatrixWorld(true); return new Box3().setFromObject(stair, true); };
+  a.update(0.01, 0, { ...parked, spool: 0.6 }); assert.equal(a.airstair, 0); const shut = box();
+  a.update(0.01, 0, parked); assert.equal(a.airstair, 1); const down = box();
+  assert.ok(down.min.x < shut.min.x - 0.4, 'folds outward');
+  assert.ok(down.max.y < shut.max.y - 0.4, 'and down');
+  // Folded down, every tread sits above the door's own skin, on its inner face.
+  const skin = stair.children.find(o => o.isMesh && o.material === a.materials.paint);
+  for (const tread of treads) {
+    const t = new Box3().setFromObject(tread, true), below = new Box3().setFromObject(skin, true);
+    assert.ok(t.max.y > below.min.y, 'tread on the upper face');
+  }
+  // Doorway: no cabin window floats where the door hangs.
+  a.update(0.01, 0, { ...parked, spool: 0.6 }); a.group.updateMatrixWorld(true);
+  const doorway = box(), point = new Vector3(); let windowVertices = 0;
+  a.group.traverse(o => {
+    if (!o.isMesh || o.material !== a.materials.glass) return;
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      point.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      if (point.x < 0 && point.z > doorway.min.z && point.z < doorway.max.z && point.y > doorway.min.y && point.y < doorway.max.y) windowVertices++;
+    }
+  });
+  assert.equal(windowVertices, 0, 'no cabin window inside the doorway');
+  a.update(0.01, 0, parked); assert.equal(a.airstair, 1);
+  const s = { ...parked, flightTime: 1, spool: 0.6 };
+  a.update(1.25, 0.6, s); assert.ok(Math.abs(a.airstair - 0.5) < 1e-9); a.update(2, 0.6, s); assert.equal(a.airstair, 0);
+  a.update(5, 0.6, { ...s, grounded: false, spool: 0.2, speed: 80 }); assert.equal(a.airstair, 0, 'never down in flight');
+  a.dispose();
+});
+
+test('only the twin-engine fleet-builder cabins carry an airstair', () => {
+  for (const id of EXPANDED_AIRCRAFT) {
+    const a = createAircraft(id); a.update(0.01, 0, parked);
+    assert.equal(a.airstair, ['twin', 'commuter'].includes(id) ? 1 : null, id); a.dispose();
   }
 });
