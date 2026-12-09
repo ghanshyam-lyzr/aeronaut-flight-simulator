@@ -216,3 +216,11 @@ In flight on screens wider than 800 px, the instruments are frosted glass over t
   - Clean keeps only the warnings, for screenshots.
   - The classic shell keeps the old H.
 - The tower's radio sits in the left column under the mission card, clear of the tapes.
+
+### Glass HUD on phones
+On phones (550 px and narrower) the glass HUD fits round the touch controls. Tablets (551–800 px) keep the classic layout for now.
+- **Top:** the top bar floats over the sky with round glass buttons. The mission card becomes a slim glass pill (mode and assist), with the camera chip under it, and the map stays at the top right.
+- **Removed:** the weather pill, the telemetry grid and the footer.
+- **Edge tapes:** slim speed and altitude tapes (58 × 190 px) at the screen edges, at 52% of the height. Vertical speed sits on the altitude tape's inner side.
+- **Ladder:** the pitch ladder and bank scale shrink to 62%, and the ILS bars sit between the tapes.
+- **Systems bar:** a compact bar across the bottom (power arc, gear, flaps, a heading cell instead of the heading tape, G, clock and pause). The touch controls sit just above it.

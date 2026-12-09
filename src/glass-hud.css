@@ -95,3 +95,43 @@ button.ghud-cell:hover{background:hsl(0 0% 100% / .08)}
 .ghud-mode{display:none;position:absolute;left:50%;top:22px;z-index:30;margin:0;transform:translate(-50%,-8px);align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:hsl(210 18% 8% / .62);border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(12px);font-size:13px;color:var(--foreground);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 .ghud-mode.show{opacity:1;transform:translate(-50%,0)}
 .ghud-mode span{font-family:var(--numbers);font-size:13px;color:var(--muted)}
+
+/* Phones (550 px and narrower): the same glass, fitted round the touch controls. The top bar floats, the mission card
+   becomes a slim pill, the telemetry grid and footer give way to edge tapes and a compact systems bar (heading as a
+   cell), and the touch controls sit just above the bar. Tablets keep the classic layout. */
+.ghud-hdg-cell{display:none!important}
+@media(max-width:550px){
+  body.glass-hud .topbar{position:absolute;inset:0 0 auto;z-index:20;height:54px;background:linear-gradient(hsl(210 25% 4% / .55),transparent);border:0;box-shadow:none}
+  body.glass-hud .brand-sub{display:none}
+  body.glass-hud .header-right .icon-btn{background:hsl(210 20% 8% / .42);border:1px solid hsl(0 0% 100% / .14);border-radius:50%;backdrop-filter:blur(10px)}
+  body.glass-hud .flight-stage{height:100%}
+  body.glass-hud .control-strip,body.glass-hud .environment-panel,body.glass-hud .scene-label,body.glass-hud .mission-panel .mission-entry,
+  body.glass-hud .mission-panel h1,body.glass-hud .mission-panel .location-line,body.glass-hud .mission-panel .mission-details{display:none!important}
+  body.glass-hud .instruments{visibility:hidden;pointer-events:none}
+  body.glass-hud .mission-panel{top:58px;left:12px;width:auto;max-width:200px;padding:8px 12px;border-radius:12px;background:hsl(210 18% 8% / .5);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px)}
+  body.glass-hud .mission-panel .mission-action{margin:6px -12px -8px;padding:6px 12px}
+  body.glass-hud .map-panel,body.glass-hud .view-tools,body.glass-hud .radio{background:hsl(210 18% 8% / .5);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px)}
+  body.glass-hud .map-panel{top:58px;right:12px}
+  body.glass-hud .touch-controls{bottom:86px}
+  body.glass-hud .view-tools{top:136px;bottom:auto;left:12px}
+  body.glass-hud .right-tools{top:296px;right:12px}
+  body.glass-hud .header-right{gap:6px}body.glass-hud .header-right .icon-btn{width:34px;height:34px}
+  /* The ILS bars fit between the tapes: glide slope inside the altitude tape, localizer below the tape captions. */
+  body.glass-hud .ap-ils-gs{left:96px;top:-75px;height:150px}
+  body.glass-hud .ap-ils-loc{top:150px}
+  body.glass-hud .ghud{display:block}
+  body.glass-hud .ghud-heading,body.glass-hud .ghud-wind,body.glass-hud #ghud-trim{display:none!important}
+  body.glass-hud .ghud-hdg-cell{display:flex!important}
+  .ghud-tape{top:calc(52% - 95px);width:58px;height:190px;border-radius:12px}
+  .ghud-speed{left:10px}.ghud-alt{left:auto;right:10px}
+  .ghud-readout{height:32px;margin-top:-16px;border-radius:7px}.ghud-readout b{font-size:19px}
+  .ghud-speed .ghud-readout{left:3px;right:9px}.ghud-alt .ghud-readout{left:9px;right:3px}
+  .ghud-under{font-size:13px}.ghud-unit{font-size:11px;top:-17px}
+  .ghud-alt:before{right:auto;left:-9px;top:20px;bottom:20px;width:3px}.ghud-alt:after{right:auto;left:-11px;width:7px;height:7px;transform:translateY(calc(var(--vs, 0) * -75px))}
+  .ghud-bar{left:10px;right:10px;bottom:10px;transform:none;justify-content:space-between;gap:0;padding:5px 6px;border-radius:14px}
+  .ghud-bar b{font-size:17px}.ghud-bar small{font-size:10px}
+  .ghud-cell{min-width:0;padding:3px 6px}
+  .ghud-power{gap:4px;padding:0 6px 0 2px}.ghud-arc{width:40px;height:28px}.ghud-power>span{min-width:38px}.ghud-power b{font-size:18px}
+  .ghud-clock{gap:4px;padding-left:6px;margin-left:0;font-size:14px}.ghud-clock span{min-width:36px}.ghud-clock button{width:28px;height:28px}
+  .ghud-clock #ghud-reset{display:none}
+}

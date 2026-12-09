@@ -35,7 +35,8 @@ export function createGlassHud(root, api) {
       <button class="ghud-cell" id="ghud-gear" title="Landing gear (G)"><small>Gear</small><b id="ghud-gear-state">UP</b><i class="ghud-lights"><s></s><s></s><s></s></i></button>
       <button class="ghud-cell" id="ghud-flaps" title="Flaps (F)"><small>Flaps</small><b id="ghud-flaps-state">0°</b></button>
       <button class="ghud-cell" id="ghud-trim" title="Pitch trim ([ ] or T)"><small>Trim</small><b id="ghud-trim-state">0.0</b></button>
-      <div class="ghud-cell"><small>G</small><b id="ghud-g">1.0</b></div>
+      <div class="ghud-cell ghud-hdg-cell"><small>HDG</small><b id="ghud-hdg-cell">360</b></div>
+      <div class="ghud-cell ghud-g-cell"><small>G</small><b id="ghud-g">1.0</b></div>
       <div class="ghud-cell ghud-wind"><small>Wind</small><b><span id="ghud-wind">0</span><svg id="ghud-wind-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.5v-11M4.5 7 8 3l3.5 4"/></svg></b></div>
       <div class="ghud-clock"><span id="ghud-time">00:00</span><button id="ghud-reset" aria-label="Restart flight (R)" title="Restart flight (R)">${SVG('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}</button><button id="ghud-pause" aria-label="Pause flight (P)" title="Pause flight (P)">${SVG('<path d="M8 5v14M16 5v14"/>')}</button></div>
     </div>`;
@@ -130,7 +131,7 @@ export function createGlassHud(root, api) {
     el.style.setProperty('--vs', vsPointer(s.verticalSpeed).toFixed(3));
     const heading = ((s.heading ?? 0) * 180 / Math.PI + 360) % 360, selected = Number(text('heading-bug-value'));
     headingTape(canvases.heading, heading, Number.isFinite(selected) && text('heading-bug-value') !== '---' ? selected : null);
-    $('ghud-hdg').textContent = String(Math.round(heading) % 360 || 360).padStart(3, '0');
+    $('ghud-hdg').textContent = $('ghud-hdg-cell').textContent = String(Math.round(heading) % 360 || 360).padStart(3, '0');
     // Systems: the power gauge, and the classic strip's own readouts for gear, flaps and trim.
     const power = Math.max(0, Math.min(1, s.throttle ?? 0));
     $('ghud-arc').style.strokeDasharray = `${(power * 81.7).toFixed(1)} 200`;
@@ -158,15 +159,16 @@ export function createGlassHud(root, api) {
     const f = fit(ladderCanvas); if (!f) return;
     const { c } = f, cx = w / 2, cy = h / 2, s = api.state();
     // The ladder about the view's centre, rolled with the bank; lines fade toward the edge of the ladder.
-    const fov = camera.fov || 60, { lines, angle } = attitudeLadder(s.pitch ?? 0, s.bank ?? 0, h / fov), reach = Math.min(170, h * .24);
-    c.save(); c.beginPath(); c.rect(cx - 236, h * .1, 472, h * .8); c.clip();
+    // Phones get a smaller ladder that fits between the edge tapes.
+    const k = w < 551 ? .62 : 1, fov = camera.fov || 60, { lines, angle } = attitudeLadder(s.pitch ?? 0, s.bank ?? 0, h / fov), reach = Math.min(170 * k, h * .24);
+    c.save(); c.beginPath(); c.rect(cx - 236 * k, h * .1, 472 * k, h * .8); c.clip();
     c.translate(cx, cy); c.rotate(angle);
     c.textAlign = 'center'; c.font = `500 12px 'Barlow Condensed', sans-serif`;
     for (const line of lines) {
       const alpha = Math.max(0, Math.min(1, 1 - (Math.abs(line.offset) - reach * .55) / (reach * .45)));
       if (alpha <= 0) continue;
       c.save(); c.translate(0, -line.offset); c.globalAlpha = alpha;
-      const horizon = line.pitch === 0, half = horizon ? 220 : 72, gap = horizon ? 44 : 30, tick = line.pitch > 0 ? 8 : -8;
+      const horizon = line.pitch === 0, half = (horizon ? 220 : 72) * k, gap = (horizon ? 44 : 30) * k, tick = line.pitch > 0 ? 8 : -8;
       const path = () => { c.beginPath(); c.moveTo(-half, horizon ? 0 : tick); c.lineTo(-half, 0); c.lineTo(-gap, 0); c.moveTo(gap, 0); c.lineTo(half, 0); c.lineTo(half, horizon ? 0 : tick); };
       c.setLineDash(line.pitch < 0 ? [7, 5] : []);
       path(); c.lineWidth = 3.4; c.strokeStyle = 'hsl(210 30% 4% / .45)'; c.stroke();
@@ -176,7 +178,7 @@ export function createGlassHud(root, api) {
     }
     c.restore();
     // Bank scale: fixed marks across the top of a circle round the centre; the pointer is the sky's, turning against the bank.
-    const r = Math.min(150, h * .21), mark = a => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+    const r = Math.min(150 * k, h * .21), mark = a => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
     c.save(); c.lineCap = 'round'; c.strokeStyle = 'hsl(60 20% 97% / .78)'; c.lineWidth = 1.4;
     c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2 - Math.PI / 3, -Math.PI / 2 + Math.PI / 3); c.stroke();
     for (const m of BANK_MARKS) for (const side of m ? [-1, 1] : [1]) {
