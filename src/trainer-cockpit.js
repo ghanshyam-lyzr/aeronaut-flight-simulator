@@ -13,6 +13,8 @@ const FT = 3.28084, KT = 1.94384, FPM = 196.85;
 
 /** Panel geometry: the top edge of the panel face sits this far below and ahead of the pilot's eye. */
 export const TRAINER_PANEL = { x: 0, y: -0.22, z: -1.8, tilt: -0.1, tile: 0.34 };
+/** Resting head pitch in cockpit view (radians, negative looks down): the six-pack's lower row clears the page instruments. */
+export const TRAINER_EYE_PITCH = -0.16;
 /** How far each control travels: yoke turn (rad) and pull (m), throttle knob (m), flap lever (rad), pedals (m). */
 export const TRAINER_TRAVEL = { yokeTurn: 0.95, yokePull: 0.07, throttle: 0.085, flapStep: 0.3, pedal: 0.05, trimTurn: 2.2 };
 
@@ -184,6 +186,8 @@ export function createTrainerCockpit(id = 'trainer') {
   let layout = 'wide', currentState, currentInputs, lastDraw = -Infinity, lastFlightTime = null;
   const keys = {};
   root.userData.panel = panel; root.userData.screens = screens;
+  // The resting head looks a little down over the glareshield, as a pilot's does, so the whole six-pack is in view.
+  root.userData.eyePitch = TRAINER_EYE_PITCH;
   root.userData.fit = aspect => {
     const next = aspect < 1.2 ? 'narrow' : 'wide';
     panel.scale.x = clamp(aspect / 1.45, 0.5, 1);

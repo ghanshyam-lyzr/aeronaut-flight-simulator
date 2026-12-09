@@ -41,3 +41,23 @@ npm test && npm run test:wasm && npm run build
 ```
 
 The screenshots are 1280×720 captures from headless Chromium with software WebGL, paused on final for runway 36 at Alpine Field; they show layout and legibility, not frame rate.
+
+## Milestone 2: see the whole panel, and look around
+
+The resting head in the Mira T2 now looks a little down over the glareshield, as a pilot's does, so both rows of the six-pack, the avionics stack and the engine cluster sit above the page instruments at 1280×720. Cockpit decks no longer hang on the camera: they sit on a rig fixed to the airframe at the pilot's eye point, and the camera turns inside it.
+
+Before (milestone 1, resting view):
+
+![Before: only the top row of gauges above the page instruments](mira-t2-3d-cockpit/before-run2-approach.png)
+
+After, same approach:
+
+![After: the whole six-pack and engine cluster in view](mira-t2-3d-cockpit/after-run2-approach.png)
+
+- **Drag to look around** in cockpit view (unless mouse steering is on, which keeps the mouse for flying): the head turns up to ±135° and from 63° down to 40° up, and the panel, posts and struts stay where they are on the airframe. **Wheel zooms** from a wide 89° to a 27° close-up of a gauge. **Double-click recentres**, as does changing view or aircraft. The toast on entering cockpit view says so.
+- `createCockpit` decks may set `userData.eyePitch` (radians, negative looks down); the trainer deck sets `TRAINER_EYE_PITCH`. Decks without it keep the straight-ahead view they had.
+
+![Looking right at the door post, sill and strut over the lake](mira-t2-3d-cockpit/after-run2-look-right.png)
+![Zoomed on the compass and gauges](mira-t2-3d-cockpit/after-run2-zoom.png)
+
+The captures were taken at the Performance preset with frames stepped under a virtual animation clock (software WebGL); they show layout, not frame rate.

@@ -198,7 +198,10 @@ let initialCamera=true, cockpit=createCockpit(settings.aircraft), toastTimeout, 
 // Three.js rebuilds GPU resources first; paused flights still need one fresh
 // scene draw after restoration, even without a resize or camera interaction.
 renderer.domElement.addEventListener('webglcontextrestored',()=>{sceneDirty=true;});
-camera.add(cockpit);cockpit.visible=false;
+// Cockpit decks hang on a rig at the pilot's eye point, fixed to the airframe, so the head can turn inside them (drag to look, wheel to zoom, double-click to recentre).
+const cockpitRig=new THREE.Group();cockpitRig.name='cockpit rig';scene.add(cockpitRig);cockpitRig.add(cockpit);cockpit.visible=false;
+const head={yaw:0,pitch:0,zoom:1};let headDrag=null;const headEuler=new THREE.Euler(0,0,0,'YXZ'),headQuat=new THREE.Quaternion();
+function recentreHead(){head.yaw=0;head.pitch=0;head.zoom=1;sceneDirty=true;}
 const weatherData={clear:{label:'Clear skies',icon:'sun',temperature:'18°C',time:'14:32'},golden:{label:'Golden hour',icon:'cloud-sun',temperature:'16°C',time:'18:45'},overcast:{label:'Cloud cover',icon:'cloud',temperature:'12°C',time:'11:20'}};
 const windChoices={calm:{label:'Calm',description:'Still air, as before.'},breeze:{label:'Breeze',description:'A steady wind; it drifts you off track.'},gusts:{label:'Gusts',description:'Stronger, gusting and veering wind.'}};
 const windReport=()=>{const t=windText(flight.wind.config);return t==='Calm'?'Wind calm':`Wind ${t}`;};
@@ -260,7 +263,7 @@ function setAircraft(id){autopilot.reset();
  const type=aircraftType(id);if(type.id===flight.type.id)return false;
  const was=activities.kind;cancelLanding(false);saveFlight();flight.setAircraft(type.id);settings.aircraft=type.id;saveSettings();
  scene.remove(aircraft.group);aircraft.dispose?.();aircraft=createAircraft(type.id);aircraft.paint.apply(loadAircraftTheme(type.id));scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);aircraft.setCockpit(view==='cockpit');
- camera.remove(cockpit);disposeObject(cockpit);cockpit=createCockpit(type.id);camera.add(cockpit);cockpit.visible=view==='cockpit';
+ cockpitRig.remove(cockpit);disposeObject(cockpit);cockpit=createCockpit(type.id);cockpitRig.add(cockpit);cockpit.visible=view==='cockpit';recentreHead();
  restart(false);updateAircraftLabels();toast(`${type.name} ready · ${was==='course'?'course cancelled · ':was==='crosswind'?'crosswind practice ended · ':was==='recovery'?'stall recovery ended · ':was==='mission'?'mission cancelled · ':''}a fresh start in the air`);return true;
 }
 // ?airport=<id>&runway=<nn> selects a field as the picker does; &start=runway or &start=approach begins there.
@@ -565,7 +568,7 @@ headingInput.addEventListener('input',()=>headingError(''));
 document.addEventListener('pointerdown',e=>{if(!headingSelect.hidden&&!headingSelect.contains(e.target)&&!headingBug.contains(e.target))closeHeadingSelect();},true);
 window.addEventListener('resize',placeHeadingSelect);
 altitudeControls=createAltitudeReminderUI({monitor:altitudeReminder,getState:()=>flight.state,finished:()=>activities.finished,clearControls,closeHeading:closeHeadingSelect,units:()=>settings.units});
-function setView(value,notify=true){sceneDirty=true;view=value;settings.camera=value;saveSettings();aircraft.setCockpit(view==='cockpit');if(cockpit)cockpit.visible=view==='cockpit';$('camera-label').textContent=({chase:'Chase camera',cockpit:'Cockpit view',orbit:'Orbit camera'})[view];initialCamera=true;if(notify)toast(`${$('camera-label').textContent}${view==='orbit'?' · drag to look around':''}`);}
+function setView(value,notify=true){sceneDirty=true;view=value;settings.camera=value;saveSettings();aircraft.setCockpit(view==='cockpit');if(cockpit)cockpit.visible=view==='cockpit';recentreHead();$('camera-label').textContent=({chase:'Chase camera',cockpit:'Cockpit view',orbit:'Orbit camera'})[view];initialCamera=true;if(notify)toast(`${$('camera-label').textContent}${view==='orbit'?' · drag to look around':view==='cockpit'?' · drag to look around, wheel to zoom':''}`);}
 function cycleView(){const views=['chase','cockpit','orbit'];setView(views[(views.indexOf(view)+1)%views.length]);}
 // Map and HUD toggles follow the map, whose height grows with its rows: a row over its top-right corner when the
 // weather panel leaves room, otherwise a column beside its top-left. Phones and a hidden map keep the stylesheet's place.
@@ -853,10 +856,11 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
 let orbitDrag=null;
-worldContainer.addEventListener('pointerdown',e=>{if(dialog.open||paused||flight.state.crashed)return;worldContainer.focus();if(view==='orbit'){orbitDrag={x:e.clientX,y:e.clientY};worldContainer.setPointerCapture(e.pointerId);}else if(settings.mouseSteering){mouse.active=true;worldContainer.setPointerCapture(e.pointerId);}});
-worldContainer.addEventListener('pointermove',e=>{if(orbitDrag){sceneDirty=true;orbitAngle-=(e.clientX-orbitDrag.x)*.008;orbitHeight=THREE.MathUtils.clamp(orbitHeight+(e.clientY-orbitDrag.y)*.09,-8,35);orbitDrag={x:e.clientX,y:e.clientY};}else if(mouse.active){const r=worldContainer.getBoundingClientRect();mouse.roll=THREE.MathUtils.clamp((e.clientX-r.left-r.width/2)/(r.width*.3),-1,1);mouse.pitch=THREE.MathUtils.clamp((flight.type.flight.rotorcraft?1:-1)*(e.clientY-r.top-r.height/2)/(r.height*.3),-1,1);queueControls(e.timeStamp/1000);}});
-const stopPointer=e=>{orbitDrag=null;mouse.active=false;mouse.pitch=0;mouse.roll=0;queueControls(e.timeStamp/1000);};worldContainer.addEventListener('pointerup',stopPointer);worldContainer.addEventListener('pointercancel',stopPointer);worldContainer.addEventListener('lostpointercapture',stopPointer);
-worldContainer.addEventListener('wheel',e=>{if(view==='orbit'){e.preventDefault();sceneDirty=true;orbitDistance=THREE.MathUtils.clamp(orbitDistance+e.deltaY*.025,18,85);}},{passive:false});
+worldContainer.addEventListener('pointerdown',e=>{if(dialog.open||paused||flight.state.crashed)return;worldContainer.focus();if(view==='orbit'){orbitDrag={x:e.clientX,y:e.clientY};worldContainer.setPointerCapture(e.pointerId);}else if(view==='cockpit'&&!settings.mouseSteering){headDrag={x:e.clientX,y:e.clientY};worldContainer.setPointerCapture(e.pointerId);}else if(settings.mouseSteering){mouse.active=true;worldContainer.setPointerCapture(e.pointerId);}});
+worldContainer.addEventListener('pointermove',e=>{if(headDrag){sceneDirty=true;head.yaw=THREE.MathUtils.clamp(head.yaw-(e.clientX-headDrag.x)*.0045/head.zoom,-2.4,2.4);head.pitch=THREE.MathUtils.clamp(head.pitch-(e.clientY-headDrag.y)*.0045/head.zoom,-1.1,0.7);headDrag={x:e.clientX,y:e.clientY};}else if(orbitDrag){sceneDirty=true;orbitAngle-=(e.clientX-orbitDrag.x)*.008;orbitHeight=THREE.MathUtils.clamp(orbitHeight+(e.clientY-orbitDrag.y)*.09,-8,35);orbitDrag={x:e.clientX,y:e.clientY};}else if(mouse.active){const r=worldContainer.getBoundingClientRect();mouse.roll=THREE.MathUtils.clamp((e.clientX-r.left-r.width/2)/(r.width*.3),-1,1);mouse.pitch=THREE.MathUtils.clamp((flight.type.flight.rotorcraft?1:-1)*(e.clientY-r.top-r.height/2)/(r.height*.3),-1,1);queueControls(e.timeStamp/1000);}});
+const stopPointer=e=>{orbitDrag=null;headDrag=null;mouse.active=false;mouse.pitch=0;mouse.roll=0;queueControls(e.timeStamp/1000);};worldContainer.addEventListener('pointerup',stopPointer);worldContainer.addEventListener('pointercancel',stopPointer);worldContainer.addEventListener('lostpointercapture',stopPointer);
+worldContainer.addEventListener('wheel',e=>{if(view==='orbit'){e.preventDefault();sceneDirty=true;orbitDistance=THREE.MathUtils.clamp(orbitDistance+e.deltaY*.025,18,85);}else if(view==='cockpit'){e.preventDefault();sceneDirty=true;head.zoom=THREE.MathUtils.clamp(head.zoom-e.deltaY*.0012,0.75,2.5);}},{passive:false});
+worldContainer.addEventListener('dblclick',()=>{if(view==='cockpit')recentreHead();});
 const yoke=$('touch-yoke'),knob=$('yoke-knob');let yokeId=null;
 function yokeMove(e){const r=yoke.getBoundingClientRect(),dx=THREE.MathUtils.clamp((e.clientX-r.left-r.width/2)/39,-1,1),dy=THREE.MathUtils.clamp((e.clientY-r.top-r.height/2)/39,-1,1);touch.roll=dx;touch.pitch=flight.type.flight.rotorcraft?dy:-dy;knob.style.transform=`translate(${dx*29}px,${dy*29}px)`;queueControls(e.timeStamp/1000);}
 yoke.addEventListener('pointerdown',e=>{e.preventDefault();if(yokeId!==null||paused||dialog.open||flight.state.crashed)return;yokeId=e.pointerId;yoke.setPointerCapture(e.pointerId);yokeMove(e);});yoke.addEventListener('pointermove',e=>{if(e.pointerId===yokeId)yokeMove(e);});
@@ -1056,7 +1060,8 @@ function updateCamera(dt){
  camera.up.set(0,1,0);if(free)camera.up.applyQuaternion(frame);
  if(view==='cockpit'){
   cockpit.userData.fit?.(camera.aspect);
-  offset.fromArray(flight.type.cockpitOffset??[0,heli?0.65:1.05,heli?-1.25:-1.8]).applyQuaternion(s.quaternion);camera.position.copy(s.position).add(offset);camera.quaternion.copy(s.quaternion);camera.fov=67;
+  offset.fromArray(flight.type.cockpitOffset??[0,heli?0.65:1.05,heli?-1.25:-1.8]).applyQuaternion(s.quaternion);cockpitRig.position.copy(s.position).add(offset);cockpitRig.quaternion.copy(s.quaternion);
+  headEuler.set(head.pitch+(cockpit.userData.eyePitch??0),head.yaw,0);headQuat.setFromEuler(headEuler);camera.position.copy(cockpitRig.position);camera.quaternion.copy(s.quaternion).multiply(headQuat);camera.fov=67/head.zoom;
  }else{
   if(view==='orbit')offset.set(Math.sin(orbitAngle)*orbitDistance,orbitHeight,Math.cos(orbitAngle)*orbitDistance).multiplyScalar(scale*(heli?1:THREE.MathUtils.clamp(1.2/camera.aspect,1,2.3)));
   else {const portraitFactor=THREE.MathUtils.clamp(1.2/camera.aspect,1,2.3);offset.set(0,(heli?6.2:8.3)*portraitFactor,(heli?19:23)*portraitFactor).multiplyScalar(scale*settings.chaseDistance);}
