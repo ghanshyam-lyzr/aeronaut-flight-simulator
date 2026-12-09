@@ -41,7 +41,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /**
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
- * mission(kind), settings(), log(), explore(); optionally catalog() ({ count, kinds }) and missions() for the mission catalog.
+ * mission(kind), settings(), log(), explore(); optionally catalog() ({ count, kinds }) and missions() for the mission catalog,
+ * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen().
  */
 export function createMainMenu(root, api) {
   root.innerHTML = `<section class="main-menu" id="main-menu" aria-label="Main menu" hidden>
@@ -82,7 +83,8 @@ export function createMainMenu(root, api) {
     $('menu-airport-label').textContent = `${a.name} · ${a.ident} · runway ${a.runway}`;
     $('menu-weather-label').textContent = api.weather?.() ?? '';
     const c = careerSummary(api.flights(), api.records(), api.fleet);
-    $('menu-career-detail').textContent = c.flights ? `${api.formatTime(c.time)} flown · ${c.landings} landing${c.landings === 1 ? '' : 's'}` : 'Your pilot record starts with your first flight';
+    const pilot = api.career?.();
+    $('menu-career-detail').textContent = pilot ? `${pilot.rank} · ${pilot.balance}` : c.flights ? `${api.formatTime(c.time)} flown · ${c.landings} landing${c.landings === 1 ? '' : 's'}` : 'Your pilot record starts with your first flight';
     if (panel) showPanel(panel);
   }
 
@@ -99,11 +101,13 @@ export function createMainMenu(root, api) {
       if (catalog) body.querySelector('#menu-catalog').onclick = () => api.missions();
     } else {
       const c = careerSummary(api.flights(), api.records(), api.fleet), u = api.units();
-      body.innerHTML = `<h2>Career</h2><p class="menu-panel-lead">Your pilot record on this browser.</p>
+      const pilot = api.career?.();
+      body.innerHTML = `<h2>Career</h2><p class="menu-panel-lead">Your pilot record on this browser.</p>${pilot ? `<div class="menu-pilot"><strong>${esc(pilot.name)}</strong><span>${esc(pilot.rank)} · ${esc(pilot.balance)}</span><small>${pilot.points.toLocaleString('en')} points · ${pilot.missions} of ${pilot.missionsTotal} missions · ${pilot.ratings} of ${pilot.ratingsTotal} ratings · ${pilot.owned} of ${pilot.fleetSize} aircraft owned</small><button class="menu-link" id="menu-open-career">Open career: rank, ratings, pay and hangar</button></div>` : ''}
         <dl class="menu-record"><div><dt>Time flown</dt><dd>${api.formatTime(c.time)}</dd></div><div><dt>Distance</dt><dd>${(c.distance / 1852).toFixed(1)}<small>NM</small></dd></div><div><dt>Landings</dt><dd>${c.landings}</dd></div><div><dt>Aircraft flown</dt><dd>${c.typesFlown}<small>of ${c.fleetSize}</small></dd></div></dl>
         <h3>Personal-best landings</h3>${c.bests.length ? `<ol class="menu-bests">${c.bests.slice(0, 6).map(b => `<li><span>${esc(b.name)}</span><b class="${b.grade.tone}">${measure('climb', b.sink, u)} ${unitLabel('climb', u)} · ${b.grade.label}</b></li>`).join('')}</ol>` : '<p class="menu-empty">Land gently in free flight to set your first personal best.</p>'}
         <button class="menu-link" id="menu-open-log">Open the flight log</button>`;
       $('menu-open-log').onclick = () => api.log();
+      if (pilot) $('menu-open-career').onclick = () => api.careerScreen();
     }
     $('menu-panel').hidden = false;
     root.querySelectorAll('[data-menu-panel]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.menuPanel === kind)));

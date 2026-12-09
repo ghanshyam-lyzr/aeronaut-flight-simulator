@@ -24,7 +24,7 @@ export function missionCardMarkup(mission, progress, typeId) {
 }
 
 /** The Missions screen body: totals, then every kind with its missions. */
-export function missionsScreenMarkup({ missions, progress, typeId }) {
+export function missionsScreenMarkup({ missions, progress, typeId, career = null }) {
   const totals = missionTotals(progress, missions);
   const sections = Object.entries(MISSION_KINDS).map(([id, kind]) => {
     const list = missionsOfKind(id).filter(m => missions.includes(m));
@@ -32,6 +32,7 @@ export function missionsScreenMarkup({ missions, progress, typeId }) {
     return `<section class="mission-section"><h3 class="dialog-section-title mission-section-title"><i data-lucide="${kind.icon}"></i>${kind.label}s <span>${escape(kind.summary)}</span></h3><div class="mission-grid">${list.map(m => missionCardMarkup(m, progress, typeId)).join('')}</div></section>`;
   }).join('');
   return `<div class="dialog-body missions-body"><div class="mission-totals"><div><span>Missions flown</span><strong>${totals.completed} <small>of ${totals.total}</small></strong></div><div><span>Stars</span><strong>${totals.stars} <small>of ${totals.maxStars}</small></strong></div><div><span>Career points</span><strong>${totals.score.toLocaleString('en')}</strong></div></div>`
+    + (career ? `<button class="career-entry" id="open-career"><span class="career-entry-main"><i data-lucide="id-card"></i><span><strong>${escape(career.name)}</strong><span>${escape(career.line)}</span></span></span><span class="career-entry-go">Career <i data-lucide="arrow-up-right"></i></span></button>` : '')
     + `<p class="mission-intro">Every mission has a briefing, objectives on the card and in the world, a score out of 1,500 and a result. Fly it in the aircraft it was written for, or any that suits it; bests are kept on this browser.</p>${sections}</div>`;
 }
 
@@ -50,14 +51,14 @@ const objectiveLine = o => {
 };
 
 /** The brief: eyebrow, aircraft, text, objectives, limits, scoring and either the start button or why not. */
-export function missionBriefMarkup({ mission, type, progress, availability }) {
+export function missionBriefMarkup({ mission, type, progress, availability, extra = '' }) {
   const kind = MISSION_KINDS[mission.kind], rec = aircraftType(mission.aircraft.recommended), best = progress[mission.id], dest = missionDestination(mission), length = missionLength(mission);
   const limits = [mission.limits.ceiling ? `stay below ${mission.limits.ceiling.toLocaleString('en')} m` : '', mission.limits.floor ? `stay above ${mission.limits.floor} m over the ground` : '', `finish within ${formatMissionTime(mission.limits.time ?? mission.par * 3)}`].filter(Boolean).join(' · ');
   const recommend = type.id === rec.id ? `<p>The ${escape(rec.name)} is the aircraft this mission was written for.</p>`
     : `<p class="mission-caution"><i data-lucide="plane"></i><span>Written for the ${escape(rec.name)}. You fly the ${escape(type.name)} unless you switch.</span></p><button class="secondary-btn" data-mission-aircraft="${rec.id}">Switch to the ${escape(rec.name)} <i data-lucide="plane"></i></button>`;
   const eyebrow = `${kind.label} · ${DIFFICULTY[mission.difficulty]} · ${escape(region(mission.region)?.name ?? '')}${length > 500 ? ` · ${km(length)}` : ''} · par ${formatMissionTime(mission.par)}`;
   const body = `<span class="landing-eyebrow">${eyebrow}</span><h3>${escape(mission.name)}</h3><p class="mission-brief-tagline">${escape(mission.tagline)}</p>`
-    + mission.briefing.map(p => `<p>${escape(p)}</p>`).join('') + recommend
+    + mission.briefing.map(p => `<p>${escape(p)}</p>`).join('') + recommend + extra
     + `<h4 class="mission-objectives-title">Objectives</h4><ol class="mission-objectives">${mission.objectives.map(o => `<li>${escape(objectiveLine(o))}</li>`).join('')}</ol>`
     + `<p class="dialog-note">${escape(limits)}. Score: 500 for finishing, up to 500 for time against par, up to 500 for precision (${dest ? 'the landing' : 'clean gates and figures'}), less hard pulls and stalls. Three stars from 1,350; two from 1,050.${best ? ` Your best: ${best.score.toLocaleString('en')} points, ${starsMarkup(best.stars)} in ${best.time === null ? '—' : formatMissionTime(best.time)}.` : ''}</p>`
     + (availability.available ? `<button class="primary-btn" id="start-mission" data-mission="${mission.id}">Start the mission <i data-lucide="arrow-up-right"></i></button>`
