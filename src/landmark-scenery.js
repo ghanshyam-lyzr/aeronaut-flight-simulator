@@ -3,7 +3,7 @@
 // are merged by material, and churches are instanced, so the lot costs a dozen
 // draws; only the lamps change, one uniform colour per lighthouse each frame.
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
 import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, RAIL, RAIL_ROUTES, lampLevel, cabinPositions, gondolaPositions, trainDistance } from './landmarks.js';
 import { WATER_LEVEL } from './regions.js';
@@ -247,36 +247,82 @@ function gondolaGeometry(hang) {
   return geometry;
 }
 
+// The track's thousands of boxes and earth banks, written straight into one
+// vertex-coloured geometry as BoxGeometry and an extruded bank would draw them.
+// Building, painting, moving and merging a three.js geometry for each piece took
+// most of the landmarks' build at startup.
+export function trackGeometry() {
+  const position = [], normal = [], uv = [], color = [], index = [], p = new THREE.Vector3(), n = new THREE.Vector3(), normals = new THREE.Matrix3(), tint = new THREE.Color();
+  const unit = new THREE.BoxGeometry(1, 1, 1), up = unit.attributes.position.array, un = unit.attributes.normal.array, uu = unit.attributes.uv.array, ui = unit.index.array;
+  const vertex = (matrix, x, y, z, nx, ny, nz, u, v) => {
+    p.set(x, y, z).applyMatrix4(matrix); n.set(nx, ny, nz).applyMatrix3(normals).normalize();
+    position.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z); uv.push(u, v); color.push(tint.r, tint.g, tint.b);
+  };
+  const start = (matrix, hex) => { normals.getNormalMatrix(matrix); tint.setHex(hex); return position.length / 3; };
+  return {
+    // A w × h × d box centred on (x, y, 0) in the frame `matrix` places.
+    box(w, h, d, x, y, matrix, hex) {
+      const base = start(matrix, hex);
+      for (let i = 0; i < 24; i++) vertex(matrix, up[i * 3] * w + x, up[i * 3 + 1] * h + y, up[i * 3 + 2] * d, un[i * 3], un[i * 3 + 1], un[i * 3 + 2], uu[i * 2], uu[i * 2 + 1]);
+      for (let i = 0; i < ui.length; i++) index.push(base + ui[i]);
+    },
+    // An earth bank h tall, 2.4 m either side on top and 2.4 + h at its foot on
+    // y = 0, `length` long and centred on z = 0: two end caps and four flat sides.
+    bank(h, length, matrix, hex) {
+      const outline = [[-2.4 - h, 0], [2.4 + h, 0], [2.4, h], [-2.4, h]], z0 = -length / 2, z1 = length / 2;
+      let base = start(matrix, hex);
+      for (const [z, nz] of [[z0, -1], [z1, 1]]) {
+        for (const [x, y] of outline) vertex(matrix, x, y, z, 0, 0, nz, x, y);
+        index.push(...(nz < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map(i => base + i)); base += 4;
+      }
+      for (let k = 0; k < 4; k++) {
+        const [ax, ay] = outline[k], [bx, by] = outline[(k + 1) % 4], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), across = Math.abs(dy) < Math.abs(dx);
+        for (const [x, y, z] of [[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]]) vertex(matrix, x, y, z, dy / l, -dx / l, 0, across ? x : y, 1 - (z - z0));
+        index.push(base, base + 1, base + 3, base + 1, base + 2, base + 3); base += 4;
+      }
+    },
+    geometry() {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+      geometry.setIndex(index); unit.dispose();
+      return geometry;
+    },
+  };
+}
+
 // A railway: ballast and two rails along the track in 50 m pieces, an earth
 // embankment under them wherever the bed stands above the land, stone piers and a
 // deck where it crosses the gorge on a viaduct, and a station with a platform at
 // each end. All painted into the shared vertex-coloured draw.
 function railway(parts, m, route) {
-  const origin = { x: 0, y: 0, z: 0 }, dummy = new THREE.Object3D(), samples = route.samples;
-  const piece = (geometry, hex, a, b, lift = 0) => {
+  const origin = { x: 0, y: 0, z: 0 }, dummy = new THREE.Object3D(), samples = route.samples, track = trackGeometry();
+  const aim = (a, b, lift = 0) => {
     dummy.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + lift, (a.z + b.z) / 2); dummy.lookAt(b.x, b.y + lift, b.z); dummy.updateMatrix();
-    parts.add(paint(geometry.applyMatrix4(dummy.matrix), hex), m.painted, origin, 0, 0, 0, 0);
+    return dummy.matrix;
   };
+  const piece = (geometry, hex, a, b, lift = 0) => parts.add(paint(geometry.applyMatrix4(aim(a, b, lift)), hex), m.painted, origin, 0, 0, 0, 0);
   for (let i = 0; i < samples.length - 1; i += 5) {
     const a = samples[i], b = samples[Math.min(i + 5, samples.length - 1)], length = Math.hypot(b.x - a.x, b.z - a.z) + .4;
     const high = Math.max(a.y - a.ground, b.y - b.ground), viaduct = high >= RAIL.bridge;
-    piece(new THREE.BoxGeometry(4.4, .6, length), 0x8a8478, a, b, -.7);
-    for (const k of [-1, 1]) piece(new THREE.BoxGeometry(.18, .18, length).translate(k * RAIL.gauge / 2, 0, 0), 0x4a4440, a, b, -.09);
+    track.box(4.4, .6, length, 0, 0, aim(a, b, -.7), 0x8a8478);
+    for (const k of [-1, 1]) track.box(.18, .18, length, k * RAIL.gauge / 2, 0, aim(a, b, -.09), 0x4a4440);
     if (viaduct) {
-      piece(new THREE.BoxGeometry(6, 1.6, length), 0xa49d8c, a, b, -1.8);
+      track.box(6, 1.6, length, 0, 0, aim(a, b, -1.8), 0xa49d8c);
       const g = Math.min(a.ground, b.ground);
       dummy.position.set((a.x + b.x) / 2, g - 2, (a.z + b.z) / 2); dummy.lookAt(b.x, g - 2, b.z); dummy.updateMatrix();
       const tall = (a.y + b.y) / 2 - 2.6 - (g - 2);
-      parts.add(paint(new THREE.BoxGeometry(5.4, tall, 4).translate(0, tall / 2, 0).applyMatrix4(dummy.matrix), 0xa49d8c), m.painted, origin, 0, 0, 0, 0);
+      track.box(5.4, tall, 4, 0, tall / 2, dummy.matrix, 0xa49d8c);
     } else if (high > .9) {
       // An earth bank, as wide at the foot as it is tall either side of the ballast.
-      const low = Math.min(a.ground, b.ground) - 1, top = Math.min(a.y, b.y) - 1, h = top - low;
+      const low = Math.min(a.ground, b.ground) - 1, top = Math.min(a.y, b.y) - 1;
       dummy.position.set((a.x + b.x) / 2, low, (a.z + b.z) / 2); dummy.lookAt(b.x, low, b.z); dummy.updateMatrix();
-      const bank = new THREE.Shape([new THREE.Vector2(-2.4 - h, 0), new THREE.Vector2(2.4 + h, 0), new THREE.Vector2(2.4, h), new THREE.Vector2(-2.4, h)]);
-      const body = new THREE.ExtrudeGeometry(bank, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
-      parts.add(paint(mergeVertices(body).applyMatrix4(dummy.matrix), 0x7a8450), m.painted, origin, 0, 0, 0, 0);
+      track.bank(top - low, length, dummy.matrix, 0x7a8450);
     }
   }
+  parts.add(track.geometry(), m.painted, origin, 0, 0, 0, 0);
   // Stations, at each end and at every halt: a 120 m platform beside where the train
   // stands (behind its front at the stop) and a building behind it.
   for (const stop of route.stops) {
