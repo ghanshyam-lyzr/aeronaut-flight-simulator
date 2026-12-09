@@ -239,3 +239,15 @@ export function stepSpin(spin, stalled, yaw, autopilot, dt) {
   const next = target + (spin - target) * Math.exp(-rate * dt);
   return target === 0 && Math.abs(next) < 0.05 ? 0 : next;
 }
+
+/** Seconds a gust's lift change lasts before the airspeed and attitude settle again. */
+export const GUST_LIFT_TIME = 1.5;
+
+/**
+ * The vertical-speed kick (m/s) of a gust that raises the airspeed along the flight path by `airspeedChange` m/s:
+ * lift goes with airspeed², so the load changes by 2 × change / airspeed g for about GUST_LIFT_TIME. Slow, light
+ * aircraft bounce most; fast jets ride through. A falling gust (negative change) drops the aircraft.
+ */
+export function gustLift(airspeedChange, airspeed) {
+  return 2 * 9.81 * airspeedChange / Math.max(10, airspeed) * GUST_LIFT_TIME;
+}

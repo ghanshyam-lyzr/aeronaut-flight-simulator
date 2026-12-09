@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -139,6 +139,8 @@ export class FlightController {
       flapBalloon: 0,
       // A free-attitude spin's yaw rate (rad/s, positive = right); 0 when not spinning.
       spin: 0,
+      // A transient vertical-speed change (m/s) from the lift of a gust along the flight path; it fades.
+      gustLift: 0,
       crashed: false,
       stalled: false,
       grounded: false,
@@ -382,7 +384,11 @@ export class FlightController {
     if (!s.grounded) {
       const cp = Math.cos(s.pitch);
       const along = ((this.windEndpoint.x - _gustBefore.x) * Math.sin(s.heading) - (this.windEndpoint.z - _gustBefore.z) * Math.cos(s.heading)) * cp;
-      if (along) s.speed = Math.max(0, s.speed - along);
+      if (along) {
+        // The airspeed jump changes the lift as well: a rising gust lifts the aircraft, a lull drops it.
+        s.gustLift += gustLift(-along, s.speed);
+        s.speed = Math.max(0, s.speed - along);
+      }
     }
     s.flightTime += dt;
     // Wheel brakes act only through the tyres: never in the air, never as a speed brake.
@@ -494,7 +500,7 @@ export class FlightController {
       // The flight path follows the nose; only the sink terms lag behind it.
       const forward = _forward.set(0, 0, -1).applyQuaternion(s.quaternion);
       const turnSink = Math.abs(Math.sin(s.bank)) * 0.9;
-      const targetVerticalSpeed = groundEffect(forward.y * s.speed - idleSink - lowSpeedSink + s.flapBalloon - turnSink, wheelHeight, span);
+      const targetVerticalSpeed = groundEffect(forward.y * s.speed - idleSink - lowSpeedSink + s.flapBalloon + s.gustLift - turnSink, wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 8, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 8, dt);
@@ -509,7 +515,7 @@ export class FlightController {
       const turnRate = GRAVITY * Math.tan(s.bank) / Math.max(s.speed, 24);
       s.heading = ((s.heading + turnRate * dt + yawAngle) % TAU + TAU) % TAU;
       // A steep bank needs back pressure: without it the tilted lift no longer holds height (src/handling.js).
-      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink + s.flapBalloon - turnSink(s.bank), wheelHeight, span);
+      const targetVerticalSpeed = groundEffect(Math.sin(s.pitch) * s.speed - idleSink - lowSpeedSink + s.flapBalloon + s.gustLift - turnSink(s.bank), wheelHeight, span);
       const verticalDistance = dampedDisplacement(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
       s.verticalTravelSpeed = verticalDistance / dt;
       s.verticalSpeed = mix(s.verticalSpeed, targetVerticalSpeed, 2.1, dt);
@@ -524,6 +530,7 @@ export class FlightController {
     }
 
     s.flapBalloon *= Math.exp(-FLAP_BALLOON_RATE * dt);
+    s.gustLift *= Math.exp(-dt / GUST_LIFT_TIME);
     if (!free) this.setQuaternion();
     // Specific force along the aircraft's up axis, from its actual flight-path velocity.
     // Quaternion axes stay continuous through vertical, knife-edge and inverted flight.
@@ -570,6 +577,7 @@ export class FlightController {
     const s = this.state;
     s.flapBalloon = 0;
     s.spin = 0;
+    s.gustLift = 0;
     const f = this.type.flight;
     s.gForce = 1;
     this.resetLoadSample();
