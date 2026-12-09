@@ -42,7 +42,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
  * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), catalog() ({ count, kinds }) and missions() for the mission catalog,
- * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen().
+ * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen(),
+ * and daily() ({ title, mission, kind, aircraft, best, stars, streak }) with dailyStart().
  */
 export function createMainMenu(root, api) {
   root.innerHTML = `<section class="main-menu" id="main-menu" aria-label="Main menu" hidden>
@@ -95,10 +96,11 @@ export function createMainMenu(root, api) {
         ['course', 'Checkpoint course', 'Six gates up Lake Azure against the clock'],
         ['crosswind', 'Crosswind practice', 'Land on runway 36 with a steady crosswind'],
         ['recovery', 'Stall recovery', 'Stall the Mira T2 and recover within the limits']];
-      const catalog = api.catalog?.();
-      body.innerHTML = `<h2>Missions</h2><p class="menu-panel-lead">Each opens its brief; nothing starts until you choose it there.</p>${catalog ? `<button class="menu-mission menu-catalog" id="menu-catalog"><strong>Mission catalog · ${catalog.count} missions</strong><small>${esc(catalog.kinds.join(', '))}. Briefings, objectives in the world, scores and stars.</small></button><h3>Training</h3>` : ''}${missions.map(([id, title, text]) => `<button class="menu-mission" data-mission="${id}"><strong>${title}</strong><small>${text}</small></button>`).join('')}`;
+      const catalog = api.catalog?.(), d = api.daily?.();
+      body.innerHTML = `<h2>Missions</h2><p class="menu-panel-lead">Each opens its brief; nothing starts until you choose it there.</p>${d ? `<button class="menu-mission menu-daily" id="menu-daily"><strong>${esc(d.title)}</strong><small>${esc(d.mission)} · ${esc(d.kind)} · ${esc(d.aircraft)}${d.best !== null ? ` · best today ${d.best.toLocaleString('en')}` : ''}${d.streak ? ` · streak ${d.streak} day${d.streak === 1 ? '' : 's'}` : ''}. Starts at once.</small></button>` : ''}${catalog ? `<button class="menu-mission menu-catalog" id="menu-catalog"><strong>Mission catalog · ${catalog.count} missions</strong><small>${esc(catalog.kinds.join(', '))}. Briefings, objectives in the world, scores and stars.</small></button><h3>Training</h3>` : ''}${missions.map(([id, title, text]) => `<button class="menu-mission" data-mission="${id}"><strong>${title}</strong><small>${text}</small></button>`).join('')}`;
       body.querySelectorAll('[data-mission]').forEach(b => { b.onclick = () => api.mission(b.dataset.mission); });
       if (catalog) body.querySelector('#menu-catalog').onclick = () => api.missions();
+      if (d) body.querySelector('#menu-daily').onclick = () => api.dailyStart();
     } else {
       const c = careerSummary(api.flights(), api.records(), api.fleet), u = api.units();
       const pilot = api.career?.();
