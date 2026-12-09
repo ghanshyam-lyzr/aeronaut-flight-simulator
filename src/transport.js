@@ -1,4 +1,5 @@
 import { createAircraftPaint } from './aircraft-paint.js';
+import { createBladeCone } from './rotor-cone.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { transport as type } from './transport-type.js';
@@ -164,8 +165,9 @@ export function createTransport() {
   const mainRotor = new THREE.Group(); mainRotor.name = 'main rotor'; mainRotor.position.set(0, D.rotorY, D.rotorZ); group.add(mainRotor);
   part(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 20), materials.metal, mainRotor);
   part(new THREE.CylinderGeometry(0.16, 0.24, 0.3, 12), materials.ink, mainRotor).position.y = 0.24;
+  const mainBlades = [];
   for (let i = 0; i < type.rotor.blades; i++) {
-    const blade = new THREE.Group(); blade.name = 'main blade'; blade.rotation.y = i * Math.PI * 2 / type.rotor.blades; mainRotor.add(blade);
+    const blade = new THREE.Group(); blade.name = 'main blade'; blade.rotation.y = i * Math.PI * 2 / type.rotor.blades; mainRotor.add(blade); mainBlades.push(blade);
     const airfoil = part(new THREE.BoxGeometry(D.rotorRadius - 0.75, 0.05, 0.38), materials.ink, blade); airfoil.position.x = (D.rotorRadius + 0.35) / 2; airfoil.rotation.x = -0.07;
     const tip = part(new THREE.BoxGeometry(0.4, 0.052, 0.38), materials.signal, blade); tip.position.x = D.rotorRadius - 0.2;
   }
@@ -178,10 +180,13 @@ export function createTransport() {
     blade.rotation.x = a; blade.position.set(0, Math.cos(a) * (D.fanRadius + 0.1) / 2, Math.sin(a) * (D.fanRadius + 0.1) / 2);
   }
 
+  const cone = createBladeCone(mainBlades, type.flight.hoverCollective);
   return {
+    get bladeCone() { return cone.angle; },
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.slate], stripe: [materials.sand] }), mainRotor, tailRotor,
     update(dt, collective = type.flight.hoverCollective, state = {}) {
       const rpm = clamp(state.rotorSpeed ?? 1, 0, 1);
+      cone.update(dt, collective, state);
       if (!state.crashed) {
         mainRotor.rotation.y = (mainRotor.rotation.y + dt * rpm * type.rotor.rate) % (2 * Math.PI);
         tailRotor.rotation.x = (tailRotor.rotation.x + dt * rpm * type.rotor.tailRate) % (2 * Math.PI);

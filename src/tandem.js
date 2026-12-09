@@ -1,4 +1,5 @@
 import { createAircraftPaint } from './aircraft-paint.js';
+import { createBladeCone } from './rotor-cone.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tandem as type } from './tandem-type.js';
@@ -178,12 +179,13 @@ export function createTandem() {
   }
 
   // Two counter-rotating three-blade rotors with chartreuse tips and faint sweep discs at speed.
+  const rotorBlades = [];
   function rotor(name, y, z, phase) {
     const head = new THREE.Group(); head.name = name; head.position.set(0, y, z); head.rotation.y = phase; group.add(head);
     part(new THREE.CylinderGeometry(0.45, 0.45, 0.26, 18), materials.metal, head);
     part(new THREE.CylinderGeometry(0.18, 0.28, 0.32, 12), materials.ink, head).position.y = 0.28;
     for (let i = 0; i < type.rotor.blades; i++) {
-      const blade = new THREE.Group(); blade.name = 'rotor blade'; blade.rotation.y = i * Math.PI * 2 / type.rotor.blades; head.add(blade);
+      const blade = new THREE.Group(); blade.name = 'rotor blade'; blade.rotation.y = i * Math.PI * 2 / type.rotor.blades; head.add(blade); rotorBlades.push(blade);
       const airfoil = part(new THREE.BoxGeometry(D.rotorRadius - 0.95, 0.06, 0.72), materials.ink, blade);
       airfoil.position.x = (D.rotorRadius + 0.05) / 2 - 0.05; airfoil.rotation.x = -0.06;
       const tip = part(new THREE.BoxGeometry(0.55, 0.062, 0.72), materials.signal, blade); tip.position.x = D.rotorRadius - 0.275;
@@ -198,11 +200,14 @@ export function createTandem() {
   // Parts fixed to the airframe or to one moving frame (a control surface, gear leg, canopy or stance) draw once
   // per material there; rotors and propellers keep every blade, and the lights stay apart.
   batchModel(group);
+  const cone = createBladeCone(rotorBlades, type.flight.hoverCollective);
 
   return {
+    get bladeCone() { return cone.angle; },
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.mustard, materials.graphite], stripe: [materials.stripe] }), frontRotor, rearRotor,
     update(dt, collective = type.flight.hoverCollective, state = {}) {
       const rpm = clamp(state.rotorSpeed ?? 1, 0, 1), step = dt * rpm * type.rotor.rate;
+      cone.update(dt, collective, state);
       if (!state.crashed) {
         // Counter-rotating: the front head turns one way, the rear head the other, cancelling torque.
         frontRotor.rotation.y = (frontRotor.rotation.y + step) % (2 * Math.PI);
