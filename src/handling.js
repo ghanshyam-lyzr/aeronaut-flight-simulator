@@ -302,3 +302,9 @@ export function controlAuthority(airspeed, stall) {
   const ratio = Math.max(0, airspeed) / (FULL_AUTHORITY_STALL * stall);
   return Math.min(1, Math.max(MIN_AUTHORITY, ratio * ratio));
 }
+
+/**
+ * Dihedral effect: rudder yaw makes the outer wing meet the air faster and at a higher angle, so a conventional
+ * aircraft rolls into the yaw at this fraction of the rudder's yaw rate (bank per unit of yaw, airborne only).
+ */
+export const RUDDER_ROLL = 0.6;

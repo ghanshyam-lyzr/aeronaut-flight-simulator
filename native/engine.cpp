@@ -235,7 +235,7 @@ class Flight {
       s.pitch=damp(s.pitch,desired,0.85,dt); s.bank=damp(s.bank,clamp(angleError(s.holdHeading,s.heading)*1.6,-0.4,0.4),1.1,dt);
       s.pitchRate=damp(s.pitchRate,0,5,dt); s.rollRate=damp(s.rollRate,0,5,dt);
     } else {
-      if(!s.grounded) s.pitch+=pitch.angle; s.bank+=roll.angle;
+      if(!s.grounded) s.pitch+=pitch.angle; s.bank+=roll.angle+(s.grounded ? 0 : 0.6*yaw.angle); // RUDDER_ROLL
       s.bank=damp(s.bank,0,0.17*clamp((0.1-abs(c.roll))/0.05,0,1),dt);
       double stick=clamp((0.1-abs(c.pitch))/0.05,0,1);
       double trim=(f.glidePitch ? -f.glidePitch*clamp(1-s.spool/0.32,0,1) : 0)+(s.grounded ? 0 : s.pitchTrim);

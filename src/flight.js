@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FLEET, aircraftType, DEFAULT_AIRCRAFT } from './fleet.js';
 import { stepHelicopter } from './helicopter-flight.js';
-import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME, controlAuthority } from './handling.js';
+import { angularResponse, dampedDisplacement, groundSteerRate, groundTurnRate, groundEffect, wingspan, weathervane, weathervaneRate, propTorque, propTorqueRate, rotationAuthority, ROTATION_PITCH, LIFTOFF_PITCH, turnSink, propTorqueAirRate, flapBalloon, FLAP_BALLOON_RATE, stepSpin, SPIN_RATE, SPIN_PITCH, SPIN_SPEED, gustLift, GUST_LIFT_TIME, controlAuthority, RUDDER_ROLL } from './handling.js';
 import { Wind } from './wind.js';
 import { stallSpeed, belowStallFraction } from './stall.js';
 import { numerics } from './wasm/runtime.js';
@@ -430,7 +430,8 @@ export class FlightController {
     } else {
       // On the wheels the nose attitude comes from the rotation model (stepGround), not the airborne pitch rate.
       if (!s.grounded) s.pitch += pitch.angle;
-      s.bank += roll.angle;
+      // Rudder yaw also rolls the aircraft into the turn (dihedral effect); never on the wheels.
+      s.bank += roll.angle + (s.grounded ? 0 : RUDDER_ROLL * yaw.angle);
       // Soft self-stability makes cruising possible without continuous corrections.
       s.bank = mix(s.bank, 0, 0.17 * clamp((0.1 - Math.abs(controls.roll)) / 0.05, 0, 1), dt);
       // A glider's released stick settles to its idle-power glide attitude rather than level.
