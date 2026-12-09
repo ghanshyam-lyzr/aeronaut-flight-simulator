@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CITY, SPARSE, cityPlan, cornersOf, district, urban, inCity, stationFrame } from '../src/city.js';
+import { CITY, SPARSE, cityPlan, cornersOf, district, urban, inCity, stationFrame, segmentDistance, cityShader } from '../src/city.js';
 import { buildCity } from '../src/city-scenery.js';
 import { groundHeight } from '../src/terrain.js';
 import { RAIL_ROUTES, CHURCHES } from '../src/landmarks.js';
-import { VILLAGES } from '../src/regions.js';
+import { VILLAGES, AIRPORT_SITES } from '../src/regions.js';
+import { AIRPORTS, inProtectedArea } from '../src/airports.js';
 
 const plan = cityPlan(), { buildings, streets } = plan;
 const kinds = Object.fromEntries(['tower', 'office', 'flat', 'terrace', 'house', 'old', 'shed', 'chimney', 'tank'].map(k => [k, buildings.filter(b => b.kind === k)]));
@@ -98,10 +99,46 @@ test('streets stay on dry land and the city keeps the countryside out', () => {
   assert.ok(village >= 0 && !CHURCHES.some(c => c.village === village));
 });
 
+test('the Pont de la Calme spans the gorge from bank to bank, its ramps climbing to the streets', () => {
+  const { bridge } = plan, b = CITY.bridge;
+  for (const [x, z] of bridge.ends) assert.ok(groundHeight(x, z) >= 90 && groundHeight(x, z) < b.deck, `deck end at ${x.toFixed(0)}, ${z.toFixed(0)} on the bank under the deck`);
+  assert.ok(bridge.water < 12, 'water under the span');
+  for (const p of bridge.pylons) assert.ok(p.ground > 12 && p.ground < b.deck - 15, `pylon stands on the gorge slope, not in the river or on the deck (${p.ground.toFixed(0)} m)`);
+  assert.equal(bridge.approaches.length, 2);
+  for (const ramp of bridge.approaches) {
+    assert.equal(ramp.points[0][2], b.deck, 'the ramp leaves the deck at its height');
+    for (const [x, z, y] of ramp.points) assert.ok(y >= groundHeight(x, z) + .9 && y < groundHeight(x, z) + 60, `ramp over the ground at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    const [ex, ez, ey] = ramp.points.at(-1);
+    assert.ok(Math.abs(ey - groundHeight(ex, ez) - .95) < 1.5, 'the ramp lands at street height');
+    assert.ok(streets.some(s => s.kind !== 'lane' && s.kind !== 'ramp' && s.points.some(([x, z]) => Math.hypot(x - ex, z - ez) < 20)), 'the ramp meets a street');
+  }
+  // Nothing is built on the ramps.
+  for (const bd of buildings) for (const ramp of bridge.approaches) assert.ok(segmentDistance(bd.x, bd.z, ramp.points[0], ramp.points.at(-1)) >= 14 + b.width / 2 - 1e-9, `${where(bd)} on the ramp`);
+});
+
+test('the promenade runs along the gorge rim by the old town, with its balustrade, trees and lanes', () => {
+  const { promenade } = plan, p = CITY.promenade;
+  assert.ok(promenade.points.length > 100 && promenade.posts.length > 100 && promenade.trees.length > 100 && promenade.lanes.length === p.lanes.length);
+  for (const [x, z] of promenade.points) {
+    assert.ok(groundHeight(x, z) >= p.rim, `paving in the gorge at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    assert.ok(groundHeight(x - p.setback - 30, z) < p.rim + 20, `the rim is not within reach of the paving at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+  }
+  for (const [x, z] of promenade.posts) assert.ok(groundHeight(x, z) >= p.rim - 3, 'balustrade stands on the rim');
+  for (const lane of promenade.lanes) assert.ok(lane.points.at(-1)[0] > lane.points[0][0], 'lanes lead east into the old town');
+});
+
+test('the mast stands on the eastern hill, clear of every runway, and the terrain shader greys the city', () => {
+  const { mast } = plan;
+  assert.ok(mast.ground > 150 && mast.height >= 150, `${mast.ground.toFixed(0)} m hill, ${mast.height} m mast`);
+  assert.ok(!AIRPORTS.some(a => inProtectedArea(a, mast.x, mast.z)) && !AIRPORT_SITES.some(a => inProtectedArea(a, mast.x, mast.z)));
+  assert.ok(cityShader.includes('vec3 cityGround(') && cityShader.includes('float cityCover(') && cityShader.includes(`${CITY.x}.`) && cityShader.includes('farmNoise('));
+  assert.ok(!/[^.\d]\d+[^.\d]/.test(cityShader.replace(/vec[234]|\d+\.\d*|\.\d+|[a-zA-Z_]\w*\d*/g, '')), 'every number in the GLSL is a float literal');
+});
+
 test('the scenery draws the whole city in about twenty draws, every building instanced', () => {
   const scene = new THREE.Scene(), { group } = buildCity(scene);
   const meshes = []; group.traverse(o => { if (o.isMesh) meshes.push(o); });
-  assert.ok(meshes.length <= 24, `${meshes.length} draws`);
+  assert.ok(meshes.length <= 30, `${meshes.length} draws`);
   const instanced = Object.fromEntries(meshes.filter(m => m.isInstancedMesh).map(m => [m.name, m.count]));
   assert.equal(instanced['city walls'] + instanced['city towers'] + instanced['city sheds'] + instanced['city stacks'], buildings.length);
   assert.ok(instanced['city towers'] >= kinds.tower.length * .3 && instanced['city towers'] <= kinds.tower.length * .7, `${instanced['city towers']} glass towers of ${kinds.tower.length}`);

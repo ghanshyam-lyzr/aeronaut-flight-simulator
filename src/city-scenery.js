@@ -198,6 +198,57 @@ function station(parts, m, hall) {
   parts.add(new THREE.ConeGeometry(6.6, 7, 4).rotateY(Math.PI / 4).translate(0, 3.5, 0), m.slate, tower.x, base + y0 + 28, tower.z, hall.rot);
 }
 
+// The Pont de la Calme: a concrete deck over the gorge with a kerb and parapet
+// either side and a dark carriageway, hung in fans of stays from two H-shaped
+// pylons standing on the gorge's slopes. Returns the stays' points for one lines draw.
+function bridge(parts, m, plan) {
+  const b = CITY.bridge, [dx, dz] = b.dir, yaw = Math.atan2(-dz, dx), length = b.to - b.from, mid = (b.from + b.to) / 2;
+  const at = (geometry, material, t, y, side = 0) => parts.add(geometry, material, b.x + dx * t - dz * side, y, b.z + dz * t + dx * side, yaw);
+  at(new THREE.BoxGeometry(length, 2.6, b.width).translate(0, -1.3, 0), m.concrete, mid, b.deck);
+  at(new THREE.BoxGeometry(length, .25, b.width - 5).translate(0, .12, 0), m.asphalt, mid, b.deck);
+  for (const s of [-1, 1]) at(new THREE.BoxGeometry(length, 1.3, .4).translate(0, .65, 0), m.concrete, mid, b.deck, s * (b.width / 2 - .3));
+  // Abutments where the deck meets each bank.
+  for (const t of [b.from, b.to]) { const g = groundHeight(b.x + dx * t, b.z + dz * t); at(box(10, b.deck - g + 2, b.width + 1), m.concrete, t, g - 2); }
+  const stays = [], top = b.deck + b.rise;
+  for (const p of plan.bridge.pylons) {
+    const base = p.ground - 6, legs = [-1, 1].map(s => s * (b.width / 2 + 2.5));
+    for (const side of legs) at(box(4, top - base + 3, 4), m.concrete, p.t, base, side);
+    at(new THREE.BoxGeometry(4, 3, b.width + 9).translate(0, 1.5, 0), m.concrete, p.t, top, 0);
+    at(new THREE.BoxGeometry(4, 2.6, b.width + 9).translate(0, -1.3, 0), m.concrete, p.t, b.deck - 2.6, 0);
+    // Stays fan from each leg's top to the deck edge, every `every` metres out to `count` either side.
+    for (const side of legs) for (let k = 1; k <= b.stays.count; k++) for (const dir of [-1, 1]) {
+      const t = p.t + dir * k * b.stays.every, edge = Math.sign(side) * (b.width / 2 - .6);
+      stays.push(b.x + dx * p.t - dz * side, top + 2, b.z + dz * p.t + dx * side, b.x + dx * t - dz * edge, b.deck + .6, b.z + dz * t + dx * edge);
+    }
+  }
+  return stays;
+}
+
+// A lattice television mast: three legs leaning in to a platform, braced with
+// lines, a slimmer upper mast in red and white bands, dishes on the platform
+// and a beacon at the top. Returns the bracing's points and the beacon's position.
+function mast(parts, m, plan) {
+  const s = CITY.mast, g = plan.mast.ground, base = lowest(s.x, s.z, s.foot + 2) - 3, body = s.height * .62, upper = s.height - body;
+  const legAt = (k, r) => [s.x + Math.cos(k / s.legs * Math.PI * 2) * r, s.z + Math.sin(k / s.legs * Math.PI * 2) * r], bracing = [];
+  for (let k = 0; k < s.legs; k++) {
+    const [fx, fz] = legAt(k, s.foot), [tx, tz] = legAt(k, 2.2), leg = new THREE.CylinderGeometry(.5, 1, 1, 6).translate(0, .5, 0);
+    const h = g + body - base, lean = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(tx - fx, h, tz - fz), new THREE.Vector3(0, 0, 1));
+    leg.applyMatrix4(lean);
+    parts.add(leg, m.iron, fx, base, fz);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12, c = (i + 1) / 12, ra = s.foot + (2.2 - s.foot) * a, rc = s.foot + (2.2 - s.foot) * c;
+      const [ax, az] = legAt(k, ra), [bx, bz] = legAt(k + 1, rc), [cx, cz] = legAt(k + 1, ra), [ex, ez] = legAt(k, rc);
+      bracing.push(ax, base + (h + 3) * a, az, bx, base + (h + 3) * c, bz, cx, base + (h + 3) * a, cz, ex, base + (h + 3) * c, ez, ax, base + (h + 3) * a, az, cx, base + (h + 3) * a, cz);
+    }
+  }
+  parts.add(new THREE.CylinderGeometry(7, 7, 2, 12).translate(0, 1, 0), m.concrete, s.x, g + body, s.z);
+  for (let k = 0; k < 3; k++) parts.add(new THREE.CylinderGeometry(2.4, 2.4, .6, 12).rotateX(Math.PI / 2).rotateY(k * 2.1).translate(Math.cos(k * 2.1) * 6.5, 3.5, Math.sin(k * 2.1) * 6.5), m.roof, s.x, g + body, s.z);
+  const bands = 6, bandHeight = upper / bands;
+  for (let i = 0; i < bands; i++) parts.add(new THREE.CylinderGeometry(1.1 - i * .1, 1.3 - i * .1, bandHeight, 8).translate(0, bandHeight / 2, 0), i % 2 ? m.white : m.red, s.x, g + body + 2 + i * bandHeight, s.z);
+  parts.add(new THREE.CylinderGeometry(.25, .25, 10, 6).translate(0, 5, 0), m.iron, s.x, g + s.height + 2, s.z);
+  return { bracing, beacon: [s.x, g + s.height + 12.5, s.z] };
+}
+
 /** Instanced boxes for `list`, each coloured and given its facade repeats. */
 function bodies(list, material, name) {
   const geometry = box(1, 1, 1), n = Math.max(1, list.length), mesh = new THREE.InstancedMesh(geometry, material, n);
@@ -223,14 +274,14 @@ function tops(list, geometry, material, name, fit, tint) {
   return mesh;
 }
 
-/** Paved ribbons along `streets`, `extra` metres wider than each street, `lift` metres over the ground. */
+/** Paved ribbons along `streets`, `extra` metres wider than each street, `lift` metres over the ground (a point's own height, [x, z, y], wins). */
 function ribbons(streets, lift, extra = 0) {
   const positions = [], indices = [];
   for (const { points, width } of streets) {
     const half = width / 2 + extra;
-    points.forEach(([x, z], k) => {
+    points.forEach(([x, z, own], k) => {
       const [nx, nz] = points[Math.min(k + 1, points.length - 1)], [px, pz] = points[Math.max(k - 1, 0)], l = Math.hypot(nx - px, nz - pz) || 1;
-      const ox = (nz - pz) / l * half, oz = -(nx - px) / l * half, base = positions.length / 3, y = Math.max(groundHeight(x, z) + lift, 13.6);
+      const ox = (nz - pz) / l * half, oz = -(nx - px) / l * half, base = positions.length / 3, y = own ?? Math.max(groundHeight(x, z) + lift, 13.6);
       for (const sign of [-1, 1]) positions.push(x + ox * sign, y, z + oz * sign);
       if (k < points.length - 1) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     });
@@ -265,13 +316,21 @@ export function buildCity(scene, { blocked = () => false, plant = null } = {}) {
   group.add(tops(by(b => b.kind === 'tower'), box(1, 1, 1), plain(), 'city plant rooms', (b, d) => { d.position.y = b.top + .7; d.scale.set(b.w * .36, 4, b.d * .3); }, (b, c) => c.setRGB(.3, .31, .33)));
   group.add(tops(by(b => b.kind === 'chimney' || b.kind === 'tank'), new THREE.CylinderGeometry(.5, .5, 1, 14).translate(0, .5, 0), plain(), 'city stacks',
     (b, d) => { d.position.y = b.base; d.scale.set(b.w, b.top - b.base, b.d); }, wallColour));
-  // Streets: asphalt over a lighter pavement either side; the old town's lanes in worn setts.
-  const grid = plan.streets.filter(s => s.kind !== 'lane'), lanes = plan.streets.filter(s => s.kind === 'lane');
-  const asphalt = new THREE.Mesh(ribbons(grid, .95), new THREE.MeshStandardMaterial({ color: 0x5f6166, roughness: 1, side: THREE.DoubleSide }));
+  // Streets: asphalt over a lighter pavement either side; the old town's lanes in
+  // worn setts; the bridge's ramps at their own heights; the promenade's paving in pale stone.
+  const grid = plan.streets.filter(s => s.kind !== 'lane' && s.kind !== 'ramp'), lanes = plan.streets.filter(s => s.kind === 'lane'), ramps = plan.streets.filter(s => s.kind === 'ramp');
+  const asphalt = new THREE.Mesh(ribbons([...grid, ...ramps], .95), new THREE.MeshStandardMaterial({ color: 0x5f6166, roughness: 1, side: THREE.DoubleSide }));
   const pavement = new THREE.Mesh(ribbons(grid, .8, 3.2), new THREE.MeshStandardMaterial({ color: 0xa9a59b, roughness: 1, side: THREE.DoubleSide }));
   const setts = new THREE.Mesh(ribbons(lanes, .9), new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 1, side: THREE.DoubleSide }));
-  asphalt.name = 'city streets'; pavement.name = 'city pavements'; setts.name = 'city lanes';
-  group.add(asphalt, pavement, setts);
+  const paving = new THREE.Mesh(ribbons([plan.promenade], .9), new THREE.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 1, side: THREE.DoubleSide }));
+  asphalt.name = 'city streets'; pavement.name = 'city pavements'; setts.name = 'city lanes'; paving.name = 'city promenade';
+  group.add(asphalt, pavement, setts, paving);
+  // The promenade's balustrade: a run of low stone wall along the gorge side.
+  const balustrade = new THREE.InstancedMesh(box(1, 1, 1), plain({ color: 0xd8d0bc }), Math.max(1, plan.promenade.posts.length)), post = new THREE.Object3D();
+  plan.promenade.posts.forEach(([x, z, angle, l], i) => {
+    post.position.set(x, groundHeight(x, z) + .2, z); post.rotation.set(0, angle, 0); post.scale.set(.5, 1.15, l + .3); post.updateMatrix(); balustrade.setMatrixAt(i, post.matrix);
+  });
+  balustrade.count = plan.promenade.posts.length; balustrade.name = 'city balustrade'; group.add(balustrade);
   // Squares: paved slabs on the ground.
   const squares = new THREE.InstancedMesh(box(1, 1, 1), plain({ color: 0xb3aea2 }), plan.plazas.length), dummy = new THREE.Object3D();
   plan.plazas.forEach((p, i) => {
@@ -291,11 +350,22 @@ export function buildCity(scene, { blocked = () => false, plant = null } = {}) {
     grass: new THREE.MeshStandardMaterial({ color: 0x4f8f3a, roughness: 1 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: .5, metalness: .4 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: .4, emissive: 0x9aa0a8 }),
+    asphalt: new THREE.MeshStandardMaterial({ color: 0x55575b, roughness: 1 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: .6 }),
+    red: new THREE.MeshStandardMaterial({ color: 0xc8352a, roughness: .6 }),
   };
   const parts = batch();
   cathedral(parts, m); stadium(parts, m); station(parts, m, plan.hall);
+  const stays = bridge(parts, m, plan), { bracing, beacon } = mast(parts, m, plan);
   group.add(...parts.meshes('city landmarks'));
+  // The bridge's stays and the mast's bracing: one lines draw.
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...stays, ...bracing], 3)), new THREE.LineBasicMaterial({ color: 0x2c2f33 }));
+  lines.name = 'city cables'; group.add(lines);
+  // The mast's beacon: a red glow that pulses once a second.
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff3b2f, transparent: true, opacity: 1, depthWrite: false, fog: false }));
+  glow.position.set(...beacon); glow.scale.setScalar(6); glow.name = 'city beacon'; group.add(glow);
   if (plant && plan.trees.length) { const stand = plant(plan.trees); stand.name = 'city trees'; group.add(stand); }
   scene.add(group);
-  return { group, plan };
+  const update = time => { const pulse = Math.max(0, Math.sin(time * Math.PI * 2)) ** 3; glow.material.opacity = .25 + pulse * .75; glow.scale.setScalar(5 + pulse * 5); };
+  return { group, plan, update };
 }

@@ -29,6 +29,20 @@ The Calme runs here in a cut about 100 m deep (water at 10 m, the terraces at 11
 
 `window.aeronaut.place(x, y, z, heading, speed)` puts the aircraft in the air at a point and pauses, for screenshots like these.
 
+## Milestone 2: the bridge, the promenade, the mast and the ground
+
+| Before | After |
+| --- | --- |
+| ![](calmeterre-city/before-bridge.jpg) | ![](calmeterre-city/after-bridge.jpg) |
+| ![](calmeterre-city/before-approach.jpg) | ![](calmeterre-city/after-approach.jpg) |
+
+![The promenade along the gorge rim, the old town behind it](calmeterre-city/after-promenade.jpg)
+
+- **Pont de la Calme**: a cable-stayed bridge over the gorge south of downtown, its 590 m deck 103 m up on two H-shaped pylons standing on the gorge's slopes, 72 m over the deck, with fans of 56 stays; ramps run from each deck end to a grid junction on either bank (`CITY.bridge.approaches`), following the ground where it rises and carried over it where it falls, and on to the nearest built street. Nothing is built within 14 m of a ramp.
+- **Promenade de la Falaise**: paving 14 m in from the gorge's rim (the last ground still 104 m up, walking west from the town, smoothed), a stone balustrade on the gorge side, plane trees on the town side, gardens of scattered trees between it and the old town, and three lanes into the old town, which now stands on the 110 m terrace right up to the rim (its centre moved from (50720, −6350) to (50400, −6400)).
+- **Émetteur de la Calme**: a 180 m lattice mast on the hill at (56000, −9200), clear of every runway's protected area: three legs leaning in to a platform with dishes, a red-and-white upper mast and a beacon that pulses once a second.
+- **The ground**: the terrain shader greys the meadow toward paved plots and yards under the city (`cityShader` in city.js, injected after the fields and the real surfaces), from the same hash and noise as the plan's districts, so the city reads as a city from the air however coarse the far terrain tiles are drawn; only the terraces, not the gorge's walls, and not the park.
+
 ## Verification
 
 `npm test` and `npm run test:wasm`: 1,279 passed each. `npm run build` passes. `tests/city.test.js` proves the plan is the same every time; that every building stands on dry, gentle ground with its footing under the lowest corner; the districts (towers in the core, flats about them, houses thinning out, sheds on the estate); that the park, squares, station and stadium stay open; that buildings keep off the railway and named ground and off each other; that streets stay out of the gorge and `inCity` covers every building; and that the scenery is instanced in at most 24 draws.
