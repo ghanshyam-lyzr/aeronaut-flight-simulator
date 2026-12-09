@@ -174,3 +174,14 @@ The airfield pill on the main menu ("World map", or M) opens a full-screen map o
 - **Missions layer.** "Missions 34" in the layer chips draws every catalog mission's route, dashed in its kind's colour (cargo amber, tour teal, race coral, landing chartreuse, rescue rose, aerobatic violet), with a lettered badge on its first leg (ringed once flown). A badge opens the mission card: kind and difficulty, name, tagline, route length, stops, objectives, best stars, the first paragraph of the briefing and the aircraft it is built for. "Open the briefing" opens the mission's brief.
 - **Weather on the map.** The condition tiles also restyle the map: a soft-light grade (warm at golden hour, cool grey under cloud) and world-anchored clouds with offset shadows, few for clear skies and a thick deck for cloud cover. Clouds thin as the map zooms in, and the Clouds chip hides them.
 - **Search.** A pill above the map ("/" focuses it) finds fields by name or ident, regions and places, accents ignored. A field selects, a region frames, and a place drops an air start over it.
+
+### World map: the 3D preview
+The card's preview opens in **3D** (a 3D / Chart switch sits at its top right; Chart is the flat contoured chart). The 3D view is a diorama (`src/world-map-diorama.js`, its own small WebGL renderer):
+- a square block of the world's real terrain around the field, air start or mission route;
+- its top wears the same chart: relief, runways and the departure end, route, track;
+- its sides are cut earth darkening to a flat base, the terrain raised ×1.25 (×1.6 for big blocks);
+- it turns once a minute under a sky gradient for the chosen weather (blue for clear skies, violet to amber at golden hour, grey under cloud) and holds still with reduced motion;
+- the camera looks down at 30°, or steeper over mountains, so a ridge never hides the subject;
+- an air start hangs a chartreuse dart at its starting altitude with a dashed line down to the ground.
+
+Mission badges crowded at one airport fan out in a ring around it, clear of its pin.
