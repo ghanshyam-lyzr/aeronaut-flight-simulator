@@ -33,6 +33,8 @@ export const STRUCTURES = Object.freeze([
     to: Object.freeze([-4800, -4000]),
     cable: Object.freeze({ station: 9, sag: .02, clearance: 12, pylon: 20, maxSpan: 320, hang: 3.5, gauge: 3, cabins: 36, speed: 5 }),
     summary: "A gondola lift from the Lake Azure shore up Mont Argent's shoulder to 1,405 m, its cabins circling without a pause." },
+  { name: 'Abbaye de Verdance', type: 'abbey', region: 'western-valley', x: -21050, z: 1550, heading: Math.PI / 2, height: 43, radius: 95,
+    summary: 'A walled abbey on the floor of Val Verdance: its church with a west tower and an apse to the east, a cloister and its ranges, and orchards inside the precinct wall.' },
   { name: 'Phare des Écueils', type: 'lighthouse', region: 'southern-coast', x: 14500, z: 58480, heading: Math.PI, height: 30, radius: 22,
     summary: "On the southern cliff of Les Écueils, out in the Mer d'Aurin." },
   { name: 'Phare de Lisse', type: 'lighthouse', region: 'southern-coast', x: -19800, z: 48100, heading: 2.4, height: 32, radius: 22,

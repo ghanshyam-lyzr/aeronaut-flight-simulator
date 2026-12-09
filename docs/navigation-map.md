@@ -67,6 +67,10 @@ The chart and minimap mark built landmarks (`mapSymbols`, `cableHazards`, `SYMBO
 - **Lighthouses**: a yellow star, the chart sign for a light.
 - **The castle**: a small keep with battlements.
 - **The harbour**: an anchor.
+- **The abbey**: a cross.
+
+![The Abbaye de Verdance's cross on the chart](navigation-map-symbols/abbey-cross.png)
+
 - These show at spans of 30 km and under (`SYMBOL_SPAN`).
 - **Cable lines**, the Vauclair cable car and the Mont Argent gondola, are marked as aviation charts mark them, as hazards to low flight:
   - a red line from station to station

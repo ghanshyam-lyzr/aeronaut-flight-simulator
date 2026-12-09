@@ -119,6 +119,36 @@ function paint(geometry, hex) {
   return geometry;
 }
 
+// The Abbaye de Verdance, in its own frame with the church's apse toward its
+// heading (east, local -z): the church with a west tower and spire, transepts
+// and a rounded apse; the cloister garth south of the nave within its four
+// ranges; and the precinct wall round the lot.
+function abbey(parts, m, s) {
+  const base = lowest(s.x, s.z, 70), origin = { x: s.x, y: base, z: s.z }, lift = groundHeight(s.x, s.z) - base;
+  const add = (g, mat, x, y, z, r) => parts.add(g, mat, origin, s.heading, x, y, z, r);
+  const wall = (w, h, d, x, z, mat = m.stone) => add(new THREE.BoxGeometry(w, h + lift + FOOTING, d), mat, x, (h + lift - FOOTING) / 2, z);
+  // A gabled roof `span` wide and `length` long, its ridge along z (or along x).
+  const roof = (span, rise, length, x, y, z, mat = m.tile, alongX = false) => {
+    const g = new THREE.CylinderGeometry(1, 1, length, 3).rotateX(-Math.PI / 2).scale(span / Math.sqrt(3), rise / 1.5, 1).translate(0, rise / 3, 0);
+    add(alongX ? g.rotateY(Math.PI / 2) : g, mat, x, lift + y, z);
+  };
+  // Church: nave along z from the west front (+z) to the crossing, transepts, apse.
+  wall(14, 15, 52, 0, 6); roof(15.5, 7, 53, 0, 15, 6);
+  wall(34, 13, 12, 0, -24); roof(12.5, 6, 35, 0, 13, -24, m.tile, true);
+  add(new THREE.CylinderGeometry(7, 7, 13 + lift + FOOTING, 16, 1, false, Math.PI / 2, Math.PI), m.stone, 0, (13 + lift - FOOTING) / 2, -30);
+  add(new THREE.ConeGeometry(7.4, 5, 16, 1, false, Math.PI / 2, Math.PI), m.tile, 0, lift + 15.5, -30);
+  wall(10, 30, 10, 0, 37); add(new THREE.ConeGeometry(7.2, 12, 4).rotateY(Math.PI / 4), m.slate, 0, lift + 36, 37);
+  // Cloister: the garth (a lawn) within four ranges south of the nave (local +x).
+  add(paint(new THREE.BoxGeometry(30, .4, 30), 0x6f8a46), m.painted, 24, lift + .2, 6);
+  for (const [w, d, x, z] of [[12, 52, 45, 6], [54, 12, 24, 27], [54, 12, 24, -15], [12, 30, 9, 6]]) {
+    // The fourth side, along the nave, is the low cloister walk under a lean-to roof.
+    if (x === 9) { wall(4, 5, d, 11, z); add(new THREE.BoxGeometry(5, .6, d + 1), m.tile, 11, lift + 5.3, z); continue; }
+    wall(w, 10, d, x, z); roof(Math.min(w, d) + 1.5, 5, Math.max(w, d) + .5, x, 10, z, m.tile, w > d);
+  }
+  // The precinct wall: 150 by 120 m, with a gate on the west.
+  for (const [w, d, x, z] of [[150, 1.6, 10, -60], [1.6, 120, 85, 0], [1.6, 120, -65, 0], [65, 1.6, -32.5, 60], [65, 1.6, 52.5, 60]]) wall(w, 3.5, d, x, z);
+}
+
 // Harbour layout in metres from the structure's point: `out` toward the sea
 // (along its heading), `across` to the side. The quay stands at the shore; the
 // pontoons and moorings lie where the beach has shelved to a boat's depth.
@@ -400,6 +430,7 @@ export function buildLandmarks(scene) {
     if (s.type === 'lighthouse') lamps.push(lighthouse(parts, m, s));
     else if (s.type === 'castle') castle(parts, m, s);
     else if (s.type === 'harbour') harbour(parts, m, s);
+    else if (s.type === 'abbey') abbey(parts, m, s);
   }
   const ways = CABLEWAYS.map(way => ({ way, yaw: cablecar(parts, m, way) }));
   for (const route of RAIL_ROUTES) railway(parts, m, route);
