@@ -125,3 +125,17 @@ export function routeSketch(route, w = 56, h = 36, pad = 5, minSpan = 1500) {
   const pts = route.map(pt);
   return { d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(''), start: pts[0], end: pts[pts.length - 1] };
 }
+
+/**
+ * Chart framing that shows a whole route: its centre and the smallest zoom step (from `spans`, metres across the
+ * chart's short side) that covers its larger extent with a margin. A free framing, so the pilot can pan and zoom on.
+ */
+export function routeFraming(route, spans) {
+  if (!route || route.length < 2) return null;
+  const xs = route.map(p => p[0]), zs = route.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const need = Math.max(maxX - minX, maxZ - minZ) * 1.35 + 1200;
+  let zoom = spans.findIndex(s => s >= need);
+  if (zoom < 0) zoom = spans.length - 1;
+  return { framing: 'free', cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, zoom };
+}

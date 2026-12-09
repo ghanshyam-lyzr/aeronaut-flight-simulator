@@ -194,3 +194,15 @@ test('routes are thinned, rounded, validated and survive storage', async () => {
   const hop = routeSketch([[0, 0], [100, 0]]);
   assert.ok(hop.end[0] - hop.start[0] < 5, 'a 100 m hop stays small');
 });
+
+test('a route frames the chart around its centre at the smallest zoom step that holds it', async () => {
+  const { routeFraming } = await import('../src/flight-log.js');
+  const { ZOOM_SPANS } = await import('../src/navigation.js');
+  const f = routeFraming([[0, 0], [10000, -4000], [20000, 2000]], ZOOM_SPANS);
+  assert.equal(f.framing, 'free'); assert.equal(f.cx, 10000); assert.equal(f.cz, -1000);
+  assert.ok(ZOOM_SPANS[f.zoom] >= 20000 * 1.35, 'the whole route fits');
+  assert.ok(f.zoom === 0 || ZOOM_SPANS[f.zoom - 1] < 20000 * 1.35 + 1200, 'no wider than needed');
+  assert.equal(routeFraming([[0, 0], [50, 0]], ZOOM_SPANS).zoom, 0, 'a short hop uses the closest step');
+  assert.equal(routeFraming([[-70000, 0], [70000, 0]], ZOOM_SPANS).zoom, ZOOM_SPANS.length - 1);
+  assert.equal(routeFraming(null, ZOOM_SPANS), null);
+});
