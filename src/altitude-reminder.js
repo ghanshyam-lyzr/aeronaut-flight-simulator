@@ -104,7 +104,11 @@ export class AltitudeReminder {
   }
 }
 
-export function altitudeReminderNotice(view) {
+/** Feet MSL as the pilot reads them: feet, or whole metres with metric units (Settings → Units). */
+export const reminderValue = (feet, units = 'aviation') => units === 'metric' ? Math.round(feet / FEET_PER_METRE) : feet;
+export const reminderUnit = (units = 'aviation') => units === 'metric' ? 'm' : 'ft';
+
+export function altitudeReminderNotice(view, units = 'aviation') {
   if (!view.alert || view.suppressed) return '';
-  return `${view.alert === 'approach' ? 'Approaching' : 'Altitude deviation from'} ${view.target.toLocaleString('en')} ft MSL`;
+  return `${view.alert === 'approach' ? 'Approaching' : 'Altitude deviation from'} ${reminderValue(view.target, units).toLocaleString('en')} ${reminderUnit(units)} MSL`;
 }
