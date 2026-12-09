@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
+import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
 const smooth = u => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
 
+/** Ground sit, radians: the low tail leaves room for about 6° on the tailwheel. */
+export const BIPLANE_SIT = 0.1;
 // Alba B2 dimensions in metres; the nose points down local -Z. Staggered wings: the upper sits 0.5 m ahead.
 const D = {
   noseZ: -2.95, length: 6.9,
@@ -178,7 +181,8 @@ export function createBiplane() {
     wheel(axle[0], axleY, D.gearZ, D.wheel, pivot);
   }
   const tail = new THREE.Group(); tail.name = 'fixed tailwheel'; group.add(tail); gears.push(tail); moving.push(tail);
-  const tailY = tyreDatum + D.tailwheel;
+  // The low tail allows about 6° of ground sit; the tailwheel reaches the runway only in that attitude.
+  const tailY = sitTailwheelY(axleY, D.wheel, D.tailwheel, D.tailwheelZ - D.gearZ, BIPLANE_SIT);
   rod([0, -0.42, 3.55], [0, tailY + 0.04, D.tailwheelZ], 0.03, materials.strut, tail);
   wheel(0, tailY, D.tailwheelZ, D.tailwheel, tail);
 
@@ -197,10 +201,12 @@ export function createBiplane() {
 
   let previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
+  const stance = mountTailSit(group, axleY, D.gearZ, BIPLANE_SIT);
   return {
-    group, materials, paint: createAircraftPaint({ body: [materials.body], accent: [materials.fabric], stripe: [materials.copper] }),
+    group: stance.root, materials, paint: createAircraftPaint({ body: [materials.body], accent: [materials.fabric], stripe: [materials.copper] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
+      stance.update(dt, type, state);
       for (const rotor of rotors) rotor.rotation.z += dt * (8 + spool * 155);
       if (dt > 0) {
         previous ??= { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
@@ -218,8 +224,9 @@ export function createBiplane() {
     },
     get gearPosition() { return 1; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
-    setCockpit(enabled) { group.visible = !enabled; },
-    dispose() { disposeObject(group); },
+    get sit() { return stance.sit; },
+    setCockpit(enabled) { stance.root.visible = !enabled; },
+    dispose() { disposeObject(stance.root); },
   };
 }
 

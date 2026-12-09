@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
+import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -30,18 +31,7 @@ const designs = {
 export const EXPANDED_AIRCRAFT = Object.keys(designs);
 /** Full ground-spoiler deflection, radians. */
 export const SPOILER_ANGLE = 0.9;
-/** Taildragger nose-up angle at rest on the ground, radians (about 10°). */
-export const TAIL_SIT = 0.175;
-const X_AXIS = new THREE.Vector3(1, 0, 0);
-/**
- * Target ground attitude for a taildragger: the full sit at taxi speeds, the tail lifting between about 40% and 75% of
- * rotation speed on a takeoff roll (and settling back through the same band on a landing roll), level in the air.
- */
-export function tailSit(type, state) {
-  if (!state.grounded || state.crashed) return 0;
-  const r = type.flight.rotateSpeed;
-  return TAIL_SIT * clamp((r * 0.75 - (state.speed ?? 0)) / (r * 0.35), 0, 1);
-}
+export { TAIL_SIT, tailSit } from './tail-sit.js';
 /** Where the fixed fan cowl ends and the translating reverser sleeve begins, as a fraction of nacelle length. */
 const REVERSER_SPLIT = 0.45;
 /** Ground spoilers rise on a rolling, idle touchdown (about 0.6 s) and fold as power comes up or the roll ends (about 2 s). */
@@ -296,8 +286,7 @@ export function createFleetAircraft(id) {
   nose.name = d.tailwheel ? (type.fixedGear ? 'fixed tailwheel' : 'retractable tailwheel') : 'nose gear';
   // A taildragger rests nose-high about its main axles; its tailwheel reaches the runway only in that attitude.
   const sitArm = d.length * 0.4 - d.gearZ, noseRadius = d.tailwheel ? 0.15 : d.wheel * 0.7, axleY = tyreDatum + d.wheel;
-  const noseY = d.tailwheel ? axleY - nose.position.y + (noseRadius - d.wheel + sitArm * Math.sin(TAIL_SIT)) / Math.cos(TAIL_SIT)
-    : tyreDatum + noseRadius - nose.position.y;
+  const noseY = (d.tailwheel ? sitTailwheelY(axleY, d.wheel, noseRadius, sitArm) : tyreDatum + noseRadius) - nose.position.y;
   rod([0, 0, 0], [0, noseY, 0], d.tailwheel ? 0.045 : d.wheel * 0.12, materials.metal, nose);
   wheel(0, noseY, 0, noseRadius, nose);
 
@@ -331,18 +320,12 @@ export function createFleetAircraft(id) {
   let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, lightTime = 0, spoilerPosition = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
-  const root = new THREE.Group(); root.name = group.name; group.name = 'airframe'; root.add(group);
-  const contact = new THREE.Vector3(0, tyreDatum + d.wheel, d.gearZ), turned = new THREE.Vector3();
-  let sit = 0;
+  const stance = mountTailSit(group, axleY, d.gearZ), root = stance.root;
   return {
     group: root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
-      if (d.tailwheel) {
-        sit = (state.flightTime ?? 1) < 0.05 ? tailSit(type, state) : mix(sit, tailSit(type, state), 1 - Math.exp(-4 * dt));
-        group.rotation.x = sit;
-        turned.copy(contact).applyAxisAngle(X_AXIS, sit); group.position.subVectors(contact, turned);
-      }
+      if (d.tailwheel) stance.update(dt, type, state);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
       if (reversers.length) {
         reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
@@ -380,7 +363,7 @@ export function createFleetAircraft(id) {
     get reversers() { return reversers.length ? reverserOpen : null; },
     get lights() { return beacons.map(({ kind, sprite }) => ({ kind, opacity: sprite.material.opacity })); },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
-    get sit() { return sit; },
+    get sit() { return d.tailwheel ? stance.sit : 0; },
     setCockpit(enabled) { root.visible = !enabled; },
     dispose() { disposeObject(root); },
   };
