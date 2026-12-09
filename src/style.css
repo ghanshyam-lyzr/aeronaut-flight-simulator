@@ -502,3 +502,39 @@ body.in-menu .flight-stage{height:100%}
  .menu-foot{left:16px;right:16px;top:62px;bottom:auto;justify-content:center}.menu-hint{display:none}
  .menu-panel{inset:0;width:auto;max-width:none;border-radius:0;border:0;padding:24px 20px;z-index:2}
 }
+
+/* Missions (src/mission-catalog.js): the catalog screen, a mission's brief, the in-flight card and the result. */
+.missions-dialog{width:min(980px,calc(100% - 32px))}
+.mission-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 16px}
+.mission-totals div{padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised)}
+.mission-totals span{display:block;font-size:11px;color:var(--muted);margin-bottom:6px}
+.mission-totals strong{font-family:var(--numbers);font-size:28px;font-weight:500;line-height:1}
+.mission-totals small{font-family:var(--font);font-size:12px;color:var(--muted);font-weight:400}
+.mission-intro{font-size:13px;line-height:1.6;color:var(--muted);margin:0 0 8px}
+.mission-section-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mission-section-title svg{width:16px;height:16px;color:var(--accent)}
+.mission-section-title span{font-weight:400;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0}
+.mission-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:8px}
+.mission-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised);min-height:140px}
+.mission-card:hover{border-color:var(--muted);background:var(--surface-soft)}
+.mission-card.done{border-color:hsl(77 40% 35%)}
+.mission-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mission-kind{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--accent)}
+.mission-kind svg{width:13px;height:13px}
+.mission-card strong{font-size:16px;font-weight:500;line-height:1.25}
+.mission-tagline{font-size:12px;line-height:1.5;color:var(--muted);flex:1}
+.mission-card-foot{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--subtle);margin-top:4px}
+.mission-card-foot .flown{color:var(--accent)}
+.mission-best{color:var(--foreground);margin-left:auto}.mission-par{margin-left:auto}
+.mission-difficulty{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--muted)}
+.mission-difficulty b{width:6px;height:6px;border-radius:50%;background:var(--border)}.mission-difficulty b.on{background:var(--muted)}.mission-difficulty b:last-of-type{margin-right:4px}
+.mission-stars{display:inline-flex;gap:3px;vertical-align:middle}
+.mission-stars i{width:12px;height:12px;background:var(--border);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.mission-stars i.earned{background:var(--accent)}
+.landing-result h2 .mission-stars{margin-left:6px}.landing-result h2 .mission-stars i{width:18px;height:18px}
+.mission-brief .mission-brief-tagline{color:var(--foreground)}
+.mission-objectives-title{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:500}
+.mission-brief .mission-objectives{margin-top:4px}
+.missions-entry{color:var(--foreground);font-weight:500}.missions-entry svg{color:var(--accent)}
+.mission-mode .mission-panel .location-line{display:none}
+@media(max-width:800px){.mission-grid{grid-template-columns:1fr}.mission-totals{gap:8px}.mission-totals div{padding:10px 12px}.mission-totals strong{font-size:22px}}

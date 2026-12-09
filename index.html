@@ -8,7 +8,7 @@
 <div id="app">
   <header class="topbar">
     <a class="brand" href="/" aria-label="Aeronaut home"><svg class="brandmark" viewBox="0 0 40 40" fill="none"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><span>AERONAUT<span class="brand-sub">Flight simulator</span></span></a>
-    <nav aria-label="Main navigation"><button class="nav-item active" id="nav-flight"><i data-lucide="plane"></i>Flight deck</button><button class="nav-item" data-dialog="explore">Explore</button><button class="nav-item" data-dialog="logbook">Flight log</button></nav>
+    <nav aria-label="Main navigation"><button class="nav-item active" id="nav-flight"><i data-lucide="plane"></i>Flight deck</button><button class="nav-item" data-dialog="explore">Explore</button><button class="nav-item" data-dialog="missions">Missions</button><button class="nav-item" data-dialog="logbook">Flight log</button></nav>
     <div class="header-right"><button class="icon-btn mobile-menu" data-dialog="menu" aria-label="Flight menu"><i data-lucide="menu"></i></button><span class="live-label"><span class="status-dot"></span><span id="sim-status">Live simulation</span></span><span class="header-divider"></span><button class="icon-btn" id="sound-btn" aria-label="Enable flight sound" title="Flight sound"><i data-lucide="volume-x"></i></button><button class="icon-btn" data-dialog="settings" aria-label="Flight settings" title="Settings"><i data-lucide="sliders-horizontal"></i></button><button class="icon-btn" id="fullscreen-btn" aria-label="Enter fullscreen" title="Fullscreen"><i data-lucide="maximize"></i></button></div>
   </header>
   <main class="flight-stage" aria-label="3D flight simulator">
@@ -22,6 +22,7 @@
         <div class="mission-top"><span class="mode-label"><span class="status-dot"></span><span id="flight-mode">Free flight</span></span><button class="tiny-btn" id="collapse-mission" aria-label="Collapse flight details"><i data-lucide="minus"></i></button></div>
         <h1 id="mission-title">The Swiss Alps</h1><p class="location-line"><i data-lucide="map-pin"></i>Alpine Valley, Switzerland</p>
         <div class="mission-details"><div class="aircraft-icon"><i data-lucide="plane"></i></div><div><strong id="aircraft-name">Vela J8</strong><span id="aircraft-type">Twin turbofan · A-VJ08</span></div><span class="aircraft-badge" id="aircraft-badge">JET</span></div>
+        <button class="mission-entry missions-entry" id="missions-entry">Missions <i data-lucide="flag"></i></button>
         <button class="mission-entry" id="landing-entry">Landing mission <i data-lucide="arrow-up-right"></i></button>
         <button class="mission-entry" id="course-entry">Fly the Lake Azure gates <i data-lucide="arrow-up-right"></i></button>
         <button class="mission-entry" id="crosswind-entry">Crosswind practice · runway 36 <i data-lucide="arrow-up-right"></i></button>
@@ -44,6 +45,13 @@
           <div class="landing-readings"><div><span>Recovery speed</span><strong>68–107 kt</strong></div><div><span>Stable flight</span><strong id="recovery-stable">0.0 / 3 s</strong></div></div>
           <p id="recovery-cue"></p><p id="recovery-objective" class="landing-objective"></p>
           <div class="landing-actions"><button id="recovery-retry">Retry</button><button id="recovery-cancel">Free flight</button></div>
+        </div>
+        <div id="mission-guidance" class="landing-guidance" hidden>
+          <p id="mission-phase">1 / 4 · Take off</p>
+          <div class="course-pips" id="mission-pips" aria-hidden="true"></div>
+          <div class="landing-readings"><div><span>Mission time</span><strong id="mission-time">0:00.0</strong></div><div class="course-next-reading"><span id="mission-next-label">Next</span><strong id="mission-next">—</strong></div></div>
+          <p id="mission-cue" aria-live="polite"></p><p id="mission-objective" class="landing-objective"></p>
+          <div class="landing-actions"><button id="mission-retry">Retry</button><button id="mission-cancel">Free flight</button></div>
         </div>
         <div class="mission-action"><span><span class="status-dot"></span><span id="assist-status">Flight assist enabled</span></span><button id="take-control" title="Switch between assisted and manual flight">Take control <i data-lucide="arrow-up-right"></i></button></div>
       </section>
