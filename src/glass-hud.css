@@ -15,8 +15,10 @@
   /* The selectors open beside the tape that opened them: altitude left of the altitude tape, heading above its tape. */
   body.glass-hud #altitude-select{position:fixed;left:calc(50% + 230px)!important;top:calc(50% - 96px);bottom:auto;right:auto;transform:translateX(-100%)}
   body.glass-hud #heading-select{position:fixed;left:50%!important;bottom:160px;top:auto;right:auto;transform:translateX(-50%)}
-  body.glass-hud .mission-panel,body.glass-hud .map-panel,body.glass-hud .view-tools,body.glass-hud .autopilot-panel,body.glass-hud .restore-hud{background:hsl(210 18% 8% / .48);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px) saturate(1.25);box-shadow:0 10px 30px hsl(210 30% 2% / .25)}
+  body.glass-hud .mission-panel,body.glass-hud .map-panel,body.glass-hud .view-tools,body.glass-hud .radio,body.glass-hud .restore-hud{background:hsl(210 18% 8% / .48);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px) saturate(1.25);box-shadow:0 10px 30px hsl(210 30% 2% / .25)}
   body.glass-hud .mission-panel{top:80px}
+  /* The tower's radio joins the left column under the mission card, clear of the tapes. */
+  body.glass-hud .radio{top:316px;left:24px;bottom:auto;transform:none;width:285px;min-width:0}
   body.glass-hud .map-panel{bottom:24px}
   body.glass-hud .pfd{bottom:130px}
   body.glass-hud .view-tools{top:auto!important;bottom:24px!important;left:24px!important}
@@ -24,6 +26,13 @@
   body.glass-hud.hide-instruments .ghud{display:none}
   /* The PFD carries its own speed and altitude tapes: the glass ones step aside while it is open. */
   body.glass-hud.pfd-open .ghud-tape{display:none}
+  /* H: minimal keeps the instruments (and a mission card while an activity runs); clean keeps only the warnings. */
+  body.glass-hud.hud-minimal .topbar,body.glass-hud.hud-minimal .map-panel,body.glass-hud.hud-minimal .right-tools,body.glass-hud.hud-minimal .view-tools,
+  body.glass-hud.hud-minimal .ap-panel,body.glass-hud.hud-minimal .radio,body.glass-hud.hud-minimal .mission-panel:not(:has(.landing-guidance:not([hidden]))),
+  body.glass-hud.hud-clean .topbar,body.glass-hud.hud-clean .map-panel,body.glass-hud.hud-clean .right-tools,body.glass-hud.hud-clean .view-tools,
+  body.glass-hud.hud-clean .ap-panel,body.glass-hud.hud-clean .ap-ils,body.glass-hud.hud-clean .radio,body.glass-hud.hud-clean .mission-panel,body.glass-hud.hud-clean .ghud,
+  body.glass-hud.hud-clean .pfd,body.glass-hud.hud-clean .nd,body.glass-hud.hud-clean .flight-path-marker,body.glass-hud.hud-clean .restore-hud{display:none!important}
+  body.glass-hud .ghud-mode{display:flex}
 }
 
 .ghud{position:absolute;inset:0;z-index:4;pointer-events:none;font-family:var(--numbers);color:hsl(60 20% 97%);text-shadow:0 1px 3px hsl(210 30% 2% / .6)}
@@ -79,3 +88,10 @@ button.ghud-cell:hover{background:hsl(0 0% 100% / .08)}
 .ghud-clock button.paused{background:var(--accent);color:var(--background)}
 @media(max-width:1100px){.ghud-speed{left:calc(50% - 290px)}.ghud-alt{left:calc(50% + 206px)}.ghud-bar .ghud-cell{min-width:50px;padding:4px 8px}}
 @media(max-height:700px){.ghud-tape{height:210px;top:calc(50% - 120px)}}
+
+/* The pitch ladder and bank scale fill the view behind the tapes. */
+.ghud-ladder{position:absolute;inset:0;width:100%;height:100%}
+/* The HUD mode chip: named for two seconds after H. */
+.ghud-mode{display:none;position:absolute;left:50%;top:22px;z-index:30;margin:0;transform:translate(-50%,-8px);align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:hsl(210 18% 8% / .62);border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(12px);font-size:13px;color:var(--foreground);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+.ghud-mode.show{opacity:1;transform:translate(-50%,0)}
+.ghud-mode span{font-family:var(--numbers);font-size:13px;color:var(--muted)}
