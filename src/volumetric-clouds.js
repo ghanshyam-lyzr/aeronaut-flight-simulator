@@ -259,6 +259,11 @@ const fragmentShader = /* glsl */`
     #endif
     if (vKind > 2.5) t1 = min(t1, t0 + ${DECK_MARCH}.);
     if (t1 <= t0) discard;
+    #ifdef CLOUD_DEPTH_ONLY
+      // The half-resolution pass's depth: only where the nearest cloud begins (see createVolumetricClouds).
+      gl_FragColor = vec4(0.);
+      return;
+    #endif
     float n = max(4., floor(steps * mix(1., .4, smoothstep(9000., 40000., t0))));
     float dt = (t1 - t0) / n;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
@@ -322,6 +327,71 @@ export function deckBox(eye, deck) {
  * it delivers, the sprites stay. Without one, `noise()` and `ground()` make them on the first frame that wants volumes.
  * `bounds` is the world the height map covers.
  */
+/**
+ * Half-resolution clouds. The ray march costs the same for every pixel a cloud covers, so the cloud layers are drawn
+ * into a target of half the width and height (a quarter of the pixels): first the depth where the nearest cloud
+ * begins, then the clouds themselves, blended over one another. A full-screen `composite` in `scene`, drawn where the
+ * clouds were, lays them over the frame at that depth, so the frame's own depth still hides them behind mountains,
+ * buildings and the aircraft, edge-sharp at full resolution. Each target drawn to (the screen, the water's mirror)
+ * gets its own. `drawing(target)` tells the clouds which target they are being drawn for, undefined after.
+ */
+function halfResolution(scene, layers, drawing) {
+  const clouds = new THREE.Scene(), targets = new Map(), size = new THREE.Vector2(), clear = new THREE.Color();
+  for (const { mesh, colour } of layers) {
+    clouds.add(mesh);
+    // Blended into a cleared target as premultiplied colour and coverage; the composite blends that over the frame.
+    Object.assign(colour, { depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  }
+  const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { cloudColour: { value: null }, cloudDepth: { value: null }, viewSize: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: /* glsl */`void main() { gl_Position = vec4(position.xy, 1., 1.); }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D cloudColour, cloudDepth;
+      uniform vec2 viewSize;
+      void main() {
+        vec2 uv = gl_FragCoord.xy / viewSize;
+        vec4 c = texture2D(cloudColour, uv);
+        if (c.a < .004) discard;
+        gl_FragDepth = texture2D(cloudDepth, uv).r;
+        gl_FragColor = vec4(c.rgb / c.a, c.a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  const composite = new THREE.Mesh(triangle, material);
+  composite.name = 'volumetric-clouds-composite'; composite.frustumCulled = false; composite.renderOrder = -2; composite.visible = false;
+  scene.add(composite);
+  composite.onBeforeRender = (renderer, world, camera) => {
+    const target = renderer.getRenderTarget();
+    if (target) size.set(target.width, target.height); else renderer.getDrawingBufferSize(size);
+    const w = Math.max(1, Math.ceil(size.x / 2)), h = Math.max(1, Math.ceil(size.y / 2));
+    let half = targets.get(target);
+    if (!half) {
+      half = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h) });
+      half.depthTexture.minFilter = half.depthTexture.magFilter = THREE.NearestFilter;
+      targets.set(target, half);
+    } else if (half.width !== w || half.height !== h) half.setSize(w, h);
+    clouds.fog = world.fog;
+    const autoClear = renderer.autoClear, alpha = renderer.getClearAlpha();
+    renderer.getClearColor(clear);
+    drawing(target);
+    renderer.setRenderTarget(half); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
+    renderer.autoClear = false;
+    for (const layer of layers) layer.mesh.material = layer.depth;
+    renderer.render(clouds, camera);
+    for (const layer of layers) layer.mesh.material = layer.colour;
+    renderer.render(clouds, camera);
+    renderer.autoClear = autoClear; renderer.setClearColor(clear, alpha); renderer.setRenderTarget(target);
+    drawing(undefined);
+    material.uniforms.cloudColour.value = half.texture; material.uniforms.cloudDepth.value = half.depthTexture;
+    material.uniforms.viewSize.value.copy(size);
+  };
+  return composite;
+}
+
 export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, bounds = null, worker = null, noise = synthesiseCloudNoise, ground = null } = {}) {
   const box = new THREE.BoxGeometry(1, 1, 1);
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -345,10 +415,14 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = inside ? 'volumetric-clouds-inside' : 'volumetric-clouds'; mesh.frustumCulled = false; mesh.renderOrder = inside ? -1 : -2; mesh.visible = false;
-    scene.add(mesh);
+    // The same box with the same uniforms, writing only where the cloud begins (the half-resolution pass's depth).
+    const depth = new THREE.ShaderMaterial({
+      vertexShader, fragmentShader, uniforms, fog: true, colorWrite: false, side: material.side,
+      defines: { ...material.defines, CLOUD_DEPTH_ONLY: 1 },
+    });
     let n = 0;
     return {
-      mesh,
+      mesh, depth, colour: material,
       clear() { n = 0; },
       add(b, kind, seed) { base.setXYZW(n, b.x, b.y, b.z, KINDS.indexOf(kind)); size.setXYZW(n, b.width, b.height, b.depth, seed); n++; },
       done() { geometry.instanceCount = n; base.needsUpdate = size.needsUpdate = true; },
@@ -356,6 +430,7 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     };
   }
   const outside = layer(false), within = layer(true), mesh = outside.mesh;
+  const composite = halfResolution(scene, [outside, within], target => { drawingFor = target; });
   let settings = CLOUD_VOLUME.high, light = VOLUME_LIGHT.clear, deck = CLOUD_DECK.clear, noiseData = null;
   const eye = new THREE.Vector3(), order = [];
 
@@ -395,10 +470,12 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
       started.postMessage(bounds);
     }
   } catch { busy = false; }
+  // The target the composite is drawing the clouds for (null: the screen), while it draws them at half resolution.
+  let drawingFor;
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     place(camera);
     // The water's mirror draws them again at a fraction of the resolution: fewer steps there.
-    const mirrored = renderer.getRenderTarget() !== null;
+    const mirrored = (drawingFor !== undefined ? drawingFor : renderer.getRenderTarget()) !== null;
     uniforms.steps.value = Math.round(settings.steps * (mirrored ? .5 : 1)); uniforms.lightSteps.value = mirrored ? 2 : settings.light;
     uniforms.sunDirection.value.copy(sunDirection); uniforms.cloudProjection.value.copy(camera.projectionMatrix);
     uniforms.sunLight.value.copy(sunColor).multiplyScalar(light.sun);
@@ -415,13 +492,13 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
   /** Volumes once quality wants them and the noise is there; the sprites otherwise. */
   function show() {
     const volumes = Boolean(settings && uniforms.cloudNoise.value);
-    outside.mesh.visible = within.mesh.visible = volumes;
+    outside.mesh.visible = within.mesh.visible = composite.visible = volumes;
     for (const cloud of clouds) cloud.material.visible = !volumes;
     refreshDeck();
   }
 
   return {
-    mesh, inside: within.mesh, shadow,
+    mesh, inside: within.mesh, composite, shadow,
     /** True when the weather's deck stands in for `cloud` on this quality (its shadow and its volume are the deck's). */
     takesOver(cloud) { return Boolean(settings && deck?.alone && cloud.userData.kind !== 'towering'); },
     /** Volumes on Balanced and High (more steps), sprites on Performance. */

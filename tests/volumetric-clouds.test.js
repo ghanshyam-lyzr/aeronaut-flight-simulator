@@ -154,3 +154,20 @@ test('the clouds learn where the ground is, row by row along z', () => {
   volumes.setQuality('high'); volumes.update(0);
   assert.equal(volumes.grounded, true);
 });
+
+test('the clouds are marched at half resolution and laid over the frame by one composite at their depth', () => {
+  const scene = new THREE.Scene(), clouds = [sprite(0, 3000, 0, 4000, 0)];
+  const volumes = createVolumetricClouds(scene, clouds, { sunDirection: new THREE.Vector3(0, 1, 0), sunColor: new THREE.Color(1, 1, 1), noise: tinyNoise });
+  // The world's scene holds only the composite; the cloud boxes are drawn into the half-resolution target.
+  assert.ok(scene.children.includes(volumes.composite));
+  assert.ok(!scene.children.includes(volumes.mesh) && !scene.children.includes(volumes.inside));
+  assert.ok(volumes.composite.material.fragmentShader.includes('gl_FragDepth'), 'at the depth where the nearest cloud begins');
+  assert.equal(volumes.composite.renderOrder, volumes.mesh.renderOrder, 'where the clouds were drawn');
+  // In that target the boxes blend over one another without the frame's depth, as premultiplied colour.
+  assert.equal(volumes.mesh.material.depthTest, false);
+  assert.equal(volumes.mesh.material.blending, THREE.CustomBlending);
+  volumes.setWeather('clear'); volumes.setQuality('high'); volumes.update(0);
+  assert.ok(volumes.composite.visible && volumes.enabled);
+  volumes.setQuality('low');
+  assert.equal(volumes.composite.visible, false, 'Performance keeps the sprites');
+});
