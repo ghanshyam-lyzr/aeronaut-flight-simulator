@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CITY, SPARSE, cityPlan, cornersOf, district, urban, inCity, stationFrame, segmentDistance, cityShader } from '../src/city.js';
 import { buildCity } from '../src/city-scenery.js';
+import { cityFurniture, FURNITURE } from '../src/city-furniture.js';
 import { groundHeight } from '../src/terrain.js';
 import { RAIL_ROUTES, CHURCHES } from '../src/landmarks.js';
-import { VILLAGES, AIRPORT_SITES } from '../src/regions.js';
+import { VILLAGES, AIRPORT_SITES, WATER_LEVEL } from '../src/regions.js';
 import { AIRPORTS, inProtectedArea } from '../src/airports.js';
 
 const plan = cityPlan(), { buildings, streets } = plan;
@@ -138,7 +139,7 @@ test('the mast stands on the eastern hill, clear of every runway, and the terrai
 test('the scenery draws the whole city in about twenty draws, every building instanced', () => {
   const scene = new THREE.Scene(), { group } = buildCity(scene);
   const meshes = []; group.traverse(o => { if (o.isMesh) meshes.push(o); });
-  assert.ok(meshes.length <= 30, `${meshes.length} draws`);
+  assert.ok(meshes.length <= 36, `${meshes.length} draws`);
   const instanced = Object.fromEntries(meshes.filter(m => m.isInstancedMesh).map(m => [m.name, m.count]));
   assert.equal(instanced['city walls'] + instanced['city towers'] + instanced['city sheds'] + instanced['city stacks'], buildings.length);
   assert.ok(instanced['city towers'] >= kinds.tower.length * .3 && instanced['city towers'] <= kinds.tower.length * .7, `${instanced['city towers']} glass towers of ${kinds.tower.length}`);
@@ -152,4 +153,26 @@ test('the scenery draws the whole city in about twenty draws, every building ins
   for (let i = 0; i < walls.count; i++) assert.ok(facade.getX(i) >= 1 && facade.getY(i) >= 1 && facade.getZ(i) >= 1);
   assert.ok(walls.material.map && walls.material.map.image.width === 64);
   assert.ok(meshes.filter(m => m.name === 'city landmarks').length >= 6, 'the cathedral, station and stadium merged by material');
+});
+
+test("the city's furniture: lamps along the boulevards, the bridge and the promenade, a fountain and benches on the cathedral square, a bus station on the station square", () => {
+  const f = cityFurniture(plan), b = CITY.bridge, c = CITY.cathedral, q = plan.plazas[1];
+  assert.ok(f.lamps.length > 300 && f.benches.length >= 10 && f.shelters.length === FURNITURE.shelters.length && f.kiosks.length === 1 && f.trees.length >= 4);
+  for (const l of f.lamps) assert.ok(l.y > groundHeight(l.x, l.z) - 1 && l.y < Math.max(groundHeight(l.x, l.z), WATER_LEVEL) + 130, 'lamps stand on the ground, the deck or the paving');
+  // Boulevard lamps sit on the kerbs; bridge lamps on the deck between its ends.
+  const boulevards = plan.streets.filter(s => s.kind === 'boulevard');
+  const onKerb = l => boulevards.some(s => s.points.some(([x, z]) => Math.abs(Math.hypot(x - l.x, z - l.z) - (s.width / 2 - 1.2)) < .01));
+  const onBridge = l => { const [dx, dz] = b.dir, t = (l.x - b.x) * dx + (l.z - b.z) * dz, across = Math.abs(-(l.x - b.x) * dz + (l.z - b.z) * dx); return t > b.from && t < b.to && across < b.width / 2 && Math.abs(l.y - b.deck - .3) < 1e-9; };
+  assert.ok(f.lamps.filter(onKerb).length > 200 && f.lamps.filter(onBridge).length >= 20, `${f.lamps.filter(onKerb).length} boulevard lamps, ${f.lamps.filter(onBridge).length} bridge lamps`);
+  // The fountain stands before the cathedral's west front, on the square, with benches round it.
+  assert.ok(f.fountain.x < c.x - 40 && Math.abs(f.fountain.x - c.x) < CITY.oldTown.square[0] / 2 - 4 && f.fountain.z === c.z);
+  assert.equal(f.benches.filter(bn => Math.hypot(bn.x - f.fountain.x, bn.z - f.fountain.z) < 12).length, 4);
+  // The station square: shelters, kiosk and benches all on the plaza.
+  const onPlaza = p => { const [dx, dz] = CITY.station.dir, a = (p.x - q.x) * dx + (p.z - q.z) * dz, across = -(p.x - q.x) * dz + (p.z - q.z) * dx; return Math.abs(a) < q.w / 2 && Math.abs(across) < q.d / 2; };
+  for (const p of [...f.shelters, ...f.kiosks, ...f.benches.filter(bn => Math.hypot(bn.x - q.x, bn.z - q.z) < 60)]) assert.ok(onPlaza(p), `station furniture off the plaza at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+  // Promenade benches face the gorge: their backs toward the town.
+  const promenadeBenches = f.benches.filter(bn => plan.promenade.points.some(([x, z]) => Math.hypot(x - bn.x, z - bn.z) < 6));
+  assert.ok(promenadeBenches.length >= 20, `${promenadeBenches.length} promenade benches`);
+  for (const bn of promenadeBenches) assert.ok(groundHeight(bn.x - Math.sin(bn.rot) * 12, bn.z - Math.cos(bn.rot) * 12) >= groundHeight(bn.x, bn.z) - 3, 'the bench\'s back is toward the town, not the gorge');
+  assert.deepEqual(cityFurniture(plan).lamps.length, f.lamps.length);
 });

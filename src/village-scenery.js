@@ -12,7 +12,7 @@ import { villageSquares, quays, villageCharacter, QUAY } from './villages.js';
 const plain = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...options });
 
 /** Parts merged by material, each placed at (x, y, z) turned `ry`. */
-function batch() {
+export function batch() {
   const parts = new Map();
   return {
     add(geometry, material, x, y, z, ry = 0) {
@@ -26,7 +26,7 @@ function batch() {
 }
 
 /** Instanced `geometry` at each of `places` ([x, z] or { x, z, rot, look }), fitted by `fit(place, dummy)` and tinted by `tint(place)`. */
-function instanced(name, places, geometry, material, fit, tint = null) {
+export function instanced(name, places, geometry, material, fit, tint = null) {
   const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, places.length)), dummy = new THREE.Object3D(), colour = new THREE.Color();
   places.forEach((p, i) => {
     const x = Array.isArray(p) ? p[0] : p.x, z = Array.isArray(p) ? p[1] : p.z;
@@ -38,8 +38,11 @@ function instanced(name, places, geometry, material, fit, tint = null) {
 }
 
 // A street lamp: a post with a lantern, 4.2 m; a bollard: a short stout post.
-const lampGeometry = () => mergeGeometries([new THREE.CylinderGeometry(.07, .1, 4, 6).translate(0, 2, 0), new THREE.BoxGeometry(.45, .5, .45).translate(0, 4.2, 0), new THREE.ConeGeometry(.35, .25, 4).rotateY(Math.PI / 4).translate(0, 4.55, 0)].map(g => g.toNonIndexed().deleteAttribute('uv')));
-const bollardGeometry = () => new THREE.CylinderGeometry(.22, .26, .9, 8).translate(0, .45, 0);
+export const lampGeometry = () => mergeGeometries([new THREE.CylinderGeometry(.07, .1, 4, 6).translate(0, 2, 0), new THREE.BoxGeometry(.45, .5, .45).translate(0, 4.2, 0), new THREE.ConeGeometry(.35, .25, 4).rotateY(Math.PI / 4).translate(0, 4.55, 0)].map(g => g.toNonIndexed().deleteAttribute('uv')));
+// A park bench: seat, back and two ends; a bus shelter: a glass back and sides under a flat roof, with a bench.
+export const benchShape = () => mergeGeometries([new THREE.BoxGeometry(2, .08, .5).translate(0, .45, 0), new THREE.BoxGeometry(2, .5, .06).translate(0, .75, -.25), ...[-.85, .85].map(x => new THREE.BoxGeometry(.08, .45, .45).translate(x, .22, 0))].map(g => g.toNonIndexed().deleteAttribute('uv')));
+export const shelterShape = () => mergeGeometries([new THREE.BoxGeometry(4, 2.4, .1).translate(0, 1.2, -1), ...[-2, 2].map(x => new THREE.BoxGeometry(.1, 2.4, 2).translate(x, 1.2, 0)), new THREE.BoxGeometry(4.6, .15, 2.6).translate(0, 2.5, 0), new THREE.BoxGeometry(3.6, .4, .4).translate(0, .6, -.6)].map(g => g.toNonIndexed().deleteAttribute('uv')));
+export const bollardGeometry = () => new THREE.CylinderGeometry(.22, .26, .9, 8).translate(0, .45, 0);
 // A moored boat: a hull with a raked bow, a cabin and a short mast.
 function boatGeometry() {
   const hull = new THREE.BoxGeometry(2.2, 1, 6).translate(0, .5, 0), bow = new THREE.ConeGeometry(1.1, 1.6, 4).rotateX(-Math.PI / 2).rotateZ(Math.PI / 4).scale(1, 1, 1).translate(0, .5, 3.8);
@@ -48,7 +51,7 @@ function boatGeometry() {
 }
 
 // A fountain: a round stone basin holding water, a column and an upper bowl.
-function fountain(parts, m, s) {
+export function fountain(parts, m, s) {
   const y = s.y + .45;
   parts.add(new THREE.CylinderGeometry(3.8, 4, 1, 16, 1, true), m.stone, s.x, y + .5, s.z);
   parts.add(new THREE.CylinderGeometry(3.4, 3.4, .1, 16), m.water, s.x, y + .75, s.z);
@@ -129,9 +132,9 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
   }
   group.add(...parts.meshes('village landmarks'));
   // Benches round the fountain, a bus shelter at the rim, yews in the churchyards.
-  const benchGeometry = mergeGeometries([new THREE.BoxGeometry(2, .08, .5).translate(0, .45, 0), new THREE.BoxGeometry(2, .5, .06).translate(0, .75, -.25), ...[-.85, .85].map(x => new THREE.BoxGeometry(.08, .45, .45).translate(x, .22, 0))].map(g => g.toNonIndexed().deleteAttribute('uv')));
+  const benchGeometry = benchShape();
   group.add(instanced('village benches', characters.flatMap(c => { const s = squares.find(s => s.village === c.village); return c.benches.map(b => ({ ...b, y: s.y + .45 })); }), benchGeometry, plain(0x5a4630, { roughness: .8 }), (b, d) => { d.position.y = b.y; d.rotation.y = b.rot; }));
-  const shelterGeometry = mergeGeometries([new THREE.BoxGeometry(4, 2.4, .1).translate(0, 1.2, -1), ...[-2, 2].map(x => new THREE.BoxGeometry(.1, 2.4, 2).translate(x, 1.2, 0)), new THREE.BoxGeometry(4.6, .15, 2.6).translate(0, 2.5, 0), new THREE.BoxGeometry(3.6, .4, .4).translate(0, .6, -.6)].map(g => g.toNonIndexed().deleteAttribute('uv')));
+  const shelterGeometry = shelterShape();
   group.add(instanced('bus shelters', characters.filter(c => c.shelter).map(c => c.shelter), shelterGeometry, plain(0x7f9398, { roughness: .4, metalness: .4 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
   group.add(instanced('churchyard yews', characters.filter(c => c.yard).flatMap(c => c.yard.yews.map(([x, z], i) => ({ x, z, i }))), new THREE.ConeGeometry(1.5, 7, 7).translate(0, 3.5, 0), plain(0x2a4a24, { roughness: 1 }), (p, d) => { d.position.y = groundHeight(p.x, p.z) - .3; const s = .85 + (p.i % 3) * .12; d.scale.set(s, s, s); }));
   // Lamps on the squares and quays, bollards and boats along the quays.

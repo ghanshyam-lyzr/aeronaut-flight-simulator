@@ -26,7 +26,7 @@ export const CITY = Object.freeze({
     widths: Object.freeze({ avenue: 16, street: 12, boulevard: 28 }) }),
   // The old town: lanes in rings about the cathedral square, crossed by radial
   // lanes, on the 110 m terrace right up to the lip of the gorge.
-  oldTown: Object.freeze({ x: 50400, z: -6400, radius: 440, rings: Object.freeze([135, 255, 375]), lanes: 7, lane: 6, square: Object.freeze([120, 90]) }),
+  oldTown: Object.freeze({ x: 50400, z: -6400, radius: 440, rings: Object.freeze([135, 255, 375]), lanes: 7, lane: 6, square: Object.freeze([150, 100]) }),
   cathedral: Object.freeze({ name: 'Cathédrale de Calmeterre', x: 50400, z: -6400, height: 72, radius: 60 }),
   // The promenade along the gorge rim west of the old town: paving `setback`
   // metres in from where the ground first reaches `rim` metres, a balustrade on
