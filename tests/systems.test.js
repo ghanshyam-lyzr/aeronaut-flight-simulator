@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FlightController } from '../src/flight.js';
 import { FLEET } from '../src/fleet.js';
 import { Autopilot } from '../src/autopilot.js';
-import { Systems, ENGINES, engineCount, burnRate, enduranceHours, glideRange, glideRatio, ENDURANCE_HOURS, GLIDE_RATIO, RESTART_TIME } from '../src/systems.js';
+import { Systems, ENGINES, engineCount, BATTERY_SECONDS, LOW_FUEL, GYRO_DRIFT, burnRate, enduranceHours, glideRange, glideRatio, ENDURANCE_HOURS, GLIDE_RATIO, RESTART_TIME } from '../src/systems.js';
 
 const dt = 1 / 120;
 const fly = (flight, systems, seconds, inputs = () => ({})) => {
@@ -118,4 +118,42 @@ test('engine counts, centreline thrust, the last engine, random picks and restar
   qs.beginRestart();
   fly(q, qs, RESTART_TIME + 1);
   assert.ok(!qs.anyFailure && qs.events.at(-1).cause === 'restarted');
+});
+
+test('an alternator failure runs the battery down, then the power is gone', () => {
+  const flight = new FlightController(() => 78, 'trainer'), systems = new Systems();
+  systems.fail('electrical');
+  assert.ok(systems.powered && systems.anyFailure);
+  fly(flight, systems, BATTERY_SECONDS / 2);
+  assert.ok(systems.powered && Math.abs(systems.battery - BATTERY_SECONDS / 2) < 0.1, 'half the battery left');
+  fly(flight, systems, BATTERY_SECONDS / 2 + 1);
+  assert.ok(!systems.powered && systems.battery === 0);
+  assert.equal(systems.events.at(-1).cause, 'battery-flat');
+  assert.equal(systems.snapshot().powered, false);
+  systems.repair();
+  assert.ok(systems.powered && !systems.anyFailure);
+});
+
+test('a failed gyro drifts away from the truth, is flagged past a few degrees, and never changes the flight', () => {
+  const a = new FlightController(() => 78, 'airliner'), b = new FlightController(() => 78, 'airliner'), systems = new Systems();
+  systems.fail('attitude');
+  assert.ok(!systems.attitudeFlagged, 'silent at first');
+  for (let i = 0; i < 120 * 2; i++) { a.update(dt, systems.step(a.state, a.type, dt, {})); b.update(dt, {}); }
+  assert.ok(!systems.attitudeFlagged, 'still silent after 2 s');
+  for (let i = 0; i < 120 * 30; i++) { a.update(dt, systems.step(a.state, a.type, dt, {})); b.update(dt, {}); }
+  const shown = systems.indicatedAttitude(a.state);
+  assert.ok(systems.attitudeFlagged);
+  assert.ok(Math.abs(shown.bank - a.state.bank) > 20 * Math.PI / 180 && Math.abs(shown.bank - a.state.bank) <= GYRO_DRIFT.maxBank + 1e-9, 'the shown bank wandered');
+  assert.ok(a.state.position.distanceTo(b.state.position) < 1e-9, 'the aircraft itself flies on unchanged');
+});
+
+test('low fuel warns once below the reserve, and the random failure can take power or the gyro', () => {
+  const flight = new FlightController(() => 78, 'trainer'), systems = new Systems();
+  systems.fuel = LOW_FUEL + 0.00001;
+  fly(flight, systems, 3);
+  assert.ok(systems.lowFuel && systems.events.filter(e => e.cause === 'low-fuel').length === 1);
+  fly(flight, systems, 3);
+  assert.equal(systems.events.filter(e => e.cause === 'low-fuel').length, 1, 'once');
+  const picks = [0.8, 0.95].map(seed => { const s = new Systems(); s.armRandom(60, seed); return s.random.system; });
+  assert.deepEqual(picks, ['electrical', 'attitude']);
 });

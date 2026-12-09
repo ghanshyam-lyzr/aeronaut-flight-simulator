@@ -8,7 +8,7 @@ import { FEET, KNOT, FPM, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE, APR_M
 const DEG = Math.PI / 180;
 const W = 420, H = 300;
 const SKY = '#2f6fb6', SKY_TOP = '#1f4f8c', GROUND = '#7a5230', GROUND_LOW = '#5c3c22';
-const WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
+const RED = '#ff5a4f', WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
 const PX_PER_DEG = 4.2;
 
 export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null }) {
@@ -124,6 +124,13 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     size();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    // No electrical power (the alternator failed and the battery is flat): the screen goes dark.
+    if (systems && !systems.powered) {
+      ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, W, H);
+      text('NO POWER', W / 2, H / 2 - 8, { size: 20, color: 'rgba(244,244,238,.28)', weight: 600 });
+      text('alternator failed · battery flat', W / 2, H / 2 + 16, { size: 13, color: 'rgba(244,244,238,.22)' });
+      return;
+    }
     const director = a.engaged ? a.director : null;
     // Annunciator.
     const modes = a.engaged
@@ -132,10 +139,21 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     if (systems?.engineFailed) modes.push([systems.restart ? 'RESTART' : 'ENG FAIL', '#ff5a4f']);
     else if (systems?.partialFailure) modes.push([systems.restart ? 'RESTART' : `ENG ${systems.dead.map((d, i) => d ? i + 1 : 0).filter(Boolean).join('+')} FAIL`, '#ff5a4f']);
     else if (systems?.failures?.flaps) modes.push(['FLAPS', AMBER]);
+    if (systems?.failures?.electrical) { const t = Math.ceil(systems.battery); modes.push([`BATT ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, AMBER]); }
+    if (systems?.lowFuel && !systems.engineFailed) modes.push(['LOW FUEL', AMBER]);
     const slot = (W - 20) / Math.max(4, modes.length);
     modes.forEach(([m, c], i) => text(m, 10 + slot * (i + 0.5), 14, { size: 15, color: c, weight: 600 }));
     // Attitude, tapes, vertical speed.
-    attitude(s, W / 2, 140, 230, 200, director);
+    // A failed gyro shows its drifted attitude; once the cross-check catches it, a red ATT flag covers the display.
+    const shown = systems ? { ...s, ...systems.indicatedAttitude(s) } : s;
+    attitude(shown, W / 2, 140, 230, 200, systems?.failures?.attitude ? null : director);
+    if (systems?.attitudeFlagged) {
+      ctx.fillStyle = 'rgba(11,13,16,.8)'; ctx.strokeStyle = RED; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(W / 2 - 30, 52, 60, 26, 4); ctx.fill(); ctx.stroke();
+      text('ATT', W / 2, 65, { size: 20, color: RED, weight: 600 });
+    }
+    // Fuel: the quantity under the speed tape, amber when low.
+    if (systems) text(`FUEL ${Math.round(systems.fuel * 100)}%`, 12, 239, { size: 12, align: 'left', color: systems.lowFuel ? AMBER : 'rgba(244,244,238,.75)', weight: 600 });
     tape(14, 50, 62, 180, (s.airspeed ?? s.speed) / KNOT, 10, 26, 'KT', { bug: a.autothrottle ? a.targets.speed / KNOT : null, align: 'left' });
     tape(W - 92, 50, 70, 180, s.position.y / FEET, 100, 26, 'FT', { bug: a.engaged ? a.targets.altitude / FEET : null, align: 'right', format: v => String(Math.round(v / 10) * 10) });
     // Vertical speed: a needle on a ±2,000 ft/min scale beside the altitude tape.
