@@ -15,6 +15,7 @@ import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
+import { WIND, windFarms, rotorAngle } from './windfarms.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1697,6 +1698,49 @@ function buildTraffic(scene) {
   return { update };
 }
 
+// Wind farms (see windfarms.js): a tapering tower and nacelle per turbine, and
+// a rotor of three blades turning on its hub. A turbine that would stand on a
+// road, in a farmyard or on a landmark's ground is left out of its row.
+function buildWindFarms(scene) {
+  const turbines = windFarms().flatMap(f => f.turbines).filter(t => !nearRoad(t.x, t.z) && !nearFarmstead(t.x, t.z) && !onLandmark(t.x, t.z));
+  const { hub, blade } = WIND;
+  // Facing +z: the nacelle runs back from the hub, the tower stands under it.
+  const mast = mergeGeometries([
+    new THREE.CylinderGeometry(1.5, 2.6, hub, 12, 1, true).translate(0, hub / 2, 0),
+    new THREE.BoxGeometry(3.2, 3.4, 10).translate(0, hub + .6, -2.4),
+  ].map(g => g.deleteAttribute('uv')));
+  const parts = [new THREE.SphereGeometry(1.7, 10, 6).scale(1, 1, 1.5).translate(0, 0, 3)];
+  for (let k = 0; k < 3; k++) {
+    // A blade: broad at the root, tapering to the tip, a little twisted.
+    const b = new THREE.BufferGeometry();
+    b.setAttribute('position', new THREE.Float32BufferAttribute([-1.3, 1.5, 0, 1.3, 1.5, .2, .35, blade, 0, -1.3, 1.5, 0, .35, blade, 0, -.25, blade, -.05], 3));
+    b.rotateZ(k * Math.PI * 2 / 3).translate(0, 0, 3.4);
+    parts.push(b);
+  }
+  const rotor = mergeGeometries(parts.map(g => (g.deleteAttribute('uv'), g.deleteAttribute('normal'), g.index ? g.toNonIndexed() : g)));
+  rotor.computeVertexNormals();
+  const white = side => new THREE.MeshStandardMaterial({ color: 0xeef0ee, roughness: .5, metalness: .1, side });
+  const masts = new THREE.InstancedMesh(mast, white(THREE.FrontSide), Math.max(1, turbines.length));
+  const rotors = new THREE.InstancedMesh(rotor, white(THREE.DoubleSide), Math.max(1, turbines.length));
+  const dummy = new THREE.Object3D(), yaw = Math.PI / 2 - WIND.facing, fx = Math.cos(WIND.facing), fz = Math.sin(WIND.facing);
+  turbines.forEach((t, i) => {
+    dummy.position.set(t.x, t.ground - 1, t.z); dummy.rotation.set(0, yaw, 0); dummy.updateMatrix(); masts.setMatrixAt(i, dummy.matrix);
+  });
+  for (const m of [masts, rotors]) { m.count = turbines.length; m.name = 'wind farms'; scene.add(m); }
+  masts.computeBoundingSphere();
+  // The rotors turn, so their bounds are the masts' with room for the blades.
+  rotors.frustumCulled = false;
+  function update(time) {
+    turbines.forEach((t, i) => {
+      dummy.position.set(t.x + fx * 1.2, t.ground - 1 + hub + .6, t.z + fz * 1.2); dummy.rotation.set(0, yaw, rotorAngle(t, time), 'YXZ'); dummy.updateMatrix();
+      rotors.setMatrixAt(i, dummy.matrix);
+    });
+    rotors.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return { update, turbines };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -1789,7 +1833,7 @@ export function createWorld(scene, renderer) {
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
   buildFarmsteads(scene);
-  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -1983,6 +2027,7 @@ export function createWorld(scene, renderer) {
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
+    turbines.update(time);
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
