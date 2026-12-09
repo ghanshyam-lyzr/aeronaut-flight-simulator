@@ -336,7 +336,7 @@ function startRecovery(){
 // A mission that lands somewhere selects that field, so the navigation map and the glide-path lights point at it.
 let briefMission=MISSIONS[0].id,missionProgress=loadProgress(),missionRecorded=false;
 function startMission(id=missionRun.mission?.id){
- const mm=missionById(id);if(!mm)return false;briefMission=mm.id;
+ const mm=missionById(id);if(!mm)return false;briefMission=mm.id;leaveMenuForFlight();
  if(!catalogAvailability(mm,flight.type).available){cancelLanding(false);showDialog('mission');return false;}
  resetAltitudeReminder();saveFlight();activities.startMission(flight,mm);if(missionRun.assist)flight.toggleAutopilot();resetTouchdown();
  const dest=missionDestination(mm);if(dest){const o=[...mm.objectives].reverse().find(x=>x.kind==='land');selection.select(dest.id,o.runway);}
@@ -999,7 +999,7 @@ const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.ty
  units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
  selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();},
  takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
- mission:kind=>{closeMainMenu();showDialog(kind);},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
+ mission:kind=>{closeMainMenu();showDialog(kind);},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
 function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;sceneDirty=true;}
 function openMainMenu(){
  if(menuState.open)return;if(dialog.open)dialog.close();closeHeadingSelect();altitudeControls?.close();

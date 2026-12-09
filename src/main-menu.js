@@ -41,7 +41,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /**
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
- * mission(kind), settings(), log(), explore().
+ * mission(kind), settings(), log(), explore(); optionally catalog() ({ count, kinds }) and missions() for the mission catalog.
  */
 export function createMainMenu(root, api) {
   root.innerHTML = `<section class="main-menu" id="main-menu" aria-label="Main menu" hidden>
@@ -59,7 +59,7 @@ export function createMainMenu(root, api) {
     <nav class="menu-actions" aria-label="Main menu">
       <button class="menu-primary" id="menu-takeoff"><span><strong>Free flight</strong><small id="menu-takeoff-detail"></small></span><kbd>Enter</kbd></button>
       <button class="menu-item" id="menu-air"><strong>Start in the air</strong><small>Over the valley, flight assist on</small></button>
-      <button class="menu-item" data-menu-panel="missions"><strong>Missions</strong><small>Landings, gates, crosswind, stall recovery</small></button>
+      <button class="menu-item" data-menu-panel="missions"><strong>Missions</strong><small id="menu-missions-detail">Landings, gates, crosswind, stall recovery</small></button>
       <button class="menu-item" data-menu-panel="career"><strong>Career</strong><small id="menu-career-detail">Your pilot record</small></button>
       <button class="menu-item" id="menu-settings"><strong>Settings</strong><small>Graphics, controls, sound, units</small></button>
     </nav>
@@ -77,6 +77,7 @@ export function createMainMenu(root, api) {
     $('menu-choice').textContent = t.choice;
     $('menu-specs').innerHTML = aircraftSpecs(t, u).map(s => `<div><dt>${s.label}</dt><dd>${esc(s.value)}${s.unit ? `<small>${s.unit}</small>` : ''}</dd></div>`).join('');
     $('menu-takeoff-detail').textContent = `Take off from ${a.name} · runway ${a.runway}`;
+    const catalog = api.catalog?.(); $('menu-missions-detail').textContent = catalog ? `${catalog.count} missions · ${catalog.kinds.slice(0, 4).join(', ')}, and training` : 'Landings, gates, crosswind, stall recovery';
     $('menu-airport-label').textContent = `${a.name} · ${a.ident} · runway ${a.runway}`;
     const c = careerSummary(api.flights(), api.records(), api.fleet);
     $('menu-career-detail').textContent = c.flights ? `${api.formatTime(c.time)} flown · ${c.landings} landing${c.landings === 1 ? '' : 's'}` : 'Your pilot record starts with your first flight';
@@ -90,8 +91,10 @@ export function createMainMenu(root, api) {
         ['course', 'Checkpoint course', 'Six gates up Lake Azure against the clock'],
         ['crosswind', 'Crosswind practice', 'Land on runway 36 with a steady crosswind'],
         ['recovery', 'Stall recovery', 'Stall the Mira T2 and recover within the limits']];
-      body.innerHTML = `<h2>Missions</h2><p class="menu-panel-lead">Each opens its brief; nothing starts until you choose it there.</p>${missions.map(([id, title, text]) => `<button class="menu-mission" data-mission="${id}"><strong>${title}</strong><small>${text}</small></button>`).join('')}`;
+      const catalog = api.catalog?.();
+      body.innerHTML = `<h2>Missions</h2><p class="menu-panel-lead">Each opens its brief; nothing starts until you choose it there.</p>${catalog ? `<button class="menu-mission menu-catalog" id="menu-catalog"><strong>Mission catalog · ${catalog.count} missions</strong><small>${esc(catalog.kinds.join(', '))}. Briefings, objectives in the world, scores and stars.</small></button><h3>Training</h3>` : ''}${missions.map(([id, title, text]) => `<button class="menu-mission" data-mission="${id}"><strong>${title}</strong><small>${text}</small></button>`).join('')}`;
       body.querySelectorAll('[data-mission]').forEach(b => { b.onclick = () => api.mission(b.dataset.mission); });
+      if (catalog) body.querySelector('#menu-catalog').onclick = () => api.missions();
     } else {
       const c = careerSummary(api.flights(), api.records(), api.fleet), u = api.units();
       body.innerHTML = `<h2>Career</h2><p class="menu-panel-lead">Your pilot record on this browser.</p>
