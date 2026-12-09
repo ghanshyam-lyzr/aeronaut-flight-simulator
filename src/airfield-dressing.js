@@ -5,12 +5,15 @@
 //     taxiway stubs' yellow centrelines and hold bars, and PAPIs at both ends;
 //   - lit fields: blue taxiway edge lights and a beacon on its mast;
 //   - every field: aircraft parked on the apron that suit it, a fuel station, and
-//     the segmented circle round the windsock.
+//     the segmented circle round the windsock;
+//   - every field with a circuit clear of the terrain: one of those aircraft
+//     flying circuits all day (src/circuit-traffic.js).
 // Static parts go into the group for world.js to batch; instanced parts (parked
-// aircraft and lights) are returned for it to add afterwards.
+// and flying aircraft, and lights) are returned for it to add afterwards.
 import * as THREE from 'three';
 import { pavingTexture, pavedBox } from './hub-airport.js';
 import { parkAircraft } from './parked-aircraft.js';
+import { circuitRoute, flyCircuit } from './circuit-traffic.js';
 
 /** Which aircraft stand on each kind of field's apron, in order along it. */
 export const PARKED = Object.freeze({
@@ -71,7 +74,10 @@ const surfaces = () => paving ??= {
   blue: new THREE.MeshBasicMaterial({ color: 0x6f8dff }), beaconGreen: new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
 };
 
-/** Dresses a field's `group` (its runway `airport` in the group's frame). Returns the instanced parts to add after batching. */
+/**
+ * Dresses a field's `group` (its runway `airport` in the group's frame). Returns
+ * { parts } to add after batching and `update(time)` (null if nothing moves).
+ */
 export function dressField(group, airport, materials) {
   const m = surfaces(), L = airport.runwayLength, W = airport.runwayWidth, half = L / 2, paved = airport.surface === 'asphalt';
   const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [];
@@ -132,14 +138,21 @@ export function dressField(group, airport, materials) {
     if (blue.length) extra.push(lights);
   }
 
+  // The circuit aircraft, out of its stand while it flies.
+  let circuit = null, update = null;
+  try { circuit = circuitRoute(airport); } catch (error) { console.warn(`No circuit at ${airport.id}:`, error); }
+  if (circuit) {
+    try { const flyer = flyCircuit(circuit, half); extra.push(...flyer.meshes); update = flyer.update; } catch (error) { console.warn(`No circuit ${circuit.type}:`, error); circuit = null; }
+  }
   // Parked aircraft, one instanced set per type.
   const byType = new Map();
   for (const s of parkingSpots(airport)) {
+    if (circuit && s.along === circuit.stand.along) continue;
     if (!byType.has(s.type)) byType.set(s.type, []);
     byType.get(s.type).push([s.cross, .2, z(s.along), s.yaw]);
   }
   for (const [type, spots] of byType) {
     try { extra.push(...parkAircraft(type, spots)); } catch (error) { console.warn(`No parked ${type}:`, error); }
   }
-  return extra;
+  return { parts: extra, update };
 }

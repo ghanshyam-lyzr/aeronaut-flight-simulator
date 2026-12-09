@@ -27,3 +27,22 @@ Every field but the hub is dressed by `src/airfield-dressing.js` (`dressField`),
 Groves, woodland fill, hedgerows and farms kept clear of every field except Alpine Field, where trees had grown up beside, and even on, the runway. `NETWORK` in `world.js` now includes Alpine Field; the original core forest still keeps its own ellipse round it.
 
 Tests: `tests/airfield-dressing.test.js`.
+
+## Milestone 2: circuit traffic at every field
+
+Every field but the hub now has one of its own light aircraft flying circuits all day
+(src/circuit-traffic.js): it leaves its stand, taxis out, back-tracks to the threshold,
+takes off, flies upwind, crosswind, downwind, base and final, lands, rolls out, taxis
+back and parks, banking into each turn. Each field's circuit is laid out for it: the
+end nearer the apron first, then both sides of the runway, 700 to 1,200 m wide and
+300 to 560 m high, and the first that keeps 80 m over the terrain all the way round
+(60% of its height low on the climb-out and final) wins. A field with none gets no
+circuit traffic.
+
+| Before | After |
+| --- | --- |
+| ![Before](real-airports-2/before.png) | ![After](real-airports-2/after.png) |
+
+A bush plane turning base in the valley at Col de Brume:
+
+![Circuit at Col de Brume](real-airports-2/circuit-col-de-brume.png)
