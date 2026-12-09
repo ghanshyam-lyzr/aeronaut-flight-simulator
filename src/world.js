@@ -11,6 +11,7 @@ import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
+import { FLEET, planBoats, boatPose } from './boats.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1388,6 +1389,72 @@ function buildBridges(scene, bridges, asphalt) {
   piers.forEach((m, i) => pillars.setMatrixAt(i, m)); pillars.computeBoundingSphere(); pillars.name = 'bridge piers'; scene.add(pillars);
 }
 
+// Boats under way (see boats.js): yachts heeling under white or coloured sails
+// and motor launches pushing a wake, each round its own loop of open water.
+// Their loops are found a few milliseconds a frame after the world loads, and
+// each boat sets out as soon as its loop is found.
+function paint(geometry, rgba) {
+  const colors = new Float32Array(geometry.attributes.position.count * rgba.length);
+  for (let i = 0; i < colors.length; i += rgba.length) colors.set(rgba, i);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, rgba.length));
+  return geometry;
+}
+function buildFleet(scene) {
+  // Every shape's bow points along +z; the hull sits half in the water.
+  const hull = new THREE.SphereGeometry(1, 10, 5).scale(1.7, .9, 5.4).deleteAttribute('uv');
+  const sail = new THREE.BufferGeometry();
+  sail.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.6, 1, 0, 14, 1, 0, 1.6, -3.9, 0, 11.6, 1.3, 0, 1.6, 1.3, 0, 1.6, 4.9], 3));
+  sail.computeVertexNormals();
+  const rig = mergeGeometries([paint(sail, [1, 1, 1]), paint(new THREE.BoxGeometry(.22, 13.5, .22).translate(0, 7.6, 1.1).deleteAttribute('uv').toNonIndexed(), [.55, .55, .55])]);
+  const cabin = mergeGeometries([new THREE.BoxGeometry(2.3, 1.5, 3.6).translate(0, 1.2, -.6), new THREE.BoxGeometry(2.1, .9, 1.2).translate(0, 2.2, -.2)].map(g => g.deleteAttribute('uv')));
+  // A wake: a V of foam spreading behind the stern, white at the stern and fading to nothing.
+  const wake = new THREE.BufferGeometry();
+  wake.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -.5, 0, -1, -.06, 0, -1, 0, 0, 0, .06, 0, -1, .5, 0, -1, 0, 0, 0, -.08, 0, -1, .08, 0, -1], 3));
+  wake.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, .75, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, .75, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, .5, 1, 1, 1, 0, 1, 1, 1, 0], 4));
+  const solid = extra => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .6, ...extra });
+  const meshes = {
+    hulls: new THREE.InstancedMesh(hull, solid(), FLEET.boats),
+    rigs: new THREE.InstancedMesh(rig, solid({ vertexColors: true, side: THREE.DoubleSide, roughness: .85, emissive: 0x3a3a38 }), FLEET.boats),
+    cabins: new THREE.InstancedMesh(cabin, solid(), FLEET.boats),
+    wakes: new THREE.InstancedMesh(wake, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), FLEET.boats),
+  };
+  for (const mesh of Object.values(meshes)) { mesh.count = 0; mesh.frustumCulled = false; mesh.name = 'boats under way'; scene.add(mesh); }
+  meshes.wakes.renderOrder = 1;
+  const routes = [], kinds = [], dummy = new THREE.Object3D(), color = new THREE.Color();
+  const bridges = builtRoads().bridges.flatMap(b => b.path);
+  const planning = planBoats(routes, (x, z) => bridges.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > 90));
+  let planned = 0;
+  function launch(route) {
+    // Hulls mostly white, some navy, deep red or varnished wood; most sails white or cream, a few bright.
+    const k = route.look, kind = route.sail ? 'rigs' : 'cabins', mesh = meshes[kind], top = mesh.count++;
+    kinds.push([kind, top]);
+    meshes.hulls.setColorAt(meshes.hulls.count++, k < .6 ? color.setHSL(.12, .15, .88) : k < .8 ? color.setHSL(.62, .55, .22) : k < .9 ? color.setHSL(.99, .6, .3) : color.setHSL(.07, .55, .32));
+    const s = hash(Math.floor(route.x), Math.floor(route.z));
+    mesh.setColorAt(top, route.sail ? (s < .7 ? color.setHSL(.13, .3, .92 + s * .05) : color.setHSL(s * 3 % 1, .7, .55)) : color.setHSL(.12, .1, .9));
+    meshes.wakes.count++;
+    for (const m of Object.values(meshes)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+  function update(time, budget) {
+    if (planned < FLEET.boats && budget > 0) {
+      const start = performance.now();
+      while (performance.now() - start < budget && !planning.next().done);
+      while (planned < routes.length) launch(routes[planned++]);
+    }
+    routes.forEach((route, i) => {
+      const { x, z, heading } = boatPose(route, time), size = route.size, [kind, top] = kinds[i];
+      const bob = Math.sin(time * .9 + i) * .12, roll = (route.sail ? .1 * Math.sign(route.speed) : 0) + Math.sin(time * .72 + i) * .03;
+      dummy.position.set(x, WATER_LEVEL + .4 + bob, z); dummy.rotation.set(0, Math.PI / 2 - heading, roll, 'YXZ'); dummy.scale.setScalar(size); dummy.updateMatrix();
+      meshes.hulls.setMatrixAt(i, dummy.matrix); meshes[kind].setMatrixAt(top, dummy.matrix);
+      // The wake lies flat on the water from the stern and grows with speed.
+      const reach = Math.abs(route.speed) * (route.sail ? 1.6 : 2.4);
+      dummy.position.set(x - Math.cos(heading) * 4.8 * size, WATER_LEVEL + .05, z - Math.sin(heading) * 4.8 * size); dummy.rotation.set(0, Math.PI / 2 - heading, 0); dummy.scale.set(size * (2 + reach * .25), 1, reach); dummy.updateMatrix();
+      meshes.wakes.setMatrixAt(i, dummy.matrix);
+    });
+    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
+  }
+  return { update, routes, meshes };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -1480,7 +1547,7 @@ export function createWorld(scene, renderer) {
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
   buildFarmsteads(scene);
-  const clouds = buildClouds(scene), boats = buildBoats(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), boats = buildBoats(scene), fleet = buildFleet(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -1661,6 +1728,7 @@ export function createWorld(scene, renderer) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
+    fleet.update(time, 2);
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
