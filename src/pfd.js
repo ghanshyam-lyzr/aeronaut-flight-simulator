@@ -130,6 +130,7 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
       ? [['AP', GREEN], [a.lateral === 'LOC' ? 'LOC' : a.lateral, GREEN], [a.vertical === 'GS' ? 'G/S' : a.vertical === 'VS' ? 'V/S' : 'ALT', GREEN], ...(a.glideslopeArmed ? [['G/S', WHITE]] : []), ...(a.autothrottle ? [['SPD', GREEN]] : [])]
       : [['AP OFF', 'rgba(244,244,238,.55)'], ...(a.autothrottle ? [['SPD', GREEN]] : [])];
     if (systems?.engineFailed) modes.push([systems.restart ? 'RESTART' : 'ENG FAIL', '#ff5a4f']);
+    else if (systems?.partialFailure) modes.push([systems.restart ? 'RESTART' : `ENG ${systems.dead.map((d, i) => d ? i + 1 : 0).filter(Boolean).join('+')} FAIL`, '#ff5a4f']);
     else if (systems?.failures?.flaps) modes.push(['FLAPS', AMBER]);
     const slot = (W - 20) / Math.max(4, modes.length);
     modes.forEach(([m, c], i) => text(m, 10 + slot * (i + 0.5), 14, { size: 15, color: c, weight: 600 }));

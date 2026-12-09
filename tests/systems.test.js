@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FlightController } from '../src/flight.js';
 import { FLEET } from '../src/fleet.js';
 import { Autopilot } from '../src/autopilot.js';
-import { Systems, burnRate, enduranceHours, glideRange, glideRatio, ENDURANCE_HOURS, GLIDE_RATIO, RESTART_TIME } from '../src/systems.js';
+import { Systems, ENGINES, engineCount, burnRate, enduranceHours, glideRange, glideRatio, ENDURANCE_HOURS, GLIDE_RATIO, RESTART_TIME } from '../src/systems.js';
 
 const dt = 1 / 120;
 const fly = (flight, systems, seconds, inputs = () => ({})) => {
@@ -69,4 +69,53 @@ test('cruising normally burns fuel slowly and changes nothing else', () => {
   for (let i = 0; i < 120 * 30; i++) { a.update(dt, systems.step(a.state, a.type, dt, {})); b.update(dt, {}); }
   assert.ok(a.state.position.distanceTo(b.state.position) < 1e-9, 'identical flight');
   assert.ok(systems.fuel < 1 && systems.fuel > 0.99);
+});
+
+test('one engine out on a twin: half the thrust, a yaw towards the dead engine that rudder or the autopilot holds', () => {
+  for (const id of ['airliner', 'twin', 'commuter']) {
+    const run = mode => {
+      const flight = new FlightController(() => 78, id), s = flight.state, systems = new Systems().configure(flight.type), ap = new Autopilot();
+      if (mode === 'ap') { ap.engage(flight); ap.toggleAutothrottle(flight); }
+      const h0 = s.heading;
+      assert.ok(systems.failEngine(0) && systems.partialFailure && !systems.engineFailed);
+      for (let i = 0; i < 120 * 30; i++) {
+        let inputs = mode === 'ap' ? ap.command(flight, dt, {}) : {};
+        if (mode === 'rudder') inputs = { ...inputs, yaw: -systems.asymmetry };
+        flight.update(dt, systems.step(s, flight.type, dt, inputs));
+      }
+      return { turn: Math.atan2(Math.sin(s.heading - h0), Math.cos(s.heading - h0)) * 180 / Math.PI, s, systems, ap };
+    };
+    const free = run('free'), rudder = run('rudder'), auto = run('ap');
+    assert.ok(free.turn < -8, `${id} yaws left towards dead engine 1: ${free.turn.toFixed(1)}°`);
+    assert.ok(Math.abs(free.s.throttle - 0.36) < 0.03, `${id} thrust halves (lever 0.72 → 0.36): ${free.s.throttle.toFixed(2)}`);
+    assert.ok(Math.abs(rudder.turn) < 1, `${id} rudder holds the heading: ${rudder.turn.toFixed(1)}°`);
+    assert.ok(Math.abs(auto.turn) < 5 && auto.ap.engaged, `${id} autopilot holds the heading: ${auto.turn.toFixed(1)}°`);
+    assert.ok(auto.s.bank > 0.02, `${id} autopilot banks towards the live engine`);
+    assert.ok(auto.systems.lever > 0.9, `${id} autothrottle pushes the live engine to full`);
+  }
+});
+
+test('engine counts, centreline thrust, the last engine, random picks and restarts', () => {
+  assert.equal(engineCount(FLEET.trainer), 1);
+  assert.equal(engineCount(FLEET.helicopter), 1, 'rotorcraft count as one engine');
+  assert.equal(engineCount(FLEET.cargo), 4);
+  for (const id of Object.keys(ENGINES)) assert.ok(FLEET[id], `${id} exists`);
+  // Push-pull: centreline engines, no yaw.
+  const pp = new FlightController(() => 78, 'pushpull'), ps = new Systems().configure(pp.type);
+  ps.failEngine(1);
+  fly(pp, ps, 10);
+  assert.equal(Math.abs(ps.asymmetry), 0);
+  // Both engines of a twin: a full engine failure.
+  const tw = new Systems().configure(FLEET.twin);
+  tw.failEngine(0); tw.failEngine(1);
+  assert.ok(tw.engineFailed && tw.deadEngines === 2);
+  // A random failure on a quad takes one engine.
+  const q = new FlightController(() => 78, 'cargo'), qs = new Systems();
+  qs.armRandom(60, 0.5);
+  fly(q, qs, 36);
+  assert.equal(qs.deadEngines, 1); assert.ok(!qs.engineFailed && qs.cause === '');
+  // A restart brings it back.
+  qs.beginRestart();
+  fly(q, qs, RESTART_TIME + 1);
+  assert.ok(!qs.anyFailure && qs.events.at(-1).cause === 'restarted');
 });

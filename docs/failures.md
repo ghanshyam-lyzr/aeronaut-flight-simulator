@@ -30,6 +30,28 @@ as you do it:
 
 A jammed flap gets its own flapless-landing checklist. **Clear failure** resets the systems but keeps the fuel state.
 
+## One engine out (twins and quads)
+
+Multi-engine types fail **one engine at a time**: the card has an **Eng 1 … Eng 4** button for each engine, and
+**All** for a total failure. A random failure on a multi-engine type takes one engine. Engines are numbered from the left.
+
+![One engine out on the 737: ENG 1 FAIL on the PFD, engine bars, and the engine-out checklist](engine-out/after.png)
+
+- **Thrust:** the throttle lever still moves, but only the live engines' share turns into thrust. On a twin with
+  the lever at 72%, thrust is 36%. The autothrottle pushes the lever to full.
+- **Asymmetric thrust:** live engines off the centreline yaw the nose towards the dead engine. Hands-off, a 737 with
+  engine 1 out turns about 17° left in 30 s. Rudder toward the live engine holds it straight, and the autopilot holds
+  the heading by banking a few degrees toward the live engine. Engines closer to the fuselage (the bizjet, the
+  regional jet, the interceptor) yaw less, and the **push-pull twin** has centreline engines, so it does not yaw.
+- **Engine bars** on the card show each engine's power, with a dead engine in red as `FAIL`. The PFD shows
+  `ENG 1 FAIL`.
+- **Engine-out checklist:** identify the dead engine, rudder toward the live engine, power up, fly blue line (about
+  1.4× the landing speed), attempt a restart, then land at the nearest suitable field.
+- **Engine-out start:** `?start=engine-out` (every engine) or `?start=engine-out&engine=1` (one engine), and
+  `aeronaut.engineOut(1)` / `aeronaut.failEngine(0)` from script.
+- **Landing verdict:** touching down without full power reports a dead-stick or engine-out landing at the field, or
+  off-field.
+
 ## On the displays
 
 - **PFD:** a red `ENG FAIL` annunciator (`RESTART` while restarting) or an amber `FLAPS`.
