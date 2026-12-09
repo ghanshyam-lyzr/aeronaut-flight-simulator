@@ -50,6 +50,14 @@ function drawSymbol(ctx, kind, x, y) {
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 2 : 5.2, a = i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
     ctx.closePath();
     ctx.fillStyle = 'hsl(48 96% 64%)';
+  } else if (kind === 'tower') {
+    // A ruined keep: a tall block with a broken top.
+    ctx.moveTo(-3, 5); ctx.lineTo(-3, -4); ctx.lineTo(-1, -5.5); ctx.lineTo(.5, -3); ctx.lineTo(3, -4.5); ctx.lineTo(3, 5); ctx.closePath();
+    ctx.fillStyle = 'hsl(30 18% 70%)';
+  } else if (kind === 'observatory') {
+    // A dome on a base.
+    ctx.moveTo(-5, 4.5); ctx.lineTo(-5, 1.5); ctx.lineTo(-4, 1.5); ctx.arc(0, 1.5, 4, Math.PI, 0); ctx.lineTo(5, 1.5); ctx.lineTo(5, 4.5); ctx.closePath();
+    ctx.fillStyle = 'hsl(200 15% 88%)';
   } else if (kind === 'abbey') {
     // A cross, as charts mark a church or monastery.
     ctx.moveTo(-1.4, -5.5); ctx.lineTo(1.4, -5.5); ctx.lineTo(1.4, -2.6); ctx.lineTo(4.2, -2.6); ctx.lineTo(4.2, .2); ctx.lineTo(1.4, .2); ctx.lineTo(1.4, 5.5);
