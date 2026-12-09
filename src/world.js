@@ -22,6 +22,7 @@ import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
+import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -578,37 +579,12 @@ function painted(geometry, hex) {
   return geometry;
 }
 
-/** The two tree shapes: a three-tier conifer and a broadleaf with a lumpy round crown on a trunk. */
+/**
+ * The two tree shapes, each a few crossed cards painted from the tree atlas
+ * (see trees.js): three cards near the camera, two beyond the far range.
+ */
 export function treeGeometries() {
-  const parts = [];
-  for (const [radius, height, y] of [[5.4, 14, 10], [4.2, 12, 17], [2.8, 10, 23]]) {
-    const g = new THREE.ConeGeometry(radius, height, 5, 1, true); g.translate(0, y, 0); parts.push(painted(g, 0xffffff));
-  }
-  const conifer = mergeGeometries(parts);
-  parts.forEach(g => g.dispose());
-  // Each corner of the crown is pushed in or out by its own fixed amount, so no two lobes match.
-  const crown = mergeVertices(new THREE.IcosahedronGeometry(7, 0).deleteAttribute('normal').deleteAttribute('uv'));
-  const corner = crown.attributes.position;
-  for (let i = 0; i < corner.count; i++) {
-    const k = .78 + hash(i * 7 + 3, i * 13 + 5) * .4;
-    corner.setXYZ(i, corner.getX(i) * k, corner.getY(i) * k, corner.getZ(i) * k);
-  }
-  crown.translate(0, 12.5, 0); crown.computeVertexNormals();
-  const trunk = new THREE.CylinderGeometry(.35, .55, 8, 4, 1, true).translate(0, 4, 0).deleteAttribute('uv');
-  // Both stay indexed: the crown's 20 faces share 12 corners (its normals are already smooth),
-  // so each instance runs the vertex shader 22 times rather than once for each of 84 face corners.
-  const broadleaf = mergeGeometries([painted(crown, 0xffffff), painted(trunk, 0x6f6a5c)]);
-  crown.dispose(); trunk.dispose();
-  // Far stands draw each tree simpler: beyond FOREST_FAR a tree is two or three
-  // pixels tall, so a conifer's three tiers become one cone over the same height
-  // (5 triangles, not 15) and a broadleaf's lumpy crown and trunk a smooth
-  // eight-faced crown of about the same size (8, not 28).
-  const coniferFar = painted(new THREE.ConeGeometry(5.4, 25, 5, 1, true).translate(0, 15.5, 0), 0xffffff);
-  const far = mergeVertices(new THREE.OctahedronGeometry(7.6, 0).deleteAttribute('normal').deleteAttribute('uv'));
-  far.translate(0, 12.5, 0); far.computeVertexNormals();
-  const broadleafFar = painted(far, 0xffffff);
-  for (const g of [coniferFar, broadleafFar]) g.deleteAttribute('uv');
-  return { conifer, broadleaf, coniferFar, broadleafFar };
+  return { conifer: cardTree('conifer', 3), broadleaf: cardTree('broadleaf', 3), coniferFar: cardTree('conifer', 2, 1), broadleafFar: cardTree('broadleaf', 2, 1) };
 }
 
 // Broadleaf woods fill the low ground and thin out up the slopes, gone above
@@ -628,7 +604,8 @@ function inVineyard(x, z, h) {
 
 function buildForest(scene) {
   const geometries = treeGeometries();
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .98, vertexColors: true });
+  // Painted foliage, cut out by its alpha; with multisampling its edges are smoothed rather than jagged.
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, vertexColors: true, map: treeAtlasTexture(), alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide });
   const buckets = Array.from({ length: 36 }, () => []);
   let count = 0;
   for (let attempts = 0; attempts < 195000 && count < 28200; attempts++) {
@@ -684,15 +661,16 @@ function stand(geometries, material, trees) {
     const mesh = new THREE.InstancedMesh(geometries[kind], material, list.length);
     list.forEach(([x, y, z, size, tone, , scale], i) => {
       dummy.rotation.y = tone * 8;
+      // The atlas carries each species' own colours; the tint only shifts one tree from the next.
       if (kind === 'conifer') {
-        dummy.position.set(x, y, z); dummy.scale.set(size, size * (1.0 + tone * .3), size);
-        color.setHSL(.265 + tone * .047, .27 + tone * .16, .13 + tone * .075);
+        dummy.position.set(x, y + 1, z); dummy.scale.set(size, size * (.95 + tone * .3), size);
+        color.setHSL(.24 + tone * .08, .25, .74 + tone * .2);
       } else {
-        // Broad crowns, wider than tall, in fresher greens; one in nine is turning gold or russet.
+        // Broad crowns in fresher greens; one in nine is turning gold.
         const turn = hash(Math.floor(x * 8) + 7, Math.floor(z * 8) + 3), s = scale ?? .9 + size * .55;
-        dummy.position.set(x, y + 1, z); dummy.scale.set(s * (1.05 + tone * .3), s * (.95 + tone * .35), s * (1.2 - tone * .25));
-        if (turn < .11) color.setHSL(.07 + turn * .5, .52 + tone * .15, .2 + tone * .07);
-        else color.setHSL(.2 + tone * .07 + turn * .03, .36 + turn * .16, .14 + tone * .1);
+        dummy.position.set(x, y + 1.5, z); dummy.scale.set(s * (1 + tone * .2), s * (.95 + tone * .25), s * (1 + tone * .2));
+        if (turn < .11) color.setHSL(.12 + turn * .3, .85, .62 + tone * .1);
+        else color.setHSL(.2 + tone * .08, .3, .74 + tone * .18);
       }
       dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     });
@@ -2327,6 +2305,7 @@ export function createWorld(scene, renderer) {
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
   // Trees are instanced, so their world position includes the instance matrix.
   forest.material.onBeforeCompile = shader => {
+    speciesShader(shader);
     shader.vertexShader = 'varying vec3 vCloudWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 cloudWorld = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
