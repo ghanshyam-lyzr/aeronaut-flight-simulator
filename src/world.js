@@ -794,6 +794,20 @@ export function chartRoads() {
   }
   return { roads: runs, bridges: bridges.map(b => box(b.path)) };
 }
+// On a road's carriageway (within about 12 m of its centreline), for buildings that may stand beside one.
+let roadCellsFine = null;
+export function onRoad(x, z) {
+  if (!roadCellsFine) {
+    roadCellsFine = new Set();
+    for (const line of builtRoads().roads) for (let k = 0; k < line.length - 1; k++) {
+      const [ax, az] = line[k], [bx, bz] = line[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
+      if (n > 100) continue;
+      for (let t = 0; t <= n; t++) roadCellsFine.add(Math.floor((ax + (bx - ax) * t / n) / 8) * 100003 + Math.floor((az + (bz - az) * t / n) / 8));
+    }
+  }
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (roadCellsFine.has(Math.floor(x / 8 + dx) * 100003 + Math.floor(z / 8 + dz))) return true;
+  return false;
+}
 function markRoads(lines) {
   const cells = new Set();
   for (const line of lines) for (let k = 0; k < line.length - 1; k++) {
@@ -1483,6 +1497,79 @@ function gableRoof() {
   return roofGeo;
 }
 
+// Village streets: each village grows 3-5 streets out from its centre, paved,
+// lined both sides with smaller houses facing the street, a few of them three
+// storeys. Drawn from hashes, not the villages' sequences, so the original
+// houses and everything planted after them keep their places. A street house
+// keeps off an original house, a church's ground, an airfield, the roads and water.
+export const STREETS = Object.freeze({ streets: [3, 3], length: [.32, .2], spacing: [19, 8], setback: [8, 4], width: 6 });
+/** Each village's streets: { points: [[x, z]], houses: [{ x, z, w, d, base, top, angle, look }] } each. */
+export function villageStreets(existing = []) {
+  const grid = new Map(), cell = (x, z) => Math.floor(x / 50) * 100003 + Math.floor(z / 50);
+  const occupy = o => { const key = cell(o.x, o.z); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(o); };
+  const free = (x, z, r) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const o of grid.get(cell(x + dx * 50, z + dz * 50)) ?? []) if (Math.hypot(o.x - x, o.z - z) < r + o.r) return false; return true; };
+  for (const s of existing) occupy({ x: s.x, z: s.z, r: Math.max(s.w, s.d) * .55 });
+  const streets = [];
+  VILLAGES.forEach(([cx, cz, spread], v) => {
+    const k = q => hash(v * 211 + q, 7741 + q * 13), count = STREETS.streets[0] + Math.floor(k(1) * (STREETS.streets[1] + 1)), turn = k(2) * Math.PI * 2;
+    for (let n = 0; n < count; n++) {
+      const angle = turn + n * Math.PI * 2 / count + (k(10 + n) - .5) * .6, length = spread * (STREETS.length[0] + k(20 + n) * STREETS.length[1]);
+      const ux = Math.cos(angle), uz = Math.sin(angle), points = [], houses = [];
+      // The street bends a little as it leaves the village.
+      const bend = (k(30 + n) - .5) * .5, at = t => { const a = angle + bend * t * t; return [cx + Math.cos(a) * length * t, cz + Math.sin(a) * length * t]; };
+      // The paving stops where the street reaches the shore.
+      for (let t = 0; t <= 1.0001; t += 15 / length) { const p = at(t); if (groundHeight(p[0], p[1]) < WATER_LEVEL + 6) break; points.push(p); }
+      const step = STREETS.spacing[0] + k(40 + n) * STREETS.spacing[1];
+      for (let d = 30, m = 0; d < length; d += step, m++) for (const side of [-1, 1]) {
+        const q = c => hash(v * 977 + n * 131 + m * 7 + c, side * 31 + c * 5 + 3), t = d / length, [sx, sz] = at(t), [tx, tz] = at(Math.min(1, t + .01));
+        if (q(0) < .18) continue;
+        const dl = Math.hypot(tx - sx, tz - sz) || 1, ax = (tx - sx) / dl, az = (tz - sz) / dl, w = 8 + q(1) * 4, dd = 10 + q(2) * 5, off = STREETS.width / 2 + STREETS.setback[0] + q(3) * STREETS.setback[1] + w / 2;
+        const x = sx - az * off * side, z = sz + ax * off * side, r = Math.max(w, dd) * .55;
+        if (!free(x, z, r) || nearChurch(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield) || onRoad(x, z)) continue;
+        const g = groundHeight(x, z), gx = (groundHeight(x + 8, z) - g) / 8, gz = (groundHeight(x, z + 8) - g) / 8;
+        if (g < 28 || Math.hypot(gx, gz) > .35) continue;
+        const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => g + (gx * (ax * dd * a - az * w * b) + gz * (az * dd * a + ax * w * b)) / 2);
+        const storeys = q(4) < .14 ? 3 : 2, house = { x, z, w, d: dd, base: Math.min(...corners) - 1.2, top: g + storeys * 3.1 + q(5) * 1.2, angle: Math.atan2(az, ax), look: q(6), r };
+        houses.push(house); occupy(house);
+      }
+      streets.push({ points, houses });
+    }
+  });
+  return streets;
+}
+function buildStreets(scene, existing, bodyGeo, roofGeo) {
+  const streets = villageStreets(existing), houses = streets.flatMap(s => s.houses);
+  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), Math.max(1, houses.length));
+  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), Math.max(1, houses.length));
+  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
+  houses.forEach((o, i) => {
+    // Render in cream, white, ochre or pale green-grey; roofs terracotta, slate or brown, like the villages'.
+    const k = o.look, t = hash(Math.floor(o.x * 3), Math.floor(o.z * 3));
+    if (k < .4) wall.setHSL(.1 + t * .04, .18 + t * .14, .7 + t * .12); else if (k < .65) wall.setHSL(.1, .05, .86);
+    else if (k < .85) wall.setHSL(.09, .4, .58 + t * .08); else wall.setHSL(.25, .08, .7);
+    roof.setHSL(t < .6 ? .025 + t * .03 : t < .85 ? .6 : .07, t < .6 ? .4 : t < .85 ? .06 : .25, t < .6 ? .27 + t * .08 : .23);
+    // Each house fronts the street: its ridge runs along it.
+    dummy.rotation.set(0, Math.PI / 2 - o.angle, 0);
+    dummy.position.set(o.x, (o.base + o.top) / 2, o.z); dummy.scale.set(o.w, o.top - o.base, o.d); dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
+    dummy.position.y = o.top; dummy.scale.set(o.w, o.w * .55, o.d); dummy.updateMatrix();
+    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
+  });
+  // The streets: narrow paved ribbons a touch below the roads, so a road crossing one draws over it.
+  const positions = [], indices = [], half = STREETS.width / 2;
+  for (const { points } of streets) points.forEach(([x, z], k) => {
+    const [nx, nz] = points[Math.min(k + 1, points.length - 1)], [px, pz] = points[Math.max(k - 1, 0)], l = Math.hypot(nx - px, nz - pz) || 1, ox = (nz - pz) / l * half, oz = -(nx - px) / l * half, base = positions.length / 3;
+    const y = Math.max(groundHeight(x, z) + .8, 13.6);
+    for (const sign of [-1, 1]) positions.push(x + ox * sign, y, z + oz * sign);
+    if (k < points.length - 1) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geo.setIndex(indices); geo.computeVertexNormals();
+  const paving = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x86857c, roughness: 1, side: THREE.DoubleSide }));
+  for (const mesh of [bodies, roofs]) { mesh.count = houses.length; mesh.computeBoundingSphere(); }
+  paving.name = bodies.name = roofs.name = 'village streets';
+  scene.add(bodies, roofs, paving);
+}
+
 export function buildVillages(scene) {
   const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
   const roofGeo = gableRoof();
@@ -1531,6 +1618,8 @@ export function buildVillages(scene) {
   const asphalt = new THREE.MeshStandardMaterial({ color: 0x73766b, roughness: 1, side: THREE.DoubleSide });
   const ribbons = new THREE.Mesh(geo, asphalt); ribbons.name = 'roads'; scene.add(ribbons);
   buildBridges(scene, bridges, asphalt);
+  // The villages' own streets and houses, after the roads.
+  buildStreets(scene, spots.filter(s => s.clear), bodyGeo, roofGeo);
 }
 
 // A bridge's deck: the road's height at each bank, raised in a gentle arch so
