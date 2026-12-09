@@ -831,11 +831,83 @@ export function farmsteads() {
   }
   return farmList;
 }
-/** True within a few metres of a farmstead's buildings, where no tree stands. */
+// Hamlets: every few kilometres along the roads, a cluster of houses either
+// side, set back from the verge and squared to the road, on flat dry ground
+// away from airfields, villages, landmarks, farmyards and bridges.
+export const HAMLET = Object.freeze({ every: [2500, 3500], houses: [6, 9], reach: 160, setback: [15, 14] });
+let hamletList = null;
+/** The hamlets: { x, z, houses: [{ x, z, w, d, base, top, angle, look }] } each, the same on every call. */
+export function hamlets() {
+  if (hamletList) return hamletList;
+  hamletList = [];
+  const { roads, bridges } = builtRoads(), wet = new Set(bridges.flatMap(b => b.path));
+  roads.forEach((line, r) => {
+    let next = HAMLET.every[0] * hash(r, 41), travelled = 0, n = 0;
+    for (let i = 1; i < line.length - 1; i++) {
+      const [x, z] = line[i], [px, pz] = line[i - 1];
+      const step = Math.hypot(x - px, z - pz);
+      if (step > 400) continue;
+      travelled += step;
+      if (travelled < next) continue;
+      const k = q => hash(r * 131 + n * 7 + q, i * 3 + q * 17);
+      next = travelled + HAMLET.every[0] + k(1) * HAMLET.every[1]; n++;
+      if (wet.has(line[i]) || wet.has(line[i + 1]) || VILLAGES.some(([cx, cz, spread]) => Math.hypot(x - cx, z - cz) < spread * .7 + 300)) continue;
+      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z)) continue;
+      const h = groundHeight(x, z);
+      if (h < 26 || h > 1300) continue;
+      // Gentle ground only: houses take its slope from here, each from its own centre.
+      const gx = (groundHeight(x + 30, z) - h) / 30, gz = (groundHeight(x, z + 30) - h) / 30;
+      if (Math.hypot(gx, gz) > .18) continue;
+      // The road's direction here, and the house rows either side of it.
+      const [nx, nz] = line[i + 1], length = Math.hypot(nx - px, nz - pz) || 1, ux = (nx - px) / length, uz = (nz - pz) / length, angle = Math.atan2(uz, ux);
+      const count = HAMLET.houses[0] + Math.floor(k(2) * (HAMLET.houses[1] + 1)), houses = [];
+      for (let m = 0; m < count; m++) {
+        const q = c => k(10 + m * 5 + c), side = q(0) < .5 ? -1 : 1, along = (q(1) - .5) * 2 * HAMLET.reach, back = HAMLET.setback[0] + q(2) * HAMLET.setback[1];
+        const w = 9 + q(3) * 5, d = 11 + q(4) * 7, off = back + w / 2;
+        const hx = x + ux * along - uz * off * side, hz = z + uz * along + ux * off * side;
+        // Clear of its neighbours, then on dry ground; walls reach below its lowest corner.
+        if (houses.some(o => Math.hypot(o.x - hx, o.z - hz) < (Math.max(o.w, o.d) + Math.max(w, d)) / 2 + 3)) continue;
+        const g = groundHeight(hx, hz), corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => g + (gx * (ux * d * a - uz * w * b) + gz * (uz * d * a + ux * w * b)) / 2);
+        if (Math.abs(g - h) > 25 || Math.min(...corners) < WATER_LEVEL + 3) continue;
+        if (nearAirport(hx, hz, onAirfield) || nearSite(hx, hz, onAirfield) || onLandmark(hx, hz)) continue;
+        houses.push({ x: hx, z: hz, w, d, base: Math.min(...corners) - 1.5, top: g + 6 + q(3) * 3.5, angle: angle + (q(4) - .5) * .12, look: q(1) });
+      }
+      if (houses.length >= 4) hamletList.push({ x, z, houses });
+    }
+  });
+  // A farmstead's buildings take precedence over a hamlet's house (looked up on a 100 m grid).
+  const grid = new Map(), cell = (x, z) => Math.floor(x / 100) * 100003 + Math.floor(z / 100);
+  for (const f of farmsteads()) for (const p of f.parts) { const key = cell(p.x, p.z); if (!grid.has(key)) grid.set(key, []); grid.get(key).push(p); }
+  const clear = o => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const p of grid.get(cell(o.x + dx * 100, o.z + dz * 100)) ?? []) if (Math.hypot(p.x - o.x, p.z - o.z) <= 45) return false; return true; };
+  for (const hamlet of hamletList) hamlet.houses = hamlet.houses.filter(clear);
+  return hamletList;
+}
+function buildHamlets(scene) {
+  const houses = hamlets().flatMap(h => h.houses);
+  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .92 }), Math.max(1, houses.length));
+  const roofs = new THREE.InstancedMesh(gableRoof(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .88, side: THREE.DoubleSide }), Math.max(1, houses.length));
+  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
+  houses.forEach((o, i) => {
+    // Cream, white, ochre or pale pink render; terracotta, slate or weathered brown roofs.
+    const k = o.look, t = hash(Math.floor(o.x), Math.floor(o.z));
+    if (k < .45) wall.setHSL(.11 + t * .03, .2 + t * .15, .74 + t * .1); else if (k < .7) wall.setHSL(.1, .05, .88);
+    else if (k < .88) wall.setHSL(.09 + t * .02, .42, .6); else wall.setHSL(.03, .35, .76);
+    if (t < .55) roof.setHSL(.025 + t * .03, .45, .3 + t * .06); else if (t < .8) roof.setHSL(.6, .06, .24); else roof.setHSL(.07, .25, .22);
+    // The ridge runs along the house, across the road.
+    dummy.rotation.set(0, Math.PI / 2 - o.angle - Math.PI / 2, 0);
+    dummy.position.set(o.x, (o.base + o.top) / 2, o.z); dummy.scale.set(o.d, o.top - o.base, o.w); dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
+    dummy.position.y = o.top; dummy.scale.set(o.d, o.d * .5, o.w); dummy.updateMatrix();
+    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
+  });
+  for (const mesh of [bodies, roofs]) { mesh.count = houses.length; mesh.computeBoundingSphere(); mesh.name = 'hamlets'; scene.add(mesh); }
+}
+
+/** True within a few metres of a farmstead's or a hamlet's buildings, where no tree stands. */
 export function nearFarmstead(x, z) {
   if (!farmCells) {
     farmCells = new Set();
-    for (const farm of farmsteads()) for (const p of farm.parts) {
+    for (const farm of [...farmsteads(), ...hamlets().map(h => ({ parts: h.houses }))]) for (const p of farm.parts) {
       const reach = Math.max(p.w, p.d) / 2 + 8;
       for (let dz = -reach; dz <= reach; dz += ROAD_CELL / 2) for (let dx = -reach; dx <= reach; dx += ROAD_CELL / 2) farmCells.add(roadCell(p.x + dx, p.z + dz));
     }
@@ -1846,6 +1918,7 @@ export function createWorld(scene, renderer) {
   const roadSurface = scene.getObjectByName('roads')?.material;
   if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
   buildFarmsteads(scene);
+  buildHamlets(scene);
   const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
