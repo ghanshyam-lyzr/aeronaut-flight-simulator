@@ -51,7 +51,7 @@
           <p id="mission-phase">1 / 4 · Take off</p>
           <div class="course-pips" id="mission-pips" aria-hidden="true"></div>
           <div class="landing-readings"><div><span>Mission time</span><strong id="mission-time">0:00.0</strong></div><div class="course-next-reading"><span id="mission-next-label">Next</span><strong id="mission-next">—</strong></div></div>
-          <p id="mission-cue" aria-live="polite"></p><p id="mission-objective" class="landing-objective"></p>
+          <p id="mission-cue" aria-live="polite"></p><p id="mission-objective" class="landing-objective"></p><p id="mission-pay" class="mission-pay" hidden></p>
           <div class="landing-actions"><button id="mission-retry">Retry</button><button id="mission-cancel">Free flight</button></div>
         </div>
         <div class="mission-action"><span><span class="status-dot"></span><span id="assist-status">Flight assist enabled</span></span><button id="take-control" title="Switch between assisted and manual flight">Take control <i data-lucide="arrow-up-right"></i></button></div>
@@ -90,7 +90,7 @@
     <button class="restore-hud panel" id="restore-hud" hidden><i data-lucide="scan"></i>Show hidden panels <kbd>H</kbd></button>
     <section class="landing-result panel" id="landing-result" role="dialog" aria-modal="false" aria-labelledby="landing-result-title" hidden>
       <span class="landing-eyebrow" id="landing-result-status"></span><h2 id="landing-result-title"></h2><p id="landing-result-reason"></p>
-      <dl class="landing-metrics" id="landing-result-metrics"></dl><ol class="debrief" id="landing-result-debrief" hidden></ol>
+      <div class="promotion" id="landing-result-promotion" hidden></div><dl class="landing-metrics" id="landing-result-metrics"></dl><ol class="debrief" id="landing-result-debrief" hidden></ol>
       <button class="primary-btn" id="landing-result-retry">Retry landing <i data-lucide="rotate-ccw"></i></button>
       <button class="secondary-btn" id="landing-result-next" hidden>Next mission</button>
       <button class="secondary-btn" id="landing-result-exit">Return to free flight</button>

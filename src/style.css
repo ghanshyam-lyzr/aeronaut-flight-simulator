@@ -657,3 +657,18 @@ body.in-menu .flight-stage{height:100%}
 .debrief li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:12px;color:var(--muted)}
 .debrief li svg{width:14px;height:14px;color:var(--accent)}.debrief li.failed svg{color:var(--danger)}.debrief li span{color:var(--foreground)}.debrief li.failed span{color:var(--danger)}
 .debrief li small{font-family:var(--numbers);font-size:12px;white-space:nowrap}
+
+/* Career, milestone 2: the jobs board, pay on the cards and the in-flight card, the home base, the promotion banner. */
+.jobs{margin:0 0 14px}.jobs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.job{display:grid;grid-template-columns:1fr auto;grid-template-areas:"kind pay" "name pay" "aircraft pay";gap:2px 12px;align-items:center;padding:11px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised);text-align:left}
+.job:hover{border-color:var(--accent)}.job .mission-kind{grid-area:kind}.job strong{grid-area:name;font-size:14px;font-weight:500}.job .job-aircraft{grid-area:aircraft;font-size:11px;color:var(--muted)}
+.job .job-pay{grid-area:pay;display:flex;flex-direction:column;align-items:flex-end;font-family:var(--numbers);font-size:17px;color:var(--accent);white-space:nowrap}.job .job-pay small{font-family:var(--font);font-size:10px;color:var(--muted)}
+.job.unowned{opacity:.7}.job.unowned .job-pay{color:var(--muted);font-family:var(--font);font-size:12px}
+.mission-pay-tag{color:var(--accent)}.mission-pay-tag.unpaid{color:var(--subtle)}
+.mission-pay{font-size:11px;color:var(--accent);margin:-6px 0 10px;line-height:1.45}.mission-mode .mission-panel.collapsed .mission-pay{display:none}
+.career-home .career-field{cursor:pointer}.career-home .career-field:hover{border-color:var(--accent)}.career-field.home{background:var(--accent);color:var(--accent-dark);border-color:var(--accent)}.career-field.home b{color:var(--accent-dark)}
+.promotion{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.promotion-rank,.promotion-rating{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;background:var(--accent);color:var(--accent-dark)}
+.promotion-rating{background:var(--surface-raised);color:var(--foreground);border:1px solid hsl(77 40% 35%)}
+.promotion-rank svg,.promotion-rating svg{width:26px;height:26px;flex-shrink:0}.promotion-rating svg{color:var(--accent)}
+.promotion span{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;opacity:.8}.promotion strong{display:block;font-size:18px;font-weight:600;line-height:1.2}.promotion small{display:block;font-size:12px;opacity:.85}

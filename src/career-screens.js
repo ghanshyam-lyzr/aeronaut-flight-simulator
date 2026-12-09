@@ -3,7 +3,7 @@
 import { AIRPORTS } from './airports.js';
 import { aircraftType } from './fleet.js';
 import { MISSION_KINDS, missionById } from './mission-catalog.js';
-import { careerView, hangar, payFor, maxPay, formatMoney, priceOf, RANKS } from './career.js';
+import { careerView, hangar, payFor, maxPay, formatMoney, priceOf, RANKS, HOME_BONUS, fromHome, jobsBoard, ownedAircraftFor, normalizeCareer } from './career.js';
 
 const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pct = v => `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
@@ -29,14 +29,42 @@ export function careerScreenMarkup(career, progress, { formatDate = d => d, type
   const ledger = v.ledger.length ? `<div class="career-ledger">${v.ledger.slice(0, 10).map(e => { const m = missionById(e.mission); return `<div class="log-row"><span class="log-route mission-log-kind" aria-hidden="true"><i data-lucide="${MISSION_KINDS[m.kind].icon}"></i></span><div class="log-main"><strong>${escape(m.name)}</strong><span>${e.aircraft ? escape(aircraftType(e.aircraft).name) : ''}${e.date ? ` · ${escape(formatDate(e.date))}` : ''}${e.familiarisation ? ' · familiarisation flight' : ''}</span></div><div class="log-end"><strong class="${e.pay ? 'paid' : ''}">${e.pay ? `+ ${formatMoney(e.pay)}` : 'unpaid'}</strong></div></div>`; }).join('')}</div>`
     : `<div class="empty-log">No pay yet. Complete a mission in an aircraft you own: a cargo run pays up to ${formatMoney(maxPay(missionById('cargo-plateau-freight')))}.</div>`;
   const wallet = `<h3 class="dialog-section-title">Pay <span>${formatMoney(v.earned)} earned · ${formatMoney(v.spent)} spent</span></h3>${ledger}`;
+  const home = `<h3 class="dialog-section-title">Home base <span>${v.homeName ? `${escape(v.homeName)} · missions from here pay +${Math.round(HOME_BONUS * 100)}%` : `choose a field: missions that start there pay +${Math.round(HOME_BONUS * 100)}%`}</span></h3><div class="career-fields career-home">${AIRPORTS.map(a => `<button class="career-field ${a.id === v.home ? 'home' : ''}" data-home="${a.id}" aria-pressed="${a.id === v.home}"><b>${a.ident}</b>${escape(a.name)}</button>`).join('')}</div>`;
   const visited = `<h3 class="dialog-section-title">Fields visited <span>${v.visited} of ${v.airports}</span></h3><div class="career-fields">${AIRPORTS.map(a => `<span class="career-field ${career.visited?.includes(a.id) ? 'visited' : ''}"><b>${a.ident}</b>${escape(a.name)}</span>`).join('')}</div><p class="dialog-note">A field counts as visited when a mission starts from it or lands there.</p>`;
-  return `<div class="dialog-body career-body">${profile}${ratings}${hangarSection}${wallet}${visited}</div>`;
+  return `<div class="dialog-body career-body">${profile}${ratings}${hangarSection}${home}${wallet}${visited}</div>`;
+}
+
+/** The jobs board at the top of the Missions screen: the best-paying missions the hangar can fly. */
+export function jobsBoardMarkup(career, progress = {}, { limit = 6 } = {}) {
+  const c = normalizeCareer(career), jobs = jobsBoard(c, progress, { limit });
+  const rows = jobs.map(j => { const m = j.mission, kind = MISSION_KINDS[m.kind];
+    return `<button class="job ${j.aircraft ? '' : 'unowned'}" data-mission="${m.id}"><span class="mission-kind"><i data-lucide="${kind.icon}"></i>${kind.label}</span><strong>${escape(m.name)}</strong><span class="job-aircraft">${j.aircraft ? escape(aircraftType(j.aircraft).name) : `needs the ${escape(aircraftType(m.aircraft.recommended).name)} · ${formatMoney(priceOf(m.aircraft.recommended))}`}</span><span class="job-pay">${j.aircraft ? `up to ${formatMoney(j.pay)}` : 'familiarisation'}${j.home ? `<small>home base +${Math.round(HOME_BONUS * 100)}%</small>` : ''}</span></button>`; }).join('');
+  return `<section class="jobs"><h3 class="dialog-section-title mission-section-title"><i data-lucide="coins"></i>Jobs board <span>the best pay your hangar can fly${c.home ? ` · home base ${escape(AIRPORTS.find(a => a.id === c.home)?.name ?? '')}` : ' · set a home base in Career for +10%'}</span></h3><div class="jobs-grid">${rows}</div></section>`;
+}
+
+/** The pay line on a mission card in the catalog. */
+export function cardPayText(career, mission) {
+  const c = normalizeCareer(career), owned = ownedAircraftFor(c, mission);
+  return owned ? `${formatMoney(maxPay(mission, c.home))}${fromHome(mission, c.home) ? ' · home' : ''}` : 'unpaid';
+}
+
+/** The pay strip on the in-flight mission card. */
+export function missionPayLine(career, mission, typeId) {
+  const c = normalizeCareer(career), type = aircraftType(typeId), owned = c.owned.includes(typeId);
+  if (!owned) return `Familiarisation flight · unpaid · own the ${type.name} (${formatMoney(priceOf(typeId))}) to earn up to ${formatMoney(maxPay(mission, c.home))}`;
+  return `Pays up to ${formatMoney(maxPay(mission, c.home))} by score${fromHome(mission, c.home) ? ` · home base +${Math.round(HOME_BONUS * 100)}%` : ''}`;
+}
+
+/** The banner on the result card when a rank or ratings were earned; empty when neither. */
+export function promotionMarkup(promotion, ratings = []) {
+  if (!promotion && !ratings.length) return '';
+  return `${promotion ? `<div class="promotion-rank"><i data-lucide="award"></i><div><span>Promoted</span><strong>${escape(promotion.title)}</strong><small>${escape(promotion.text)}</small></div></div>` : ''}${ratings.map(r => `<div class="promotion-rating"><i data-lucide="badge-check"></i><div><span>New rating</span><strong>${escape(r.title)}</strong><small>${escape(r.text)}</small></div></div>`).join('')}`;
 }
 
 /** The career line on a mission's brief: what it pays in the selected aircraft, or that it will be a familiarisation flight. */
 export function briefPayMarkup(career, mission, typeId) {
-  const owned = (career.owned ?? []).includes(typeId), top = maxPay(mission), type = aircraftType(typeId);
-  return owned ? `<p class="career-pay"><i data-lucide="coins"></i><span>Pays up to <strong>${formatMoney(top)}</strong> in the ${escape(type.name)}, by score.</span></p>`
+  const c = normalizeCareer(career), owned = c.owned.includes(typeId), top = maxPay(mission, c.home), type = aircraftType(typeId), homeNote = fromHome(mission, c.home) ? ` Home base: +${Math.round(HOME_BONUS * 100)}% included.` : '';
+  return owned ? `<p class="career-pay"><i data-lucide="coins"></i><span>Pays up to <strong>${formatMoney(top)}</strong> in the ${escape(type.name)}, by score.${homeNote}</span></p>`
     : `<p class="career-pay familiarisation"><i data-lucide="coins"></i><span>Familiarisation flight: the ${escape(type.name)} is not in your hangar (${formatMoney(priceOf(typeId))} in Career), so this run is scored but unpaid.</span></p>`;
 }
 
@@ -45,7 +73,7 @@ export function resultPayView(settlement, mission, typeId) {
   if (!settlement) return null;
   const type = aircraftType(typeId);
   if (settlement.familiarisation) return { text: `Familiarisation flight in the ${type.name}: no pay. Own it in Career to earn up to ${formatMoney(maxPay(mission))} here.`, metric: ['Pay', 'unpaid', ''] };
-  return { text: `Paid ${formatMoney(settlement.pay)} into your career.`, metric: ['Pay', `+ ${formatMoney(settlement.pay)}`, ''] };
+  return { text: `Paid ${formatMoney(settlement.pay)} into your career${settlement.homeBonus ? ', home base bonus included' : ''}.`, metric: ['Pay', `+ ${formatMoney(settlement.pay)}`, settlement.homeBonus ? 'home +10%' : ''] };
 }
 
 export { payFor, formatMoney };

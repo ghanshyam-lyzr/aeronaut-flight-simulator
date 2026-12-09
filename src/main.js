@@ -33,7 +33,7 @@ import { createPhotoMode } from './photo-mode.js';
 import { createReplayMode } from './replay-mode.js';
 import { FlightRecorder } from './flight-recorder.js';
 import { nextHudMode } from './hud-ladder.js';
-import { AIRPORTS, suitability } from './airports.js';
+import { AIRPORTS, suitability, airportById } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
 import { region } from './regions.js';
 import { createLandingGuidance } from './landing-guidance.js';
@@ -50,8 +50,8 @@ import { createCourseGates } from './course-gates.js';
 import { MissionRun, formatMissionTime } from './mission.js';
 import { MISSIONS, MISSION_KINDS, missionById, missionAvailability as catalogAvailability, missionDestination } from './mission-catalog.js';
 import { missionMapScene, missionNavTarget } from './mission-map.js';
-import { loadCareer, saveCareer, settleMission, buyAircraft, renamePilot, careerView, formatMoney } from './career.js';
-import { careerScreenMarkup, careerLine, briefPayMarkup, resultPayView } from './career-screens.js';
+import { loadCareer, saveCareer, settleMission, buyAircraft, renamePilot, careerView, formatMoney, setHome, newRatings } from './career.js';
+import { careerScreenMarkup, careerLine, briefPayMarkup, resultPayView, jobsBoardMarkup, cardPayText, missionPayLine, promotionMarkup } from './career-screens.js';
 import { dailyChallenge, dailyView, loadDaily, saveDaily, recordDaily } from './daily-challenge.js';
 import { AirTraffic, routePhase, overheardCall, callsign, taxiRoute } from './atc.js';
 import { createTaxiGuide } from './taxi-guide.js';
@@ -316,6 +316,8 @@ function setAircraft(id){systems.reset();autopilot.reset();
 // `selected` is the field departures and new missions use; `mission` is the field of the mission underway (null in free flight).
 const airportState=()=>({selected:selection.snapshot(),mission:landing.status==='idle'?null:{...describeField(landing.field),status:landing.status,phase:landing.phase}});
 function announceAirport(){window.dispatchEvent(new CustomEvent('aeronaut:airport',{detail:airportState()}));}
+// The daily challenge (src/daily-challenge.js): today's mission, aircraft, wind and light for everyone; local bests per day.
+const daily=dailyChallenge();let dailyRecords=loadDaily(),dailyRunning=false,dailyPrevious=null,dailyRecord=null;
 function updateAirportUI(){$('landing-entry').innerHTML=`Land at ${selection.airport.name} <i data-lucide="arrow-up-right"></i>`;$('daily-entry').innerHTML=`${dailyEntryText(daily)} <i data-lucide="calendar-check"></i>`;$('missions-entry').innerHTML=`Missions · ${MISSIONS.length} to fly <i data-lucide="flag"></i>`;refreshIcons();}
 selection.addEventListener('change',()=>{sceneDirty=true;settings.airport=selection.id;settings.runway=selection.runway;saveSettings();updateAirportUI();announceAirport();});
 const query=new URLSearchParams(location.search);
@@ -402,14 +404,12 @@ function startRecovery(){
 // A mission that lands somewhere selects that field, so the navigation map and the glide-path lights point at it.
 let briefMission=MISSIONS[0].id,missionProgress=loadProgress(),missionRecorded=false;
 // The career (src/career.js): rank from the mission bests, pay for missions flown in owned aircraft, the hangar.
-let career=loadCareer(),missionSettlement=null,missionPromotion=null;
+let career=loadCareer(),missionSettlement=null,missionPromotion=null,missionNewRatings=[];
 // A mission may hold a wind (lesson 9's gusts): the pilot's own returns when it ends.
 let missionWindPrevious=null;
 function restoreMissionWind(){if(missionWindPrevious===null)return;const w=missionWindPrevious;missionWindPrevious=null;setWind(w,false);}
 // The instructor speaks on the radio during a lesson: the tip of each objective as it begins, and a word on a restart.
 function instruct(text){if(!text||missionRun.mission?.kind!=='lesson')return;atc.say('instructor','Instructor',text,flight.state.flightTime);radioKey='';}
-// The daily challenge (src/daily-challenge.js): today's mission, aircraft, wind and light for everyone; local bests per day.
-const daily=dailyChallenge();let dailyRecords=loadDaily(),dailyRunning=false,dailyPrevious=null,dailyRecord=null;
 function startDaily(){
  if(flight.type.id!==daily.aircraft)setAircraft(daily.aircraft);
  if(!dailyRunning){dailyPrevious={wind:settings.wind,weather:settings.weather};dailyRunning=true;}
@@ -430,6 +430,7 @@ function startMission(id=missionRun.mission?.id){
  if(mm.start.kind==='stand')placeAtStand(resolveAirport(mm.start.airport).field);
  if(mm.start.kind==='imc')placeImc(resolveAirport(mm.start.airport).field);
  if(mm.kind==='lesson'){const o=mm.objectives[0];instruct(`Lesson ${mm.lesson}, ${mm.name}. ${o.tip?o.tip+'.':o.name+'.'}`);}
+ $('mission-pay').textContent=missionPayLine(career,mm,flight.type.id);missionNewRatings=[];
  const dest=missionDestination(mm);if(dest){const o=[...mm.objectives].reverse().find(x=>x.kind==='land');selection.select(dest.id,o.runway);}
  missionMarkers.show(mm);
  flightMaxAlt=flight.state.position.y;flightLandings=0;flightBestSink=null;flightTrail.length=0;trailOrigin.copy(flight.state.position);trailClock=0;
@@ -457,7 +458,7 @@ function updateLandingUI(){
  $('flight-mode').textContent=missioning?(dailyRunning?'Daily challenge':MISSION_KINDS[missionRun.mission.kind].label):recovering?'Stall recovery':practicing?'Crosswind practice':underway?'Landing mission':racing?'Checkpoint course':'Free flight';
  document.querySelector('.map-explore').textContent=missioning?'Mission':recovering?'Stall recovery':practicing?`Crosswind · runway ${f.runway}`:underway?`Landing · runway ${f.runway}`:racing?'Checkpoint course':'Free exploration';
  $('mission-title').textContent=missioning?missionRun.mission.name:recovering?'Mira T2 · stall recovery':underway?`${f.name} · ${f.runway}`:racing?course.course.name:'The Swiss Alps';
- $('landing-guidance').hidden=!underway;$('course-guidance').hidden=!racing;$('recovery-guidance').hidden=!recovering;$('mission-guidance').hidden=!missioning;
+ $('landing-guidance').hidden=!underway;$('course-guidance').hidden=!racing;$('recovery-guidance').hidden=!recovering;$('mission-guidance').hidden=!missioning;$('mission-pay').hidden=!missioning;
  $('landing-entry').hidden=$('course-entry').hidden=$('crosswind-entry').hidden=$('recovery-entry').hidden=$('missions-entry').hidden=$('daily-entry').hidden=underway||racing||recovering||missioning;
  landingCues.show(landing.active,landing.profile?.helicopter,landing.profile?.clearance);
  courseGates.update(racing,course.next);missionMarkers.update(missioning,missionRun.next);
@@ -549,8 +550,8 @@ function updateMissionUI(){
  if(missionResultShown)return;
  missionResultShown=true;clearControls();clearTimeout(toastTimeout);$('toast').classList.remove('visible');$('pause-overlay').hidden=$('crash-overlay').hidden=true;
  if(dailyRunning&&!dailyRecord){dailyRecord=recordDaily(dailyRecords,daily.key,daily.mission.id,missionRun.status==='complete'?missionRun.result:null);dailyRecords=dailyRecord.records;saveDaily(dailyRecords);}
- if(missionRun.status==='complete'&&!missionRecorded){missionRecorded=true;const rankBefore=careerView(career,missionProgress).rank.id;const r=recordMission(missionProgress,missionRun.mission.id,missionRun.result);missionProgress=r.progress;saveProgress(missionProgress);missionRun.result.newBest=r.improved;
-  const st=settleMission(career,missionRun.mission,missionRun.result,flight.type.id);career=st.career;saveCareer(career);missionSettlement=st;const v=careerView(career,missionProgress);missionPromotion=v.rank.id!==rankBefore?v.rank:null;}
+ if(missionRun.status==='complete'&&!missionRecorded){missionRecorded=true;const rankBefore=careerView(career,missionProgress).rank.id,progressWas=missionProgress;const r=recordMission(missionProgress,missionRun.mission.id,missionRun.result);missionProgress=r.progress;saveProgress(missionProgress);missionRun.result.newBest=r.improved;
+  const st=settleMission(career,missionRun.mission,missionRun.result,flight.type.id);career=st.career;saveCareer(career);missionSettlement=st;const v=careerView(career,missionProgress);missionPromotion=v.rank.id!==rankBefore?v.rank:null;missionNewRatings=newRatings(progressWas,missionProgress);}
  const r=missionResultView(missionRun,flight.type,missionProgress);
  const pay=resultPayView(missionSettlement,missionRun.mission,flight.type.id);if(pay){r.reason+=` ${pay.text}`;r.metrics.push(pay.metric);}
  if(dailyRunning&&dailyRecord){const dv=dailyResultView(dailyView(dailyRecords,daily.key),dailyRecord);r.status=dv.status;r.reason+=` ${dv.text}`;}
@@ -559,6 +560,7 @@ function updateMissionUI(){
  const nx=$('landing-result-next');nx.hidden=!r.next;if(r.next){nx.innerHTML=`Next ${r.next.kind==='Flight school lesson'?'lesson':'mission'} · ${r.next.label} <i data-lucide="arrow-up-right"></i>`;nx.onclick=()=>{const mm=missionById(r.next.id);if(!catalogAvailability(mm,flight.type).available)setAircraft(mm.aircraft.recommended);startMission(mm.id);};}
  $('landing-result-status').textContent=r.status;$('landing-result-title').innerHTML=`${r.title}${r.stars?` ${starsMarkup(r.stars)}`:''}`;$('landing-result-reason').textContent=r.reason;
  $('landing-result-metrics').innerHTML=r.metrics.map(([l,v,u])=>`<div><dt>${l}</dt><dd>${v}${u?` <small>${u}</small>`:''}</dd></div>`).join('');
+ const pr=$('landing-result-promotion'),prHtml=promotionMarkup(missionPromotion,missionNewRatings);pr.hidden=!prHtml;pr.innerHTML=prHtml;
  const db=$('landing-result-debrief');db.hidden=!r.debrief?.length;if(r.debrief?.length)db.innerHTML=r.debrief.map(e=>`<li class="${e.failed?'failed':'done'}"><i data-lucide="${e.failed?'x':'check'}"></i><span>${e.name}</span><small>${formatMissionTime(e.time)}${e.note?` · ${e.note}`:''}</small></li>`).join('');
  if(missionRun.mission.kind==='lesson')instruct(missionRun.status==='complete'?`${missionRun.result.stars===3?'A distinction':missionRun.result.stars===2?'A merit':'Passed'}. ${r.next?`Next time: ${r.next.label}.`:'That was the last lesson: you have graduated.'}`:`Not this time: ${missionRun.reason.toLowerCase()}. Fly it again when you are ready.`);
  restoreMissionWind();
@@ -896,7 +898,7 @@ function showDialog(type){
  const fit=recoveryAvailability(flight.type),name=flight.type.name,rec=aircraftType(RECOVERY.aircraft);
  content=dialogHead('Recover from a stall')+`<div class="dialog-body landing-brief"><span class="landing-eyebrow">Stall recovery · Mira T2 · calm air · manual flight</span><h3>${name}</h3>`+(fit.available?`<p>A repeatable exercise for the ${rec.name}. Start wings level at 82 kt, about 5,900 ft above sea level over the lake, with fixed gear, flaps retracted and neutral trim. Your wind returns when you leave; your destination stays selected.</p><ol><li>Slow down. Hold Ctrl (− on a phone) to idle power; keep wings level and the nose near the horizon. Wait for the STALL warning, usually near 49 kt in this clean setup. Flying slowly alone does not count.</li><li>Recover. Gently lower the nose below the horizon with W / ↑ (push the yoke forward), and add power with Shift / + to at least 80%. Let airspeed build to 68 kt before easing back toward the horizon with S / ↓ or the yoke.</li><li>Stabilize for 3 continuous seconds: 68–107 kt, nose within 3° of the horizon, wings within 5° of level and vertical speed within ±400 ft/min. Keep power at 80% or more; ease toward 80% if too fast. The card shows your nose attitude and stable time.</li></ol><p class="dialog-note">Manual control throughout; engaging assist ends this attempt. Keep flaps retracted. A crash, ground contact, less than 150 m terrain clearance, 250 m (820 ft) of height loss from the start, no stall within 60 seconds or no stable recovery within 45 seconds after the stall ends it. R / Retry repeats the setup; Free flight restores your wind. Pause, dialogs and a hidden tab stop the flight clock.</p><p class="dialog-note">Measures time from the first recorded stall to stable flight, and maximum height lost below the stall altitude. Simplified arcade practice, not certified flight training or proof of real-world technique.</p><button class="primary-btn" id="start-recovery">Start Mira T2 stall recovery <i data-lucide="arrow-up-right"></i></button>`:`<p class="mission-caution unavailable" role="note"><i data-lucide="triangle-alert"></i><span>No scored stall recovery in the ${name}. ${fit.reason}.</span></p><p>Your ${name} stays selected until you switch. This exercise uses the ${rec.name}’s clean configuration, controls and measured targets.</p><button class="secondary-btn" id="recovery-aircraft">Switch to the ${rec.name} <i data-lucide="plane"></i></button><button class="primary-btn" data-next-dialog="explore">Back to Explore <i data-lucide="arrow-up-right"></i></button>`)+`</div>`;
  }else if(type==='missions'){
- content=dialogHead('Missions')+missionsScreenMarkup({missions:MISSIONS,progress:missionProgress,typeId:flight.type.id,career:{name:career.name,line:careerLine(career,missionProgress)},daily:schoolCardMarkup(missionProgress)+dailyCardMarkup(dailyView(dailyRecords,daily.key),{typeId:flight.type.id,compact:true})});
+ content=dialogHead('Missions')+missionsScreenMarkup({missions:MISSIONS,progress:missionProgress,typeId:flight.type.id,career:{name:career.name,line:careerLine(career,missionProgress)},jobs:jobsBoardMarkup(career,missionProgress),payOf:m=>cardPayText(career,m),daily:schoolCardMarkup(missionProgress)+dailyCardMarkup(dailyView(dailyRecords,daily.key),{typeId:flight.type.id,compact:true})});
  }else if(type==='daily'){
  content=dialogHead("Today's challenge")+dailyCardMarkup(dailyView(dailyRecords,daily.key),{typeId:flight.type.id});
  }else if(type==='school'){
@@ -950,7 +952,8 @@ function showDialog(type){
  if(type==='missions'||type==='daily'){$('start-daily').onclick=()=>{if(startDaily())dialog.close();};}
  if(type==='missions'){$('open-school').onclick=()=>showDialog('school');}
  if(type==='school'){dialog.querySelectorAll('[data-mission]').forEach(b=>b.onclick=()=>{briefMission=b.dataset.mission;showDialog('mission');dialog.scrollTop=0;});}
- if(type==='career'){dialog.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const r=buyAircraft(career,b.dataset.buy);if(!r.ok){toast(r.reason);return;}career=r.career;saveCareer(career);const top=dialog.scrollTop;showDialog('career');dialog.scrollTop=top;toast(`${aircraftType(b.dataset.buy).name} is in your hangar`,'',`${formatMoney(career.balance)} left`);});
+ if(type==='career'){dialog.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{career=setHome(career,career.home===b.dataset.home?null:b.dataset.home);saveCareer(career);const top=dialog.scrollTop;showDialog('career');dialog.scrollTop=top;toast(career.home?`Home base: ${airportById(career.home).name}`:'No home base','',career.home?'Missions that start there pay 10% more':'');});
+  dialog.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const r=buyAircraft(career,b.dataset.buy);if(!r.ok){toast(r.reason);return;}career=r.career;saveCareer(career);const top=dialog.scrollTop;showDialog('career');dialog.scrollTop=top;toast(`${aircraftType(b.dataset.buy).name} is in your hangar`,'',`${formatMoney(career.balance)} left`);});
   const nm=$('career-name');nm.onchange=()=>{career=renamePilot(career,nm.value);saveCareer(career);nm.value=career.name;};nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')nm.blur();};}
  if(type==='mission'){$('start-mission')&&($('start-mission').onclick=()=>{if(startMission(briefMission))dialog.close();});dialog.querySelectorAll('[data-mission-aircraft]').forEach(b=>b.onclick=()=>{setAircraft(b.dataset.missionAircraft);showDialog('mission');$('start-mission')?.focus();});}
  if(type==='course'){$('start-course')&&($('start-course').onclick=()=>{if(startCourse())dialog.close();});dialog.querySelectorAll('[data-course-aircraft]').forEach(b=>b.onclick=()=>{setAircraft(b.dataset.courseAircraft);showDialog('course');$('start-course')?.focus();});}

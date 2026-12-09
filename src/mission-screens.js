@@ -14,25 +14,25 @@ export const starsMarkup = (n, max = 3) => `<span class="mission-stars" aria-lab
 const difficultyMarkup = d => `<span class="mission-difficulty" title="${DIFFICULTY[d]}">${Array.from({ length: 3 }, (_, i) => `<b class="${i < d ? 'on' : ''}"></b>`).join('')}${DIFFICULTY[d]}</span>`;
 
 /** One mission card for the list. */
-export function missionCardMarkup(mission, progress, typeId) {
+export function missionCardMarkup(mission, progress, typeId, pay = null) {
   const kind = MISSION_KINDS[mission.kind], best = progress[mission.id], rec = aircraftType(mission.aircraft.recommended);
   const flown = typeId === rec.id;
   return `<button class="mission-card ${best ? 'done' : ''}" data-mission="${mission.id}" aria-label="${escape(mission.name)}: ${escape(kind.label)}, ${DIFFICULTY[mission.difficulty].toLowerCase()}">`
     + `<span class="mission-card-top"><span class="mission-kind"><i data-lucide="${kind.icon}"></i>${kind.label}</span>${best ? starsMarkup(best.stars) : difficultyMarkup(mission.difficulty)}</span>`
     + `<strong>${escape(mission.name)}</strong><span class="mission-tagline">${escape(mission.tagline)}</span>`
-    + `<span class="mission-card-foot"><span>${escape(region(mission.region)?.name ?? '')}</span><span class="${flown ? 'flown' : ''}">${escape(rec.name)}${flown ? ' · selected' : ''}</span>${best ? `<span class="mission-best">Best ${best.score.toLocaleString('en')}</span>` : `<span class="mission-par">Par ${formatMissionTime(mission.par)}</span>`}</span></button>`;
+    + `<span class="mission-card-foot"><span>${escape(region(mission.region)?.name ?? '')}</span><span class="${flown ? 'flown' : ''}">${escape(rec.name)}${flown ? ' · selected' : ''}</span>${pay ? `<span class="mission-pay-tag ${pay === 'unpaid' ? 'unpaid' : ''}">${escape(pay)}</span>` : ''}${best ? `<span class="mission-best">Best ${best.score.toLocaleString('en')}</span>` : `<span class="mission-par">Par ${formatMissionTime(mission.par)}</span>`}</span></button>`;
 }
 
 /** The Missions screen body: totals, then every kind with its missions. */
-export function missionsScreenMarkup({ missions, progress, typeId, career = null, daily = '' }) {
+export function missionsScreenMarkup({ missions, progress, typeId, career = null, daily = '', jobs = '', payOf = null }) {
   const totals = missionTotals(progress, missions);
   const sections = Object.entries(MISSION_KINDS).map(([id, kind]) => {
     const list = id === 'lesson' ? [] : missionsOfKind(id).filter(m => missions.includes(m));
     if (!list.length) return '';
-    return `<section class="mission-section"><h3 class="dialog-section-title mission-section-title"><i data-lucide="${kind.icon}"></i>${kind.label}s <span>${escape(kind.summary)}</span></h3><div class="mission-grid">${list.map(m => missionCardMarkup(m, progress, typeId)).join('')}</div></section>`;
+    return `<section class="mission-section"><h3 class="dialog-section-title mission-section-title"><i data-lucide="${kind.icon}"></i>${kind.label}s <span>${escape(kind.summary)}</span></h3><div class="mission-grid">${list.map(m => missionCardMarkup(m, progress, typeId, payOf ? payOf(m) : null)).join('')}</div></section>`;
   }).join('');
   return `<div class="dialog-body missions-body"><div class="mission-totals"><div><span>Missions flown</span><strong>${totals.completed} <small>of ${totals.total}</small></strong></div><div><span>Stars</span><strong>${totals.stars} <small>of ${totals.maxStars}</small></strong></div><div><span>Career points</span><strong>${totals.score.toLocaleString('en')}</strong></div></div>`
-    + daily + (career ? `<button class="career-entry" id="open-career"><span class="career-entry-main"><i data-lucide="id-card"></i><span><strong>${escape(career.name)}</strong><span>${escape(career.line)}</span></span></span><span class="career-entry-go">Career <i data-lucide="arrow-up-right"></i></span></button>` : '')
+    + daily + jobs + (career ? `<button class="career-entry" id="open-career"><span class="career-entry-main"><i data-lucide="id-card"></i><span><strong>${escape(career.name)}</strong><span>${escape(career.line)}</span></span></span><span class="career-entry-go">Career <i data-lucide="arrow-up-right"></i></span></button>` : '')
     + `<p class="mission-intro">Every mission has a briefing, objectives on the card and in the world, a score out of 1,500 and a result. Fly it in the aircraft it was written for, or any that suits it; bests are kept on this browser.</p>${sections}</div>`;
 }
 
