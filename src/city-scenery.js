@@ -12,6 +12,7 @@ import { CITY, cityPlan } from './city.js';
 import { cityFurniture } from './city-furniture.js';
 import { roofShape, roofMaterial, roofRepeats, ROOF_ROW } from './roof-kit.js';
 import { instanced, lampGeometry, benchShape, shelterShape, fountain } from './village-scenery.js';
+import { LIT, lampGlow, WINDOW_GLOW } from './lighting.js';
 
 const TILE = 64;
 
@@ -25,14 +26,14 @@ function facadeTexture(kind, ground = false) {
   // fragment shader picks the row).
   const rows = ground ? 2 : 1, data = new Uint8Array(TILE * TILE * rows * 4);
   for (let y = 0; y < TILE * rows; y++) for (let x = 0; x < TILE; x++) {
-    const floor = ground && y < TILE ? 'ground' : 'upper', yy = y % TILE, xx = floor === 'ground' && x >= 28 ? x - 12 : x;
-    let r = 255, g = 255, b = 255;
+    const floor = ground && y < TILE ? 'ground' : 'upper', yy = y % TILE, xx = floor === 'ground' ? (x >= 28 ? x - 12 : -100) : x;
+    let r = 255, g = 255, b = 255, a = 255;
     const door = ground !== 'shop' && floor === 'ground' && x >= 6 && x < 22 && yy >= 2 && yy < 38, shop = ground === 'shop' && floor === 'ground';
     const shutters = floor === 'upper' && (kind === 'punched' || kind === 'timber') && ((x >= 9 && x < 15) || (x >= 49 && x < 55));
     if (kind === 'punched') {
       if (xx >= 16 && xx < 48 && yy >= 18 && yy < 50) {
-        const sky = yy >= 43; r = sky ? 128 : 56; g = sky ? 146 : 64; b = sky ? 166 : 78;
-        if (xx === 31 || xx === 32) { r += 70; g += 70; b += 70; }
+        const sky = yy >= 43; r = sky ? 128 : 56; g = sky ? 146 : 64; b = sky ? 166 : 78; a = 0;
+        if (xx === 31 || xx === 32) { r += 70; g += 70; b += 70; a = 255; }
       } else if (xx >= 14 && xx < 50 && yy >= 16 && yy < 52) r = g = b = 206;
       else if (yy >= 12 && yy < 16 && xx >= 12 && xx < 52) r = g = b = 188;
       if (shutters && yy >= 18 && yy < 50) { r = 70; g = 96; b = 66; }
@@ -40,34 +41,35 @@ function facadeTexture(kind, ground = false) {
       const mullion = x < 2 || x >= 62 || x === 31 || x === 32, transom = yy >= 18 && yy < 20;
       if (mullion || transom) { r = 222; g = 226; b = 230; }
       else if (yy < 18) { r = 150; g = 156; b = 164; }
-      else { const t = (yy - 20) / 44; r = 112 + t * 50; g = 140 + t * 50; b = 170 + t * 45; }
+      else { const t = (yy - 20) / 44; r = 112 + t * 50; g = 140 + t * 50; b = 170 + t * 45; a = 0; }
     } else if (kind === 'timber') {
       // Horizontal planks (the tint is the wood), a small window with a white frame and a dark pane.
       const plank = (yy >> 3) & 1, edge = (yy & 7) === 0; r = g = b = edge ? 150 : plank ? 255 : 228;
-      if (xx >= 20 && xx < 44 && yy >= 22 && yy < 46) { if (xx < 23 || xx >= 41 || yy < 25 || yy >= 43 || xx === 31 || xx === 32) { r = g = b = 250; } else { r = 48; g = 52; b = 60; } }
+      if (xx >= 20 && xx < 44 && yy >= 22 && yy < 46) { if (xx < 23 || xx >= 41 || yy < 25 || yy >= 43 || xx === 31 || xx === 32) { r = g = b = 250; } else { r = 48; g = 52; b = 60; a = 0; } }
       if (shutters && yy >= 22 && yy < 46) { r = g = b = 92; }
     } else if (kind === 'stone') {
       // Coursed stone blocks with dark mortar, a window with a stone surround.
       const course = yy >> 3, shift = (course & 1) * 8, mortar = ((x + shift) & 15) === 0 || (yy & 7) === 0;
       const block = 232 + (((x + shift) >> 4) * 37 + course * 53) % 23; r = g = b = mortar ? 150 : block;
-      if (xx >= 18 && xx < 46 && yy >= 20 && yy < 48) { if (xx < 21 || xx >= 43 || yy < 23 || yy >= 45 || xx === 31 || xx === 32) { r = g = b = 245; } else { r = 52; g = 58; b = 68; } }
+      if (xx >= 18 && xx < 46 && yy >= 20 && yy < 48) { if (xx < 21 || xx >= 43 || yy < 23 || yy >= 45 || xx === 31 || xx === 32) { r = g = b = 245; } else { r = 52; g = 58; b = 68; a = 0; } }
     } else {
       const light = (x >> 2) & 1; r = g = b = light ? 236 : 212;
       if (yy < 6) r = g = b = 118; else if (yy >= 44 && yy < 54) { r = 96; g = 106; b = 118; }
     }
     // A shopfront: plate glass with a door in the middle under a striped awning and a fascia.
     if (shop) {
+      a = 255;
       if (yy >= 40 && yy < 50) { const stripe = ((x + 2) >> 2) & 1, warm = kind === 'timber'; r = stripe ? 238 : warm ? 150 : 180; g = stripe ? 232 : warm ? 55 : 45; b = stripe ? 220 : warm ? 40 : 40; }
       else if (yy >= 50 && yy < 54) { r = g = b = 90; }
       else if (x >= 4 && x < 60 && yy >= 4 && yy < 40) {
         if (x >= 27 && x < 37) { r = 70; g = 52; b = 40; if (yy > 20 && yy < 36 && x > 28 && x < 36) { r = 40; g = 46; b = 56; } }
         else if (x < 6 || x >= 58 || x === 20 || x === 44 || yy < 6 || yy >= 38) { r = g = b = 60; }
-        else { const sky = yy >= 30; r = sky ? 120 : 44; g = sky ? 140 : 52; b = sky ? 160 : 64; }
+        else { const sky = yy >= 30; r = sky ? 120 : 44; g = sky ? 140 : 52; b = sky ? 160 : 64; a = 0; }
       }
     }
     // A plank door in a pale frame, with a step below it.
-    if (door) { if (x < 8 || x >= 20 || yy >= 36) { r = g = b = 205; } else if (yy < 4) { r = g = b = 120; } else { const grain = (x & 3) === 0; r = grain ? 96 : 76; g = grain ? 66 : 50; b = grain ? 44 : 32; } }
-    const k = (y * TILE + x) * 4; data[k] = r; data[k + 1] = g; data[k + 2] = b; data[k + 3] = 255;
+    if (door) { a = 255; if (x < 8 || x >= 20 || yy >= 36) { r = g = b = 205; } else if (yy < 4) { r = g = b = 120; } else { const grain = (x & 3) === 0; r = grain ? 96 : 76; g = grain ? 66 : 50; b = grain ? 44 : 32; } }
+    const k = (y * TILE + x) * 4; data[k] = r; data[k + 1] = g; data[k + 2] = b; data[k + 3] = a;
   }
   const texture = new THREE.DataTexture(data, TILE, TILE * rows);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.generateMipmaps = true;
@@ -84,20 +86,35 @@ function facadeTexture(kind, ground = false) {
 export function facadeMaterial(kind, options = {}, ground = false) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, map: facadeTexture(kind, ground), ...options });
   material.onBeforeCompile = shader => {
+    shader.uniforms.lit = LIT;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 facade;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 facade;\nvarying float vLitSeed;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         {
           vec3 an = abs(normal);
           vMapUv = an.y > .5 ? vec2(.03) : uv * vec2(an.x > .5 ? facade.z : facade.x, facade.y);
+          #ifdef USE_INSTANCING
+            vLitSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+          #else
+            vLitSeed = .5;
+          #endif
         }`);
-    if (ground) shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    // The tile's alpha marks the window panes: by night (lit) a share of them glow warm, each window its own.
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float lit;\nvarying float vLitSeed;')
+      .replace('#include <map_fragment>', `
+      float pane = 0.;
       #ifdef USE_MAP
       {
-        vec2 fuv = vMapUv; fuv.y = fuv.y < 1. ? fuv.y * .5 : .5 + fract(fuv.y) * .5;
-        diffuseColor *= texture2D( map, fuv );
+        vec2 fuv = vMapUv;${ground ? ' fuv.y = fuv.y < 1. ? fuv.y * .5 : .5 + fract(fuv.y) * .5;' : ''}
+        vec4 s = texture2D( map, fuv );
+        diffuseColor.rgb *= s.rgb;
+        float win = fract(sin(dot(floor(vMapUv) + vLitSeed * 100., vec2(27.17, 91.3))) * 4371.7);
+        pane = (1. - s.a) * step(${1 - WINDOW_GLOW.share}, win) * lit;
       }
-      #endif`);
+      #endif`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(${WINDOW_GLOW.color.join(', ')}) * pane * ${WINDOW_GLOW.strength};`);
   };
   material.customProgramCacheKey = () => `facade-${kind}-${ground === 'shop' ? 'shop' : ground ? 'ground' : 'plain'}`;
   return material;
@@ -414,6 +431,7 @@ export function buildCity(scene, { blocked = () => false, plant = null } = {}) {
   // The city's furniture (city-furniture.js), in the villages' kit: lamps, benches, bus shelters, a kiosk and the fountain.
   const furniture = cityFurniture(plan);
   group.add(instanced('city lamps', furniture.lamps, lampGeometry(), plain({ color: 0x2f3a30, roughness: .6, metalness: .3 }), (p, d) => { d.position.y = p.y; }));
+  group.add(lampGlow(furniture.lamps.map(l => [l.x, l.y, l.z])));
   group.add(instanced('city benches', furniture.benches, benchShape(), plain({ color: 0x5a4630, roughness: .8 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
   group.add(instanced('city shelters', furniture.shelters, shelterShape(), plain({ color: 0x7f9398, roughness: .4, metalness: .4 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
   const kiosk = mergeGeometries([new THREE.CylinderGeometry(2.2, 2.2, 2.8, 8).translate(0, 1.4, 0), new THREE.ConeGeometry(2.9, 1.4, 8).translate(0, 3.5, 0), new THREE.CylinderGeometry(.18, .18, .8, 6).translate(0, 4.5, 0)].map(g => g.toNonIndexed().deleteAttribute('uv')));

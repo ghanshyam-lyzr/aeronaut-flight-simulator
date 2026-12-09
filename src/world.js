@@ -8,6 +8,7 @@ import { buildCity } from './city-scenery.js';
 import { buildHouses, kitMaterials } from './house-kit.js';
 import { villageSquares, onSquare } from './villages.js';
 import { shoreHamlets, onShoreHamlet } from './shore-hamlets.js';
+import { setLit } from './lighting.js';
 import { buildVillageCharacter } from './village-scenery.js';
 // The house kit's materials, shared by the villages, their streets, the hamlets and the farms.
 let houseKit = null;
@@ -2670,6 +2671,8 @@ export function createWorld(scene, renderer, workers = null) {
     terrainWeather.alpineGlow.value = ALPENGLOW[golden ? 'golden' : overcast ? 'overcast' : 'clear']; terrainWeather.alpineSun.value.copy(sunDirection);
     cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
+    // The towns light up at the golden hour: window panes and lamps (lighting.js).
+    setLit(golden ? 1 : 0);
     volumes.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     drawShadows();
   }
