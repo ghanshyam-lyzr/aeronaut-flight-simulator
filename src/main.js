@@ -23,6 +23,7 @@ import { runwayPoint } from './airfield.js';
 import { Autopilot } from './autopilot.js';
 import { createAutopilotPanel } from './autopilot-panel.js';
 import { createPfd } from './pfd.js';
+import { createNd } from './nd.js';
 import { AIRPORTS, suitability } from './airports.js';
 import { AirportSelection, resolveAirport, missionAvailability, describeField, headingDegrees } from './airport-selection.js';
 import { region } from './regions.js';
@@ -97,10 +98,11 @@ const autopilot = new Autopilot();
 const autopilotPanel = createAutopilotPanel({ autopilot, flight: () => flight, toast: message => toast(message),
   destination: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f); return { x: p.x, z: p.z, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim() }; },
   runway: () => { const f = selection.field; if (!f) return null; const p = runwayPoint(0, 0, f), t = flight.type;
-    return { x: p.x, z: p.z, heading: f.heading, elevation: f.elevation, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim(), approachSpeed: (t.landing?.speed || t.flight.rotateSpeed * 1.2) * 1.1 }; } });
+    return { x: p.x, z: p.z, heading: f.heading, elevation: f.elevation, length: f.runwayLength, name: `${f.ident ?? ''} ${f.runway ?? ''}`.trim(), approachSpeed: (t.landing?.speed || t.flight.rotateSpeed * 1.2) * 1.1 }; } });
 document.getElementById('hud')?.append(autopilotPanel.element);
 // The primary flight display (I): attitude, tapes, heading, ILS and flight director (src/pfd.js).
-const pfd = createPfd({ autopilot, flight: () => flight, runway: () => autopilot.runway });
+const nd = createNd({ autopilot, flight: () => flight, airports: () => AIRPORTS });
+const pfd = createPfd({ autopilot, flight: () => flight, runway: () => autopilot.runway, extras: [nd] });
 document.getElementById('hud')?.append(pfd.element);
 settings.airport = selection.id; settings.runway = selection.runway;
 let savedFlights = loadFlights();
