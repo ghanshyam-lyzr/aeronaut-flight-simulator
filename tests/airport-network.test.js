@@ -32,12 +32,12 @@ function glslAsJs() {
 }
 const each = (field, step, fn) => { const f = footprint(field); for (let a = f.along[0]; a <= f.along[1]; a += step) for (let c = f.cross[0]; c <= f.cross[1]; c += step) fn(runwayPoint(a, c, field), a, c); };
 
-test('the registry: ten distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
-  assert.equal(AIRPORTS.length, 10);
+test('the registry: eleven distinct fields with stable ids, truthful runway numbers and complete metadata', () => {
+  assert.equal(AIRPORTS.length, 11);
   assert.deepEqual(AIRPORTS.map(a => a.id), ['alpine-field', 'orvane-regional', 'verdance-meadow', 'serein-lakeside', 'brume-col',
-    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'sorre-meadow', 'pic-blanc']);
+    'calmeterre-international', 'aurin-estuary', 'aurin-cote', 'col-de-vauclair', 'sorre-meadow', 'pic-blanc']);
   for (const key of ['id', 'ident', 'name']) assert.equal(new Set(AIRPORTS.map(a => a[key])).size, AIRPORTS.length, key);
-  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'farm', 'altiport']));
+  assert.deepEqual(new Set(NEW.map(a => a.kind)), new Set(['regional', 'grass', 'lakeside', 'mountain', 'international', 'coastal', 'commercial', 'pass', 'farm', 'altiport']));
   assert.equal(new Set(NEW.map(a => a.kind)).size, NEW.length, 'every new field is its own kind');
   for (const a of AIRPORTS) {
     assert.ok(Object.isFrozen(a) && Object.isFrozen(a.runways), a.id);
@@ -85,11 +85,13 @@ test('the outer regions each get a field of their own character', () => {
     for (let distance = 300; distance <= 4000; distance += 50) { const p = runwayPoint(-distance, 0, d); if (groundHeight(p.x, p.z) < WATER_LEVEL) water += 50; }
     assert.ok(water >= minimum, `${rw}: ${water} m of sea`);
   }
-  // The farm strip is grass; the altiport is the highest, shortest and narrowest field.
+  // The farm strip is grass; the altiport is the shortest and narrowest high field, and
+  // only the strip on the Col de Vauclair, in the pass through the Divide, lies higher.
   assert.equal(airportById('sorre-meadow').surface, 'grass');
-  const alti = airportById('pic-blanc');
+  const alti = airportById('pic-blanc'), col = airportById('col-de-vauclair');
   assert.ok(alti.elevation > 1600 && alti.runwayLength <= 800 && alti.runwayWidth < 23);
-  assert.ok(AIRPORTS.every(a => a === alti || a.elevation < alti.elevation));
+  assert.ok(AIRPORTS.every(a => a === alti || a === col || a.elevation < alti.elevation));
+  assert.ok(AIRPORTS.every(a => a === col || a.elevation < col.elevation) && col.region === 'northern-range');
 });
 
 test('Alpine Field keeps its numbers, AIRFIELD and its default runway behaviour', () => {

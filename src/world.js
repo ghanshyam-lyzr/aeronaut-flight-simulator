@@ -1180,6 +1180,14 @@ function networkField(scene, airport, materials) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.6, 12), materials.roof); cap.position.set(row + side * 13, 15.3, along(.12)); group.add(cap);
     box(22, 5.5, 26, row, 2.75, along(.75), materials.timber); box(24, .6, 28, row, 5.9, along(.75), materials.roof);
     box(.4, 4.5, 22, row - side * 11.2, 2.4, along(.75), materials.barn);
+  } else if (kind === 'pass') {
+    // A stone mountain refuge with a timber upper floor and a flagpole, and a small hangar, under snow.
+    box(14, 3.5, 10, row + side * 3, 1.75, along(.3), materials.stone); box(14, 3, 10, row + side * 3, 5, along(.3), materials.timber);
+    gable(15.5, 5, 11, row + side * 3, 6.5, along(.3), materials.snow);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.12, .15, 10, 6), materials.stripe); pole.position.set(row - side * 6, 5, along(.18)); group.add(pole);
+    box(.1, 1.4, 2.2, row - side * 6, 9.2, along(.18) + 1.1, materials.beacon);
+    box(16, 5.5, 18, row, 2.75, along(.75), materials.stone); gable(17.5, 5.5, 19, row, 5.5, along(.75), materials.snow);
+    box(.4, 4.5, 13, row - side * 8.2, 2.4, along(.75), materials.timber);
   } else if (kind === 'altiport') {
     // A timber chalet on a stone base and a small hangar, both under snow-laden roofs.
     box(11, 3, 14, row + side * 4, 1.5, along(.25), materials.stone); box(11, 3, 14, row + side * 4, 4.5, along(.25), materials.timber);

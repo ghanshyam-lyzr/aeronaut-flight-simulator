@@ -104,6 +104,13 @@ export const AIRPORTS = Object.freeze([
     caution: 'The Divide rises 6–8 km north: circle over the sea to the south.',
   }),
   field({
+    id: 'col-de-vauclair', ident: 'QACV', name: 'Col de Vauclair', kind: 'pass', region: 'northern-range',
+    x: 100, z: -34700, elevation: 1785, headingDegrees: 0, runwayLength: 900, runwayWidth: 20, surface: 'asphalt', lit: false,
+    apron: { along: [300, 480], cross: [30, 110] },
+    summary: 'A strip on the floor of the Col de Vauclair, the pass through the Divide between the Alpine Valley and the glaciers, beside a mountain refuge.',
+    caution: 'The highest field, at 1,785 m between ridges: approaches along the pass only, light and short-field aircraft.',
+  }),
+  field({
     id: 'sorre-meadow', ident: 'QASM', name: 'Sorre Meadow', kind: 'farm', region: 'western-highlands',
     x: -49000, z: 23000, elevation: 703, headingDegrees: 20, runwayLength: 900, runwayWidth: 30, surface: 'grass', lit: false,
     apron: { along: [320, 520], cross: [40, 110] },
