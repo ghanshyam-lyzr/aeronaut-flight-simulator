@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canard as type } from './canard-type.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
+import { batchModel } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -167,6 +168,10 @@ export function createCanard() {
 
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   let previous = null;
+  // Parts fixed to the airframe or to one moving frame (a control surface, gear leg, canopy or stance) draw once
+  // per material there; rotors and propellers keep every blade, and the lights stay apart.
+  batchModel(group, lights);
+
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {

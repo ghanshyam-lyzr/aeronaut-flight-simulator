@@ -52,3 +52,19 @@ function flipWinding(geometry) {
     }
   }
 }
+
+/**
+ * batchStaticMeshes on a model's root and every group under it (each a frame
+ * that moves as one: a control surface, gear leg, canopy or stance), except
+ * rotors and propellers and everything they hold, whose blades stay their own
+ * parts. Returns the number of meshes removed.
+ */
+export function batchModel(root, keep = []) {
+  const frames = [];
+  root.traverse(o => {
+    if (o !== root && !(o.isGroup && !o.isMesh)) return;
+    for (let p = o; p && p !== root.parent; p = p.parent) if (/rotor|propeller/i.test(p.name)) return;
+    frames.push(o);
+  });
+  return frames.reduce((removed, frame) => removed + batchStaticMeshes(frame, keep), 0);
+}

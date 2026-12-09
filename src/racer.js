@@ -6,6 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { slideCanopy } from './sliding-canopy.js';
+import { batchModel } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -219,6 +220,10 @@ export function createRacer() {
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   const stance = mountTailSit(group, tyreDatum + D.wheel, D.mainZ, RACER_SIT);
   let canopyOpening = 0;
+  // Parts fixed to the airframe or to one moving frame (a control surface, gear leg, canopy or stance) draw once
+  // per material there; rotors and propellers keep every blade, and the lights stay apart.
+  batchModel(group, lights);
+
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {

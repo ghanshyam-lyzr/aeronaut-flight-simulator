@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tandem as type } from './tandem-type.js';
 import { disposeObject } from './helicopter.js';
+import { batchModel } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -193,6 +194,10 @@ export function createTandem() {
   }
   const fore = rotor('front rotor', D.frontY, D.frontZ, 0), aft = rotor('rear rotor', D.rearY, D.rearZ, Math.PI / 3);
   const frontRotor = fore.head, rearRotor = aft.head, sweeps = [fore.sweep, aft.sweep];
+
+  // Parts fixed to the airframe or to one moving frame (a control surface, gear leg, canopy or stance) draw once
+  // per material there; rotors and propellers keep every blade, and the lights stay apart.
+  batchModel(group);
 
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.mustard, materials.graphite], stripe: [materials.stripe] }), frontRotor, rearRotor,
