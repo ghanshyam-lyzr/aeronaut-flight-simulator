@@ -131,6 +131,34 @@ export function* hedgerowSpots(x0, z0, size) {
   }
 }
 
+// Farmsteads: about FARMSTEAD.share of the blocks of fields have a farm by one
+// corner, FARMSTEAD.inset metres in from the lanes, its buildings squared to
+// the block's fields.
+export const FARMSTEAD = Object.freeze({ share: .45, inset: 48 });
+
+/**
+ * The farmstead sites within [minX, maxX) × [minZ, maxZ): { x, z, angle, seed }
+ * each, angle the fields' long axis (radians from +x towards +z), seed 0 to 1.
+ * Only blocks whose field at the site is farmed have one; the caller checks the ground.
+ */
+export function farmsteadSites(minX, minZ, maxX, maxZ) {
+  const B = FIELD.block, sites = [], corners = [[minX, minZ], [maxX, minZ], [minX, maxZ], [maxX, maxZ]];
+  const as = corners.map(([x, z]) => COS * x + SIN * z), bs = corners.map(([x, z]) => -SIN * x + COS * z);
+  for (let bj = Math.floor(Math.min(...bs) / B); bj <= Math.floor(Math.max(...bs) / B); bj++) {
+    const shift = hash(bj, 7);
+    for (let bi = Math.floor(Math.min(...as) / B + shift); bi <= Math.floor(Math.max(...as) / B + shift); bi++) {
+      const seed = hash(bi + 503, bj + 509);
+      if (seed >= FARMSTEAD.share) continue;
+      const corner = Math.floor(hash(bi + 521, bj + 523) * 4), r = B / 2 - FARMSTEAD.inset;
+      const lx = corner & 1 ? r : -r, lz = corner & 2 ? r : -r, a = (bi + .5 - shift) * B + lx, b = (bj + .5) * B + lz;
+      const x = COS * a - SIN * b, z = SIN * a + COS * b;
+      if (x < minX || x >= maxX || z < minZ || z >= maxZ || !fieldAt(x, z).farmed) continue;
+      sites.push({ x, z, angle: FIELD.angle + (hash(bi, bj) - .5) * FIELD.turn, seed: seed / FARMSTEAD.share });
+    }
+  }
+  return sites;
+}
+
 const g = n => Number.isInteger(n) ? `${n}.` : String(n);
 
 // The GLSL twin of fieldAt and farmable; farmHash is terrain.js's hash, bit for

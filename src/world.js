@@ -10,7 +10,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
-import { farmlandShader, inField, farmable, hedgerowSpots } from './farmland.js';
+import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -588,7 +588,7 @@ function buildForest(scene) {
   const forestMeshes = [];
   for (const planted of [...buckets, ...regional]) {
     // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
-    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2));
+    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2) && !nearFarmstead(x, z));
     if (!trees.length) continue;
     const mesh = stand(geometries, mat, trees);
     forestMeshes.push(mesh);
@@ -669,7 +669,7 @@ function* plantCell(i, j) {
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
-    if (slope > 1.32 || inFarmedField(x, z, h)) continue;
+    if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z)) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
   }
   return trees;
@@ -688,7 +688,7 @@ export function* plantHedgerows(i, j) {
     for (const [x, z] of spots) {
       const h = groundHeight(x, z);
       // Flat ground is the most farmable there is, so ground too high or low to farm even flat needs no slope (two more heights).
-      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z)) continue;
+      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z)) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z)) continue;
       const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);
@@ -707,20 +707,110 @@ export function hedgerowTrees(i, j) {
   return step.value;
 }
 
-// Road clearance for the treelines: buildVillages marks every ROAD_CELL-metre
-// cell a road passes through (and its neighbours), and hedgerow trees keep out.
-const ROAD_CELL = 20, roadCells = new Set();
+// Road clearance for the treelines and farmsteads: every ROAD_CELL-metre cell a
+// road passes through (and its neighbours), marked the first time it is asked.
+const ROAD_CELL = 20;
+let roadCells = null;
 const roadCell = (x, z) => Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL);
-export const nearRoad = (x, z) => roadCells.has(roadCell(x, z));
+export const nearRoad = (x, z) => (roadCells ??= markRoads(builtRoads().roads)).has(roadCell(x, z));
+// The roads are laid out once: their bridges from the full centrelines, then each stopped at the water.
+let roadCache = null;
+function builtRoads() {
+  if (roadCache) return roadCache;
+  const roads = roadLines(), bridges = roadBridges(roads);
+  return roadCache = { roads: dryRoads(roads), bridges };
+}
 function markRoads(lines) {
+  const cells = new Set();
   for (const line of lines) for (let k = 0; k < line.length - 1; k++) {
-    const [ax, az] = line[k], [bx, bz] = line[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 8);
-    if (n > 60) continue;
+    const [ax, az] = line[k], [bx, bz] = line[k + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 16);
+    if (n > 30) continue;
     for (let t = 0; t <= n; t++) {
       const x = ax + (bx - ax) * t / n, z = az + (bz - az) * t / n;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) roadCells.add(roadCell(x + dx * ROAD_CELL, z + dz * ROAD_CELL));
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) cells.add(roadCell(x + dx * ROAD_CELL, z + dz * ROAD_CELL));
     }
   }
+  return cells;
+}
+
+// Farmsteads (see farmsteadSites): a farmhouse and a barn squared to the fields,
+// many with a silo or a shed, on flat dry farmland away from roads, airfields,
+// landmarks and villages. Worked out once, the first time they are asked for.
+const FARM_PARTS = {
+  house: { u: 0, v: 0, d: 17, w: 11, wall: 8 },
+  barn: { u: 33, v: 3, d: 34, w: 18, wall: 10 },
+  shed: { u: -19, v: 16, d: 16, w: 10, wall: 6 },
+  silo: { u: 13, v: 19, d: 8, w: 8, wall: 20 },
+};
+let farmList = null, farmCells = null;
+/** The farmsteads: { x, z, angle, seed, parts: [{ kind, x, z, w, d, base, top }] } each. */
+export function farmsteads() {
+  if (farmList) return farmList;
+  farmList = [];
+  for (const { x, z, angle, seed } of farmsteadSites(WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ)) {
+    if (VILLAGES.some(([cx, cz, spread]) => Math.hypot(x - cx, z - cz) < spread * .7 + 80)) continue;
+    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || nearRoad(x, z)) continue;
+    const h = groundHeight(x, z);
+    if (h < 26 || farmable(0, h) < .9) continue;
+    const gx = (groundHeight(x + 24, z) - h) / 24, gz = (groundHeight(x, z + 24) - h) / 24;
+    if (farmable(1 - 1 / Math.hypot(1, gx, gz), h) < .9) continue;
+    // Flat farmland: under each building the ground follows the yard's slope from its own centre, with a little to spare.
+    const ux = Math.cos(angle), uz = Math.sin(angle), flip = seed < .5 ? 1 : -1;
+    const kinds = ['house', 'barn', ...(seed % .5 < .2 ? ['silo'] : []), ...(seed % .25 > .1 ? ['shed'] : [])];
+    const parts = kinds.map(kind => {
+      const { u, v, d, w, wall } = FARM_PARTS[kind], vv = v * flip;
+      const px = x + ux * u - uz * vv, pz = z + uz * u + ux * vv;
+      const g = groundHeight(px, pz), corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => g + (gx * (ux * d * a - uz * w * b) + gz * (uz * d * a + ux * w * b)) / 2);
+      return { kind, x: px, z: pz, w, d, base: Math.min(...corners) - 1.5, top: g + wall };
+    });
+    if (parts.some(p => nearRoad(p.x, p.z) || p.base < WATER_LEVEL)) continue;
+    farmList.push({ x, z, angle, seed, parts });
+  }
+  return farmList;
+}
+/** True within a few metres of a farmstead's buildings, where no tree stands. */
+export function nearFarmstead(x, z) {
+  if (!farmCells) {
+    farmCells = new Set();
+    for (const farm of farmsteads()) for (const p of farm.parts) {
+      const reach = Math.max(p.w, p.d) / 2 + 8;
+      for (let dz = -reach; dz <= reach; dz += ROAD_CELL / 2) for (let dx = -reach; dx <= reach; dx += ROAD_CELL / 2) farmCells.add(roadCell(p.x + dx, p.z + dz));
+    }
+  }
+  return farmCells.has(roadCell(x, z));
+}
+function buildFarmsteads(scene) {
+  const farms = farmsteads(), parts = farms.flatMap(f => f.parts.map(p => ({ ...p, farm: f })));
+  const buildings = parts.filter(p => p.kind !== 'silo'), silos = parts.filter(p => p.kind === 'silo');
+  const silo = mergeGeometries([new THREE.CylinderGeometry(1, 1, .93, 10, 1, true).translate(0, .465, 0),
+    new THREE.SphereGeometry(1, 10, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .07, 1).translate(0, .93, 0)].map(g => g.deleteAttribute('uv')));
+  const material = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 });
+  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material(), buildings.length);
+  const roofs = new THREE.InstancedMesh(gableRoof(), Object.assign(material(), { side: THREE.DoubleSide }), buildings.length);
+  const towers = new THREE.InstancedMesh(silo, material(), Math.max(1, silos.length));
+  towers.count = silos.length;
+  const dummy = new THREE.Object3D(), wall = new THREE.Color(), roof = new THREE.Color();
+  buildings.forEach((p, i) => {
+    // Each farm's own colours: a pale house under terracotta or slate, a red, timber or white barn under grey or rust.
+    const k = n => hash(Math.floor(p.farm.x) + n, Math.floor(p.farm.z) + n * 7);
+    if (p.kind === 'house') { wall.setHSL(.1 + k(1) * .03, .12 + k(2) * .18, .66 + k(3) * .16); roof.setHSL(k(4) < .6 ? .03 + k(5) * .02 : .6, k(4) < .6 ? .42 : .05, k(4) < .6 ? .3 : .24); }
+    else {
+      const look = k(6);
+      if (look < .4) wall.setHSL(.995 + k(7) * .02, .45, .27 + k(8) * .06); else if (look < .8) wall.setHSL(.07, .3, .24 + k(8) * .06); else wall.setHSL(.1, .06, .62);
+      if (p.kind === 'shed') wall.offsetHSL(0, -.05, .05);
+      roof.setHSL(k(9) < .5 ? .6 : .04, k(9) < .5 ? .05 : .38, k(9) < .5 ? .22 : .24);
+    }
+    dummy.rotation.set(0, Math.PI / 2 - p.farm.angle, 0);
+    dummy.position.set(p.x, (p.base + p.top) / 2, p.z); dummy.scale.set(p.w, p.top - p.base, p.d); dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, wall);
+    dummy.position.y = p.top; dummy.scale.set(p.w, p.w * .6, p.d); dummy.updateMatrix();
+    roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roof);
+  });
+  silos.forEach((p, i) => {
+    dummy.rotation.set(0, 0, 0); dummy.position.set(p.x, p.base, p.z); dummy.scale.set(p.w / 2, p.top - p.base, p.w / 2); dummy.updateMatrix();
+    towers.setMatrixAt(i, dummy.matrix); towers.setColorAt(i, wall.setHSL(.55, .04, .7 + hash(Math.floor(p.x), Math.floor(p.z)) * .1));
+  });
+  for (const mesh of [bodies, roofs, towers]) { mesh.computeBoundingSphere(); mesh.name = 'farmsteads'; scene.add(mesh); }
 }
 
 function cloudTexture() {
@@ -1114,44 +1204,8 @@ function airports(scene, glow) {
   return AIRPORTS.map(a => a === ALPINE_FIELD ? alpineField(scene, materials) : networkField(scene, a, materials));
 }
 
-export function buildVillages(scene) {
-  const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
-  const roofGeo = new THREE.BufferGeometry();
-  const roofVertices = new Float32Array([
-    -.6,0,-.6, .6,0,-.6, 0,.55,-.6,
-    -.6,0,.6, 0,.55,.6, .6,0,.6,
-    -.6,0,-.6, 0,.55,-.6, 0,.55,.6, -.6,0,-.6, 0,.55,.6, -.6,0,.6,
-    .6,0,-.6, .6,0,.6, 0,.55,.6, .6,0,-.6, 0,.55,.6, 0,.55,-.6,
-  ]);
-  roofGeo.setAttribute('position', new THREE.BufferAttribute(roofVertices, 3)); roofGeo.computeVertexNormals();
-  const spots = [];
-  // The original four villages keep their sequence; the regions' draw their own.
-  VILLAGES.forEach(([cx, cz, spread, houses], v) => {
-    const outer = Math.max(Math.abs(cx), Math.abs(cz)) > CORE.maxX, rand = v < 4 ? random : outer ? outerRandom : regionRandom, ceiling = v < 4 ? 700 : 1400;
-    for (let i = 0; i < houses; i++) {
-      const x = cx + (rand() - .5) * spread, z = cz + (rand() - .5) * spread, y = groundHeight(x, z);
-      if (y < 28 || y > ceiling || Math.abs(groundHeight(x + 12, z) - y) > 10) continue;
-      spots.push({ x, y, z, w: 13 + rand() * 12, h: 9 + rand() * 9, d: 17 + rand() * 18, rot: rand() * .45, outer,
-        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) });
-    }
-  });
-  // A house on an airfield or a church's ground is left out after its colours are drawn, so every other house keeps its own.
-  const built = spots.filter(s => s.clear).length;
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), built);
-  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), built);
-  const dummy = new THREE.Object3D(), color = new THREE.Color(), roofColor = new THREE.Color();
-  let i = 0;
-  for (const s of spots) {
-    const rand = s.outer ? outerRandom : random;
-    color.setHSL(.10 + rand() * .04, .10 + rand() * .10, .53 + rand() * .25);
-    roofColor.setHSL(.025 + rand() * .035, .15 + rand() * .13, .20 + rand() * .12);
-    if (!s.clear) continue;
-    dummy.position.set(s.x, s.y + s.h / 2 - 1, s.z); dummy.rotation.y = s.rot; dummy.scale.set(s.w, s.h, s.d); dummy.updateMatrix(); bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, color);
-    dummy.position.y = s.y + s.h - 1; dummy.scale.set(s.w, s.w * .6, s.d); dummy.updateMatrix(); roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roofColor);
-    i++;
-  }
-  scene.add(bodies, roofs);
-  // Quiet roads: ribbons follow the actual terrain rather than floating.
+/** The roads' centrelines ([x, z] points), before they stop at the water. */
+export function roadLines() {
   const roads = [];
   for (const side of [-1, 1]) {
     const line = [];
@@ -1187,11 +1241,60 @@ export function buildVillages(scene) {
     polyline([[50500, -37600], [44800, -39400], [44500, -40200]]), polyline(SHAPES.trough.points.slice(1, 8).reverse()),
     coastRoad,
     polyline([[-40500, -14500], [-44500, -14200], [-47500, -15500], [-50500, -13800]]), polyline([[-47500, -15500], [-48500, -4000], [-49800, 6000], [-50500, 17000], [-48000, 26000]]));
-  // Where a road meets water a bridge carries it from bank to bank; the ribbon stops at each bank.
-  const bridges = roadBridges(roads), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), across = new Map(bridges.map(b => [b.path[0], b.path.at(-1)]));
-  // The shore roads keep to ground above 14 m, those beyond the Divide above 12 m.
+  return roads;
+}
+/** Each road stops at the water: the shore roads keep to ground above 14 m, those beyond the Divide above 12 m. */
+function dryRoads(roads) {
   roads.forEach((line, i) => { const dry = i === 3 || i === 9 ? 14 : i > 4 ? 12 : -Infinity; roads[i] = line.filter(([x, z]) => groundHeight(x, z) > dry); });
-  markRoads(roads);
+  return roads;
+}
+
+/** A unit gable roof, its ridge along z, overhanging a unit box by a tenth each side. */
+function gableRoof() {
+  const roofGeo = new THREE.BufferGeometry();
+  const roofVertices = new Float32Array([
+    -.6,0,-.6, .6,0,-.6, 0,.55,-.6,
+    -.6,0,.6, 0,.55,.6, .6,0,.6,
+    -.6,0,-.6, 0,.55,-.6, 0,.55,.6, -.6,0,-.6, 0,.55,.6, -.6,0,.6,
+    .6,0,-.6, .6,0,.6, 0,.55,.6, .6,0,-.6, 0,.55,.6, 0,.55,-.6,
+  ]);
+  roofGeo.setAttribute('position', new THREE.BufferAttribute(roofVertices, 3)); roofGeo.computeVertexNormals();
+  return roofGeo;
+}
+
+export function buildVillages(scene) {
+  const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
+  const roofGeo = gableRoof();
+  const spots = [];
+  // The original four villages keep their sequence; the regions' draw their own.
+  VILLAGES.forEach(([cx, cz, spread, houses], v) => {
+    const outer = Math.max(Math.abs(cx), Math.abs(cz)) > CORE.maxX, rand = v < 4 ? random : outer ? outerRandom : regionRandom, ceiling = v < 4 ? 700 : 1400;
+    for (let i = 0; i < houses; i++) {
+      const x = cx + (rand() - .5) * spread, z = cz + (rand() - .5) * spread, y = groundHeight(x, z);
+      if (y < 28 || y > ceiling || Math.abs(groundHeight(x + 12, z) - y) > 10) continue;
+      spots.push({ x, y, z, w: 13 + rand() * 12, h: 9 + rand() * 9, d: 17 + rand() * 18, rot: rand() * .45, outer,
+        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) });
+    }
+  });
+  // A house on an airfield or a church's ground is left out after its colours are drawn, so every other house keeps its own.
+  const built = spots.filter(s => s.clear).length;
+  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .94 }), built);
+  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), built);
+  const dummy = new THREE.Object3D(), color = new THREE.Color(), roofColor = new THREE.Color();
+  let i = 0;
+  for (const s of spots) {
+    const rand = s.outer ? outerRandom : random;
+    color.setHSL(.10 + rand() * .04, .10 + rand() * .10, .53 + rand() * .25);
+    roofColor.setHSL(.025 + rand() * .035, .15 + rand() * .13, .20 + rand() * .12);
+    if (!s.clear) continue;
+    dummy.position.set(s.x, s.y + s.h / 2 - 1, s.z); dummy.rotation.y = s.rot; dummy.scale.set(s.w, s.h, s.d); dummy.updateMatrix(); bodies.setMatrixAt(i, dummy.matrix); bodies.setColorAt(i, color);
+    dummy.position.y = s.y + s.h - 1; dummy.scale.set(s.w, s.w * .6, s.d); dummy.updateMatrix(); roofs.setMatrixAt(i, dummy.matrix); roofs.setColorAt(i, roofColor);
+    i++;
+  }
+  scene.add(bodies, roofs);
+  // Quiet roads: ribbons follow the actual terrain rather than floating.
+  // Where a road meets water a bridge carries it from bank to bank; the ribbon stops at each bank.
+  const { roads, bridges } = builtRoads(), wet = new Set(bridges.flatMap(b => b.path.slice(1, -1))), across = new Map(bridges.map(b => [b.path[0], b.path.at(-1)]));
   const positions = [], indices = [];
   for (const line of roads) for (let i = 0; i < line.length; i++) {
     const [x, z] = line[i], [nx, nz] = line[Math.min(i + 1, line.length - 1)], [px, pz] = line[Math.max(i - 1, 0)];
@@ -1376,6 +1479,7 @@ export function createWorld(scene, renderer) {
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights), airfield = fields[0];
   buildVillages(scene);
+  buildFarmsteads(scene);
   const clouds = buildClouds(scene), boats = buildBoats(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
