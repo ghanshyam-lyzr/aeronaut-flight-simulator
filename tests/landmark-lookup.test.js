@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onLandmark, CHURCHES, STRUCTURES } from '../src/landmarks.js';
+import { onLandmark, LANDMARK_DISCS } from '../src/landmarks.js';
 import { regionAt, REGIONS, WORLD } from '../src/regions.js';
 import { regionIdAt } from '../src/world.js';
 
-// onLandmark as it was written before the forest needed it fast.
+// onLandmark the slow way: brute force over every disc: churches, structures, and the cable lines' stations, pylons and corridors.
 const reference = {
-  onLandmark: (x, z) => CHURCHES.some(c => Math.abs(x - c.x) < 26 && Math.abs(z - c.z) < 26 && Math.hypot(x - c.x, z - c.z) < 26)
-    || STRUCTURES.some(s => Math.abs(x - s.x) < s.radius && Math.abs(z - s.z) < s.radius && Math.hypot(x - s.x, z - s.z) < s.radius),
+  onLandmark: (x, z) => LANDMARK_DISCS.some(([lx, lz, r]) => Math.abs(x - lx) < r && Math.abs(z - lz) < r && Math.hypot(x - lx, z - lz) < r),
 };
 
 test('onLandmark answers exactly as before, at and around every church and structure', () => {
   let inside = 0, checked = 0;
-  for (const [x, z, r] of [...CHURCHES.map(c => [c.x, c.z, 26]), ...STRUCTURES.map(s => [s.x, s.z, s.radius])]) {
+  // Every church and structure, and every seventh pylon and corridor disc (their neighbours overlap).
+  for (const [x, z, r] of LANDMARK_DISCS.filter((d, i) => i % 7 === 0 || d[2] > 14)) {
     // A grid over the landmark's square and a ring just around it, through every cell edge nearby.
     for (let u = -1.3; u <= 1.3; u += .05) for (let v = -1.3; v <= 1.3; v += .05) {
       const px = x + u * r, pz = z + v * r, got = onLandmark(px, pz);
