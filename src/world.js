@@ -17,6 +17,7 @@ import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
+import { BIRDS, tileFlocks, birdPose } from './birds.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -2104,6 +2105,67 @@ function buildHerds(scene) {
   return { update };
 }
 
+// Birds (see birds.js): the flocks of the tiles around the camera, those within
+// BIRD_RANGE posed each frame into one instanced draw. Wings beat in the vertex
+// shader: each instance carries its flap rate, amplitude and phase.
+export const BIRD_RANGE = 3000;
+const BIRD_COLOURS = { buzzard: [.08, .45, .2], gull: [.6, .05, .9], starling: [.7, .1, .1] };
+function buildBirds(scene) {
+  // Nose along +z, wings out along x; `wing` is how far out along the wing a vertex is.
+  const shape = new THREE.BufferGeometry();
+  // A body with some depth, so a bird seen level still shows; wings raised in a shallow V and swept, each in two panels.
+  const body = [0, .06, .55, 0, -.1, .1, 0, .04, -.5, 0, -.1, .1, 0, -.04, -.45, 0, .04, -.5, -.06, 0, .3, .06, 0, .3, 0, 0, -.5];
+  const tail = [-.14, 0, -.38, 0, 0, -.62, .14, 0, -.38];
+  const left = [0, 0, .2, -.5, .1, .1, 0, 0, -.22, -.5, .1, .1, -.5, .1, -.24, 0, 0, -.22, -.5, .1, .1, -1, .28, -.12, -.5, .1, -.24];
+  const right = [0, 0, .2, 0, 0, -.22, .5, .1, .1, .5, .1, .1, 0, 0, -.22, .5, .1, -.24, .5, .1, .1, .5, .1, -.24, 1, .28, -.12];
+  shape.setAttribute('position', new THREE.Float32BufferAttribute([...body, ...tail, ...left, ...right], 3));
+  const wing = [...body, ...tail, ...left, ...right].filter((_, k) => k % 3 === 0).map(x => Math.abs(x) > .2 ? Math.abs(x) : 0);
+  shape.setAttribute('wing', new THREE.Float32BufferAttribute(wing, 1));
+  shape.computeVertexNormals();
+  const capacity = 1500, flap = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  shape.setAttribute('flap', flap);
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide });
+  const clock = { value: 0 };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.birdTime = clock;
+    shader.vertexShader = 'attribute float wing;\nattribute vec3 flap;\nuniform float birdTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // Up and down about the shoulder: flap.x the rate, flap.y the amplitude, flap.z the phase.
+      transformed.y += sin(birdTime * flap.x + flap.z) * flap.y * wing;`);
+  };
+  const mesh = new THREE.InstancedMesh(shape, material, capacity);
+  mesh.count = 0; mesh.frustumCulled = false; mesh.name = 'birds'; scene.add(mesh);
+  const tiles = new Map(), dummy = new THREE.Object3D(), color = new THREE.Color();
+  function update(time, position) {
+    clock.value = time;
+    const ti = Math.floor((position.x - WORLD.minX) / WORLD.tileSize), tj = Math.floor((position.z - WORLD.minZ) / WORLD.tileSize);
+    let n = 0, found = false;
+    for (let j = tj - 1; j <= tj + 1; j++) for (let i = ti - 1; i <= ti + 1; i++) {
+      if (i < 0 || j < 0 || i >= WORLD.tiles || j >= WORLD.tiles) continue;
+      const key = j * WORLD.tiles + i;
+      // At most one new tile's flocks a frame (about 10 ms of ground heights).
+      if (!tiles.has(key)) { if (found) continue; tiles.set(key, tileFlocks(i, j)); found = true; }
+      for (const flock of tiles.get(key)) {
+        if (Math.hypot(flock.x - position.x, flock.z - position.z) > BIRD_RANGE + flock.radius) continue;
+        const kind = BIRDS.kinds[flock.kind];
+        for (const bird of flock.birds) {
+          if (n >= capacity) break;
+          const p = birdPose(flock, bird, time);
+          dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, Math.PI / 2 - p.heading, -p.bank, 'YXZ'); dummy.scale.setScalar(kind.span / 2); dummy.updateMatrix();
+          mesh.setMatrixAt(n, dummy.matrix); mesh.setColorAt(n, color.setHSL(...BIRD_COLOURS[flock.kind]));
+          // Buzzards mostly soar, beating their wings now and then.
+          flap.setXYZ(n, kind.flap[0] * bird.speed / kind.speed, kind.flap[1] * (flock.kind === 'buzzard' && Math.sin(time * .25 + bird.phase) < .7 ? .2 : 1), bird.flap);
+          n++;
+        }
+      }
+    }
+    // Tiles far behind are forgotten; they are found again the same if the camera returns.
+    if (tiles.size > 16) for (const key of tiles.keys()) { const i = key % WORLD.tiles, j = Math.floor(key / WORLD.tiles); if (Math.abs(i - ti) > 2 || Math.abs(j - tj) > 2) tiles.delete(key); }
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; flap.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+  return { update };
+}
+
 function buildBoats(scene) {
   const boats = [];
   for (const [x, z, angle] of [[-390, 50, .5], [240, -3200, -.6], [-400, 2900, 1.3], [250, 1300, -.3], [-5200, 21800, .9], [3600, 25600, -1.1], [9000, 26400, 2.2], [-400, 29600, .2], [-6800, 27400, -.5],
@@ -2202,7 +2264,7 @@ export function createWorld(scene, renderer) {
   if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
   buildFarmsteads(scene);
   buildHamlets(scene);
-  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), built = buildLandmarks(scene);
+  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene), built = buildLandmarks(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -2403,7 +2465,7 @@ export function createWorld(scene, renderer) {
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
     turbines.update(time);
-    if (position) grazing.update(position);
+    if (position) { grazing.update(position); birds.update(time, position); }
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     built.update(time);
   }
