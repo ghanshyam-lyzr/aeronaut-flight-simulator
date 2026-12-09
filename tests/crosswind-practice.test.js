@@ -217,7 +217,8 @@ for (const id of ['trainer', 'jet']) {
       const x = setup(id); x.activities.startCrosswind(x.flight);
       const r = flyApproach(x, { followCue: true, rudder });
       assert.equal(r.status, 'success', `${id} rudder=${rudder}: ${r.reason}`);
-      assert.ok(Math.abs(r.touchdown.cross) < 6, `${id} rudder=${rudder}: touchdown ${r.touchdown.cross} m off centre`);
+      // Within 6.5 m: the scripted cue pilot banks without coordinated rudder, so adverse yaw (src/handling.js) costs a little.
+      assert.ok(Math.abs(r.touchdown.cross) < 6.5, `${id} rudder=${rudder}: touchdown ${r.touchdown.cross} m off centre`);
       // The flare cue keeps the crab; "Straighten" never shows above 10 ft, and the yoke is never told to straighten.
       const keep = r.cues.find(c => c.cue.startsWith('Keep the crab')), straighten = r.cues.filter(c => c.cue.startsWith('Straighten'));
       assert.ok(keep && keep.height <= FLARE_HEIGHT && keep.height >= STRAIGHTEN_HEIGHT, JSON.stringify(r.cues.slice(-4)));

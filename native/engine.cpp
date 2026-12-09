@@ -186,6 +186,7 @@ class Flight {
     s.flapBalloon=0;
     s.spin=0;
     s.gustLift=0;
+    s.adverseYaw=0;
     s.gForce=1; s.loadElapsed=s.loadPreviousElapsed=0;
     double speedBefore=s.speed;
     double target=s.spool>0.2 ? (s.spool-0.2)*f.groundThrust+burner : 0;
@@ -274,7 +275,11 @@ class Flight {
       pos=pos+V{dx,verticalDistance,dz};
       s.distance+=(w.x||w.z) ? std::hypot(dx,dz) : std::hypot(forward.x,forward.z)*s.speed*dt;
     } else {
-      s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yawAngle);
+      // Adverse yaw, matching src/handling.js stepAdverseYaw: kick −0.15 × slow-flight share × aileron roll, fading over 1.5 s.
+      double adverseSlow=f.stallSpeed>0 && s.speed>0 ? min(1.,std::pow(1.3*f.stallSpeed/s.speed,2.)) : 0.;
+      double adverseNext=(s.adverseYaw-0.15*adverseSlow*(s.autopilot ? 0. : roll.angle))*exp(-dt/1.5), adverseHeading=adverseNext-s.adverseYaw;
+      s.adverseYaw=adverseNext;
+      s.heading=wrap(s.heading+G*std::tan(s.bank)/max(s.speed,24.)*dt+yawAngle+adverseHeading);
       // Steep turns, matching src/handling.js turnSink: 3 m/s of sink per extra g a level turn would need.
       double levelTurnSink=turnSink+3*(1/max(0.2,cos(s.bank))-1);
       double targetVerticalSpeed=groundEffect(sin(s.pitch)*s.speed-idleSink-lowSink+s.flapBalloon+s.gustLift-levelTurnSink,wheelHeight,f.wingspan);

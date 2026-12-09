@@ -281,3 +281,18 @@ Full rudder for 3 s at cruise, then 5 s released (before: 0° of bank throughout
 | Merla D4 | 16.6° | 34.7° → 37.2° | 35.5° → 43.9° |
 
 A short decrab tap (0.5 s) banks under 4°. In the browser (WebAssembly engine, Mira T2), holding E for 3 s banked it 13.6°, and 4 s after release it was still turning on 8.1°. `tests/rudder-roll.test.js` covers both directions for every conventional type, the turn continuing and levelling after release, the small decrab tap, and no bank on the runway, on both engines.
+
+## Adverse yaw
+
+Rolling on the ailerons alone now briefly swings the nose the wrong way: the down-going aileron's extra drag yaws the nose away from the roll, then the fin swings it back (`stepAdverseYaw` in `src/handling.js`, the new `state.adverseYaw`, mirrored in `native/engine.cpp`). Each step the ailerons' roll kicks the heading by −0.15 × that roll, scaled by the slow-flight share: full up to 1.3 × stall, then falling with (1.3 × stall ÷ airspeed)². The offset fades with a 1.5 s time constant and is given back to the heading, so it is a lag at roll entry, never a lasting heading change. Rudder into the roll (Q/E) reduces it. Conventional types only; free-attitude types, flight assist and the wheels are unaffected.
+
+Full aileron for 1 s, then released (before: no wrong-way swing at all):
+
+| Aircraft | Wrong-way swing at 1.3 × stall | Heading at 1 s, 1.3 × stall | Wrong-way swing at cruise |
+| --- | --- | --- | --- |
+| Mira T2 | −0.77° | 3.6° → 0.5° | −0.19° |
+| Brenta B6 | −0.69° | 5.2° → 1.7° | −0.13° |
+| 737 | −1.35° | 0.9° → −1.3° | −0.44° |
+| Varen G18 | −0.29° | 2.3° → 0.6° | −0.10° |
+
+The crosswind-cue test pilot banks without coordinating rudder, so its touchdown tolerance in `tests/crosswind-practice.test.js` was widened from 6 m to 6.5 m (it measured 6.03 m). In the browser (WebAssembly engine, Mira T2 on approach at 33 m/s), 1 s of D built a −1.9° offset and held the heading change to +0.95° at 1.5 s; the offset then faded (−0.7° at 3 s, −0.26° at 4.5 s) as the turn developed. `tests/adverse-yaw.test.js` covers the law, the wrong-way swing at approach speed for every conventional type, the smaller swing at cruise, the fade, coordinated rudder and the free types, on both engines.

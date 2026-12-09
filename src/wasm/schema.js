@@ -20,6 +20,7 @@ export const STATE = [
   'state.flapBalloon',
   'state.spin',
   'state.gustLift',
+  'state.adverseYaw',
 ];
 export const PARAMS = [
   'rotorcraft', 'aerobatic', 'throttleRate', 'spoolUp', 'spoolCruise', 'afterburnerFrom', 'afterburnerSpeed',
