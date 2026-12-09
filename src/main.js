@@ -54,6 +54,7 @@ import { relativeWind, relativeWindText, relativeWindLabel } from './relative-wi
 import { landingReport, landingGrade, runwayTouchdown, runwayTouchdownText } from './landing-rate.js';
 import { loadRecords, saveRecords, recordLanding } from './landing-records.js';
 import { createMainMenu } from './main-menu.js';
+import { createMenuHangar } from './menu-hangar.js';
 import { rosterFilters, matchesFilter } from './fleet-filter.js';
 import { airfieldFilters, matchesAirfield } from './airfield-filter.js';
 import { FirstFlightCoach } from './first-flight.js';
@@ -630,7 +631,7 @@ const paintEditor=createAircraftThemeEditor({renderer,getAircraft:()=>aircraft,g
  $('customize-aircraft').focus({preventScroll:true});
 }});
 // Native Escape, Done, close and backdrop all restore the launching control and the original pause state.
-dialog.addEventListener('close',()=>{if(menuState.open){if(!flight.state.grounded||menuState.parkedAt!==`${selection.id}|${selection.runway}|${flight.type.id}`)parkForMenu();mainMenu.refresh();}chartReplay=null;paintEditor.unmount();dialogType='';sceneDirty=true;dialogReturnFocus?.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{if(menuState.open){if(!flight.state.grounded||menuState.parkedAt!==`${selection.id}|${selection.runway}|${flight.type.id}`)parkForMenu();else buildMenuHangar();mainMenu.refresh();}chartReplay=null;paintEditor.unmount();dialogType='';sceneDirty=true;dialogReturnFocus?.focus({preventScroll:true});});
 dialog.addEventListener('keydown',event=>{
  if(dialogType!=='appearance')return;
  event.stopPropagation();
@@ -994,28 +995,42 @@ function showCrashDebrief(){const s=flight.state,t=s.touchdown,p=t?.position,d=c
  $('crash-summary').textContent=`${formatTime(s.flightTime)} flown · ${(s.distance/1852).toFixed(1)} NM`;$('crash-practice').hidden=d.kind!=='landing';$('crash-overlay').hidden=false;}
 // Main menu (src/main-menu.js): the game opens here. The flight is held still with the selected aircraft parked on the
 // selected runway; the camera circles it slowly, framed beside the menu. Any flight start from elsewhere leaves the menu.
-const menuState={open:false,parking:false,angle:0.7,parkedAt:'',radius:{}};
+const menuState={open:false,parking:false,angle:0.7,parkedAt:'',radius:{},hangar:null,hangarKey:''};
 const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.type,airport:()=>({name:selection.airport.name,ident:selection.airport.ident,runway:selection.runway}),
  units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
  selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();},
  takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
  mission:kind=>{closeMainMenu();showDialog(kind);},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore')});
-function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;sceneDirty=true;}
+function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;buildMenuHangar();sceneDirty=true;}
+// The hangar set (src/menu-hangar.js) stands around the parked aircraft while the menu is open.
+function aircraftRadius(){const id=flight.type.id;if(!menuState.radius[id]){menuBox.setFromObject(aircraft.group);menuState.radius[id]=Math.max(4,menuBox.getBoundingSphere(menuSphere).radius);}return menuState.radius[id];}
+function buildMenuHangar(){
+ const s=flight.state,key=`${menuState.parkedAt}|${settings.quality}|${stageWidth}x${stageHeight}`;if(menuState.hangar&&menuState.hangarKey===key)return;
+ disposeMenuHangar();aircraft.group.position.copy(s.position);aircraft.group.quaternion.copy(s.quaternion);
+ const h=menuState.hangar=createMenuHangar(aircraftRadius(),{quality:settings.quality,width:stageWidth,height:stageHeight,layer:MENU_LAYER});
+ h.group.position.set(s.position.x,world.heightAt(s.position.x,s.position.z),s.position.z);h.group.rotation.y=-s.heading;scene.add(h.group);menuState.hangarKey=key;
+ // Only the set is drawn under the menu: the hangar, the aircraft and the lights share a camera layer, so trees and
+ // terrain outside never show through and the menu renders a fraction of the world's cost.
+ scene.traverse(o=>{if(o.isLight)o.layers.enable(MENU_LAYER);});aircraft.group.traverse(o=>o.layers.enable(MENU_LAYER));camera.layers.set(MENU_LAYER);
+}
+function disposeMenuHangar(){menuState.hangar?.dispose();menuState.hangar=null;menuState.hangarKey='';camera.layers.set(0);}
+const MENU_LAYER=5;
 function openMainMenu(){
  if(menuState.open)return;if(dialog.open)dialog.close();closeHeadingSelect();altitudeControls?.close();
  paused=false;$('pause-overlay').hidden=$('crash-overlay').hidden=$('landing-result').hidden=true;missionResultShown=false;
  menuState.open=true;parkForMenu();document.body.classList.add('in-menu');clearControls();resize();mainMenu.open();
 }
-function closeMainMenu(){if(!menuState.open)return;menuState.open=false;document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
+function closeMainMenu(){if(!menuState.open)return;menuState.open=false;disposeMenuHangar();document.body.classList.remove('in-menu');mainMenu.close();camera.clearViewOffset();resize();initialCamera=true;sceneDirty=true;$('sim-status').textContent='Live simulation';}
 function leaveMenuForFlight(){if(menuState.open&&!menuState.parking)closeMainMenu();}
 const menuBox=new THREE.Box3(),menuSphere=new THREE.Sphere(),menuLook=new THREE.Vector3();
 function menuCamera(dt){
  const s=flight.state,id=flight.type.id;
- if(!menuState.radius[id]){menuBox.setFromObject(aircraft.group);menuState.radius[id]=Math.max(4,menuBox.getBoundingSphere(menuSphere).radius);}
  // A slow swing behind the aircraft, so the valley it is about to fly up stays the backdrop (runways point along it).
- const r=menuState.radius[id],portrait=camera.aspect<1,d=r*(portrait?3.6:2.75),a=-s.heading+.55+Math.sin(menuState.angle)*.25;
+ // Inside the hangar: a slow swing across the front quarter, the lit hangar behind the aircraft. The reach sideways
+ // stays inside the arch and the distance short of the door, for every aircraft size.
+ const r=aircraftRadius(),portrait=camera.aspect<1,d=r*(portrait?2.6:2.1),a=-s.heading+Math.PI-(portrait?.25+Math.sin(menuState.angle)*.12:.42+Math.sin(menuState.angle)*.2);
  camera.up.set(0,1,0);camera.fov=portrait?46:34;
- camera.position.set(s.position.x+Math.sin(a)*d,s.position.y+r*.55+2,s.position.z+Math.cos(a)*d);
+ camera.position.set(s.position.x+Math.sin(a)*d,s.position.y+r*.32+1.2,s.position.z+Math.cos(a)*d);
  camera.position.y=Math.max(camera.position.y,world.heightAt(camera.position.x,camera.position.z)+1.4);
  menuLook.set(s.position.x,s.position.y+r*.15,s.position.z);camera.lookAt(menuLook);
  const w=stageWidth,h=stageHeight;

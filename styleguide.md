@@ -143,3 +143,12 @@ The game no longer drops into the HUD: it opens on a full-bleed main menu over t
 - **Panels.** Missions and Career slide in on the right (full screen on phones) on the overlay surface. Missions lists the four activities, each opening its brief. Career is the pilot record: time, distance, landings, aircraft flown and the personal-best landings in their grade tones.
 - **Foot.** A pill with the selected airfield ("Alpine Field · QAAF · runway 36 · Change", which opens Explore) and a muted key hint.
 - **Returning.** The brand mark in the top bar and "Main menu" on the pause card return here; starting any flight elsewhere (Explore, briefs) leaves the menu. `?start=…` and `?menu=off` skip it.
+
+### Main menu hangar
+The menu's aircraft stands in a hangar built around it while the menu is open (`src/menu-hangar.js`) and gone when you fly:
+- an arched graphite skin on steel ribs, with a heavier frame at the open door behind the camera;
+- warm emissive strip lights along the roof and low wall lamps;
+- a studio backdrop of tall pale light panels across the back wall;
+- a dark concrete floor with chartreuse parking marks (centreline, stop bar, wing-walk guides). On High the floor is a tinted mirror that reflects the aircraft and the lights; Balanced and Performance use glossy concrete.
+
+The arch grows with the aircraft (radius 1.32 r + 3 m, up to 64 m) so a microlight and the widebody both fill it. The camera swings slowly across the front quarter, always inside the arch and short of the door. The scene adds no lights: the aircraft keeps the sun, and the glow comes from emissive materials. Under the menu only the set is drawn (the hangar, aircraft and lights share a camera layer), so nothing outside shows through. That also makes the menu far cheaper than the world: 68k triangles and 74 calls on Performance, against 844k and 217 in flight.
