@@ -21,3 +21,17 @@ Debug renders of the real world and airliner model on a synthetic 24 s left turn
 
 ![From below: two trails against the sky](contrails/airliner-below.png)
 ![Chase view: the trail streams back over the peaks](contrails/airliner-chase.png)
+
+## Wingtip vapour
+
+In a hard pull, every fixed-wing aircraft now streams thin white vapour trails from its wingtips, as low pressure in each tip vortex condenses the air. They vanish within about two seconds.
+
+- **When** (`vapourStrength()`): from 2.4 g, full by 4.2 g, at 45 m/s and faster, at any altitude. Humid air vapours most readily: overcast 1, golden hour 0.85, clear 0.65.
+- **Where** (`wingtips()`): each tip is the middle of the model's outermost vertices on its side, found once per aircraft. So every model, including future ones, trails from its real tips. Rotorcraft have none.
+- **How:** two more ribbons in the contrails draw, using a fourth `trailPoint` component (kind) for their own life (2.4 s), width (0.45 m + 0.5 m/s) and a quicker fade-in. Between samples the newest point of each forming trail, contrail or vapour, now rides on its engine or tip. Before, a trail could start up to one sample (0.1 s, about 15 m at 150 m/s) behind. Only those few vertices are re-uploaded each frame. A trail that stops and starts again no longer draws a streak back to where it stopped.
+- `aeronaut.getContrails().vapour` reports the current strength.
+
+Debug renders of the real models in a synthetic 5 g turn at 1,500 m, below the contrail level, so only tip vapour shows. The fighter is under overcast; the Vela J8 is at golden hour.
+
+![Fighter: vapour from both wingtips](contrails/vapour-fighter.png)
+![Vela J8 at golden hour](contrails/vapour-jet.png)
