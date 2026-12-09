@@ -126,7 +126,7 @@ function designatorMaterial(text) {
 // Paving textures, drawn once: concrete slabs 5 m square with dark joints, a little
 // grain and the odd stain, and fine-grained asphalt. One texture covers PAVE metres.
 export const PAVE = 20;
-function pavingTexture(kind) {
+export function pavingTexture(kind) {
   if (typeof document === 'undefined') return null;
   const size = 256, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const c = canvas.getContext('2d'), rand = (() => { let s = kind === 'concrete' ? 7 : 11; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; })();
@@ -150,7 +150,7 @@ function pavingTexture(kind) {
 }
 
 /** A box whose top face tiles a paving texture every PAVE metres (its other faces are too thin to matter). */
-function pavedBox(w, h, d) {
+export function pavedBox(w, h, d) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / PAVE, uv.getY(i) * d / PAVE);
   return g;
