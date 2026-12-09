@@ -116,3 +116,35 @@
   .wm-facts{gap:4px 10px;padding:8px 0}.wm-facts dd{font-size:16px}.wm-row{margin-top:4px}
   .wm-actions{padding:10px 16px 14px}.wm-fly{padding:9px 14px}.wm-fly kbd{display:none}.wm-choose{width:96px}
 }
+
+/* Search, layers and the click hint across the top of the map, left of the card. */
+.wm-search{position:absolute;top:24px;right:474px;width:300px;z-index:4}
+.wm-search>svg{position:absolute;left:12px;top:10px;color:var(--muted);pointer-events:none}
+.wm-search input{width:100%;height:38px;padding:0 14px 0 38px;border-radius:999px;background:hsl(210 12% 7% / .86);border:1px solid hsl(60 9% 96% / .16);color:var(--foreground);font:inherit;font-size:13px;outline:none}
+.wm-search input:focus{border-color:var(--accent)}.wm-search input::placeholder{color:var(--subtle)}
+.wm-search ul{position:absolute;left:0;right:0;top:44px;margin:0;padding:6px;list-style:none;border-radius:12px;background:hsl(210 10% 8% / .97);border:1px solid hsl(60 9% 96% / .12);box-shadow:0 18px 40px hsl(210 30% 2% / .55)}
+.wm-search li{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer}
+.wm-search li[aria-selected=true],.wm-search li:hover{background:hsl(77 88% 67% / .12)}
+.wm-search li strong{font-size:13px;font-weight:500}.wm-search li small{grid-column:2;font-size:11px;color:var(--muted);text-transform:capitalize}
+.wm-search li.wm-empty{display:block;color:var(--muted);font-size:12px;cursor:default}
+.wm-result-type{grid-row:span 2;width:9px;height:9px;border-radius:50%;border:2px solid var(--accent)}.wm-result-type.region{border-radius:1px;transform:rotate(45deg);background:var(--accent);opacity:.7}.wm-result-type.place{border-color:hsl(195 70% 80%)}
+.wm-layers{position:absolute;top:72px;right:474px;display:flex;gap:6px}
+.wm-layers button{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:hsl(210 12% 7% / .82);border:1px solid hsl(60 9% 96% / .16);font-size:12px;color:var(--muted)}
+.wm-layers button svg{width:15px;height:15px}.wm-layers small{font-family:var(--numbers);font-size:12px;color:var(--subtle)}
+.wm-layers button[aria-pressed=true]{color:var(--foreground);border-color:var(--accent);background:hsl(80 35% 13% / .92)}.wm-layers button[aria-pressed=true] svg{color:var(--accent)}
+.wm-hint{position:absolute;right:474px;bottom:30px;margin:0;padding:7px 14px;border-radius:999px;background:hsl(210 12% 7% / .78);font-size:12px;color:var(--muted);pointer-events:none}
+.world-map[data-mode=air] .wm-hint{display:none}
+
+/* Mission badges and the air-start marker. */
+.wm-missions{position:absolute;inset:0;pointer-events:none}
+.wm-badge{--kind:var(--accent);position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border-radius:50%;border:2px solid hsl(210 20% 6%);background:var(--kind);color:hsl(210 20% 6%)!important;font-family:var(--numbers);font-size:13px;font-weight:600;line-height:18px;text-align:center;pointer-events:auto;box-shadow:0 2px 8px hsl(210 30% 2% / .55);transition:transform .16s}
+.wm-badge.done:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid var(--kind)}
+.wm-badge:hover,.wm-badge:focus-visible{transform:scale(1.2);z-index:2}.wm-badge.selected{transform:scale(1.35);z-index:3;outline:2px solid var(--foreground);outline-offset:2px}
+.wm-drop{position:absolute;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;z-index:3}
+.wm-drop i{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:hsl(210 20% 6%);box-shadow:0 3px 12px hsl(210 30% 2% / .6)}
+.wm-drop i:after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--accent);animation:wm-pulse 2.2s ease-out infinite}
+.wm-drop svg{width:22px;height:22px;stroke-width:1.6;fill:hsl(210 20% 6%)}
+.wm-card .wm-chips button svg{width:16px;height:16px;vertical-align:-3px}
+.wm-card[data-mode=mission] .wm-card-ident,.wm-card[data-mode=air] .wm-card-ident{font-family:var(--font);font-size:13px;letter-spacing:0;line-height:1.45}
+@media(max-width:1100px) and (min-width:641px){.wm-search{right:400px;width:250px}.wm-layers,.wm-hint{right:400px}}
+@media(max-width:640px){.wm-search,.wm-hint{display:none}.wm-layers{top:108px;right:auto;left:14px}}

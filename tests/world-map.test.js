@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORLD, WATER_LEVEL } from '../src/regions.js';
+import { WORLD, WATER_LEVEL, inWorld } from '../src/regions.js';
 import { AIRPORTS, airportById, localCoordinates } from '../src/airports.js';
 import { reliefColour, paintRelief, reliefGrid, hillshade, WORLD_BOUNDS, MIN_MPP, project, unproject, fitBounds, clampView, zoomAbout,
   blendView, maxMpp, mapAirports, mapRegions, regionBounds, previewBounds, airportDiagram, KIND_LABELS } from '../src/world-map.js';
@@ -98,4 +98,67 @@ test('each field preview takes in its runways and apron, and the diagram lies on
     near(localCoordinates(airport, second.x + second.ux * 100, second.z + second.uz * 100).along, airport.runwayLength + 100, 1e-6, `${airport.name} second designator outward`);
   }
   assert.equal(airportDiagram(airportById('calmeterre-international')).runways.length, 2, 'the hub draws its parallel runway');
+});
+
+import { AIR_START_HEIGHTS, airStartHeight, headingToward, nearestPlace, compassWord, headingText, missionRoutes, searchMap, cloudField, MAP_WEATHER } from '../src/world-map.js';
+import { MISSIONS } from '../src/mission-catalog.js';
+import { surfaceHeight } from '../src/terrain.js';
+
+test('air starts point where asked and never face a wall', () => {
+  near(headingToward({ x: 0, z: 0 }, { x: 0, z: -10 }), 0, 1e-9, 'north');
+  near(headingToward({ x: 0, z: 0 }, { x: 10, z: 0 }), Math.PI / 2, 1e-9, 'east');
+  near(headingToward({ x: 0, z: 0 }, { x: -10, z: 0 }), Math.PI * 1.5, 1e-9, 'west');
+  assert.equal(compassWord(Math.PI / 4), 'north-east'); assert.equal(compassWord(Math.PI * 2 - .1), 'north');
+  assert.equal(headingText(Math.PI / 2), '090'); assert.equal(headingText(0), '360');
+  // A flat valley: the start is the chosen height above the ground.
+  const flat = () => 100;
+  assert.equal(airStartHeight(flat, 0, 0, 0, 300), 400);
+  // A ridge 1 km ahead: the start clears it by half the chosen height.
+  const ridge = (x, z) => z < -900 && z > -1100 ? 2000 : 100;
+  assert.equal(airStartHeight(ridge, 0, 0, 0, 300), 2150);
+  assert.equal(airStartHeight(ridge, 0, 0, Math.PI, 300), 400, 'flying away from it');
+  // Real terrain: every start height clears the ground ahead in the Alpine Valley, heading for the mountains.
+  for (const { agl } of AIR_START_HEIGHTS) {
+    const y = airStartHeight(surfaceHeight, 0, 9000, Math.PI / 2, agl);
+    for (let d = 0; d <= 3000; d += 250) assert.ok(y - surfaceHeight(d, 9000) >= agl / 2 - .5, `${agl} m start clears ${d} m ahead`);
+  }
+  const n = nearestPlace([{ name: 'A', x: 0, z: 0 }, { name: 'B', x: 5000, z: 0 }], 4000, 0);
+  assert.equal(n.place.name, 'B'); near(n.distance, 1000, 1e-9, 'distance'); near(n.bearing, Math.PI * 1.5, 1e-9, 'the point lies west of B');
+});
+
+test('every mission has a route from its start through its stops, with a badge on it', () => {
+  const routes = missionRoutes(MISSIONS);
+  assert.equal(routes.length, MISSIONS.length);
+  for (const r of routes) {
+    assert.ok(r.points.length >= 1 && r.points.every(([x, z]) => inWorld(x, z)), `${r.id} route in the world`);
+    for (let i = 1; i < r.points.length; i++) assert.notDeepEqual(r.points[i], r.points[i - 1], `${r.id} has no repeated stop`);
+    const [a, b = a] = r.points;
+    const t = Math.hypot(b[0] - a[0], b[1] - a[1]) ? ((r.badge.x - a[0]) * (b[0] - a[0]) + (r.badge.z - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) : 0;
+    assert.ok(t >= 0 && t <= 1, `${r.id} badge on the first leg`);
+  }
+  const plateau = routes.find(r => r.id === 'cargo-plateau-freight'), orvane = airportById('orvane-regional');
+  assert.deepEqual(plateau.points.at(-1), [orvane.x, orvane.z], 'a cargo run ends at its destination field');
+});
+
+test('search finds fields by name or ident, regions and places, accents ignored', () => {
+  const sources = { airports: mapAirports('jet'), regions: mapRegions(), places: [{ name: 'Mont Argent', kind: 'peak', x: 1, z: 2 }, { name: 'Lac Serein', kind: 'lake', x: 3, z: 4 }] };
+  assert.deepEqual(searchMap('', sources), []);
+  assert.deepEqual(searchMap('QACV', sources).map(r => r.id), ['col-de-vauclair'], 'an ident finds its field');
+  assert.deepEqual(searchMap('aurin', sources).map(r => r.type), ['airport', 'airport', 'region'], 'fields before regions');
+  assert.equal(searchMap('cote', sources)[0].name, 'Aurin Côte', 'accents ignored');
+  assert.equal(searchMap('serein', sources).at(-1).name, 'Lac Serein', 'a word inside a name matches');
+  assert.deepEqual(searchMap('zzz', sources), []);
+  assert.ok(searchMap('a', sources, 3).length <= 3);
+});
+
+test('cloud fields tile and cover what each weather asks', () => {
+  for (const [id, w] of Object.entries(MAP_WEATHER)) {
+    const size = 64, a = cloudField(w.cover, size), cloudy = a.filter(v => v >= 128).length / a.length;
+    assert.ok(Math.abs(cloudy - w.cover) < .12, `${id}: ${cloudy.toFixed(2)} of the sky against ${w.cover}`);
+    // Opposite edges meet, so the texture repeats without a seam.
+    const across = (i0, i1) => { let sum = 0; for (let j = 0; j < size; j++) sum += Math.abs(a[j * size + i0] - a[j * size + i1]); return sum / size; };
+    let inside = 0; for (let i = 0; i < size - 1; i++) inside += across(i, i + 1) / (size - 1);
+    assert.ok(across(size - 1, 0) < inside * 2 + 1, `${id} wraps left to right as smoothly as it changes inside`);
+  }
+  assert.ok(MAP_WEATHER.overcast.cover > MAP_WEATHER.golden.cover && MAP_WEATHER.golden.cover > MAP_WEATHER.clear.cover);
 });

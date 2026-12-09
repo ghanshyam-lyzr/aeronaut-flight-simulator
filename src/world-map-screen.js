@@ -1,14 +1,20 @@
 // The world map selector: a full-screen painted relief of the whole world, opened from the main menu, to choose
 // where to fly. Airports are pins (sized by class, tinted by how they suit the selected aircraft), regions zoom the
 // map to their country, and the card on the right previews the chosen field: a close-up chart with its runways,
-// its numbers and notes, its runway ends, and the conditions (time of day and weather) to fly in. Reliefs are painted
-// in a worker (src/world-map-worker.js); everything else is drawn here on a 2D canvas and DOM pins.
+// its numbers and notes, its runway ends, and the conditions (time of day and weather) to fly in. A click anywhere
+// else drops an air start there (height and heading to choose); the Missions layer draws every catalog mission's
+// route with a badge that opens its card; clouds over the map follow the chosen weather; search finds fields, regions
+// and places. Reliefs are painted in a worker (src/world-map-worker.js); everything else is drawn here on a 2D canvas
+// and DOM pins.
 import { WORLD } from './regions.js';
 import { mapPlaces } from './navigation.js';
 import { measure, unitLabel } from './units.js';
-import { WORLD_BOUNDS, project, unproject, fitBounds, clampView, zoomAbout, blendView, maxMpp, mapAirports, mapRegions,
-  regionBounds, previewBounds, airportDiagram } from './world-map.js';
+import { WORLD_BOUNDS, project, unproject, fitBounds, clampView, zoomAbout, blendView, mapAirports, mapRegions,
+  regionBounds, previewBounds, airportDiagram, AIR_START_HEIGHTS, headingToward, airStartHeight, nearestPlace, compassWord, headingText,
+  missionRoutes, searchMap, MAP_WEATHER, CLOUD_TILE, cloudField } from './world-map.js';
 import { airportById } from './airports.js';
+import { regionAt, inWorld } from './regions.js';
+import { MISSIONS, MISSION_KINDS, DIFFICULTY, missionLength } from './mission-catalog.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -16,16 +22,36 @@ const ICONS = {
   back: '<path d="m15 5-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', world: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   'cloud-sun': '<path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M18.4 5.6l-1 1"/><path d="M8.5 11a3.5 3.5 0 0 1 6.6-1.6"/><path d="M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.6A2.8 2.8 0 0 0 8 20Z"/>',
-  cloud: '<path d="M7 19h10a4 4 0 0 0 .4-8A6 6 0 0 0 5.8 12.4 3.4 3.4 0 0 0 7 19Z"/>', plane: '<path d="M10.5 21 12 17l1.5 4M12 3c.8 0 1.3 1 1.3 2.2V10l7.7 4.5v2L13.3 14v3.2M12 3c-.8 0-1.3 1-1.3 2.2V10L3 14.5v2l7.7-2.5v3.2"/>',
+  cloud: '<path d="M7 19h10a4 4 0 0 0 .4-8A6 6 0 0 0 5.8 12.4 3.4 3.4 0 0 0 7 19Z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  turnLeft: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', turnRight: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>', plane: '<path d="M10.5 21 12 17l1.5 4M12 3c.8 0 1.3 1 1.3 2.2V10l7.7 4.5v2L13.3 14v3.2M12 3c-.8 0-1.3 1-1.3 2.2V10L3 14.5v2l7.7-2.5v3.2"/>',
 };
 const FIT_LABEL = { recommended: 'Good fit', suitable: 'Tight fit', unsuitable: 'Cannot land' };
+// Mission kinds on the map: a colour and a one-letter badge each.
+const KIND_STYLE = { cargo: ['hsl(38 92% 62%)', 'C'], tour: ['hsl(178 60% 58%)', 'T'], race: ['hsl(8 88% 66%)', 'R'], landing: ['hsl(77 88% 67%)', 'L'],
+  rescue: ['hsl(352 85% 68%)', 'H'], aerobatic: ['hsl(268 75% 76%)', 'A'] };
+const routes = missionRoutes(MISSIONS), routeById = new Map(routes.map(r => [r.id, r]));
+// Cloud textures per weather: white cloud tops and their dark shadows, built once.
+const cloudCache = new Map();
+function clouds(weather, cover) {
+  if (!cloudCache.has(weather)) {
+    const size = 512, alpha = cloudField(cover, size, weather === 'overcast' ? 11 : 7), make = rgb => {
+      const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), img = g.createImageData(size, size);
+      for (let k = 0; k < alpha.length; k++) { img.data.set(rgb, k * 4); img.data[k * 4 + 3] = alpha[k]; }
+      g.putImageData(img, 0, 0); return c;
+    };
+    cloudCache.set(weather, { light: make(weather === 'golden' ? [255, 236, 214] : weather === 'overcast' ? [226, 230, 236] : [252, 253, 255]), shadow: make([8, 14, 22]) });
+  }
+  return cloudCache.get(weather);
+}
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Builds the screen into `root` and returns { open, close, isOpen, key }. `api`: selected() → { id, runway },
  * aircraft() → { id, name }, units(), weathers() → [{ id, label, time, icon }], weather() → id, setWeather(id),
  * choose(id, runway) (make it the departure and go back to the menu), fly(id, runway) (take off from it now),
- * closed() (the screen has closed).
+ * heightAt(x, z) (the ground), airStart(x, y, z, heading) (start in the air there now), mission(id) (open its briefing),
+ * missionBest(id) → { stars } or null, aircraftName(fleetId), closed() (the screen has closed).
  */
 export function createWorldMap(root, api) {
   const section = document.createElement('section');
@@ -39,6 +65,17 @@ export function createWorldMap(root, api) {
     <div><p class="wm-kicker">World map</p><h1>Choose where to fly</h1></div>
   </header>
   <nav class="wm-regions" id="wm-regions" aria-label="Regions"></nav>
+  <div class="wm-search" role="search">
+    ${icon(ICONS.search)}<input id="wm-search" type="search" placeholder="Search airports, regions and places" aria-label="Search the map" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="wm-results">
+    <ul id="wm-results" role="listbox" hidden></ul>
+  </div>
+  <div class="wm-layers" role="group" aria-label="Map layers">
+    <button id="wm-layer-missions" aria-pressed="false">${icon(ICONS.flag)}Missions <small>${MISSIONS.length}</small></button>
+    <button id="wm-layer-clouds" aria-pressed="true">${icon(ICONS.cloud)}Clouds</button>
+  </div>
+  <div class="wm-missions" id="wm-missions"></div>
+  <div class="wm-drop" id="wm-drop" hidden><i>${icon(ICONS.plane)}</i></div>
+  <p class="wm-hint" id="wm-hint">Click anywhere on the map to start in the air there</p>
   <div class="wm-tools">
     <button id="wm-zoom-in" aria-label="Zoom in">${icon(ICONS.plus)}</button><button id="wm-zoom-out" aria-label="Zoom out">${icon(ICONS.minus)}</button>
     <div class="wm-scale" id="wm-scale"><i></i><span></span></div>
@@ -50,16 +87,12 @@ export function createWorldMap(root, api) {
       <p class="wm-card-kicker" id="wm-card-kicker"></p>
       <h2 id="wm-card-name"></h2>
       <p class="wm-card-ident" id="wm-card-ident"></p>
-      <dl class="wm-facts" id="wm-facts"></dl>
-      <p class="wm-summary" id="wm-summary"></p>
-      <p class="wm-caution" id="wm-caution"></p>
-      <p class="wm-fit" id="wm-fit"></p>
-      <div class="wm-row"><h3>Departure runway</h3><div class="wm-chips" id="wm-runways" role="radiogroup" aria-label="Departure runway"></div></div>
+      <div id="wm-details"></div>
       <h3>Conditions</h3><div class="wm-conditions" id="wm-conditions" role="radiogroup" aria-label="Time of day and weather"></div>
     </div>
     <div class="wm-actions">
       <button class="wm-fly" id="wm-fly"><span><strong>Fly from here</strong><small id="wm-fly-detail"></small></span><kbd>Enter</kbd></button>
-      <button class="wm-choose" id="wm-choose">Set as departure</button>
+      <button class="wm-choose" id="wm-choose"></button>
     </div>
   </aside>`;
   root.append(section);
@@ -67,6 +100,9 @@ export function createWorldMap(root, api) {
   const preview = $('wm-preview'), pctx = preview.getContext('2d');
   const regions = mapRegions(), places = mapPlaces().filter(p => p.kind !== 'station');
   let airports = [], pins = new Map(), selected = null, runway = null, open = false;
+  // What the card shows: 'airport' (the selected field), 'air' (an air start at `drop`) or 'mission' (`mission`).
+  let mode = 'airport', drop = null, mission = null, layers = { missions: false, clouds: true };
+  const missionBadges = new Map();
   let view = null, width = 0, height = 0, dpr = 1, animation = null, frame = 0, settle = 0;
 
   // ---- Reliefs from the worker ----------------------------------------------------------------------------------
@@ -104,16 +140,16 @@ export function createWorldMap(root, api) {
   // The card reaches to the right edge and the rail to the left one, so nothing peeks out beside them.
   const measureCovers = () => {
     if (phone()) {
-      // The title and region chips across the top, the sheet across the bottom.
+      // The title, region chips and layers across the top, the sheet across the bottom.
       const c = section.querySelector('.wm-card').getBoundingClientRect(), r = $('wm-regions').getBoundingClientRect();
-      covers = [{ left: -Infinity, right: Infinity, top: -Infinity, bottom: r.bottom }, { left: -Infinity, right: Infinity, top: c.top, bottom: Infinity }]; return;
+      covers = [{ left: -Infinity, right: Infinity, top: -Infinity, bottom: Math.max(r.bottom, section.querySelector('.wm-layers').getBoundingClientRect().bottom) }, { left: -Infinity, right: Infinity, top: c.top, bottom: Infinity }]; return;
     }
     const c = section.querySelector('.wm-card').getBoundingClientRect(), r = $('wm-regions').getBoundingClientRect();
     covers = [{ left: c.left, right: Infinity, top: c.top, bottom: c.bottom }, { left: -Infinity, right: r.right, top: r.top, bottom: r.bottom },
-      ...[section.querySelector('.wm-legend'), section.querySelector('.wm-tools')].map(e => e.getBoundingClientRect()).filter(b => b.width)];
+      ...['.wm-legend', '.wm-tools', '.wm-search', '.wm-layers'].map(q => section.querySelector(q).getBoundingClientRect()).filter(b => b.width)];
   };
   const covered = (x, y, w = 0, h = 0) => covers.some(r => x + w / 2 > r.left - 6 && x - w / 2 < r.right + 6 && y + h / 2 > r.top - 6 && y - h / 2 < r.bottom + 6);
-  const inset = () => phone() ? { top: 120, bottom: Math.round(height * .46) } : { left: width > 1100 ? 250 : 210, right: width > 1100 ? 430 : 380 };
+  const inset = () => phone() ? { top: 150, bottom: Math.round(height * .46) } : { left: width > 1100 ? 250 : 210, right: width > 1100 ? 430 : 380 };
   function fit() {
     const w = section.clientWidth, h = section.clientHeight, ratio = Math.min(devicePixelRatio || 1, 2);
     if (w === width && h === height && ratio === dpr) return;
@@ -160,10 +196,56 @@ export function createWorldMap(root, api) {
     ctx.stroke();
     const [ex0, ez0] = project(view, width, height, WORLD.minX, WORLD.minZ), [ex1, ez1] = project(view, width, height, WORLD.maxX, WORLD.maxZ);
     ctx.strokeStyle = 'hsl(60 9% 96% / .35)'; ctx.strokeRect(ex0 + .5, ez0 + .5, ex1 - ex0 - 1, ez1 - ez0 - 1);
-    if (view.mpp < 45) for (const a of airports) drawDiagram(ctx, airportById(a.id), (x, z) => project(view, width, height, x, z), view.mpp, a.id === selected?.id);
+    drawWeather();
+    if (view.mpp < 45) for (const a of airports) drawDiagram(ctx, airportById(a.id), (x, z) => project(view, width, height, x, z), view.mpp, a.id === selected?.id && mode === 'airport');
+    if (layers.missions || mode === 'mission') drawRoutes();
+    if (mode === 'air' && drop) drawDrop();
     placePins();
+    placeBadges();
     drawLabels();
     drawScale();
+  }
+  // The chosen weather over the land: a colour grade (warm at golden hour, grey under cloud) and world-anchored
+  // clouds with their shadows, thick for Cloud cover and a few fair-weather cumulus otherwise.
+  function drawWeather() {
+    const w = MAP_WEATHER[api.weather()] ?? MAP_WEATHER.clear, [x0, y0] = project(view, width, height, WORLD.minX, WORLD.minZ), [x1, y1] = project(view, width, height, WORLD.maxX, WORLD.maxZ);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    if (w.grade) { ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = w.grade.color; ctx.globalAlpha = w.grade.alpha; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (layers.clouds) {
+      const { light, shadow } = clouds(api.weather(), w.cover), tile = CLOUD_TILE / view.mpp / 512, [ox, oy] = project(view, width, height, 0, 0);
+      // Close in, the map is below the cloud: it thins so the ground stays readable.
+      const thin = Math.min(1, Math.max(.35, (view.mpp - 6) / 40));
+      const draw = (img, dx, dy, alpha) => { const pattern = ctx.createPattern(img, 'repeat'); pattern.setTransform(new DOMMatrix().translate(ox + dx, oy + dy).scale(tile)); ctx.globalAlpha = alpha; ctx.fillStyle = pattern; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); };
+      const lift = Math.min(18, 900 / view.mpp);
+      draw(shadow, lift * .7, lift, (api.weather() === 'overcast' ? .2 : .3) * thin);
+      draw(light, 0, 0, (api.weather() === 'overcast' ? .6 : .85) * thin);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+  // Mission routes: a dashed line per mission in its kind's colour; the mission on the card solid, with its stops.
+  function drawRoutes() {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const r of routes) {
+      const on = mode === 'mission' && mission?.id === r.id;
+      if (!layers.missions && !on) continue;
+      ctx.beginPath(); r.points.forEach(([x, z], i) => { const [px, py] = project(view, width, height, x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.setLineDash(on ? [] : [5, 5]); ctx.lineWidth = on ? 3.2 : 1.6; ctx.strokeStyle = 'hsl(210 20% 6% / .55)'; ctx.lineWidth += 2; ctx.stroke();
+      ctx.lineWidth -= 2; ctx.strokeStyle = KIND_STYLE[r.kind][0]; ctx.globalAlpha = on ? 1 : .75; ctx.stroke(); ctx.globalAlpha = 1;
+      if (on) for (const [x, z] of r.points.slice(1)) { const [px, py] = project(view, width, height, x, z); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fillStyle = KIND_STYLE[r.kind][0]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'hsl(210 20% 6%)'; ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // The air start: a ring at the point and a dashed track ahead along the chosen heading.
+  function drawDrop() {
+    const [px, py] = project(view, width, height, drop.x, drop.z), reach = Math.max(70, Math.min(160, 6000 / view.mpp));
+    const ex = px + Math.sin(drop.heading) * reach, ey = py - Math.cos(drop.heading) * reach;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.setLineDash([7, 6]); ctx.lineWidth = 4; ctx.strokeStyle = 'hsl(210 20% 6% / .5)'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'hsl(77 88% 67%)'; ctx.stroke(); ctx.setLineDash([]);
+    const a = drop.heading, head = 9; ctx.beginPath(); ctx.moveTo(ex + Math.sin(a) * 4, ey - Math.cos(a) * 4);
+    ctx.lineTo(ex + Math.sin(a + 2.5) * head, ey - Math.cos(a + 2.5) * head); ctx.lineTo(ex + Math.sin(a - 2.5) * head, ey - Math.cos(a - 2.5) * head); ctx.closePath(); ctx.fillStyle = 'hsl(77 88% 67%)'; ctx.fill();
+    ctx.restore();
   }
   function drawLabels() {
     // Airport pins and their names keep their space.
@@ -209,6 +291,7 @@ export function createWorldMap(root, api) {
     const zoomed = view.mpp < 70, boxes = [], overlaps = b => boxes.some(o => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
     const located = airports.map(a => { const [x, y] = project(view, width, height, a.x, a.z); return { a, x, y }; });
     for (const { x, y } of located) boxes.push({ x: x - 12, y: y - 12, w: 24, h: 24 });
+    if (mode === 'air' && drop) { const [x, y] = project(view, width, height, drop.x, drop.z); boxes.push({ x: x - 24, y: y - 24, w: 48, h: 48 }); }
     for (const { a, x, y } of located.sort((p, q) => rank(p.a) - rank(q.a))) {
       const b = pins.get(a.id), on = a.id === selected?.id;
       b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -226,63 +309,162 @@ export function createWorldMap(root, api) {
     pinBoxes = boxes;
   }
 
+  // Mission badges: one per catalog mission, where its route first leaves its start.
+  function buildBadges() {
+    $('wm-missions').innerHTML = ''; missionBadges.clear();
+    for (const r of routes) {
+      const b = document.createElement('button'), [colour, letter] = KIND_STYLE[r.kind], best = api.missionBest?.(r.id);
+      b.className = `wm-badge${best ? ' done' : ''}`; b.dataset.mission = r.id; b.style.setProperty('--kind', colour); b.textContent = letter;
+      b.setAttribute('aria-label', `${r.name}: ${MISSION_KINDS[r.kind].label.toLowerCase()} mission${best ? ', flown' : ''}`);
+      b.onclick = () => showMission(r.id);
+      $('wm-missions').append(b); missionBadges.set(r.id, b);
+    }
+  }
+  function placeBadges() {
+    const on = layers.missions || mode === 'mission';
+    for (const r of routes) {
+      const b = missionBadges.get(r.id), [x, y] = project(view, width, height, r.badge.x, r.badge.z), current = mode === 'mission' && mission?.id === r.id;
+      b.hidden = !(layers.missions || current) || !on || x < -20 || y < -20 || x > width + 20 || y > height + 20 || (!current && covered(x, y, 22, 22));
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; b.classList.toggle('selected', current);
+    }
+    const d = $('wm-drop');
+    d.hidden = !(mode === 'air' && drop);
+    if (!d.hidden) { const [x, y] = project(view, width, height, drop.x, drop.z); d.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; d.querySelector('svg').style.transform = `rotate(${(drop.heading * 180 / Math.PI).toFixed(1)}deg)`; }
+  }
+
   // ---- Card -----------------------------------------------------------------------------------------------------
   function select(id, rw, zoom = false) {
     const a = airports.find(f => f.id === id) ?? airports[0];
-    const changed = a !== selected; selected = a;
+    const changed = a !== selected || mode !== 'airport'; selected = a; mode = 'airport';
     runway = rw && [a.runway, a.reciprocal].includes(rw) ? rw : changed ? (api.selected().id === a.id ? api.selected().runway : a.runway) : runway;
     renderCard(); draw();
     if (zoom && changed && view.mpp > 60) focusAirport(a);
-    else if (zoom && changed) {
-      const [x, y] = project(view, width, height, a.x, a.z), ins = inset();
-      const visible = x > (ins.left ?? 0) + 30 && x < width - (ins.right ?? 0) - 30 && y > (ins.top ?? 0) + 30 && y < height - (ins.bottom ?? 0) - 30;
-      if (!visible) focusAirport(a);
-    }
+    else if (zoom && changed) revealPoint(a);
     if (changed) drawPreview();
   }
+  // Fly the map to a point when it sits under the panels or off screen.
+  function revealPoint(p, bounds = [p.x - 14000, p.z - 10000, p.x + 14000, p.z + 10000]) {
+    const [x, y] = project(view, width, height, p.x, p.z), ins = inset();
+    const visible = x > (ins.left ?? 0) + 30 && x < width - (ins.right ?? 0) - 30 && y > (ins.top ?? 0) + 30 && y < height - (ins.bottom ?? 0) - 30;
+    if (!visible) setView(fitBounds(bounds, width, height, inset(), 30));
+  }
+  /** An air start at (x, z): heading toward the nearest airport, at cruise height above the ground. */
+  function dropAt(x, z, heading) {
+    const near = nearestAirport(x, z);
+    drop = { x, z, heading: heading ?? (near.distance > 1500 ? headingToward({ x, z }, near.airport) : headingToward(near.airport, { x, z })), agl: drop?.agl ?? AIR_START_HEIGHTS[1].agl };
+    mode = 'air'; renderCard(); draw(); drawPreview();
+    if (view.mpp > 60) setView(fitBounds([x - 15000, z - 11000, x + 15000, z + 11000], width, height, inset(), 30)); else revealPoint(drop);
+  }
+  const nearestAirport = (x, z) => { const n = nearestPlace(airports, x, z); return { airport: n.place, distance: n.distance }; };
+  function showMission(id) {
+    const m = MISSIONS.find(x => x.id === id); if (!m) return;
+    mission = m; mode = 'mission'; renderCard(); draw(); drawPreview();
+    const r = routeById.get(id), xs = r.points.map(p => p[0]), zs = r.points.map(p => p[1]);
+    const pad = 4000, b = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad];
+    setView(fitBounds(b, width, height, inset(), 40));
+  }
+
   function renderCard() {
-    const a = selected, u = api.units(), elev = `${measure('altitude', a.elevation, u).toLocaleString('en')} ${unitLabel('altitude', u)}`;
+    $('wm-card').dataset.mode = section.dataset.mode = mode;
+    if (mode === 'air') renderAir(); else if (mode === 'mission') renderMission(); else renderAirport();
+    const weather = api.weather();
+    $('wm-conditions').innerHTML = api.weathers().map(w => `<button role="radio" data-weather="${w.id}" aria-checked="${w.id === weather}" class="${w.id}">${icon(ICONS[w.icon] ?? ICONS.sun)}<span><strong>${esc(w.label)}</strong><small>${esc(w.time)}</small></span></button>`).join('');
+    $('wm-conditions').querySelectorAll('button').forEach(b => { b.onclick = () => { api.setWeather(b.dataset.weather); renderCard(); drawPreview(); draw(); }; });
+  }
+  const facts = list => `<dl class="wm-facts">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  const unitHtml = text => text.replace(/ (\S+)$/, '<small>$1</small>');
+  const altitudeText = m => `${measure('altitude', m, api.units()).toLocaleString('en')} ${unitLabel('altitude', api.units())}`;
+  function renderAirport() {
+    const a = selected;
     $('wm-card-kicker').textContent = `${a.kind} · ${a.regionName}`;
     $('wm-card-name').textContent = a.name;
     $('wm-card-ident').textContent = `${a.ident} · runway ${a.runway}/${a.reciprocal}${a.parallel ? ' and a parallel runway' : ''}`;
-    $('wm-facts').innerHTML = [['Runway', `${a.runwayLength.toLocaleString('en')}<small>m</small>`], ['Width', `${a.runwayWidth}<small>m</small>`],
-      ['Surface', a.surface === 'grass' ? 'Grass' : 'Asphalt'], ['Elevation', elev.replace(/ (\S+)$/, '<small>$1</small>')], ['Lights', a.lit ? 'Lit' : 'Day only']]
-      .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-    $('wm-summary').textContent = a.summary;
-    $('wm-caution').textContent = a.caution; $('wm-caution').hidden = !a.caution;
-    const fit = $('wm-fit'); fit.className = `wm-fit ${a.fit}`;
-    fit.innerHTML = `${icon(ICONS.plane)}<span><strong>${FIT_LABEL[a.fit]} for the ${esc(api.aircraft().name)}</strong>${esc(a.fitReason)}</span>`;
-    $('wm-runways').innerHTML = [a.runway, a.reciprocal].map(r => `<button role="radio" data-runway="${r}" aria-checked="${r === runway}" aria-label="Runway ${r}">${r}</button>`).join('');
-    $('wm-runways').querySelectorAll('button').forEach(b => { b.onclick = () => { runway = b.dataset.runway; renderCard(); drawPreview(); }; });
-    $('wm-runways').previousElementSibling.hidden = phone();
-    const weather = api.weather();
-    $('wm-conditions').innerHTML = api.weathers().map(w => `<button role="radio" data-weather="${w.id}" aria-checked="${w.id === weather}" class="${w.id}">${icon(ICONS[w.icon] ?? ICONS.sun)}<span><strong>${esc(w.label)}</strong><small>${esc(w.time)}</small></span></button>`).join('');
-    $('wm-conditions').querySelectorAll('button').forEach(b => { b.onclick = () => { api.setWeather(b.dataset.weather); renderCard(); drawPreview(); }; });
+    $('wm-details').innerHTML = facts([['Runway', `${a.runwayLength.toLocaleString('en')}<small>m</small>`], ['Width', `${a.runwayWidth}<small>m</small>`],
+      ['Surface', a.surface === 'grass' ? 'Grass' : 'Asphalt'], ['Elevation', unitHtml(altitudeText(a.elevation))], ['Lights', a.lit ? 'Lit' : 'Day only']])
+      + `<p class="wm-summary">${esc(a.summary)}</p>${a.caution ? `<p class="wm-caution">${esc(a.caution)}</p>` : ''}`
+      + `<p class="wm-fit ${a.fit}">${icon(ICONS.plane)}<span><strong>${FIT_LABEL[a.fit]} for the ${esc(api.aircraft().name)}</strong>${esc(a.fitReason)}</span></p>`
+      + `<div class="wm-row"><h3${phone() ? ' hidden' : ''}>Departure runway</h3><div class="wm-chips" role="radiogroup" aria-label="Departure runway">${[a.runway, a.reciprocal].map(r => `<button role="radio" data-runway="${r}" aria-checked="${r === runway}" aria-label="Runway ${r}">${r}</button>`).join('')}</div></div>`;
+    $('wm-details').querySelectorAll('[data-runway]').forEach(b => { b.onclick = () => { runway = b.dataset.runway; renderCard(); drawPreview(); }; });
+    $('wm-fly').querySelector('strong').textContent = 'Fly from here';
     $('wm-fly-detail').textContent = `${a.ident} · runway ${runway}`;
     $('wm-choose').textContent = api.selected().id === a.id && api.selected().runway === runway ? 'Back to the hangar' : 'Set as departure';
   }
-  // The preview: a close-up chart around the field (painted in the worker), its runways and apron, the departure
-  // runway's end marked, tinted by the chosen conditions.
+  function renderAir() {
+    const ground = api.heightAt(drop.x, drop.z), y = airStartHeight(api.heightAt, drop.x, drop.z, drop.heading, drop.agl);
+    const r = regionAt(drop.x, drop.z), place = nearestPlace(places.filter(p => p.kind !== 'region'), drop.x, drop.z), near = nearestAirport(drop.x, drop.z);
+    const where = place && place.distance < 1500 ? `Over ${place.place.name}` : place ? `${(place.distance / 1000).toFixed(place.distance < 10000 ? 1 : 0)} km ${compassWord(place.bearing)} of ${place.place.name}` : 'Over open country';
+    const rotor = api.rotorcraft?.();
+    $('wm-card-kicker').textContent = `Air start · ${r?.name ?? 'Outer Ranges'}`;
+    $('wm-card-name').textContent = where;
+    $('wm-card-ident').textContent = `${near.airport.name} ${(near.distance / 1852).toFixed(1)} NM ${compassWord(headingToward({ x: drop.x, z: drop.z }, near.airport))}`;
+    $('wm-details').innerHTML = facts([['Altitude', unitHtml(altitudeText(y))], ['Above ground', unitHtml(altitudeText(y - ground))], ['Heading', `${headingText(drop.heading)}<small>°</small>`], ['Ground', unitHtml(altitudeText(ground))]])
+      + `<p class="wm-summary">${rotor ? 'Hovering, ready to fly.' : 'At cruise speed, flight assist on.'} The track ahead is drawn on the map; turn it, or head for ${esc(near.airport.name)}.</p>`
+      + `<div class="wm-row"><h3>Height</h3><div class="wm-chips" role="radiogroup" aria-label="Height above the ground">${AIR_START_HEIGHTS.map(h => `<button role="radio" data-agl="${h.agl}" aria-checked="${h.agl === drop.agl}">${h.label}</button>`).join('')}</div></div>`
+      + `<div class="wm-row"><h3>Heading</h3><div class="wm-chips"><button data-turn="-15" aria-label="Turn left 15 degrees">${icon(ICONS.turnLeft)}</button><button data-toward aria-label="Head for ${esc(near.airport.name)}">${esc(near.airport.ident)}</button><button data-turn="15" aria-label="Turn right 15 degrees">${icon(ICONS.turnRight)}</button></div></div>`;
+    $('wm-details').querySelectorAll('[data-agl]').forEach(b => { b.onclick = () => { drop.agl = Number(b.dataset.agl); renderCard(); }; });
+    $('wm-details').querySelectorAll('[data-turn]').forEach(b => { b.onclick = () => { drop.heading = (drop.heading + Number(b.dataset.turn) * Math.PI / 180 + 2 * Math.PI) % (2 * Math.PI); renderCard(); draw(); drawPreview(); }; });
+    $('wm-details').querySelector('[data-toward]').onclick = () => { drop.heading = headingToward(drop, near.airport); renderCard(); draw(); drawPreview(); };
+    $('wm-fly').querySelector('strong').textContent = 'Start in the air';
+    $('wm-fly-detail').textContent = `${altitudeText(y)} · heading ${headingText(drop.heading)}`;
+    $('wm-choose').textContent = 'Back to airports';
+  }
+  function renderMission() {
+    const m = mission, kind = MISSION_KINDS[m.kind], best = api.missionBest?.(m.id), r = routeById.get(m.id);
+    $('wm-card-kicker').textContent = `${kind.label} · ${DIFFICULTY[m.difficulty]}`;
+    $('wm-card-name').textContent = m.name;
+    $('wm-card-ident').textContent = m.tagline;
+    const objectives = m.objectives.length, km = missionLength(m) / 1000;
+    $('wm-details').innerHTML = facts([['Route', `${km < 10 ? km.toFixed(1) : Math.round(km)}<small>km</small>`], ['Stops', String(r.points.length - 1)], ['Objectives', String(objectives)],
+      ['Best', best ? `${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}` : 'New']])
+      + `<p class="wm-summary">${esc(m.briefing[0])}</p>`
+      + `<p class="wm-fit recommended">${icon(ICONS.plane)}<span><strong>Built for the ${esc(api.aircraftName?.(m.aircraft.recommended) ?? m.aircraft.recommended)}</strong>${esc(kind.summary)}</span></p>`;
+    $('wm-fly').querySelector('strong').textContent = 'Open the briefing';
+    $('wm-fly-detail').textContent = `${kind.label} · par ${Math.round(m.par / 60)} min`;
+    $('wm-choose').textContent = 'Back to airports';
+  }
+
+  // The preview chart: around the field (its runways, the departure end marked), around an air start (the aircraft
+  // and its track), or over a mission's route; tinted by the chosen conditions. Reliefs are painted in the worker.
   async function drawPreview() {
-    const a = selected, w = preview.clientWidth || 380, h = preview.clientHeight || 214, r = Math.min(devicePixelRatio || 1, 2);
+    const w = preview.clientWidth || 380, h = preview.clientHeight || 214, r = Math.min(devicePixelRatio || 1, 2), clear = phone() ? .8 : .66;
     preview.width = Math.round(w * r); preview.height = Math.round(h * r);
-    // The field sits in the top of the preview, clear of the fade the card's title sits on.
-    const clear = phone() ? .8 : .66, b = previewBounds(airportById(a.id), w / (h * clear)), bounds = [b[0], b[1], b[2], b[1] + (b[3] - b[1]) / clear], key = `${a.id}|${w}x${h}`;
+    const kind = mode, a = selected, d = drop && { ...drop }, m = mission;
+    let b, key;
+    if (kind === 'air') { const half = 6000; b = [d.x - half, d.z - half, d.x + half, d.z + half]; key = `air|${Math.round(d.x / 200)}|${Math.round(d.z / 200)}`; }
+    else if (kind === 'mission') { const rt = routeById.get(m.id), xs = rt.points.map(p => p[0]), zs = rt.points.map(p => p[1]), pad = 2500; b = [Math.min(...xs) - pad, Math.min(...zs) - pad, Math.max(...xs) + pad, Math.max(...zs) + pad]; key = `mission|${m.id}`; }
+    else { b = previewBounds(airportById(a.id), w / (h * clear)); key = `airport|${a.id}`; }
+    // Fit the subject into the clear top part of the preview, at the preview's aspect, clear of the title's fade.
+    const cw = b[2] - b[0], ch = b[3] - b[1], aspect = w / (h * clear), fw = Math.max(cw, ch * aspect), fh = fw / aspect, cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2;
+    const bounds = [cx - fw / 2, cz - fh / 2, cx + fw / 2, cz - fh / 2 + fh / clear];
+    key += `|${w}x${h}`;
     let img = images.preview.get(key);
     $('wm-preview-note').textContent = img ? '' : 'Charting…';
     if (!img) {
-      pctx.fillStyle = '#1b2227'; pctx.fillRect(0, 0, preview.width, preview.height);
-      img = await relief(bounds, Math.round(w * 1.25), Math.round(h * 1.25), { exaggeration: 1.6, contour: 20 });
+      pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.fillStyle = '#1b2227'; pctx.fillRect(0, 0, preview.width, preview.height);
+      img = await relief(bounds, Math.round(w * 1.25), Math.round(h * 1.25), { exaggeration: 1.6, contour: fw > 30000 ? 100 : fw > 12000 ? 50 : 20 });
       images.preview.set(key, img);
-      if (selected !== a) return;
+      if (mode !== kind || (kind === 'airport' && selected !== a) || (kind === 'mission' && mission !== m) || (kind === 'air' && (drop?.x !== d.x || drop?.z !== d.z))) return;
     }
     $('wm-preview-note').textContent = '';
-    const pview = { x: (bounds[0] + bounds[2]) / 2, z: (bounds[1] + bounds[3]) / 2, mpp: (bounds[2] - bounds[0]) / w };
+    const pview = { x: (bounds[0] + bounds[2]) / 2, z: (bounds[1] + bounds[3]) / 2, mpp: (bounds[2] - bounds[0]) / w }, to = (x, z) => project(pview, w, h, x, z);
     pctx.setTransform(r, 0, 0, r, 0, 0); pctx.imageSmoothingQuality = 'high';
     pctx.drawImage(img.canvas, 0, 0, w, h);
-    const tint = { golden: 'hsl(30 90% 55% / .16)', overcast: 'hsl(210 12% 60% / .22)' }[api.weather()];
-    if (tint) { pctx.fillStyle = tint; pctx.fillRect(0, 0, w, h); }
-    drawDiagram(pctx, airportById(a.id), (x, z) => project(pview, w, h, x, z), pview.mpp, true, runway);
+    const grade = (MAP_WEATHER[api.weather()] ?? MAP_WEATHER.clear).grade;
+    if (grade) { pctx.globalCompositeOperation = 'soft-light'; pctx.globalAlpha = grade.alpha; pctx.fillStyle = grade.color; pctx.fillRect(0, 0, w, h); pctx.globalAlpha = 1; pctx.globalCompositeOperation = 'source-over'; }
+    if (kind === 'airport') drawDiagram(pctx, airportById(a.id), to, pview.mpp, true, runway);
+    else if (kind === 'air') {
+      const [px, py] = to(drop.x, drop.z), reach = 3500 / pview.mpp, hd = drop.heading;
+      pctx.save(); pctx.setLineDash([6, 5]); pctx.lineWidth = 2; pctx.strokeStyle = 'hsl(77 88% 67%)'; pctx.beginPath(); pctx.moveTo(px, py); pctx.lineTo(px + Math.sin(hd) * reach, py - Math.cos(hd) * reach); pctx.stroke(); pctx.restore();
+      pctx.save(); pctx.translate(px, py); pctx.rotate(hd); pctx.fillStyle = 'hsl(77 88% 67%)'; pctx.strokeStyle = 'hsl(210 20% 6%)'; pctx.lineWidth = 1.5;
+      pctx.beginPath(); for (const [x, y] of [[0, -12], [2, -4], [11, 2], [11, 4], [2, 2], [1.5, 8], [5, 11], [5, 12.5], [0, 11], [-5, 12.5], [-5, 11], [-1.5, 8], [-2, 2], [-11, 4], [-11, 2], [-2, -4]]) pctx.lineTo(x, y);
+      pctx.closePath(); pctx.stroke(); pctx.fill(); pctx.restore();
+    } else {
+      const rt = routeById.get(m.id), colour = KIND_STYLE[m.kind][0];
+      pctx.save(); pctx.lineJoin = 'round'; pctx.lineCap = 'round'; pctx.beginPath(); rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); i ? pctx.lineTo(px, py) : pctx.moveTo(px, py); });
+      pctx.lineWidth = 5; pctx.strokeStyle = 'hsl(210 20% 6% / .55)'; pctx.stroke(); pctx.lineWidth = 2.5; pctx.strokeStyle = colour; pctx.stroke();
+      rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); pctx.beginPath(); pctx.arc(px, py, i ? 5 : 7, 0, Math.PI * 2); pctx.fillStyle = i ? colour : 'hsl(60 9% 96%)'; pctx.fill(); pctx.lineWidth = 2; pctx.strokeStyle = 'hsl(210 20% 6%)'; pctx.stroke(); });
+      pctx.restore();
+    }
   }
 
   // ---- Interaction ----------------------------------------------------------------------------------------------
@@ -293,20 +475,63 @@ export function createWorldMap(root, api) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
     view = clampView({ x: drag.view.x - dx * view.mpp, z: drag.view.z - dy * view.mpp, mpp: view.mpp }, width, height, inset()); draw();
   });
-  const endDrag = () => { if (drag?.moved) scheduleDetail(); drag = null; };
-  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+  // A click that did not drag drops an air start there.
+  canvas.addEventListener('pointerup', e => {
+    if (drag?.moved) scheduleDetail();
+    else if (drag) { const r = canvas.getBoundingClientRect(), [x, z] = unproject(view, width, height, e.clientX - r.left, e.clientY - r.top); if (inWorld(x, z, 1500)) dropAt(x, z); }
+    drag = null;
+  });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); animation = null;
     const r = canvas.getBoundingClientRect();
     view = zoomAbout(view, width, height, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * .0015), inset()); draw(); scheduleDetail();
   }, { passive: false });
-  canvas.addEventListener('dblclick', e => { const r = canvas.getBoundingClientRect(); setView(zoomAbout(view, width, height, e.clientX - r.left, e.clientY - r.top, 2.2, inset())); });
   const zoomCentre = f => { const ins = inset(); setView(zoomAbout(view, width, height, (width + (ins.left ?? 0) - (ins.right ?? 0)) / 2, (height + (ins.top ?? 0) - (ins.bottom ?? 0)) / 2, f, ins)); };
   $('wm-zoom-in').onclick = () => zoomCentre(2);
   $('wm-zoom-out').onclick = () => zoomCentre(.5);
   $('wm-back').onclick = () => close();
-  $('wm-fly').onclick = () => { const a = selected, rw = runway; close(false); api.fly(a.id, rw); };
-  $('wm-choose').onclick = () => { const a = selected, rw = runway; close(false); api.choose(a.id, rw); };
+  $('wm-fly').onclick = () => {
+    if (mode === 'air') { const d = drop, y = airStartHeight(api.heightAt, d.x, d.z, d.heading, d.agl); close(false); api.airStart(d.x, y, d.z, d.heading); return; }
+    if (mode === 'mission') { const id = mission.id; close(false); api.mission(id); return; }
+    const a = selected, rw = runway; close(false); api.fly(a.id, rw);
+  };
+  $('wm-choose').onclick = () => {
+    if (mode !== 'airport') { select(selected.id, runway); return; }
+    const a = selected, rw = runway; close(false); api.choose(a.id, rw);
+  };
+  // Layers: mission routes, and the weather's clouds.
+  const toggleLayer = (name, button) => { layers[name] = !layers[name]; button.setAttribute('aria-pressed', String(layers[name])); draw(); };
+  $('wm-layer-missions').onclick = e => toggleLayer('missions', e.currentTarget);
+  $('wm-layer-clouds').onclick = e => toggleLayer('clouds', e.currentTarget);
+  // Search: fields select, regions frame, places drop an air start over them.
+  const search = $('wm-search'), results = $('wm-results');
+  let found = [], active = -1;
+  function showResults() {
+    found = searchMap(search.value, { airports, regions, places: places.filter(p => p.kind !== 'region') }); active = found.length ? 0 : -1;
+    results.innerHTML = found.map((r, i) => `<li role="option" id="wm-result-${i}" aria-selected="${i === active}" data-index="${i}"><span class="wm-result-type ${r.type}"></span><strong>${esc(r.name)}</strong><small>${esc(r.detail)}</small></li>`).join('')
+      || (search.value.trim() ? '<li class="wm-empty">Nothing by that name</li>' : '');
+    results.hidden = !search.value.trim(); search.setAttribute('aria-expanded', String(!results.hidden));
+    search.setAttribute('aria-activedescendant', active >= 0 ? `wm-result-${active}` : '');
+    results.querySelectorAll('[data-index]').forEach(li => { li.onpointerdown = ev => { ev.preventDefault(); choose(found[Number(li.dataset.index)]); }; });
+  }
+  function choose(r) {
+    if (!r) return;
+    search.value = ''; results.hidden = true; search.setAttribute('aria-expanded', 'false'); search.blur();
+    if (r.type === 'airport') { select(r.id); focusAirport(selected); }
+    else if (r.type === 'region') $('wm-regions').querySelector(`[data-region="${r.id}"]`)?.click();
+    else { dropAt(r.x, r.z); setView(fitBounds([r.x - 9000, r.z - 7000, r.x + 9000, r.z + 7000], width, height, inset(), 30)); }
+  }
+  search.addEventListener('input', showResults);
+  search.addEventListener('blur', () => { results.hidden = true; search.setAttribute('aria-expanded', 'false'); });
+  search.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); if (search.value) { search.value = ''; showResults(); } else search.blur(); return; }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && found.length) {
+      e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length;
+      results.querySelectorAll('[data-index]').forEach((li, i) => li.setAttribute('aria-selected', String(i === active))); search.setAttribute('aria-activedescendant', `wm-result-${active}`);
+    } else if (e.key === 'Enter') { e.preventDefault(); choose(found[active]); }
+  });
   function renderRegions() {
     $('wm-regions').innerHTML = `<p>Regions</p><button data-region="world">${icon(ICONS.world)}<span><strong>Whole world</strong><small>${airports.length} airports</small></span></button>` +
       regions.map(r => `<button data-region="${r.id}"><i class="wm-swatch"></i><span><strong>${esc(r.name)}</strong><small>${r.airports.length} airport${r.airports.length === 1 ? '' : 's'} · ${esc(r.kind)}</small></span></button>`).join('');
@@ -323,8 +548,9 @@ export function createWorldMap(root, api) {
   // Arrow keys step through the airports from west to east; Enter flies.
   const order = () => [...airports].sort((a, b) => a.x - b.x);
   section.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (mode !== 'airport') select(selected.id, runway); else close(); return; }
     if (e.target.closest('.wm-card') && e.key !== 'Enter') return;
+    if (e.key === '/' ) { e.preventDefault(); search.focus(); return; }
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault(); const list = order(), i = list.indexOf(selected);
       select(list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length].id, undefined, true); pins.get(selected.id).focus({ preventScroll: true });
@@ -343,8 +569,8 @@ export function createWorldMap(root, api) {
   return {
     /** Opens on the whole world, then flies in to the selected field's region. */
     open() {
-      open = true; section.hidden = false; buildPins(); renderRegions(); width = 0; fit(); loadWorld();
-      const current = api.selected();
+      open = true; section.hidden = false; buildPins(); buildBadges(); renderRegions(); width = 0; fit(); loadWorld();
+      const current = api.selected(); mode = 'airport'; drop = null; mission = null;
       view = fitBounds(WORLD_BOUNDS, width, height, inset(), 10);
       select(current.id, current.runway);
       draw(); focusAirport(selected);
@@ -354,6 +580,11 @@ export function createWorldMap(root, api) {
     isOpen: () => open,
     /** Select an airport (and runway) on the open map, for captures and tests. */
     select: (id, rw) => { if (open) select(id, rw, true); },
+    /** An air start at (x, z), a mission's card, or a map layer, for captures and tests. */
+    dropAt: (x, z, heading) => { if (open) dropAt(x, z, heading); },
+    showMission: id => { if (open) showMission(id); },
+    layer: (name, on) => { if (open && name in layers && layers[name] !== on) $(`wm-layer-${name}`).click(); },
+    mode: () => mode,
     view: () => view && { ...view },
   };
 }

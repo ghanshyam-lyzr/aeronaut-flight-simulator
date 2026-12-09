@@ -1035,7 +1035,13 @@ const worldMap=createWorldMap($('menu-root'),{selected:()=>({id:selection.id,run
  weathers:()=>Object.entries(weatherData).map(([id,w])=>({id,...w})),weather:()=>settings.weather,setWeather:v=>setWeather(v,false),
  choose:(id,runway)=>{selection.select(id,runway);if(menuState.open){if(menuState.parkedAt!==`${selection.id}|${selection.runway}|${flight.type.id}`){parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();}mainMenu.refresh();$('menu-airport').focus({preventScroll:true});}sceneDirty=true;},
  fly:(id,runway)=>{selection.select(id,runway);closeMainMenu();runwayStart(selection.field);},
+ heightAt:world.heightAt,rotorcraft:()=>!!flight.type.flight.rotorcraft,aircraftName:id=>FLEET[id]?.name??id,missionBest:id=>missionProgress[id]??null,
+ mission:id=>{closeMainMenu();briefMission=id;showDialog('mission');},airStart:(x,y,z,heading)=>airStartAt(x,y,z,heading),
  closed:()=>{sceneDirty=true;mainMenu.refresh();$('menu-airport').focus({preventScroll:true});}});
+// A free-flight start in the air anywhere (the world map's air start): at cruise (hovering in a rotorcraft), flight assist on.
+function airStartAt(x,y,z,heading){closeMainMenu();cancelLanding(false);restart(false);const f=flight.type.flight,rotor=!!f.rotorcraft,s=flight.state,speed=rotor?0:f.cruiseSpeed;
+ s.position.set(x,y,z);Object.assign(s,{heading,pitch:0,bank:0,verticalSpeed:0,speed,throttle:rotor?f.hoverCollective:f.cruiseThrottle,spool:rotor?f.hoverCollective:f.cruiseThrottle,gearDown:rotor||!!flight.type.fixedGear,flaps:0,rotorSpeed:rotor?1:0});
+ s.velocity.set(Math.sin(heading)*speed,0,-Math.cos(heading)*speed);flight.setQuaternion();flight.syncAirspeed();flightMaxAlt=s.position.y;trailOrigin.copy(s.position);flightTrail.length=0;initialCamera=true;sceneDirty=true;}
 function parkForMenu(){menuState.parking=true;runwayStart(selection.field);menuState.parking=false;menuState.parkedAt=`${selection.id}|${selection.runway}|${flight.type.id}`;buildMenuHangar();sceneDirty=true;}
 // The hangar set (src/menu-hangar.js) stands around the parked aircraft while the menu is open.
 function aircraftRadius(){const id=flight.type.id;if(!menuState.radius[id]){menuBox.setFromObject(aircraft.group);menuState.radius[id]=Math.max(4,menuBox.getBoundingSphere(menuSphere).radius);}return menuState.radius[id];}
@@ -1143,5 +1149,5 @@ if(query.has('mission')&&missionById(query.get('mission'))){if(!catalogAvailabil
 if(menuFirst)openMainMenu();
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
-Object.assign(window.aeronaut,{openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
+Object.assign(window.aeronaut,{openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),dropOnMap:(x,z,heading)=>worldMap.dropAt(x,z,heading),missionOnMap:id=>worldMap.showMission(id),mapLayer:(name,on)=>worldMap.layer(name,on),mapMode:()=>worldMap.mode(),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
 $('pause-menu').onclick=()=>openMainMenu();document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();openMainMenu();});
