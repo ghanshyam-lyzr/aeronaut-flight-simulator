@@ -5,6 +5,7 @@ import { racer as type } from './racer-type.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
+import { slideCanopy } from './sliding-canopy.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -114,11 +115,12 @@ export function createRacer() {
   duct.rotation.x = Math.PI / 2; duct.position.set(0, -0.5, -3.3); duct.scale.set(1.3, 1, 1);
   const mouth = part(new THREE.CircleGeometry(0.17, 18), materials.dark); mouth.rotation.y = Math.PI; mouth.position.set(0, -0.5, -3.05); mouth.scale.set(1.3, 1, 1);
   ellipsoid(0, -0.48, -2.55, 0.27, 0.22, 0.75, materials.accent);
-  // Teardrop bubble canopy set well aft of the nose, with a faired spine running back to the fin.
+  // Teardrop bubble canopy set well aft of the nose, with a faired spine running back to the fin. It slides back when parked.
+  const canopy = new THREE.Group(); canopy.name = 'sliding canopy'; group.add(canopy);
   part(grid(22, 16, (u, v) => {
     const z = mix(-1.05, 0.85, u), r = 0.47 * Math.sin(Math.PI * Math.min(1, u ** 0.62)) + 0.005, a = v * Math.PI;
     return [Math.cos(a) * r * 0.86, 0.5 + Math.sin(a) * r, z];
-  }), materials.glass);
+  }), materials.glass, canopy);
   ring(-1.12, -1.04, materials.graphite, 0.02);
   ellipsoid(0, 0.4, 1.75, 0.2, 0.28, 1.35, materials.paint);
   // Wing-root fillet under the low wing.
@@ -216,12 +218,14 @@ export function createRacer() {
   let gearPosition = 0, flapAngle = 0, previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   const stance = mountTailSit(group, tyreDatum + D.wheel, D.mainZ, RACER_SIT);
+  let canopyOpening = 0;
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       rig.update(dt, state);
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
+      canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, 0.75);
       if (!state.crashed) for (const r of rotors) r.rotation.z += dt * (8 + spool * 155);
       // Gear travels in about three seconds; a fresh flight or the ground places it at once.
       const target = state.gearDown ? 1 : 0, fresh = (state.flightTime ?? 1) < 0.05;
@@ -252,6 +256,7 @@ export function createRacer() {
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get sit() { return stance.sit; },
+    get canopy() { return canopyOpening; },
     get lights() { return rig.lights; },
     setCockpit(enabled) { stance.root.visible = !enabled; },
     dispose() { disposeObject(stance.root); },
