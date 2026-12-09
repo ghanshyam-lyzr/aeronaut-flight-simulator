@@ -1563,13 +1563,15 @@ function hubField(group, airport, materials) {
     const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, half - d); group.add(light);
     edges.push(x * (W / 2 + 2.5), .9, half - d);
   }
-  const extra = buildHub(group, airport, { materials, localGround, vaultGeometry });
+  const { parts: extra, update } = buildHub(group, airport, { materials, localGround, vaultGeometry });
   const sock = windsock(group, -(W / 2 + 25), half - 160, materials);
   sock.rotation.y = airport.heading;
   batchStatic(group);
   group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group)));
   for (const { parent, object } of extra) parent.add(object);
-  return withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
+  const field = withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
+  // Its traffic moves every frame (not enumerable, like its group, so copies never carry it).
+  return Object.defineProperty(field, 'animate', { value: update });
 }
 
 // A field's buildings, surfaces and markings are left undrawn beyond AIRPORT_DRAWN,
@@ -2543,6 +2545,7 @@ export function createWorld(scene, renderer) {
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); }
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
+    for (const field of fields) field.animate?.(time);
     built.update(time);
   }
   setWeather('clear');

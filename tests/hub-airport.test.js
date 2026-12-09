@@ -35,3 +35,41 @@ test('every gate has an airliner on the apron, clear of the taxiways and runways
   // No two airliners overlap (737: 39.5 m long, 35.8 m span).
   for (const a of stands) for (const b of stands) if (a !== b) assert.ok(Math.abs(a.cross - b.cross) >= 36 || Math.abs(a.along - b.along) >= 40);
 });
+
+test('airliners land, taxi, park and take off on loops, moving smoothly and staying on the ground until they fly', async () => {
+  const { HUB_TRAFFIC, routeLegs, trafficPose } = await import('../src/hub-airport.js');
+  assert.equal(HUB_TRAFFIC.length, 3);
+  for (const route of HUB_TRAFFIC) {
+    const timing = routeLegs(route);
+    assert.ok(timing.moving > 120 && timing.period > timing.moving, `${route.name} runs a few minutes`);
+    let last = null, airborne = 0, onRunway = 0;
+    for (let t = -route.offset; t < timing.period - route.offset; t += .5) {
+      const p = trafficPose(route, t, timing);
+      if (!p.shown) { last = null; continue; }
+      for (const v of [p.cross, p.along, p.y, p.yaw, p.pitch]) assert.ok(Number.isFinite(v));
+      assert.ok(p.y >= -1e-9, 'never below the ground');
+      if (p.y > 1) airborne++;
+      if (p.y < 1 && Math.abs(p.cross) < 1 || Math.abs(p.cross + 1000) < 1) onRunway++;
+      if (p.y === 0) assert.equal(p.pitch, 0, `${route.name} level on the ground`);
+      if (p.y > 0 && p.y < 400 && route.name.startsWith('arrival')) assert.ok(p.pitch > 0 && p.pitch < .06, 'nose a little up on final');
+      if (last) {
+        const step = Math.hypot(p.cross - last.cross, p.along - last.along, p.y - last.y);
+        assert.ok(step <= 65, `${route.name} no faster than 130 m/s at ${t}`);
+      }
+      last = p;
+    }
+    assert.ok(airborne > 20 && onRunway > 20, `${route.name} flies and uses a runway`);
+    // It begins or ends at a stand on the apron, clear of the parked airliners.
+    const stand = route.points.find(p => p.hold > 30);
+    assert.ok(stand.cross > 300 && stand.cross < 400 && stand.along > 1100 && stand.along < 2300, `${route.name} stands on the apron`);
+  }
+  // Arrivals come down a 3° glide path to their runway; the departure rotates on 01R's centreline.
+  for (const route of HUB_TRAFFIC.filter(r => r.name.startsWith('arrival'))) {
+    const [final, touchdown] = route.points;
+    assert.ok(Math.abs(Math.atan2(final.y, touchdown.along - final.along) * 180 / Math.PI - 3) < .2, `${route.name} on a 3° glide`);
+    assert.equal(final.cross, touchdown.cross);
+  }
+  const departure = HUB_TRAFFIC.find(r => r.name.startsWith('departure'));
+  const lift = departure.points.findIndex(p => p.y > 0);
+  assert.equal(departure.points[lift - 1].cross, 0); assert.ok(departure.points[lift - 1].along > 1000 && departure.points[lift - 1].v > 70, 'rotates at speed on 01R');
+});

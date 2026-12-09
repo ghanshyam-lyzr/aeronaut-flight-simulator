@@ -32,3 +32,22 @@ Calmeterre International is drawn as a major hub by `src/hub-airport.js` (`build
 - Static parts are merged per material (`batchStatic`).
 - Lights, vehicles and the parked airliners are instanced: one draw per material for all 12 aircraft.
 - Like every field, it is undrawn beyond 40 km, except its light halos.
+
+## Milestone 2: traffic, paving, floodlights and signs
+
+| | Before | After |
+| --- | --- | --- |
+| Beside 01R, mid-morning | ![before](hub-airport-2/before-runway.png) | ![after](hub-airport-2/after-runway.png) |
+| Behind a 1.8 km final | ![before](hub-airport-2/before-final.png) | ![after](hub-airport-2/after-final.png) |
+| The apron | ![before](hub-airport-2/before-apron.png) | ![after](hub-airport-2/after-apron.png) |
+
+- **Traffic** (`HUB_TRAFFIC`, `routeLegs`, `trafficPose`): three airliners run loops, each a few minutes long.
+  - One departs from a remote stand, taxis down taxiway A, lines up on 01R, rolls, rotates at about 76 m/s and climbs out to the north.
+  - One flies a 3° approach from 12 km to 01R, rolls out, vacates and taxis to a stand.
+  - One lands on the parallel 01L, vacates onto taxiway B, crosses 01R at the hold bars and parks.
+  - Speeds change evenly along each leg. The nose follows the motion, pitches up with the climb, and sits a couple of degrees nose-up on final.
+  - They are instanced from the same baked 737 as the parked airliners and moved each frame by the field's `animate(time)`.
+- **Paving**: the apron and cargo apron are jointed concrete slabs, 5 m square, with grain and stains. Taxiways are asphalt with a worn centre lane. Both are canvas textures tiled every 20 m (`PAVE`).
+- **Floodlights**: five masts along the apron, each with a bank of lamps.
+- **Signs**: readable taxiway signs beside taxiway A at its junctions. Location signs are yellow on black, direction signs black on yellow, and runway signs white on red.
+
