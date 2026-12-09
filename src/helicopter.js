@@ -1,4 +1,5 @@
 import { createAircraftPaint } from './aircraft-paint.js';
+import { createBladeCone } from './rotor-cone.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -73,8 +74,9 @@ export function createHelicopter() {
   rod([0, 1.25, 0], [0, 2.2, 0], 0.11);
   const mainRotor = new THREE.Group(); mainRotor.name = 'main rotor'; mainRotor.position.set(0, 2.15, 0); group.add(mainRotor);
   part(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 16), materials.metal, mainRotor);
+  const mainBlades = [];
   for (let i = 0; i < 3; i++) {
-    const blade = new THREE.Group(); blade.rotation.y = i * Math.PI * 2 / 3; mainRotor.add(blade);
+    const blade = new THREE.Group(); blade.name = 'main blade'; blade.rotation.y = i * Math.PI * 2 / 3; mainRotor.add(blade); mainBlades.push(blade);
     const airfoil = part(new THREE.BoxGeometry(5.1, 0.045, 0.25), materials.ink, blade); airfoil.position.x = 2.75; airfoil.rotation.x = -0.08;
     const tip = part(new THREE.BoxGeometry(0.28, 0.048, 0.26), materials.signal, blade); tip.position.x = 5.16;
   }
@@ -103,10 +105,13 @@ export function createHelicopter() {
     for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
     part(merged, mat, group, name === 'glass' ? 'cabin glazing' : `helicopter ${name}`);
   }
+  const cone = createBladeCone(mainBlades, 0.58); // the Laret H4's hover collective
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.rescue] }), mainRotor, tailRotor,
+    get bladeCone() { return cone.angle; },
     update(dt, collective = 0.58, state = {}) {
       const rpm = Math.max(0, Math.min(1, state.rotorSpeed ?? 1));
+      cone.update(dt, collective, state);
       if (!state.crashed) { mainRotor.rotation.y = (mainRotor.rotation.y + dt * rpm * 38) % (2 * Math.PI); tailRotor.rotation.x = (tailRotor.rotation.x + dt * rpm * 130) % (2 * Math.PI); }
       sweep.material.opacity = state.crashed ? 0 : rpm * 0.055;
     },
