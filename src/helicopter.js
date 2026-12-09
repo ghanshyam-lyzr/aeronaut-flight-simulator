@@ -1,7 +1,11 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import { createBladeCone } from './rotor-cone.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createLightRig } from './aircraft-lights.js';
+import { batchStaticMeshes } from './static-batch.js';
+import { createHdKit } from './hd-kit.js';
+
+const mix = THREE.MathUtils.lerp;
 
 const palette = {
   shell: 'hsl(48, 18%, 89%)', rescue: 'hsl(9, 73%, 48%)', ink: 'hsl(205, 21%, 13%)',
@@ -9,109 +13,121 @@ const palette = {
 };
 const material = (color, roughness = 0.35, metalness = 0.25) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
-/** Original Laret H4 light helicopter. Metres; nose -Z, rotor axis +Y, tail +Z. */
+// Fuselage stations: z, half width, top height, bottom depth, centre height, exponent. A rounded glazed nose, a wide
+// five-seat cabin, the engine deck behind it and a waist that narrows into the tail boom.
+const HULL = [
+  [-2.95, 0.05, 0.05, 0.05, -0.15, 2], [-2.75, 0.55, 0.6, 0.55, -0.05, 2], [-2.2, 0.95, 1.0, 0.82, 0.05, 2.2],
+  [-1.3, 1.18, 1.15, 0.9, 0.1, 2.4], [0.2, 1.2, 1.2, 0.9, 0.12, 2.5], [1.2, 1.05, 1.15, 0.75, 0.2, 2.4],
+  [2.0, 0.6, 0.85, 0.4, 0.45, 2.2], [2.6, 0.33, 0.36, 0.3, 0.6, 2], [2.8, 0.31, 0.32, 0.29, 0.6, 2],
+];
+
+/** Original Laret H4 light helicopter, high-detail. Metres; nose -Z, rotor axis +Y, tail +Z. */
 export function createHelicopter() {
   const group = new THREE.Group();
   group.name = 'Laret H4 — A-LH04';
+  const physical = (color, roughness) => new THREE.MeshPhysicalMaterial({ color, roughness, metalness: 0.12, clearcoat: 0.9, clearcoatRoughness: 0.18, side: THREE.DoubleSide });
   const materials = {
-    paint: new THREE.MeshPhysicalMaterial({ color: palette.shell, roughness: 0.27, metalness: 0.12, clearcoat: 0.85 }),
-    rescue: new THREE.MeshPhysicalMaterial({ color: palette.rescue, roughness: 0.3, metalness: 0.15, clearcoat: 0.9 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: palette.glass, roughness: 0.07, metalness: 0.5, clearcoat: 1, envMapIntensity: 1.4, side: THREE.DoubleSide }),
+    paint: physical(palette.shell, 0.28), rescue: physical(palette.rescue, 0.3),
+    glass: new THREE.MeshPhysicalMaterial({ color: palette.glass, roughness: 0.05, metalness: 0.55, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }),
     ink: material(palette.ink), metal: material(palette.metal, 0.25, 0.85), signal: material(palette.signal),
   };
-  function part(geometry, mat, parent = group, name = '') {
-    const m = new THREE.Mesh(geometry, mat); m.name = name;
-    m.castShadow = m.receiveShadow = true; parent.add(m); return m;
-  }
-  function ellipsoid(x, y, z, sx, sy, sz, mat) {
-    const m = part(new THREE.SphereGeometry(1, 36, 24), mat);
-    m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m;
-  }
-  function rod(a, b, radius, mat = materials.metal, parent = group) {
-    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
-    const m = part(new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 10), mat, parent);
-    m.position.copy(start).add(end).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.sub(start).normalize()); return m;
-  }
-  function tube(points, radius, mat) {
-    return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), 30, radius, 8, false), mat);
-  }
-  // A broad, rounded cabin and a lower rescue-red belly; the glazing follows the cabin exactly.
-  ellipsoid(0, 0.05, -0.65, 1.27, 1.26, 2.2, materials.paint);
-  ellipsoid(0, -0.55, -0.7, 1.21, 0.65, 1.99, materials.rescue);
-  ellipsoid(0, 1.05, 0.45, 0.72, 0.65, 1.3, materials.rescue);
-  const hull = (theta, phi) => [1.285 * Math.sin(theta) * Math.sin(phi), 0.05 + 1.275 * Math.cos(theta), -0.65 - 2.218 * Math.sin(theta) * Math.cos(phi)];
-  function window(phi0, phi1, theta0 = 0.38, theta1 = 1.6) {
-    const vertices = [], indices = [], rows = 14, cols = 18;
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) vertices.push(...hull(THREE.MathUtils.lerp(theta0, theta1, i / rows), THREE.MathUtils.lerp(phi0, phi1, j / cols)));
-    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
-      const a = i * (cols + 1) + j, b = a + cols + 1; indices.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)); geo.setIndex(indices); geo.computeVertexNormals();
-    part(geo, materials.glass, group, 'cabin glazing');
-    for (const theta of [theta0, theta1]) tube(Array.from({ length: 13 }, (_, i) => hull(theta, THREE.MathUtils.lerp(phi0, phi1, i / 12))), 0.025, materials.ink);
-    for (const phi of [phi0, phi1]) tube(Array.from({ length: 10 }, (_, i) => hull(THREE.MathUtils.lerp(theta0, theta1, i / 9), phi)), 0.025, materials.ink);
-  }
-  window(-1.14, -0.025); window(0.025, 1.14);
-  window(1.23, 2.16, 0.55, 1.68); window(-2.16, -1.23, 0.55, 1.68);
+  for (const m of [materials.ink, materials.metal, materials.signal]) m.side = THREE.DoubleSide;
+  const kit = createHdKit(group, HULL), { part, skin, grid, rod, ellipsoid, porthole, surfaceGeometry } = kit;
+
+  // ── Cabin: white upper loft over a rescue-red lower half; wrap-around glazing, chin windows and door windows ────────
+  kit.fuselage(materials.paint, 56, 40);
+  part(skin(-2.85, 2.75, Math.PI + 0.12, Math.PI * 2 - 0.12, 0.006, 40, 16), materials.rescue);
+  part(skin(-2.92, -1.2, 0.08, Math.PI - 0.08, 0.012, 12, 24), materials.glass);
+  part(skin(-2.94, -1.18, Math.PI / 2 - 0.03, Math.PI / 2 + 0.03, 0.02, 6, 2), materials.ink); // centre post
+  part(skin(-1.24, -1.16, 0.08, Math.PI - 0.08, 0.02, 2, 20), materials.ink); // windscreen frame
   for (const side of [-1, 1]) {
-    rod([side * 1.25, -0.25, 0.1], [side * 1.25, -0.25, 0.4], 0.035, materials.ink);
-    // Long curved skids curl upwards at the front; their soles lie 1.6 m below the origin.
-    tube([[side * 1.2, -1.285, -2.35], [side * 1.3, -1.495, -1.95], [side * 1.3, -1.505, 0], [side * 1.3, -1.505, 1.8]], 0.06, materials.ink);
-    for (const z of [-1.1, 1]) rod([side * 0.7, -0.7, z], [side * 1.3, -1.5, z + 0.1], 0.065);
+    const at = a => side > 0 ? a : Math.PI - a;
+    part(porthole(-2.3, at(-0.45), 0.32, 0.22, 0.012, 3), materials.glass); // chin window
+    part(porthole(-0.6, at(0.3), 0.42, 0.34, 0.012, 5), materials.glass); // front door
+    part(porthole(0.45, at(0.3), 0.36, 0.3, 0.012, 5), materials.glass); // rear door
+    for (const [z0, z1] of [[-1.1, -0.1], [-0.05, 0.9]]) for (const [s0, s1, a0, a1] of [[z0, z0 + 0.03, -0.6, 0.75], [z1 - 0.03, z1, -0.6, 0.75], [z0, z1, 0.72, 0.75], [z0, z1, -0.6, -0.57]]) {
+      part(skin(s0, s1, Math.min(at(a0), at(a1)), Math.max(at(a0), at(a1)), 0.009, 2, 2), materials.ink); // door seams
+    }
+    rod([side * 1.2, -0.45, -0.45], [side * 1.2, -0.45, 0.3], 0.025, materials.metal); // step
   }
-  // Tapered tail boom, fin, horizontal stabilizer and a visible anti-torque rotor.
-  const boom = part(new THREE.CylinderGeometry(0.14, 0.48, 5.2, 24), materials.paint);
-  boom.position.set(0, 0.52, 3.8); boom.rotation.x = Math.PI / 2 - 0.055;
-  const finShape = new THREE.Shape();
-  finShape.moveTo(5.3, 0.6); finShape.lineTo(6.5, 2.5); finShape.lineTo(6.9, 2.5); finShape.lineTo(6.65, -0.1); finShape.closePath();
-  const finGeometry = new THREE.ExtrudeGeometry(finShape, { depth: 0.1, bevelEnabled: false });
-  // Shape X is tail Z, shape Y is world Y.
-  finGeometry.rotateY(-Math.PI / 2);
-  part(finGeometry, materials.rescue);
-  const stabilizer = part(new THREE.BoxGeometry(2.6, 0.075, 0.6), materials.rescue);
-  stabilizer.position.set(0, 0.55, 5.3);
-  rod([0, 1.25, 0], [0, 2.2, 0], 0.11);
+
+  // ── Engine deck: a cowling hump with intake grilles, an exhaust, the mast fairing and a swashplate ───────────────────
+  kit.pod({ y: 1.18, z0: -0.5, z1: 2.4, w: 0.62, top: 0.42, bottom: 0.2, nose: 0.25, tail: 0.4, open: 0.2, rows: 24, cols: 20 }, materials.paint);
+  for (const side of [-1, 1]) ellipsoid([side * 0.6, 1.25, 0.6], [0.05, 0.16, 0.42], materials.ink, group, [12, 8]);
+  rod([0.25, 1.35, 1.9], [0.32, 1.5, 2.55], 0.13, materials.metal); // exhaust
+  ellipsoid([0, 1.62, 0], [0.32, 0.22, 0.45], materials.paint, group, [16, 10]);
+  rod([0, 1.6, 0], [0, 2.1, 0], 0.09, materials.metal);
+  part(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20).translate(0, 1.9, 0), materials.metal);
+
+  // ── Tapered tail boom with a red band, swept fin with a tail skid, stabiliser with red endplates ────────────────────
+  part(grid(20, 20, (u, v) => {
+    const z = mix(2.4, 6.75, u), r = mix(0.32, 0.13, u), a = v * Math.PI * 2;
+    return new THREE.Vector3(r * Math.cos(a), mix(0.62, 0.92, u) + r * Math.sin(a), z);
+  }), materials.paint);
+  part(grid(4, 20, (u, v) => {
+    const z = mix(4.2, 4.6, u), r = mix(0.24, 0.225, u) + 0.006, a = v * Math.PI * 2;
+    return new THREE.Vector3(r * Math.cos(a), mix(0.8, 0.83, u) + r * Math.sin(a), z);
+  }), materials.rescue);
+  const fin = { thick: 0.12, vertical: true, side: 1, section: t => ({ x: 0, y: 0.75 + t * 1.55, z: 5.85 + t * 0.7, chord: mix(0.95, 0.5, t) }) };
+  part(surfaceGeometry(fin, 0, 1, 0, 1, 8, 24), materials.rescue);
+  part(surfaceGeometry({ ...fin, section: t => ({ x: 0, y: 0.8 - t * 0.6, z: 6.0 + t * 0.25, chord: mix(0.75, 0.45, t) }) }, 0, 1, 0, 1, 4, 20), materials.rescue);
+  rod([0, 0.2, 6.35], [0, 0.0, 6.6], 0.025, materials.metal); // tail skid
+  for (const side of [-1, 1]) {
+    part(surfaceGeometry({ thick: 0.12, side, section: t => ({ x: mix(0.1, 1.25, t), y: 0.78, z: 5.15 + t * 0.08, chord: 0.62 }) }, 0, 1, 0, 1, 4, 20), materials.paint);
+    part(surfaceGeometry({ thick: 0.1, vertical: true, side, section: t => ({ x: 1.27, y: 0.55 + t * 0.55, z: 5.1 + t * 0.12, chord: 0.7 }) }, 0, 1, 0, 1, 2, 20), materials.rescue);
+  }
+
+  // ── Skids: soles 1.6 m below the origin, curling up at the front, on two arched cross tubes ───────────────────────
+  for (const side of [-1, 1]) {
+    const path = new THREE.CatmullRomCurve3([[1.18, -1.28, -2.3], [1.27, -1.48, -1.95], [1.28, -1.54, -1.4], [1.28, -1.54, 0.6], [1.28, -1.54, 1.75]].map(([x, y, z]) => new THREE.Vector3(side * x, y, z)));
+    part(new THREE.TubeGeometry(path, 32, 0.06, 10, false), materials.ink);
+    for (const z of [-1.05, 0.95]) {
+      const arch = new THREE.CatmullRomCurve3([[0.55, -0.72, z], [1.05, -0.95, z + 0.02], [1.28, -1.5, z + 0.06]].map(([x, y, zz]) => new THREE.Vector3(side * x, y, zz)));
+      part(new THREE.TubeGeometry(arch, 12, 0.055, 8, false), materials.metal);
+    }
+  }
+  ellipsoid([0, -0.88, -0.3], [0.55, 0.08, 0.5], materials.ink, group, [12, 6]); // cargo hook fairing
+
+  // ── Main rotor: hub, three tapered blades with signal tips, and the faint sweep disc; a two-by-two tail rotor ──────
   const mainRotor = new THREE.Group(); mainRotor.name = 'main rotor'; mainRotor.position.set(0, 2.15, 0); group.add(mainRotor);
-  part(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 16), materials.metal, mainRotor);
+  part(new THREE.CylinderGeometry(0.24, 0.3, 0.22, 16), materials.metal, mainRotor);
+  part(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 0.8, 1).translate(0, 0.14, 0), materials.metal, mainRotor);
+  const planform = new THREE.Shape();
+  planform.moveTo(0.25, -0.1); planform.lineTo(0.8, -0.16); planform.lineTo(5.0, -0.15); planform.lineTo(5.3, -0.06); planform.lineTo(5.3, 0.1); planform.lineTo(0.8, 0.13); planform.lineTo(0.25, 0.08); planform.closePath();
   const mainBlades = [];
   for (let i = 0; i < 3; i++) {
     const blade = new THREE.Group(); blade.name = 'main blade'; blade.rotation.y = i * Math.PI * 2 / 3; mainRotor.add(blade); mainBlades.push(blade);
-    const airfoil = part(new THREE.BoxGeometry(5.1, 0.045, 0.25), materials.ink, blade); airfoil.position.x = 2.75; airfoil.rotation.x = -0.08;
-    const tip = part(new THREE.BoxGeometry(0.28, 0.048, 0.26), materials.signal, blade); tip.position.x = 5.16;
+    part(new THREE.ExtrudeGeometry(planform, { depth: 0.045, bevelEnabled: false, curveSegments: 2 }).translate(0, 0, -0.022).rotateX(Math.PI / 2).rotateX(-0.06), materials.ink, blade);
+    const tip = part(new THREE.BoxGeometry(0.3, 0.05, 0.26), materials.signal, blade); tip.position.x = 5.12;
   }
   const sweep = part(new THREE.RingGeometry(0.8, 5.3, 64), new THREE.MeshBasicMaterial({ color: palette.ink, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }), group, 'rotor sweep');
   sweep.rotation.x = -Math.PI / 2; sweep.position.y = 2.15; sweep.castShadow = false;
   const tailRotor = new THREE.Group(); tailRotor.name = 'tail rotor'; tailRotor.position.set(0.35, 0.95, 6.45); group.add(tailRotor);
-  rod([-0.2, 0, 0], [0.15, 0, 0], 0.1, materials.metal, tailRotor);
+  rod([-0.25, 0, 0], [0.12, 0, 0], 0.08, materials.metal, tailRotor);
   for (let i = 0; i < 4; i++) {
-    const blade = part(new THREE.BoxGeometry(0.045, 0.88, 0.14), materials.ink, tailRotor);
+    const blade = part(new THREE.BoxGeometry(0.04, 0.88, 0.13), i % 2 ? materials.ink : materials.ink, tailRotor);
     blade.rotation.x = i * Math.PI / 2;
-    blade.position.set(0.12, Math.cos(blade.rotation.x) * 0.45, Math.sin(blade.rotation.x) * 0.45);
+    blade.position.set(0.1, Math.cos(blade.rotation.x) * 0.45, Math.sin(blade.rotation.x) * 0.45);
   }
-  // Merge only the static hull by material; rotors remain independently animated.
-  group.updateMatrixWorld(true);
-  for (const [name, mat] of Object.entries(materials)) {
-    const meshes = group.children.filter(m => m.isMesh && m.material === mat);
-    const geometries = meshes.map(m => {
-      let geo = m.geometry.clone().applyMatrix4(m.matrix);
-      if (geo.index) { const indexed = geo; geo = indexed.toNonIndexed(); indexed.dispose(); }
-      geo.deleteAttribute('uv');
-      return geo;
-    });
-    if (!geometries.length) continue;
-    const merged = mergeGeometries(geometries);
-    geometries.forEach(geo => geo.dispose());
-    for (const m of meshes) { group.remove(m); m.geometry.dispose(); }
-    part(merged, mat, group, name === 'glass' ? 'cabin glazing' : `helicopter ${name}`);
-  }
+
+  // ── Lights: red and green on the stabiliser endplates, a white tail light and a red beacon on the cowling ──────────
+  const rig = createLightRig(group, 4);
+  rig.light('nav', '#ff4534', -1.33, 0.85, 5.2, 0.8);
+  rig.light('nav', '#56ff8a', 1.33, 0.85, 5.2, 0.8);
+  rig.light('nav', '#fff6df', 0, 0.95, 6.8, 0.6);
+  rig.light('beacon', '#ff3a2a', 0, 1.64, 1.7, 1.2);
+
+  batchStaticMeshes(group);
+  group.children.find(o => o.isMesh && o.material === materials.glass).name = 'cabin glazing';
   const cone = createBladeCone(mainBlades, 0.58); // the Laret H4's hover collective
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.rescue] }), mainRotor, tailRotor,
     get bladeCone() { return cone.angle; },
+    get lights() { return rig.lights; },
     update(dt, collective = 0.58, state = {}) {
       const rpm = Math.max(0, Math.min(1, state.rotorSpeed ?? 1));
       cone.update(dt, collective, state);
+      rig.update(dt, state);
       if (!state.crashed) { mainRotor.rotation.y = (mainRotor.rotation.y + dt * rpm * 38) % (2 * Math.PI); tailRotor.rotation.x = (tailRotor.rotation.x + dt * rpm * 130) % (2 * Math.PI); }
       sweep.material.opacity = state.crashed ? 0 : rpm * 0.055;
     },
@@ -120,7 +136,6 @@ export function createHelicopter() {
   };
 }
 
-/** Camera-local helicopter panel: open glazing and live telemetry, with every surface beyond the 1 m near plane. */
 export function createHelicopterCockpit() {
   const cockpit = new THREE.Group(); cockpit.name = 'Laret H4 — cockpit';
   const ink = material(palette.ink, 0.8, 0.1), metal = material(palette.metal, 0.3, 0.65);
