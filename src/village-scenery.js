@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
 import { WATER_LEVEL } from './regions.js';
-import { villageSquares, quays, QUAY } from './villages.js';
+import { villageSquares, quays, villageCharacter, QUAY } from './villages.js';
 
 const plain = (color, options = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...options });
 
@@ -76,7 +76,8 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
   const group = new THREE.Group(); group.name = 'village character';
   const squares = villageSquares(), list = quays(), trees = [];
   const m = { stone: plain(0xd2cab8, { roughness: .95 }), water: plain(0x3c8f9e, { roughness: .2, metalness: .3 }), bronze: plain(0x6b5a2e, { roughness: .5, metalness: .6 }),
-    wall: plain(0x9a9384, { roughness: 1 }), apron: plain(0xc8c1b0, { roughness: 1 }) };
+    wall: plain(0x9a9384, { roughness: 1 }), apron: plain(0xc8c1b0, { roughness: 1 }), timber: plain(0x6b4a2c, { roughness: .85 }), shingle: plain(0x4e3f33, { roughness: .9, side: THREE.DoubleSide }),
+    deck: plain(0x8b6b45, { roughness: .9 }), yard: plain(0xa89d8a, { roughness: 1 }) };
   // Paving: a disc from under the ground to just over it, so a slope shows a low kerb.
   group.add(instanced('village squares', squares, new THREE.CylinderGeometry(1, 1, 1, 28).translate(0, .5, 0), plain(0xb9b3a5, { roughness: 1 }),
     (s, d) => { d.position.y = s.y - 3; d.scale.set(s.radius, 3.45, s.radius); }));
@@ -89,7 +90,50 @@ export function buildVillageCharacter(scene, { plant = null } = {}) {
     parts.add(new THREE.BoxGeometry(q.length, q.deck - bed, QUAY.width).translate(0, (q.deck - bed) / 2 - .15, QUAY.width / 2 + 1), m.apron, q.x, bed, q.z, ry);
     for (const [x, z] of q.trees) { const t = (x * 7 + z * 13) % 1; trees.push([x, groundHeight(x, z) - 2, z, .7 + Math.abs(t) * .3, Math.abs(t), 1, .8]); }
   }
+  // Each village's own: a market hall by the square, a walled churchyard with a lychgate, a boathouse and a bathing jetty by the lake.
+  const characters = villageCharacter();
+  const gable = (w, rise, l) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.6, 0, -.6, .6, 0, -.6, 0, .55, -.6, -.6, 0, .6, 0, .55, .6, .6, 0, .6, -.6, 0, -.6, 0, .55, -.6, 0, .55, .6, -.6, 0, -.6, 0, .55, .6, -.6, 0, .6, .6, 0, -.6, .6, 0, .6, 0, .55, .6, .6, 0, -.6, 0, .55, .6, 0, .55, -.6]), 3)); g.computeVertexNormals(); return g.scale(w / 1.2, rise / .55, l / 1.2); };
+  for (const c of characters) {
+    if (c.hall) {
+      const h = c.hall;
+      parts.add(new THREE.BoxGeometry(h.w + 2, .4, h.d + 2).translate(0, .2, 0), m.stone, h.x, h.y, h.z, h.rot);
+      for (const px of [-h.w / 2 + 1, 0, h.w / 2 - 1]) for (const pz of [-h.d / 2 + 1, h.d / 2 - 1]) parts.add(new THREE.CylinderGeometry(.2, .22, 3.6, 7).translate(px, 2.2, pz), m.timber, h.x, h.y, h.z, h.rot);
+      parts.add(new THREE.BoxGeometry(h.w + .6, .35, .35).translate(0, 4.1, -h.d / 2 + 1), m.timber, h.x, h.y, h.z, h.rot);
+      parts.add(new THREE.BoxGeometry(h.w + .6, .35, .35).translate(0, 4.1, h.d / 2 - 1), m.timber, h.x, h.y, h.z, h.rot);
+      parts.add(gable(h.d + 2.6, (h.d + 2.6) * .42, h.w + 2.6).rotateY(Math.PI / 2).translate(0, 4.2, 0), m.shingle, h.x, h.y, h.z, h.rot);
+    }
+    if (c.yard) {
+      const y = c.yard, g = groundHeight(y.x, y.z), n = 28;
+      for (let i = 0; i < n; i++) {
+        const a = (i + .5) / n * Math.PI * 2, da = Math.abs(((a - y.gate + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+        if (da < .17) continue;
+        const wx = y.x + Math.cos(a) * y.radius, wz = y.z + Math.sin(a) * y.radius, wy = groundHeight(wx, wz);
+        parts.add(new THREE.BoxGeometry(Math.PI * 2 * y.radius / n + .25, 1.6, .45).translate(0, .5, 0), m.yard, wx, wy - .3, wz, -a);
+      }
+      // The lychgate: two posts and a little gabled roof over the gap.
+      const gx = y.x + Math.cos(y.gate) * y.radius, gz = y.z + Math.sin(y.gate) * y.radius, gy = groundHeight(gx, gz), ry = -y.gate;
+      for (const side of [-1.4, 1.4]) parts.add(new THREE.BoxGeometry(.3, 2.8, .3).translate(side, 1.4, 0), m.timber, gx, gy - .2, gz, ry);
+      parts.add(gable(2.2, .9, 3.8).translate(0, 2.8, 0), m.shingle, gx, gy - .2, gz, ry + Math.PI / 2);
+      void g;
+    }
+    if (c.boathouse) {
+      const b = c.boathouse;
+      parts.add(new THREE.BoxGeometry(b.w, 3.6, b.d).translate(0, 1.8, 0), m.timber, b.x, b.y, b.z, b.rot);
+      parts.add(gable(b.w + 1.2, (b.w + 1.2) * .5, b.d + 1).translate(0, 3.6, 0), m.shingle, b.x, b.y, b.z, b.rot);
+    }
+    if (c.jetty) {
+      const j = c.jetty, [dx, dz] = j.dir, ry = Math.atan2(dx, dz), bed = WATER_LEVEL - 3.5;
+      parts.add(new THREE.BoxGeometry(2.4, .22, j.length).translate(0, 0, j.length / 2), m.deck, j.x, j.deck, j.z, ry);
+      for (let t = 2; t < j.length; t += 4) for (const side of [-1, 1]) parts.add(new THREE.CylinderGeometry(.12, .12, j.deck - bed, 5).translate(side * 1.05, (j.deck - bed) / 2, t), m.timber, j.x, bed, j.z, ry);
+    }
+  }
   group.add(...parts.meshes('village landmarks'));
+  // Benches round the fountain, a bus shelter at the rim, yews in the churchyards.
+  const benchGeometry = mergeGeometries([new THREE.BoxGeometry(2, .08, .5).translate(0, .45, 0), new THREE.BoxGeometry(2, .5, .06).translate(0, .75, -.25), ...[-.85, .85].map(x => new THREE.BoxGeometry(.08, .45, .45).translate(x, .22, 0))].map(g => g.toNonIndexed().deleteAttribute('uv')));
+  group.add(instanced('village benches', characters.flatMap(c => { const s = squares.find(s => s.village === c.village); return c.benches.map(b => ({ ...b, y: s.y + .45 })); }), benchGeometry, plain(0x5a4630, { roughness: .8 }), (b, d) => { d.position.y = b.y; d.rotation.y = b.rot; }));
+  const shelterGeometry = mergeGeometries([new THREE.BoxGeometry(4, 2.4, .1).translate(0, 1.2, -1), ...[-2, 2].map(x => new THREE.BoxGeometry(.1, 2.4, 2).translate(x, 1.2, 0)), new THREE.BoxGeometry(4.6, .15, 2.6).translate(0, 2.5, 0), new THREE.BoxGeometry(3.6, .4, .4).translate(0, .6, -.6)].map(g => g.toNonIndexed().deleteAttribute('uv')));
+  group.add(instanced('bus shelters', characters.filter(c => c.shelter).map(c => c.shelter), shelterGeometry, plain(0x7f9398, { roughness: .4, metalness: .4 }), (p, d) => { d.position.y = p.y; d.rotation.y = p.rot; }));
+  group.add(instanced('churchyard yews', characters.filter(c => c.yard).flatMap(c => c.yard.yews.map(([x, z], i) => ({ x, z, i }))), new THREE.ConeGeometry(1.5, 7, 7).translate(0, 3.5, 0), plain(0x2a4a24, { roughness: 1 }), (p, d) => { d.position.y = groundHeight(p.x, p.z) - .3; const s = .85 + (p.i % 3) * .12; d.scale.set(s, s, s); }));
   // Lamps on the squares and quays, bollards and boats along the quays.
   const lamps = [...squares.flatMap(s => s.lamps.map(([x, z]) => ({ x, z, y: s.y + .45 }))), ...list.flatMap(q => q.lamps.map(([x, z]) => ({ x, z, y: q.deck })))];
   group.add(instanced('village lamps', lamps, lampGeometry(), plain(0x2f3a30, { roughness: .6, metalness: .3 }), (p, d) => { d.position.y = p.y; }));

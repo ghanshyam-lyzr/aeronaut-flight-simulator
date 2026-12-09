@@ -4,7 +4,7 @@
 // bollards, lamps and moored boats. village-scenery.js draws them; world.js
 // keeps houses off the squares; the tests read the same numbers.
 import { groundHeight, hash } from './terrain.js';
-import { VILLAGES, WATER_LEVEL } from './regions.js';
+import { VILLAGES, WATER_LEVEL, LANDMARKS } from './regions.js';
 import { CHURCHES } from './landmarks.js';
 import { inCity } from './city.js';
 
@@ -109,4 +109,65 @@ export function quays() {
     quayList.push({ village: v, x, z, dir: [dx, dz], along: [ax, az], length: QUAY.length, deck, bollards, lamps, boats, trees });
   }
   return quayList;
+}
+
+// Names for the villages no landmark names (an original fictional world).
+const NAMES = Object.freeze(['Lanzac', 'Brisette', 'Azure-le-Haut', 'Serein-Plage', 'Haut-Verdance', 'Col-Vert', 'Beaurive', 'Rochenoire', 'Les Tables', 'Saules', 'Pré-Long',
+  'Val-Blanc', 'Prés-Hauts', 'Calme-Amont', 'Les Prés', 'Aurin-Plage', 'Côte-Rousse', 'Lisse-Haut', 'Écueils', 'Sorre-Bas', 'Puy-Rouge', 'Cendre-Haut', 'Fontvieille', 'Montreval', 'Clairmont', 'Saint-Loup']);
+/** A village's name: its landmark's, or one of the kit's. */
+export function villageName(v) {
+  const [x, z] = VILLAGES[v], landmark = LANDMARKS.find(l => ['village', 'town', 'island'].includes(l.type) && Math.hypot(l.x - x, l.z - z) < 300);
+  return landmark ? landmark.name : NAMES[v % NAMES.length];
+}
+
+// What makes a village its own: a market hall by the square, a walled churchyard
+// with yews and a lychgate, or (by the lake) a boathouse and a bathing jetty;
+// every village with a square gets benches round its fountain and a bus shelter.
+export const CHARACTER = Object.freeze({ hall: Object.freeze([18, 10]), yard: 22, yews: 6, benches: 4, jetty: 40, jettyOff: 60 });
+
+let characterList = null;
+/**
+ * Each village's character (none in the city): { village, name, kind ('market',
+ * 'churchyard', 'lakeside' or 'plain'), hall, yard, boathouse, jetty, benches,
+ * shelter }, the same on every call.
+ */
+export function villageCharacter() {
+  if (characterList) return characterList;
+  characterList = [];
+  const squares = villageSquares(), quayList = quays();
+  VILLAGES.forEach(([cx, cz], v) => {
+    if (inCity(cx, cz)) return;
+    const k = q => hash(v * 131 + q, 2203 + q * 5), square = squares.find(s => s.village === v) ?? null, quay = quayList.find(q => q.village === v) ?? null;
+    const church = CHURCHES.find(c => c.village === v) ?? null;
+    const kind = quay ? 'lakeside' : k(1) < .42 ? 'market' : k(1) < .78 && church ? 'churchyard' : 'plain';
+    const out = { village: v, name: villageName(v), kind, hall: null, yard: null, boathouse: null, jetty: null, benches: [], shelter: null };
+    if (square) {
+      const away = church ? Math.atan2(square.z - church.z, square.x - church.x) : k(2) * Math.PI * 2;
+      // Benches face the fountain from four sides; the shelter stands at the rim, off to one side.
+      for (let i = 0; i < CHARACTER.benches; i++) { const a = away + Math.PI / 4 + i * Math.PI / 2; out.benches.push({ x: square.x + Math.cos(a) * 7, z: square.z + Math.sin(a) * 7, rot: Math.atan2(-Math.cos(a), -Math.sin(a)) }); }
+      const sa = away + .95, sx = square.x + Math.cos(sa) * (square.radius + 4), sz = square.z + Math.sin(sa) * (square.radius + 4);
+      if (groundHeight(sx, sz) >= 28) out.shelter = { x: sx, z: sz, rot: Math.atan2(-Math.cos(sa), -Math.sin(sa)), y: groundHeight(sx, sz) };
+      if (kind === 'market') {
+        const hx = square.x + Math.cos(away) * (square.radius + 14), hz = square.z + Math.sin(away) * (square.radius + 14), y = level(hx, hz, 11, 3);
+        if (y !== null) out.hall = { x: hx, z: hz, y, rot: Math.atan2(-Math.cos(away), -Math.sin(away)), w: CHARACTER.hall[0], d: CHARACTER.hall[1] };
+      }
+    }
+    if (kind === 'churchyard' && church) {
+      // Yews along either side of the nave, the lychgate toward the square.
+      const yews = [];
+      for (let i = 0; i < CHARACTER.yews; i++) { const side = i % 2 ? 1 : -1, a = church.heading + side * Math.PI / 2 + (Math.floor(i / 2) - 1) * .55; yews.push([church.x + Math.sin(a) * 17, church.z - Math.cos(a) * 17]); }
+      out.yard = { x: church.x, z: church.z, y: church.y, radius: CHARACTER.yard, gate: square ? Math.atan2(square.z - church.z, square.x - church.x) : church.heading, yews };
+    }
+    if (quay) {
+      const [dx, dz] = quay.dir, [ax, az] = quay.along, end = quay.length / 2 + 9;
+      out.boathouse = { x: quay.x + ax * end + dx * 7, z: quay.z + az * end + dz * 7, y: quay.deck, rot: Math.atan2(dx, dz), w: 8, d: 12 };
+      // The bathing jetty: from the shore beyond the quay's other end, straight out over the water.
+      const t = -quay.length / 2 - CHARACTER.jettyOff;
+      let u = 40;
+      while (u > -40 && groundHeight(quay.x + ax * t + dx * u, quay.z + az * t + dz * u) >= WATER_LEVEL + 1) u -= 2;
+      if (u > -40) out.jetty = { x: quay.x + ax * t + dx * (u + 4), z: quay.z + az * t + dz * (u + 4), dir: [-dx, -dz], length: CHARACTER.jetty, deck: WATER_LEVEL + 1.1 };
+    }
+    characterList.push(out);
+  });
+  return characterList;
 }

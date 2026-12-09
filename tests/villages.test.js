@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { villageSquares, onSquare, quays, SQUARE, QUAY } from '../src/villages.js';
+import { villageSquares, onSquare, quays, villageCharacter, villageName, SQUARE, QUAY, CHARACTER } from '../src/villages.js';
 import { buildVillageCharacter } from '../src/village-scenery.js';
 import { buildVillages, villageStreets, STREETS } from '../src/world.js';
 import { groundHeight } from '../src/terrain.js';
@@ -76,11 +76,51 @@ test('no house stands on a square, and each village\'s main street is wider and 
 test('the squares and quays are a dozen draws, the boats and lamps instanced', () => {
   const scene = new THREE.Scene(), group = buildVillageCharacter(scene), meshes = [];
   group.traverse(o => { if (o.isMesh) meshes.push(o); });
-  assert.ok(meshes.length <= 14, `${meshes.length} draws`);
+  assert.ok(meshes.length <= 20, `${meshes.length} draws`);
   const by = name => meshes.find(m => m.name === name);
   assert.equal(by('village squares').count, squares.length);
   assert.equal(by('moored boats').count, list.reduce((n, q) => n + q.boats.length, 0));
   assert.equal(by('quay bollards').count, list.reduce((n, q) => n + q.bollards.length, 0));
   assert.equal(by('village lamps').count, squares.length * SQUARE.lamps + list.reduce((n, q) => n + q.lamps.length, 0));
   assert.ok(meshes.filter(m => m.name === 'village landmarks').length >= 3, 'fountains, memorials and quays merged by material');
+});
+
+test('each village has a character of its own: a market hall, a walled churchyard with yews, or a boathouse and jetty by the lake', () => {
+  const list = villageCharacter(), kinds = Object.fromEntries(['market', 'churchyard', 'lakeside', 'plain'].map(k => [k, list.filter(v => v.kind === k)]));
+  assert.ok(list.length >= VILLAGES.length - 1 && new Set(list.map(v => v.village)).size === list.length);
+  assert.ok(kinds.market.length >= 5 && kinds.churchyard.length >= 3 && kinds.lakeside.length === QUAY.villages.length, JSON.stringify(Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, l.length]))));
+  for (const v of list) {
+    assert.ok(v.name.length > 2 && v.name === villageName(v.village));
+    assert.ok(!inCity(...VILLAGES[v.village]));
+    const square = squares.find(s => s.village === v.village);
+    if (square) {
+      assert.equal(v.benches.length, CHARACTER.benches);
+      for (const b of v.benches) assert.ok(Math.hypot(b.x - square.x, b.z - square.z) < square.radius - 2, 'benches on the square');
+      if (v.shelter) assert.ok(Math.hypot(v.shelter.x - square.x, v.shelter.z - square.z) > square.radius && Math.hypot(v.shelter.x - square.x, v.shelter.z - square.z) < square.radius + 8, 'the shelter at the rim');
+    } else assert.ok(!v.hall && !v.benches.length && !v.shelter);
+    if (v.hall) {
+      assert.equal(v.kind, 'market');
+      assert.ok(Math.hypot(v.hall.x - square.x, v.hall.z - square.z) > square.radius + 5, 'the hall beside the square, not on it');
+      const spread = [0, 1, 2, 3].map(i => groundHeight(v.hall.x + Math.cos(i * Math.PI / 2) * 9, v.hall.z + Math.sin(i * Math.PI / 2) * 9));
+      assert.ok(Math.max(...spread) - Math.min(...spread) <= 3.5 && Math.min(...spread) >= 28, 'the hall on level dry ground');
+    }
+    if (v.yard) {
+      assert.equal(v.kind, 'churchyard');
+      const church = CHURCHES.find(c => c.village === v.village);
+      assert.ok(church && v.yard.x === church.x && v.yard.z === church.z && v.yard.radius === CHARACTER.yard);
+      assert.equal(v.yard.yews.length, CHARACTER.yews);
+      for (const [x, z] of v.yard.yews) assert.ok(Math.hypot(x - church.x, z - church.z) < v.yard.radius - 3, 'yews inside the wall');
+      if (square) assert.ok(Math.hypot(square.x - church.x, square.z - church.z) > v.yard.radius + square.radius - 4, 'the wall clear of the square');
+    }
+    if (v.kind === 'lakeside') {
+      const quay = list && quays().find(q => q.village === v.village);
+      assert.ok(v.boathouse && quay && Math.hypot(v.boathouse.x - quay.x, v.boathouse.z - quay.z) > quay.length / 2, 'the boathouse past the quay\'s end');
+      assert.ok(groundHeight(v.boathouse.x, v.boathouse.z) < quay.deck + 1 && groundHeight(v.boathouse.x, v.boathouse.z) > WATER_LEVEL - 1, 'the boathouse on the shore');
+      if (v.jetty) {
+        const [dx, dz] = v.jetty.dir, far = [v.jetty.x + dx * v.jetty.length, v.jetty.z + dz * v.jetty.length];
+        assert.ok(groundHeight(v.jetty.x, v.jetty.z) < WATER_LEVEL + 2 && groundHeight(...far) < WATER_LEVEL, 'the jetty runs from the shore out over the water');
+      }
+    }
+  }
+  assert.deepEqual(villageCharacter(), list);
 });
