@@ -41,6 +41,8 @@ import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
 import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
+import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
+import { createNightSky, MOON } from './night-sky.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -580,7 +582,7 @@ function makeLake(sunDirection, geometry, shore) {
     defines: { ALPINE_SHORE: 1 },
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { time: { value: 0 }, sunDirection: { value: sunDirection.clone() }, sunColor: { value: new THREE.Color(0xfff4dc) }, waterColor: { value: new THREE.Color(0x127d89) }, skyColor: { value: new THREE.Color(0xa8cddd) } },
+      { time: { value: 0 }, sunDirection: { value: sunDirection.clone() }, sunColor: { value: new THREE.Color(0xfff4dc) }, waterColor: { value: new THREE.Color(0x127d89) }, skyColor: { value: new THREE.Color(0xa8cddd) }, waterLight: { value: 1 } },
     ]),
     vertexShader: /* glsl */`
       varying vec3 vLakePosition;
@@ -597,6 +599,7 @@ function makeLake(sunDirection, geometry, shore) {
       uniform float time;
       uniform vec3 waterColor;
       uniform vec3 skyColor;
+      uniform float waterLight;
       uniform sampler2D shoreHeights;
       uniform sampler2D coarseHeights;
       uniform vec3 sunColor;
@@ -654,8 +657,8 @@ function makeLake(sunDirection, geometry, shore) {
         // Glacial water: pale turquoise over the shelves, deep teal-blue in the basin.
         float shelf = 1.-smoothstep(0.,26.,depth);
         vec3 deep = waterColor*vec3(.5,.66,.82);
-        vec3 shallow = waterColor*vec3(1.3,1.42,1.18)+vec3(.035,.05,.03);
-        vec3 bed = vec3(.43,.45,.34);
+        vec3 shallow = waterColor*vec3(1.3,1.42,1.18)+vec3(.035,.05,.03)*waterLight;
+        vec3 bed = vec3(.43,.45,.34)*waterLight;
         vec3 body = mix(deep,shallow,shelf);
         body = mix(body,bed,(1.-smoothstep(0.,3.5,depth))*.5);
         body *= .82+.18*max(sunDirection.y,0.);
@@ -683,7 +686,7 @@ function makeLake(sunDirection, geometry, shore) {
         // A soft lap of foam where the water meets the stones.
         float lap = depth+sin(time*1.4+p.x*.045+p.y*.037)*.12;
         float foam = (1.-smoothstep(.0,.45,lap))*smoothstep(-.3,.05,depth);
-        color = mix(color,vec3(.88,.92,.9),foam*.4*near);
+        color = mix(color,vec3(.88,.92,.9)*waterLight,foam*.4*near);
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1350,6 +1353,9 @@ function lightClouds(clouds, uniforms) {
 // the map where its ray towards the sun crosses the cloud layer, so the shadows
 // lie where the sun puts them, long and offset at golden hour. Only direct
 // sunlight is dimmed: sky light still fills them. Performance quality skips it.
+/** Night light (time-of-day.js): the full moon's light, the sky's fill, their colours and the dusk haze. */
+const MOONLIGHT = .42, NIGHT_FILL = .2, NIGHT_GLOW = 1.6;
+const LOW_SUN = new THREE.Color(0xff9447), DUSK_FOG = new THREE.Color(0xe0a27c), NIGHT_FOG = new THREE.Color(0x0a1220), NIGHT_HEMI = new THREE.Color(0x3a5582);
 /** Above this height (m) the rain shafts are seen from over the cloud bases. */
 const RAIN_UNDER_CLOUDS = 2600;
 export const CLOUD_SHADOW = { resolution: 1024, layer: 3300, strength: { clear: .62, golden: .5, overcast: .3 } };
@@ -2643,41 +2649,87 @@ export function createWorld(scene, renderer, workers = null) {
   Object.assign(lake.material.uniforms, cloudShadows);
   const shadedByClouds = [terrainMaterial, forest.material, lake.material];
   const landmarks = LANDMARKS.map(({ name, type, region, x, z, y }) => ({ name, type, region, position: new THREE.Vector3(x, y ?? Math.max(WATER_LEVEL, groundHeight(x, z)), z) }));
-  let weather = 'clear', quality = 'high';
+  let weather = 'clear', quality = 'high', hours = null, environmentKey = null, skyState = null;
+  const base = { sunColor: new THREE.Color(), sunIntensity: 0, hemiIntensity: 0, hemiColor: new THREE.Color(), ground: new THREE.Color(), environment: .7,
+    fog: new THREE.Color(), glow: 0, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
+  const nightSky = createNightSky(scene);
   let lastLodX = Infinity, lastLodZ = Infinity;
   function setWeather(preset = 'clear') {
     weather = preset;
     const golden = preset === 'golden' || preset === 'sunset', overcast = preset === 'overcast' || preset === 'cloudy';
-    sunDirection.set(-.62, golden ? .19 : overcast ? .68 : .57, -.78).normalize();
-    skyUniforms.sunPosition.value.copy(sunDirection);
+    // The weather's own light, as it looks by day; applyTime() turns it into the hour's (sun, twilight or moonlit night).
     skyUniforms.turbidity.value = golden ? 6.3 : overcast ? 8 : 3.2;
     skyUniforms.rayleigh.value = golden ? 2.8 : overcast ? .55 : 1.65;
-    sun.color.set(golden ? 0xffc583 : overcast ? 0xdce4e5 : 0xfff1d9); sun.intensity = overcast ? 1.0 : golden ? 3.0 : 3.25;
-    hemi.intensity = overcast ? 1.95 : golden ? 1.25 : 1.55; hemi.color.set(golden ? 0xc4d5e8 : 0xc9e7ff);
-    environmentGround.material.color.set(golden ? 0x4a3f2c : overcast ? 0x3a4136 : 0x3d4630);
-    environmentIntensity = overcast ? .8 : golden ? .75 : .7;
-    refreshEnvironment();
-    scene.fog.color.set(golden ? 0xd5b3a1 : overcast ? 0xb5c4c8 : 0xb8d3dd); scene.fog.density = overcast ? .000077 : golden ? .000053 : .000043;
-    lake.material.uniforms.sunDirection.value.copy(sunDirection); lake.material.uniforms.sunColor.value.copy(sun.color);
-    sunFlare.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear', sun.color);
-    runwayLights.uniforms.intensity.value = GLOW_INTENSITY[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
-    lake.material.uniforms.waterColor.value.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
-    lake.material.uniforms.skyColor.value.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
+    base.sunColor.set(golden ? 0xffc583 : overcast ? 0xdce4e5 : 0xfff1d9); base.sunIntensity = overcast ? 1.0 : golden ? 3.0 : 3.25;
+    base.hemiIntensity = overcast ? 1.95 : golden ? 1.25 : 1.55; base.hemiColor.set(golden ? 0xc4d5e8 : 0xc9e7ff);
+    base.ground.set(golden ? 0x4a3f2c : overcast ? 0x3a4136 : 0x3d4630);
+    base.environment = overcast ? .8 : golden ? .75 : .7;
+    base.fog.set(golden ? 0xd5b3a1 : overcast ? 0xb5c4c8 : 0xb8d3dd); scene.fog.density = overcast ? .000077 : golden ? .000053 : .000043;
+    base.glow = GLOW_INTENSITY[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
+    base.water.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
+    base.waterSky.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
+    base.cloud.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff);
+    base.shadow = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
+    base.alpenglow = overcast ? 0 : 1;
+    base.flare = golden ? 'golden' : overcast ? 'overcast' : 'clear';
+    base.hours = PRESET_HOURS[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     for (const cloud of clouds) {
-      cloud.material.color.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff); cloud.material.opacity = overcast ? 1 : .86;
+      cloud.material.opacity = overcast ? 1 : .86;
       const kind = cloudKind(cloud.userData.index, golden ? 'golden' : overcast ? 'overcast' : 'clear');
       cloud.material.map = clouds.textures[kind]; cloud.userData.kind = kind; cloud.scale.y = cloud.userData.size * CLOUD_SHAPES[kind];
     }
     rain.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     wet.wetness.value = WETNESS[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     terrainWeather.alpineSnow.value = FRESH_SNOW[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
-    terrainWeather.alpineGlow.value = ALPENGLOW[golden ? 'golden' : overcast ? 'overcast' : 'clear']; terrainWeather.alpineSun.value.copy(sunDirection);
-    cloudShadows.cloudShadowStrength.value = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
     // The towns light up at the golden hour: window panes and lamps (lighting.js).
     setLit(golden ? 1 : 0);
     volumes.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     drawShadows();
+    applyTime();
+  }
+  /**
+   * The hour's light over the weather's: the sun where the hour puts it, warm and low near sunrise and sunset, the sky
+   * light fading through twilight, and at night the full moon lighting the world blue over a sky of stars. `hours`
+   * null shows the weather preset's own hour.
+   */
+  function applyTime() {
+    const t = skyState = timeOfDay(hours ?? base.hours);
+    const moonlit = t.sunElevation < -2;
+    // One light for the world: the sun by day, the moon by night (the sky itself still follows the real sun).
+    skyUniforms.sunPosition.value.copy(t.sun);
+    sunDirection.copy(moonlit ? t.moon : t.sun);
+    if (moonlit && sunDirection.y < .08) { sunDirection.y = .08; sunDirection.normalize(); }
+    const moonUp = THREE.MathUtils.smoothstep(t.moonElevation, -2, 8);
+    sun.color.copy(base.sunColor).lerp(LOW_SUN, t.low * (base.alpenglow ? .75 : .35));
+    sun.intensity = base.sunIntensity * t.sunUp;
+    if (moonlit) { sun.color.set(MOON.color); sun.intensity = MOONLIGHT * t.night * moonUp * (base.alpenglow ? 1 : .35); }
+    hemi.intensity = base.hemiIntensity * Math.max(t.day, .002) + NIGHT_FILL * t.night;
+    hemi.color.copy(NIGHT_HEMI).lerp(base.hemiColor, t.day);
+    environmentGround.material.color.copy(base.ground).multiplyScalar(.08 + .92 * t.day);
+    environmentIntensity = base.environment * (.15 + .85 * t.day);
+    // The haze: the weather's by day, warmed and dimmed through dusk, deep blue at night.
+    scene.fog.color.copy(base.fog).lerp(DUSK_FOG, t.low * (1 - t.night) * (base.alpenglow ? .5 : .2)).multiplyScalar(.12 + .88 * t.day).lerp(NIGHT_FOG, t.night * .9);
+    scene.background.copy(scene.fog.color);
+    lake.material.uniforms.sunDirection.value.copy(sunDirection); lake.material.uniforms.sunColor.value.copy(sun.color).multiplyScalar(moonlit ? .5 : 1);
+    lake.material.uniforms.waterColor.value.copy(base.water).multiplyScalar(.1 + .9 * t.day); lake.material.uniforms.waterLight.value = .06 + .94 * t.day;
+    lake.material.uniforms.skyColor.value.copy(scene.fog.color).lerp(base.waterSky, t.day * (1 - t.low * .5));
+    sunFlare.setWeather(base.flare, sun.color);
+    sunFlare.setEnabled(quality !== 'low' && t.sunUp > .05);
+    // Runway and approach lights read brighter as the light goes.
+    runwayLights.uniforms.intensity.value = base.glow + (NIGHT_GLOW - base.glow) * (1 - t.day * (1 - t.low * .4));
+    for (const cloud of clouds) cloud.material.color.copy(base.cloud).multiplyScalar(.06 + .94 * t.day).lerp(sun.color, moonlit ? 0 : t.low * .3);
+    volumes.setDaylight(moonlit ? MOONLIGHT * t.night * moonUp * .3 : t.sunUp, .05 + .95 * t.day);
+    terrainWeather.alpineGlow.value = base.alpenglow * t.glow; terrainWeather.alpineSun.value.copy(t.sun);
+    cloudShadows.cloudShadowStrength.value = base.shadow * (moonlit ? .5 * t.night * moonUp : t.sunUp);
+    // The aircraft's sky reflection follows only a real change of light.
+    const key = Math.round(t.day * 8) + Math.round(t.low * 4) * 10 + Math.round(t.night * 4) * 100;
+    if (key !== environmentKey) { environmentKey = key; refreshEnvironment(); }
+  }
+  /** The hour (0–24) the world shows, or null for the weather preset's own. */
+  function setTime(value = null) {
+    hours = value === null || value === undefined || !Number.isFinite(Number(value)) ? null : ((Number(value) % 24) + 24) % 24;
+    applyTime();
   }
   const density = () => quality === 'low' ? .30 : quality === 'medium' ? .50 : 1;
   let wantTextures = false;
@@ -2720,7 +2772,7 @@ export function createWorld(scene, renderer, workers = null) {
       terrainMaterial.needsUpdate = true;
     }
     sun.castShadow = value === 'high';
-    sunFlare.setEnabled(value !== 'low');
+    sunFlare.setEnabled(value !== 'low' && (skyState?.sunUp ?? 1) > .05);
     // The shoreline depth costs a few dozen ALU ops per water pixel; low quality keeps a flat depth.
     const shore = value !== 'low';
     if (Boolean(lake.material.defines.ALPINE_SHORE) !== shore) { if (shore) lake.material.defines.ALPINE_SHORE = 1; else delete lake.material.defines.ALPINE_SHORE; lake.material.needsUpdate = true; }
@@ -2840,6 +2892,7 @@ export function createWorld(scene, renderer, workers = null) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
+    if (skyState) nightSky.update(skyState, time, renderer.getPixelRatio());
     // Seen from above the cloud bases, the rain hangs beneath the clouds: drawn first, so they cover its tops.
     rain.mesh.renderOrder = position && position.y > RAIN_UNDER_CLOUDS ? -3 : 1;
     volumes.update(time);
@@ -2863,6 +2916,6 @@ export function createWorld(scene, renderer, workers = null) {
   // In a browser the main menu opens first and draws none of this: it grows a little each
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
-  return { heightAt: surfaceHeight, update, finish, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt };
 }

@@ -431,6 +431,7 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
   }
   const outside = layer(false), within = layer(true), mesh = outside.mesh;
   const composite = halfResolution(scene, [outside, within], target => { drawingFor = target; });
+  const daylight = { sun: 1, sky: 1 };
   let settings = CLOUD_VOLUME.high, light = VOLUME_LIGHT.clear, deck = CLOUD_DECK.clear, noiseData = null;
   const eye = new THREE.Vector3(), order = [];
 
@@ -478,11 +479,14 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     const mirrored = (drawingFor !== undefined ? drawingFor : renderer.getRenderTarget()) !== null;
     uniforms.steps.value = Math.round(settings.steps * (mirrored ? .5 : 1)); uniforms.lightSteps.value = mirrored ? 2 : settings.light;
     uniforms.sunDirection.value.copy(sunDirection); uniforms.cloudProjection.value.copy(camera.projectionMatrix);
-    uniforms.sunLight.value.copy(sunColor).multiplyScalar(light.sun);
+    uniforms.sunLight.value.copy(sunColor).multiplyScalar(light.sun * daylight.sun);
   };
   // What the ground's cloud shadows need of the deck (world.js's cloudShade): the noise, and the deck's middle height,
   // coverage threshold, 1 / scale and whether it casts (0 or 1).
   const shadow = { cloudDeckNoise: uniforms.cloudNoise, cloudDeck: { value: new THREE.Vector4() } };
+  function skyLight() {
+    uniforms.skyTop.value.setRGB(...light.top).multiplyScalar(daylight.sky); uniforms.skyBottom.value.setRGB(...light.bottom).multiplyScalar(daylight.sky);
+  }
   function refreshDeck() {
     if (deck) uniforms.deckScale.value = deck.scale;
     if (deck && noiseData) uniforms.deckThreshold.value = deckThreshold(noiseData, deck.cover);
@@ -509,10 +513,12 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     setWeather(value) {
       light = VOLUME_LIGHT[value] ?? VOLUME_LIGHT.clear;
       deck = value in CLOUD_DECK ? CLOUD_DECK[value] : null;
-      uniforms.skyTop.value.setRGB(...light.top); uniforms.skyBottom.value.setRGB(...light.bottom);
+      skyLight();
       uniforms.extinction.value = light.extinction;
       refreshDeck();
     },
+    /** The hour's light (time-of-day.js): `sun` scales the direct light (the moon's at night), `sky` the sky's. */
+    setDaylight(sun = 1, sky = 1) { daylight.sun = sun; daylight.sky = sky; skyLight(); },
     update(time) {
       uniforms.time.value = time;
       if (settings && !busy && !uniforms.cloudNoise.value) useData({ noise: noise(), ground: ground?.() ?? null });

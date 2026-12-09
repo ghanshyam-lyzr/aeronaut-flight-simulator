@@ -672,3 +672,4 @@ body.in-menu .flight-stage{height:100%}
 .promotion-rating{background:var(--surface-raised);color:var(--foreground);border:1px solid hsl(77 40% 35%)}
 .promotion-rank svg,.promotion-rating svg{width:26px;height:26px;flex-shrink:0}.promotion-rating svg{color:var(--accent)}
 .promotion span{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;opacity:.8}.promotion strong{display:block;font-size:18px;font-weight:600;line-height:1.2}.promotion small{display:block;font-size:12px;opacity:.85}
+.time-chips{margin-top:10px}.time-chips button{flex:1}
