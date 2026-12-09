@@ -18,9 +18,19 @@ export const COVER = Object.freeze({
   bigRock: 1.3,          // beyond 150 m only boulders this big (metres) are drawn
   perFrame: 2,           // new cells worked out a frame at most (each about 3 ms of ground heights)
 });
-// The tuft atlas: four 256 square cells side by side.
-export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry']);
-const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6] };
+// Round bales on the hay and stubble fields, seen from much further off than the tufts.
+export const BALES = Object.freeze({
+  cell: 160,
+  tries: 36,             // candidate spots per cell
+  baled: .55,            // the share of hay and stubble fields that are baled
+  range: { high: 1300, medium: 800, low: 0 },
+  perFrame: 1,
+});
+// The tuft atlas: a 256 square cell for each kind, side by side.
+export const TUFTS = Object.freeze(['grass', 'flowers', 'wheat', 'dry', 'maize', 'rape', 'young']);
+const SIZE = { grass: [.9, .7], flowers: [.9, .65], wheat: [.8, 1.05], dry: [.9, .6], maize: [1.1, 2.3], rape: [1, 1.3], young: [.8, .32] };
+// What each crop's ground grows (classifyGround's cover names).
+const CROP_TUFT = { wheat: 2, dry: 3, maize: 4, rape: 5, young: 6 };
 
 /**
  * One cell's cover: { tufts: [[x, y, z, kind, scale, turn, shade]], rocks: [[x, y, z, size, turn, shade]],
@@ -45,7 +55,7 @@ export function coverCell(i, j, classify) {
     const at = sample(x, z);
     // Among the boulders, a thin alpine turf.
     if (!at || !at.cover || (at.cover === 'rock' && r(8) > .22)) continue;
-    let kind = at.cover === 'wheat' ? 2 : at.cover === 'dry' ? 3 : at.cover === 'rock' ? (r(3) < .6 ? 3 : r(3) < .7 ? 1 : 0) : r(3) < .16 ? 1 : 0;
+    let kind = CROP_TUFT[at.cover] ?? (at.cover === 'rock' ? (r(3) < .6 ? 3 : r(3) < .7 ? 1 : 0) : r(3) < .16 ? 1 : 0);
     if (kind === 0 && r(4) < .12) kind = 3;
     tufts.push([x, at.y, z, kind, .7 + r(5) * .7, r(6) * Math.PI * 2, .8 + r(7) * .35]);
   }
@@ -66,15 +76,49 @@ export function coverCell(i, j, classify) {
 
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
+/**
+ * One bale cell's bales: [[x, y, z, turn, wrap]] each, wrap 0 for straw or hay, 1 for white and 2 for
+ * green-wrapped silage. A field is baled or not as a whole (from its `field` key) and its bales lie
+ * in a few rows across it, as the baler dropped them.
+ */
+export function baleCell(i, j, classify) {
+  const bales = [], x0 = i * BALES.cell, z0 = j * BALES.cell;
+  for (let n = 0; n < BALES.tries; n++) {
+    const r = q => hash(i * 6007 + n * 41 + q, j * 7013 + n * 23 + q * 13);
+    const x = x0 + r(1) * BALES.cell, z = z0 + r(2) * BALES.cell, at = classify(x, z);
+    if (!at || at.cover !== 'dry' || at.field === undefined) continue;
+    const f = hash(Math.floor(at.field * 1e6), 4421);
+    if (f >= BALES.baled) continue;
+    // One to three bales together, side by side along the field's rows (a bale's axis lies across them).
+    const turn = at.angle ?? 0, count = 1 + Math.floor(r(3) * 3), wrap = f < BALES.baled * .55 ? 0 : f < BALES.baled * .85 ? 1 : 2;
+    for (let k = 0; k < count; k++) {
+      const bx = x + Math.cos(turn) * k * 1.6, bz = z + Math.sin(turn) * k * 1.6, b = classify(bx, bz);
+      if (b?.cover === 'dry') bales.push([bx, b.y, bz, turn + (r(4 + k) - .5) * .25, wrap]);
+    }
+  }
+  return bales;
+}
+
+/** A round bale lying on its side, 1.5 m across and 1.2 m long, its flat ends darker. */
+export function baleGeometry() {
+  const g = new THREE.CylinderGeometry(.75, .75, 1.2, 12, 1).toNonIndexed();
+  g.rotateZ(Math.PI / 2); g.translate(0, .72, 0);
+  const n = g.attributes.normal, colors = [];
+  for (let i = 0; i < n.count; i++) { const end = Math.abs(n.getX(i)) > .9; colors.push(...(end ? [.72, .68, .6] : [1, 1, 1])); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return g;
+}
+
 function painter(seed) { let s = seed | 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; }; }
 const rgb = (r, g, b, k = 1) => `rgb(${Math.round(Math.min(255, r * k))},${Math.round(Math.min(255, g * k))},${Math.round(Math.min(255, b * k))})`;
 
 /** The tuft atlas: blades of grass, grass with flowers, wheat stalks and dry grass, each fanning up from a root. */
 export function paintTuftAtlas() {
-  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
+  const canvas = document.createElement('canvas'); canvas.width = TUFTS.length * 256; canvas.height = 256;
   const c = canvas.getContext('2d'); c.lineCap = 'round';
   TUFTS.forEach((kind, k) => {
     const rand = painter(4421 + k * 53), x0 = k * 256, base = 250;
+    if (kind === 'maize' || kind === 'rape' || kind === 'young') { paintCrop(c, kind, x0, base, rand); return; }
     const color = { grass: [88, 130, 52], flowers: [90, 134, 54], wheat: [206, 172, 90], dry: [168, 158, 96] }[kind];
     const blades = kind === 'wheat' ? 70 : 150;
     for (let b = 0; b < blades; b++) {
@@ -102,6 +146,44 @@ export function paintTuftAtlas() {
     }
   });
   return canvas;
+}
+
+/** A crop plant or two in its cell: maize stalks with arching leaves and tassels, rape in flower, young cereal. */
+function paintCrop(c, kind, x0, base, rand) {
+  if (kind === 'young') {
+    for (let b = 0; b < 120; b++) {
+      const root = x0 + 128 + (rand() - .5) * 200, lean = (rand() - .5) * .5, height = 150 + rand() * 90;
+      c.strokeStyle = rgb(92, 150, 50, .8 + rand() * .4); c.lineWidth = 3 + rand() * 2;
+      c.beginPath(); c.moveTo(root, base); c.quadraticCurveTo(root, base - height * .6, root + Math.sin(lean) * height, base - Math.cos(lean) * height); c.stroke();
+    }
+    return;
+  }
+  const plants = kind === 'maize' ? 3 : 9;
+  for (let n = 0; n < plants; n++) {
+    const root = x0 + 128 + (n - (plants - 1) / 2) * (kind === 'maize' ? 62 : 24) + (rand() - .5) * 16, top = kind === 'maize' ? 22 + rand() * 20 : 40 + rand() * 60;
+    // The stalk.
+    c.strokeStyle = kind === 'maize' ? rgb(88, 120, 44) : rgb(90, 130, 50); c.lineWidth = kind === 'maize' ? 5 : 2.5;
+    c.beginPath(); c.moveTo(root, base); c.lineTo(root + (rand() - .5) * 10, top); c.stroke();
+    if (kind === 'maize') {
+      // Long leaves arching out and down from the joints, a tassel on top and a cob or two.
+      for (let l = 0; l < 9; l++) {
+        const y = base - 30 - l * 21 - rand() * 8, side = l % 2 ? 1 : -1, reach = 40 + rand() * 45, droop = 18 + rand() * 30;
+        c.strokeStyle = rgb(64 + rand() * 30, 112 + rand() * 30, 36, 1); c.lineWidth = 6 + rand() * 3;
+        c.beginPath(); c.moveTo(root, y); c.quadraticCurveTo(root + side * reach * .55, y - 26, root + side * reach, y + droop); c.stroke();
+      }
+      c.strokeStyle = rgb(196, 176, 110); c.lineWidth = 2;
+      for (let t = 0; t < 6; t++) { c.beginPath(); c.moveTo(root, top); c.lineTo(root + (rand() - .5) * 24, top - 10 - rand() * 14); c.stroke(); }
+      c.fillStyle = rgb(170, 160, 90); c.beginPath(); c.ellipse(root + 6, base - 110 - rand() * 30, 5, 16, .3, 0, Math.PI * 2); c.fill();
+    } else {
+      // Rape: a few side stems and their crowns of yellow flowers over blue-green leaves.
+      c.fillStyle = rgb(70, 110, 60);
+      for (let l = 0; l < 3; l++) { c.beginPath(); c.ellipse(root + (rand() - .5) * 30, base - 30 - rand() * 50, 14, 6, rand() * 3, 0, Math.PI * 2); c.fill(); }
+      for (let f = 0; f < 26; f++) {
+        c.fillStyle = rgb(236, 206 + rand() * 30, 40 + rand() * 30);
+        c.beginPath(); c.arc(root + (rand() - .5) * 36, top + rand() * 50, 4 + rand() * 4, 0, Math.PI * 2); c.fill();
+      }
+    }
+  }
 }
 
 /** Two crossed cards for a tuft, standing on the ground; normals point up, so tufts shade like the ground they grow from. */
@@ -200,6 +282,38 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
     });
     return out;
   }
+  // The bales: their own coarser cells, out to BALES.range.
+  const bales = new THREE.InstancedMesh(baleGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, vertexColors: true }), 6000);
+  Object.assign(bales, { count: 0, frustumCulled: false, name: 'ground cover' }); scene.add(bales);
+  const baleCells = new Map(), WRAP = [[.78, .66, .38], [.92, .92, .9], [.16, .24, .14]];
+  let baleKey = null, baleRange = BALES.range.high, balesWaiting = false;
+  function fillBales(position) {
+    const ci = Math.floor(position.x / BALES.cell), cj = Math.floor(position.z / BALES.cell), reach = Math.ceil(baleRange / BALES.cell), wanted = [];
+    for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
+      const d = Math.hypot((i + .5) * BALES.cell - position.x, (j + .5) * BALES.cell - position.z);
+      if (d < baleRange + BALES.cell) wanted.push([d, i, j]);
+    }
+    wanted.sort((a, b) => a[0] - b[0]);
+    let made = 0, n = 0;
+    balesWaiting = false;
+    for (const [, i, j] of wanted) {
+      const key = i * 100003 + j;
+      let list = baleCells.get(key);
+      if (!list) {
+        if (made >= BALES.perFrame) { balesWaiting = true; continue; }
+        list = baleCell(i, j, classify); list.i = i; list.j = j; baleCells.set(key, list); made++;
+      }
+      for (const [x, y, z, turn, wrap] of list) {
+        if (n >= bales.instanceMatrix.count) break;
+        dummy.position.set(x, y - .08, z); dummy.rotation.set(0, Math.PI / 2 - turn, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+        bales.setMatrixAt(n, dummy.matrix); bales.setColorAt(n, color.setRGB(...WRAP[wrap]).multiplyScalar(.9 + hash(Math.floor(x * 10), Math.floor(z * 10)) * .2)); n++;
+      }
+    }
+    if (baleCells.size > wanted.length * 2) for (const [key, list] of baleCells) {
+      if (Math.hypot((list.i + .5) * BALES.cell - position.x, (list.j + .5) * BALES.cell - position.z) > baleRange * 1.5 + BALES.cell) baleCells.delete(key);
+    }
+    bales.count = n; bales.instanceMatrix.needsUpdate = true; if (bales.instanceColor) bales.instanceColor.needsUpdate = true;
+  }
   let lastKey = null, range = COVER.range.high, waiting = false;
   function fill(position) {
     const ci = Math.floor(position.x / COVER.cell), cj = Math.floor(position.z / COVER.cell), reach = Math.ceil(range.rocks / COVER.cell);
@@ -249,8 +363,14 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
     update(position) {
       const key = Math.floor(position.x / COVER.cell) * 100003 + Math.floor(position.z / COVER.cell);
       if (key !== lastKey || waiting) { lastKey = key; fill(position); }
+      const bk = Math.floor(position.x / BALES.cell) * 100003 + Math.floor(position.z / BALES.cell);
+      if (baleRange > 0 && (bk !== baleKey || balesWaiting)) { baleKey = bk; fillBales(position); }
     },
-    setQuality(quality) { range = COVER.range[quality] ?? COVER.range.high; lastKey = null; },
-    meshes: { tufts, rocks, farRocks, bushes },
+    setQuality(quality) {
+      range = COVER.range[quality] ?? COVER.range.high; lastKey = null;
+      baleRange = BALES.range[quality] ?? BALES.range.high; baleKey = null;
+      if (!baleRange) bales.count = 0;
+    },
+    meshes: { tufts, rocks, farRocks, bushes, bales },
   };
 }

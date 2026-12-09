@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COVER, TUFTS, coverCell, tuftGeometry, rockGeometry, sidesOnly } from '../src/groundcover.js';
+import { COVER, BALES, TUFTS, coverCell, baleCell, baleGeometry, tuftGeometry, rockGeometry, sidesOnly } from '../src/groundcover.js';
 import { cardTree, CARDS } from '../src/trees.js';
 import { classifyGround, onRoad } from '../src/world.js';
 import { groundHeight } from '../src/terrain.js';
@@ -9,6 +9,7 @@ import { AIRPORTS } from '../src/airports.js';
 import * as THREE from 'three';
 
 const cellOf = (x, z) => [Math.floor(x / COVER.cell), Math.floor(z / COVER.cell)];
+const baleCellOf = (x, z) => [Math.floor(x / BALES.cell), Math.floor(z / BALES.cell)];
 // A pasture and a wheat field in Val Verdance, and a scree slope above it.
 const pasture = cellOf(-20200, 5120), wheat = cellOf(-21712, 6576), scree = cellOf(-18626, 10985);
 
@@ -76,4 +77,38 @@ test("a bush is a broadleaf's standing cards without the level crown card", () =
   const tree = cardTree('broadleaf', 3), bush = sidesOnly(tree);
   assert.equal(bush.index.count, tree.index.count - 6);
   for (let k = 0; k < bush.index.count; k++) assert.equal(bush.attributes.card.getX(bush.index.getX(k)), CARDS.broadleafSide);
+});
+
+const spot = { maize: [-23117, 2978], rape: [-22365, 10446], young: [-21679, 7429], hay: [-23215, 10320] };
+
+test('maize, rape and young cereal grow their own plants', () => {
+  for (const [crop, kind] of [['maize', 'maize'], ['rape', 'rape'], ['young', 'young']]) {
+    const { tufts } = coverCell(...cellOf(...spot[crop]), classifyGround);
+    assert.ok(tufts.length > 300, `${crop}: ${tufts.length}`);
+    // The cell may reach over a field's edge; most of it is the crop.
+    assert.ok(tufts.filter(t => TUFTS[t[3]] === kind).length > tufts.length * .7, crop);
+  }
+});
+
+test('hay and stubble fields are baled, a field at a time, and the bales lie on the ground', () => {
+  assert.deepEqual(baleCell(...baleCellOf(...spot.hay), classifyGround), baleCell(...baleCellOf(...spot.hay), classifyGround));
+  let bales = [];
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const [i, j] = baleCellOf(...spot.hay); bales = bales.concat(baleCell(i + a, j + b, classifyGround)); }
+  assert.ok(bales.length > 20, `${bales.length} bales`);
+  for (const [x, y, z, , wrap] of bales) {
+    assert.equal(classifyGround(x, z)?.cover, 'dry');
+    assert.ok(Math.abs(y - groundHeight(x, z)) < .01);
+    assert.ok([0, 1, 2].includes(wrap));
+  }
+  // Every bale of one field has the same wrapping.
+  const byField = new Map();
+  for (const [x, , z, , wrap] of bales) { const f = classifyGround(x, z).field; assert.equal(byField.get(f) ?? wrap, wrap); byField.set(f, wrap); }
+});
+
+test('a bale is a cylinder 1.5 m across lying on its side on the ground', () => {
+  const g = baleGeometry();
+  g.computeBoundingBox();
+  const s = g.boundingBox.getSize(new THREE.Vector3());
+  assert.ok(Math.abs(s.x - 1.2) < .01 && Math.abs(s.y - 1.5) < .02 && Math.abs(s.z - 1.5) < .05, JSON.stringify(s));
+  assert.ok(Math.abs(g.boundingBox.min.y + .03) < .02);
 });

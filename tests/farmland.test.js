@@ -56,3 +56,11 @@ test('the shader twin is generated from the same numbers', () => {
   for (const n of [FIELD.block, FIELD.strip[0], FIELD.length[1], FIELD.open]) assert.ok(farmlandShader.includes(String(n)), `${n}`);
   assert.equal(farmlandShader.split('{').length, farmlandShader.split('}').length);
 });
+
+test('crops carry their rows, tramlines, headlands, furrows and swaths, and use no GLSL reserved word', () => {
+  for (const part of ['cropTexture', 'headland', 'tram', 'cropRows', 'cropBands', 'farmCrop']) assert.ok(farmlandShader.includes(part), part);
+  // Words GLSL ES 3.00 keeps for itself: a variable named after one fails to compile.
+  const reserved = ['patch', 'sample', 'filter', 'input', 'output', 'active', 'common', 'partition', 'resource', 'subroutine', 'noperspective', 'superp', 'union', 'enum', 'typedef', 'template', 'this', 'goto', 'inline', 'noinline', 'volatile', 'public', 'static', 'extern', 'external', 'interface', 'long', 'short', 'double', 'half', 'fixed', 'unsigned', 'cast', 'namespace', 'using', 'packed', 'row_major', 'buffer', 'shared', 'coherent', 'restrict', 'readonly', 'writeonly', 'atomic_uint', 'sizeof'];
+  const words = new Set(farmlandShader.replace(/\/\/.*$/gm, '').match(/[A-Za-z_]\w*/g));
+  for (const word of reserved) assert.ok(!words.has(word), word);
+});

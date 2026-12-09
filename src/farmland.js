@@ -208,6 +208,76 @@ float farmHash(float x, float z) { uint h = uint(int(x)) * 374761393u + uint(int
 float farmNoise(vec2 p) { vec2 i = floor(p), t = p - i, s = t * t * (3. - 2. * t); return mix(mix(farmHash(i.x, i.y), farmHash(i.x + 1., i.y), s.x), mix(farmHash(i.x, i.y + 1.), farmHash(i.x + 1., i.y + 1.), s.x), s.y); }
 // 1 inside a band of half-width w around a border at distance d, thinned to its coverage once it is under a pixel.
 float farmLine(float d, float w) { float fw = max(fwidth(d), 1e-3); return (1. - smoothstep(w - fw, w + fw, d)) * min(1., w / fw); }
+// How much of a point is a cultivated crop (not pasture or orchard), for the terrain's grass texture to stand back.
+float farmCrop = 0.;
+// A crop's rows: a 0-1 wave across them, settling to its average once a row is under a pixel.
+float cropRows(float c, float spacing) { return mix(sin(c * 6.2832 / spacing) * .5 + .5, .5, smoothstep(.2, .5, fwidth(c) / spacing)); }
+// Broad bands, as a mower leaves them: nearly square, softened to their average when they get small.
+float cropBands(float c, float period) { return mix(clamp(sin(c * 6.2832 / period) * 3., -1., 1.) * .5 + .5, .5, smoothstep(.15, .4, fwidth(c) / period)); }
+/**
+ * A field's surface as it is seen from the air: drill rows along the strip, turned across it on the
+ * headlands at the field's ends where the tractor turns; tramlines (the paired wheel tracks the sprayer
+ * follows) through the cereals and rape; ploughed furrows; a mown meadow's light and dark swaths and the
+ * windrows of cut hay or straw; uneven growth and a grass margin round the edge. along/back are metres
+ * from the field's two ends, side the metres to its nearer side.
+ */
+vec3 cropTexture(vec3 col, vec3 meadow, vec2 p, float u, float v, float along, float back, float side, float crop, float tint, float grain) {
+  float ends = min(along, back), headland = 1. - smoothstep(9.5, 10.5, ends);
+  float rowsAlong = mix(v, u, headland);
+  vec3 soil = vec3(.2, .145, .085) * (.9 + tint * .2);
+  // Tramlines every 18 or 24 m across the strip, each a pair of tracks 1.8 m apart, kept off the headland.
+  float tramSpacing = tint < .5 ? 18. : 24., tv = abs(fract(v / tramSpacing + tint) - .5) * tramSpacing;
+  float tram = farmLine(abs(tv - .9), .3) * (1. - headland);
+  // The passes of the drill or the plough, a little lighter and darker in turn, still there from a few hundred metres up.
+  float passes = cropBands(rowsAlong + tint * 40., tint < .5 ? 12. : 16.) - .5;
+  float drift = farmNoise(p * .021 + vec2(tint * 61., crop * 37.)), fine = farmNoise(p * .11 + tint * 13.);
+  if (crop < .16) {
+    // Pasture: a third mown in broad stripes, the rest grazed, with darker tussocks.
+    if (tint > .66) col *= .93 + cropBands(rowsAlong, 11.) * .14;
+    col *= .92 + fine * .14;
+  } else if (crop < .32) {
+    // Ripe wheat: wind and ripeness in soft drifts, the headland trodden paler, tramlines darker.
+    col *= .86 + drift * .26 + (cropRows(rowsAlong, .9) - .5) * .06;
+    col = mix(col, col * vec3(1.08, 1.04, .96), headland * .5);
+    col *= 1. + passes * .1;
+    col = mix(col, col * vec3(.48, .54, .6), tram);
+  } else if (crop < .46) {
+    // Young cereal: drill rows over bare soil, thin patches, tramlines down to the soil.
+    col = mix(col, soil, (cropRows(rowsAlong, 1.4) * .28 + smoothstep(.62, .85, drift) * .35) * (.7 + fine * .3));
+    col *= 1. + passes * .14;
+    col = mix(col, soil * 1.05, tram * .9);
+  } else if (crop < .58) {
+    // Maize: tall dark rows with the soil showing between them.
+    float r = cropRows(rowsAlong, 1.5);
+    col = mix(soil * .9, col * (1.05 + drift * .2), .55 + r * .45) * (1. + passes * .12);
+  } else if (crop < .70) {
+    // Ploughed: deep furrows, turned across the headlands; harrowed fields finer and paler, damp hollows darker.
+    float furrows = cropRows(rowsAlong, tint < .55 ? 1.2 : .6);
+    col *= (tint < .55 ? .68 : .82) + furrows * (tint < .55 ? .6 : .32);
+    col *= (.84 + drift * .28) * (1. + passes * .16);
+    col = mix(col, col * vec3(1.15, 1.12, 1.08), smoothstep(.6, .9, fine) * .3);
+  } else if (crop < .82) {
+    if (tint < .5) {
+      // Mown hay: the swaths in alternating light and dark, a windrow of cut grass down each.
+      col = mix(meadow * vec3(1.25, 1.2, .95), col, .35) * (.86 + cropBands(rowsAlong, 7.) * .24);
+      float row = abs(fract(v / 7. + .25) - .5) * 7.;
+      col = mix(col, vec3(.42, .42, .2), farmLine(row, .6) * (1. - headland) * .7);
+    } else {
+      // Stubble: pale straw in fine lines, with the straw raked into windrows.
+      col *= .92 + cropRows(rowsAlong, .35) * .1 + drift * .1;
+      float row = abs(fract(v / 9. + tint) - .5) * 9.;
+      col = mix(col, vec3(.55, .49, .3), farmLine(row, .75) * (1. - headland) * .85);
+    }
+  } else if (crop < .88) {
+    // Rape in flower: bright yellow over green, greener where it flowers late, dark tramlines.
+    col = mix(col, vec3(.2, .3, .08), smoothstep(.55, .85, drift) * .45 + fine * .08);
+    col *= 1. + passes * .08;
+    col = mix(col, vec3(.13, .2, .06), tram * .9);
+  }
+  // An unploughed grass margin round the edge.
+  float margin = (1. - smoothstep(1.4, 2.2, min(ends, side))) * step(.16, crop) * step(crop, .88);
+  return mix(col, meadow * (.9 + grain * .2), margin * .85);
+}
 vec3 farmland(vec3 meadow, vec2 p, float slope, float height, float grain) {
   float lie = (1. - smoothstep(${g(FIELD.slope[0])}, ${g(FIELD.slope[1])}, slope)) * smoothstep(${g(FIELD.altitude[0])}, ${g(FIELD.altitude[0] + 14)}, height) * (1. - smoothstep(${g(FIELD.altitude[1] - 120)}, ${g(FIELD.altitude[1])}, height));
   if (lie <= 0.) return meadow;
@@ -232,17 +302,16 @@ vec3 farmland(vec3 meadow, vec2 p, float slope, float height, float grain) {
     : crop < .58 ? vec3(.10, .175, .055)                                // maize
     : crop < .70 ? vec3(.215, .15, .085)                                // ploughed earth
     : crop < .82 ? vec3(.34, .32, .19)                                  // hay and stubble
-    : crop < .88 ? vec3(.47, .42, .09)                                  // rapeseed
+    : crop < .88 ? vec3(.56, .48, .07)                                  // rapeseed
     : vec3(.27, .28, .13);                                              // fallow
   col *= .9 + tint * .18;
   // Hedgerows along the strips and some field ends; a pale lane round the block.
   float fv = v / width - strip, fa = along - field, laneDistance = BLOCK * .5 - max(abs(lx), abs(lz));
   float hedge = max(farmLine(min(fv, 1. - fv) * width, 2.6) * step(.35, farmHash(sx, sz + 7.)), farmLine(min(fa, 1. - fa) * len, 2.4) * step(.45, tint));
   hedge = max(hedge, farmLine(laneDistance - 3.2, 2.2));
+  farmCrop = crop >= .16 && crop < .88 ? lie : 0.;
 #ifdef FARMLAND_DETAIL
-  // Uneven growth, furrows or drill rows along the strip (faded out before they shimmer), gaps in the hedges.
-  col *= .86 + grain * .24;
-  col *= 1. - (sin(u * (tint < .5 ? 1.3 : .6)) * .5 + .5) * (1. - smoothstep(.7, 2.2, fwidth(u))) * (crop < .16 ? .03 : .12);
+  col = cropTexture(col, meadow, p, u, v, fa * len, len - fa * len, min(fv, 1. - fv) * width, crop, tint, grain);
   hedge *= smoothstep(.1, .2, fract(dot(p, vec2(.0193, .0151)) + tint));
 #endif
   col = mix(col, vec3(.055, .1, .038), hedge * .85);
