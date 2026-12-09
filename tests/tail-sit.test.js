@@ -4,8 +4,11 @@ import { Box3 } from 'three';
 import { FLEET } from '../src/fleet.js';
 import { EXPANDED_AIRCRAFT, TAIL_SIT, tailSit } from '../src/fleet-models.js';
 import { createAircraft } from '../src/aircraft.js';
+import { RACER_SIT } from '../src/racer.js';
+import { BIPLANE_SIT } from '../src/biplane.js';
 
 const DRAGGERS = EXPANDED_AIRCRAFT.filter(id => ['bush', 'aerobatic', 'warbird'].includes(id));
+const SIT = { bush: TAIL_SIT, aerobatic: TAIL_SIT, warbird: TAIL_SIT, racer: RACER_SIT, biplane: BIPLANE_SIT };
 const lowest = o => { o.updateWorldMatrix(true, true); return new Box3().setFromObject(o, true).min.y; };
 const tyres = a => { const list = []; a.group.traverse(o => { if (o.name === 'tyre') list.push(o); }); return list; };
 const at = (speed, extra = {}) => ({ flightTime: 0, grounded: true, speed, spool: 0.3, gearDown: true, flaps: 0, bank: 0, pitch: 0, heading: 0, ...extra });
@@ -24,15 +27,15 @@ test('only the builder taildraggers sit nose-high; tricycle types stay level', (
   }
 });
 
-for (const id of DRAGGERS) test(`${id}: rests on its mains and tailwheel at the sit attitude, levels as the tail comes up`, () => {
+for (const id of Object.keys(SIT)) test(`${id}: rests on its mains and tailwheel at the sit attitude, levels as the tail comes up`, () => {
   const type = FLEET[id], a = createAircraft(id), datum = 0.925 - type.groundClearance;
   a.update(0.01, 0.3, at(0));
-  assert.equal(a.sit, TAIL_SIT);
+  const angle = SIT[id]; assert.equal(a.sit, angle); assert.ok(angle >= 0.1 && angle <= TAIL_SIT);
   const wheels = tyres(a), tail = wheels.find(w => w.parent.name.includes('tailwheel')), mains = wheels.filter(w => w !== tail);
   // Tyres are 16-sided: turned 10° about the axle, the lowest facet sits up to r(1 - cos 10°) above the runway.
-  const facet = r => r * (1 - Math.cos(TAIL_SIT)) + 1e-6;
+  const facet = r => r * (1 - Math.cos(angle)) + 1e-6;
   for (const w of mains) assert.ok(lowest(w) >= datum - 1e-6 && lowest(w) - datum <= facet(w.geometry.parameters.radiusTop), `${id}: main tyre on the runway`);
-  assert.ok(lowest(tail) >= datum - 1e-6 && lowest(tail) - datum <= facet(0.15), `${id}: tailwheel on the runway (${lowest(tail) - datum})`);
+  assert.ok(lowest(tail) >= datum - 1e-6 && lowest(tail) - datum <= facet(tail.geometry.parameters.radiusTop), `${id}: tailwheel on the runway (${lowest(tail) - datum})`);
   assert.ok(lowest(a.group) >= datum - 1e-6, `${id}: nothing below the runway`);
   const prop = []; a.group.traverse(o => { if (o.name === 'propeller') prop.push(o); });
   const restProp = new Box3().setFromObject(prop[0]).min.y;

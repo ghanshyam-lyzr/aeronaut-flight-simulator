@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { racer as type } from './racer-type.js';
 import { disposeObject } from './helicopter.js';
+import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
@@ -19,6 +20,8 @@ const STATIONS = [
   [-4, 0.34, 0.36, 0.05, 2], [-3.4, 0.46, 0.5, 0.03, 2.1], [-2, 0.52, 0.6, 0, 2.2], [-0.6, 0.55, 0.62, 0, 2.2],
   [0.4, 0.52, 0.58, 0, 2.15], [2, 0.38, 0.42, 0.06, 2.05], [3.4, 0.2, 0.24, 0.15, 2], [4.2, 0.05, 0.08, 0.22, 2],
 ];
+/** Ground sit, radians: the keel under the tail leaves room for about 7°. */
+export const RACER_SIT = 0.12;
 export const RACER_FUSELAGE = STATIONS.at(-1)[0] - STATIONS[0][0];
 
 function station(z) {
@@ -189,7 +192,8 @@ export function createRacer() {
     gears.push({ pivot, axis: new THREE.Vector3(0, 0, 1), stowAngle: -side * 1.55 });
   }
   const tailPivot = new THREE.Group(); tailPivot.name = 'retractable tailwheel'; tailPivot.position.set(0, D.tailY, D.tailZ); group.add(tailPivot);
-  const tailLength = D.tailY - (tyreDatum + D.tailWheel);
+  // The tailwheel reaches the runway only at the ground sit; the keel limits it to about 7°.
+  const tailLength = D.tailY - sitTailwheelY(tyreDatum + D.wheel, D.wheel, D.tailWheel, D.tailZ + 0.12 - D.mainZ, RACER_SIT);
   rod([0, 0, 0], [0, -tailLength * 0.7, 0.08], 0.035, materials.metal, tailPivot);
   for (const x of [-0.07, 0.07]) rod([x, -tailLength * 0.7, 0.08], [x, -tailLength, 0.12], 0.018, materials.metal, tailPivot);
   wheel(0, -tailLength, 0.12, D.tailWheel, tailPivot);
@@ -208,10 +212,12 @@ export function createRacer() {
 
   let gearPosition = 0, flapAngle = 0, previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
+  const stance = mountTailSit(group, tyreDatum + D.wheel, D.mainZ, RACER_SIT);
   return {
-    group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
+    group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
+      stance.update(dt, type, state);
       if (!state.crashed) for (const r of rotors) r.rotation.z += dt * (8 + spool * 155);
       // Gear travels in about three seconds; a fresh flight or the ground places it at once.
       const target = state.gearDown ? 1 : 0, fresh = (state.flightTime ?? 1) < 0.05;
@@ -241,8 +247,9 @@ export function createRacer() {
     },
     get gearPosition() { return gearPosition; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
-    setCockpit(enabled) { group.visible = !enabled; },
-    dispose() { disposeObject(group); },
+    get sit() { return stance.sit; },
+    setCockpit(enabled) { stance.root.visible = !enabled; },
+    dispose() { disposeObject(stance.root); },
   };
 }
 

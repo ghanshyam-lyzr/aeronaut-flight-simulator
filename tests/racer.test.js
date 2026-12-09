@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Quaternion, Vector3, MathUtils } from 'three';
 import { FLEET } from '../src/fleet.js';
-import { createRacer, createRacerCockpit, RACER_FUSELAGE, RACER_COCKPIT } from '../src/racer.js';
+import { createRacer, createRacerCockpit, RACER_FUSELAGE, RACER_COCKPIT, RACER_SIT } from '../src/racer.js';
 import { disposeObject } from '../src/helicopter.js';
 
 const id = 'racer', type = FLEET[id];
@@ -18,7 +18,9 @@ test('Rava R6 airframe: name, proportions, tyre datum and budget', () => {
   assert.ok(size.x > 8.4 && size.x < 8.9, `span ${size.x}`);
   assert.ok(size.z > 8.4 && size.z < 9.2, `length with spinner ${size.z}`);
   assert.ok(size.y > 2.6 && size.y < 3.3, `height ${size.y}`);
-  assert.ok(Math.abs(type.groundClearance + box.min.y - 0.925) < 1e-6, `tyres meet the raised runway top (${box.min.y})`);
+  // At rest it sits nose-high on its 16-sided tyres: the lowest facet is within r(1 - cos sit) of the runway top.
+  const lowest = new Box3().setFromObject(a.group, true).min.y + type.groundClearance - 0.925;
+  assert.ok(lowest > -1e-6 && lowest < 0.3 * (1 - Math.cos(RACER_SIT)) + 1e-6, `tyres meet the raised runway top (${lowest})`);
   // Long nose: the spinner tip sits well ahead of the wing's leading edge; the bubble sits aft of the wing's midchord.
   assert.ok(box.min.z < -4.5, `nose ${box.min.z}`);
   let meshes = 0, triangles = 0;
