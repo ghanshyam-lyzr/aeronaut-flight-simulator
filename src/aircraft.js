@@ -10,7 +10,8 @@ import { createCityliner, createCitylinerCockpit } from './cityliner.js';
 import { create737 } from './airliner.js';
 import { createCargo, createCargoCockpit } from './cargo.js';
 import { createFighter } from './fighter.js';
-import { createHelicopter, createHelicopterCockpit } from './helicopter.js';
+import { createHelicopter } from './helicopter.js';
+import { createLaretCockpit } from './laret-cockpit.js';
 import { aircraftType } from './fleet.js';
 import { createCanard, createCanardCockpit } from './canard.js';
 import { createTransport, createTransportCockpit } from './transport.js';
@@ -497,7 +498,7 @@ export function createCockpit(type = 'jet') {
   if (type === 'tandem') return createTandemCockpit();
   if (type === 'tiltrotor') return createTiltrotorCockpit();
   if (type === 'interceptor') return createInterceptorCockpit();
-  if (type === 'helicopter') return createHelicopterCockpit();
+  if (type === 'helicopter') return createLaretCockpit();
   if (type === 'transport') return createTransportCockpit();
   if (type === 'airliner') return createGlassCockpit('airliner');
   if (type !== 'fighter') return createGlassCockpit('jet');
