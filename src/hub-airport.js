@@ -3,7 +3,8 @@
 // a taxiway network with centrelines, hold bars, edge lights and signs, a large
 // apron with stand markings, a glazed terminal with two piers and jet bridges,
 // parked airliners at the gates, a control tower, cargo sheds, hangars and apron
-// vehicles.
+// vehicles; airliners landing, taxiing and taking off on both runways; concrete and
+// asphalt paving, floodlights and readable taxiway signs.
 //
 // Everything is built in the field's group frame (as world.js networkField): x is
 // `cross`, metres right of the main runway's centreline, and z is half the runway
@@ -38,6 +39,63 @@ export function hubStands() {
   return stands;
 }
 
+// Traffic: airliners that land, taxi, park, push on and take off, each on its own
+// loop. A route is a list of points { cross, along, y, v (speed there, m/s),
+// hold (seconds standing there) }, then `gap` seconds unseen before it begins again.
+// Speeds change evenly along each leg; the nose follows the motion and the pitch
+// the climb or descent.
+const pt = (cross, along, y = 0, v = 0, hold = 0) => ({ cross, along, y, v, hold });
+const glide = d => Math.tan(3 * Math.PI / 180) * d;
+export const HUB_TRAFFIC = Object.freeze([
+  // Departure off 01R: from a remote stand out to taxiway A, south to the threshold, line up, roll, rotate and climb out.
+  { name: 'departure 01R', offset: 0, gap: 140, points: [pt(345, 2190, 0, 0, 70), pt(300, 2050, 0, 6), pt(190, 2050, 0, 7), pt(190, 60, 0, 11), pt(190, 0, 0, 5),
+    pt(15, 0, 0, 5), pt(0, 18, 0, 0, 25), pt(0, 1650, 0, 76), pt(0, 3300, 220, 84), pt(0, 16000, 1500, 120)] },
+  // Arrival on 01R: a 3° final from 12 km, touchdown, roll-out, off at the 2,500 m connector and back down taxiway A to a stand.
+  { name: 'arrival 01R', offset: 330, gap: 110, points: [pt(0, -12000, glide(12380), 78), pt(0, 380, 0, 70), pt(0, 2250, 0, 16), pt(0, 2500, 0, 9),
+    pt(190, 2500, 0, 8), pt(190, 2050, 0, 9), pt(300, 2050, 0, 5), pt(345, 2120, 0, 0, 90)] },
+  // Arrival on 01L, the parallel: roll-out, off onto taxiway B, across 01R at the 1,600 m connector and onto the apron.
+  { name: 'arrival 01L', offset: 640, gap: 160, points: [pt(-1000, -12000, glide(12600), 78), pt(-1000, 600, 0, 70), pt(-1000, 2150, 0, 15), pt(-1000, 2300, 0, 8),
+    pt(-500, 2300, 0, 9), pt(-500, 1600, 0, 10), pt(190, 1600, 0, 8), pt(190, 1150, 0, 8), pt(300, 1150, 0, 5), pt(345, 1220, 0, 0, 90)] },
+]);
+
+/** A route's timing: each leg's start time and duration (a stand counts as a leg), and the loop `period`. */
+export function routeLegs(route) {
+  const legs = [];
+  let t = 0;
+  route.points.forEach((p, i) => {
+    if (p.hold) legs.push({ from: p, to: p, start: t, duration: p.hold });
+    t += p.hold;
+    const q = route.points[i + 1];
+    if (!q) return;
+    const length = Math.hypot(q.cross - p.cross, q.along - p.along, q.y - p.y), duration = length / Math.max(1, (p.v + q.v) / 2);
+    legs.push({ from: p, to: q, start: t, duration, length });
+    t += duration;
+  });
+  return { legs, period: t + route.gap, moving: t };
+}
+
+/**
+ * Where a route's airliner is at `time` (seconds): { cross, along, y, yaw, pitch,
+ * shown }. Yaw is the heading in the field frame (0 = toward the 01 end of the
+ * field, along increasing); `shown` is false while the route waits unseen.
+ */
+export function trafficPose(route, time, timing = routeLegs(route)) {
+  const t = ((time + route.offset) % timing.period + timing.period) % timing.period;
+  if (t >= timing.moving) return { ...route.points.at(-1), yaw: 0, pitch: 0, shown: false };
+  const i = timing.legs.findIndex(l => t < l.start + l.duration), leg = timing.legs[i === -1 ? timing.legs.length - 1 : i];
+  const { from: a, to: b } = leg;
+  // Standing still: face the way the next leg goes.
+  const ahead = a === b ? timing.legs.slice(i + 1).find(l => l.from !== l.to) ?? leg : leg;
+  const dc = ahead.to.cross - ahead.from.cross, da = ahead.to.along - ahead.from.along, dy = ahead.to.y - ahead.from.y;
+  // Climbing, the nose follows the climb; descending on an approach, airliners fly a couple of degrees nose up.
+  const yaw = Math.atan2(dc, da), pitch = a === b ? 0 : dy < 0 ? .035 : Math.atan2(dy, Math.hypot(dc, da));
+  if (a === b) return { cross: a.cross, along: a.along, y: a.y, yaw, pitch, shown: true };
+  // Even change of speed: distance covered s = v0·u·T + (v1 - v0)·u²·T / 2, as a fraction of the leg.
+  const u = (t - leg.start) / leg.duration, f = (a.v * u + (b.v - a.v) * u * u / 2) / ((a.v + b.v) / 2 || 1);
+  const k = Math.min(1, Math.max(0, a.v + b.v ? f : u));
+  return { cross: a.cross + (b.cross - a.cross) * k, along: a.along + (b.along - a.along) * k, y: a.y + (b.y - a.y) * k, yaw, pitch, shown: true };
+}
+
 let airlinerParts = null;
 /** The 737 once, its meshes baked into one geometry per material, ready to instance at every stand. */
 function parkedAirliner() {
@@ -65,10 +123,57 @@ function designatorMaterial(text) {
   return new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
 }
 
+// Paving textures, drawn once: concrete slabs 5 m square with dark joints, a little
+// grain and the odd stain, and fine-grained asphalt. One texture covers PAVE metres.
+export const PAVE = 20;
+function pavingTexture(kind) {
+  if (typeof document === 'undefined') return null;
+  const size = 256, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+  const c = canvas.getContext('2d'), rand = (() => { let s = kind === 'concrete' ? 7 : 11; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; })();
+  c.fillStyle = kind === 'concrete' ? '#a3a69e' : '#3a3f41'; c.fillRect(0, 0, size, size);
+  for (let i = 0; i < 9000; i++) { const g = rand() * 40 - 20; c.fillStyle = `rgba(${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${Math.abs(g) / 400})`; c.fillRect(rand() * size, rand() * size, 2, 2); }
+  if (kind === 'concrete') {
+    // Slightly different shades per slab, then the joints and a few oil and rubber stains.
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = `rgba(0,0,0,${rand() * .06})`; c.fillRect(x * 64, y * 64, 64, 64); }
+    c.fillStyle = 'rgba(40,40,38,.55)';
+    for (let k = 0; k <= 4; k++) { c.fillRect(k * 64 - 1, 0, 2, size); c.fillRect(0, k * 64 - 1, size, 2); }
+    for (let i = 0; i < 7; i++) { const r = 6 + rand() * 18; const grad = c.createRadialGradient(0, 0, 0, 0, 0, r); grad.addColorStop(0, 'rgba(30,28,24,.28)'); grad.addColorStop(1, 'rgba(30,28,24,0)');
+      c.save(); c.translate(rand() * size, rand() * size); c.scale(1, .5 + rand()); c.fillStyle = grad; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore(); }
+  } else {
+    // Rubber and wear down the middle of the lane.
+    const grad = c.createLinearGradient(0, 0, size, 0); grad.addColorStop(.3, 'rgba(0,0,0,0)'); grad.addColorStop(.5, 'rgba(10,10,10,.22)'); grad.addColorStop(.7, 'rgba(0,0,0,0)');
+    c.fillStyle = grad; c.fillRect(0, 0, size, size);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  return texture;
+}
+
+/** A box whose top face tiles a paving texture every PAVE metres (its other faces are too thin to matter). */
+function pavedBox(w, h, d) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / PAVE, uv.getY(i) * d / PAVE);
+  return g;
+}
+
+// A taxiway sign's face: black on yellow for where you are, yellow on black for where to go.
+function signTexture(parts) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 96;
+  const c = canvas.getContext('2d'), w = canvas.width / parts.length;
+  parts.forEach(([text, kind], i) => {
+    c.fillStyle = kind === 'here' ? '#111' : kind === 'runway' ? '#c0281f' : '#e7bf2c'; c.fillRect(i * w, 0, w, 96);
+    c.fillStyle = kind === 'here' ? '#e7bf2c' : kind === 'runway' ? '#fff' : '#111';
+    c.font = 'bold 60px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, i * w + w / 2, 50);
+  });
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function hubMaterials() {
   const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra });
   return {
-    taxi: m(0x30373a, { roughness: .95 }), apron: m(0x9ea39b, { roughness: .97 }), yellow: m(0xe8c13a, { roughness: .8 }),
+    taxi: m(0xffffff, { roughness: .95, map: pavingTexture('asphalt') }), apron: m(0xffffff, { roughness: .97, map: pavingTexture('concrete') }), yellow: m(0xe8c13a, { roughness: .8 }),
     shoulder: m(0x5d6558, { roughness: 1 }), terminalWall: m(0xd9dcd6, { roughness: .6 }), glass: m(0x3d6273, { roughness: .12, metalness: .45 }),
     roof: m(0x7c8589, { roughness: .5, metalness: .3 }), concrete: m(0xb4b2a8), red: m(0xb2302a), bridge: m(0xc9ccc8, { roughness: .5, metalness: .25 }),
     signRed: m(0xc0281f, { emissive: 0x3a0806 }), signYellow: m(0xe7bf2c, { emissive: 0x2a2205 }), dark: m(0x24282a),
@@ -80,14 +185,17 @@ function hubMaterials() {
 /**
  * Builds the hub into `group` (a networkField group for `airport`). `kit` carries the
  * world's helpers. Returns the parts the
- * caller adds after batching: instanced meshes and light points.
- * `kit` is { materials, localGround, vaultGeometry }.
+ * caller adds after batching (`parts`: instanced meshes, light points, signs) and
+ * `update(time)`, which moves the traffic. `kit` is { materials, localGround, vaultGeometry }.
  */
 export function buildHub(group, airport, kit) {
   const { materials } = kit, h = hubMaterials(), L = airport.runwayLength, half = L / 2;
   const z = along => half - along;
   const box = (w, height, d, x, y, zz, mat) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), mat); mesh.position.set(x, y, zz); group.add(mesh); return mesh; };
-  const strip = (x0, x1, a0, a1, y, mat) => box(Math.abs(x1 - x0), .3, Math.abs(a1 - a0), (x0 + x1) / 2, y, z((a0 + a1) / 2), mat);
+  const strip = (x0, x1, a0, a1, y, mat) => {
+    const w = Math.abs(x1 - x0), d = Math.abs(a1 - a0), mesh = new THREE.Mesh(mat === h.taxi || mat === h.apron ? pavedBox(w, .3, d) : new THREE.BoxGeometry(w, .3, d), mat);
+    mesh.position.set((x0 + x1) / 2, y, z((a0 + a1) / 2)); group.add(mesh); return mesh;
+  };
   const instanced = [], lights = { blue: [], green: [], white: [], red: [] };
 
   // Runways: the main one and the parallel, each with shoulders, markings and centreline lights.
@@ -225,5 +333,41 @@ export function buildHub(group, airport, kit) {
     list.forEach(([x, y, zz], i) => { dummy.position.set(x, y, zz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
     instanced.push({ parent: group, object: mesh });
   }
-  return instanced;
+  // Floodlight masts round the apron, each with a bank of lamps facing the stands.
+  for (const a of [1080, 1300, 1650, 2000, 2250]) {
+    box(.8, 32, .8, 300, 16, z(a), h.concrete);
+    box(5, 1.6, 1.4, 300.8, 32, z(a), h.dark);
+    for (const k of [-1.6, 0, 1.6]) box(.3, .9, 1.1, 302.6, 32, z(a) + k, h.white);
+  }
+
+  // Signs: where you are and where to go, beside taxiway A at its junctions, readable as you taxi past.
+  const signs = [[2050, [['A', 'here'], ['↑ 01R', 'go'], ['APRON →', 'go']]], [1150, [['A', 'here'], ['01R ↑', 'go'], ['TERMINAL →', 'go']]],
+    [1600, [['A', 'here'], ['01R-19L', 'runway'], ['B ←', 'go']]], [2500, [['A', 'here'], ['01R-19L', 'runway'], ['CARGO ↑', 'go']]], [0, [['A', 'here'], ['01R', 'runway'], ['B ←', 'go']]]];
+  for (const [along, faces] of signs) {
+    const face = signTexture(faces), mat = face ? new THREE.MeshBasicMaterial({ map: face }) : h.signYellow;
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(.3, 1.2, 7), [h.dark, mat, h.dark, h.dark, h.dark, h.dark]);
+    sign.position.set(HUB.taxiA + HUB.taxiWidth / 2 + 9, 1.1, z(along + HUB.taxiWidth / 2 + 14)); sign.rotation.y = Math.PI;
+    instanced.push({ parent: group, object: sign });
+  }
+
+  // The traffic: one instance of each airliner part per route, moved every frame by update().
+  const timings = HUB_TRAFFIC.map(r => routeLegs(r)), traffic = parkedAirliner().map(({ material, geometry }) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, HUB_TRAFFIC.length);
+    mesh.frustumCulled = false; mesh.castShadow = true; mesh.name = 'hub traffic';
+    instanced.push({ parent: group, object: mesh });
+    return mesh;
+  });
+  const pose = new THREE.Object3D(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  pose.rotation.order = 'YXZ';
+  function update(time) {
+    HUB_TRAFFIC.forEach((route, i) => {
+      const p = trafficPose(route, time, timings[i]);
+      // Yaw 0 runs along increasing `along`, which is -z here; the 737's nose is local -z.
+      pose.position.set(p.cross, .2 + p.y, z(p.along)); pose.rotation.set(p.pitch, -p.yaw, 0); pose.updateMatrix();
+      for (const mesh of traffic) mesh.setMatrixAt(i, p.shown ? pose.matrix : hidden);
+    });
+    for (const mesh of traffic) mesh.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return { parts: instanced, update };
 }
