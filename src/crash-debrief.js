@@ -23,7 +23,7 @@ const TIPS = {
  * @param water whether the impact point is lake or sea
  * @returns {{kind:string,title:string,advice:string,metrics:{id:string,label:string,value:number,unit:string,limit:number,over:boolean}[]}}
  */
-export function crashDebrief(touchdown, type, { water = false, touch = false } = {}) {
+export function crashDebrief(touchdown, type, { water = false, touch = false, units = 'aviation' } = {}) {
   const f = type.flight, rotor = !!f.rotorcraft;
   if (!touchdown) return { kind: 'unknown', title: 'Flight ended', advice: 'Restart to fly again.', metrics: [] };
   const t = touchdown, attitudeLimit = rotor ? ROTOR_ATTITUDE_LIMIT : FIXED_BANK_LIMIT;
@@ -33,9 +33,11 @@ export function crashDebrief(touchdown, type, { water = false, touch = false } =
     speed: t.speed >= f.maxTouchdownSpeed,
     attitude: Math.abs(t.bank) >= attitudeLimit || (rotor && Math.abs(t.pitch ?? 0) >= ROTOR_ATTITUDE_LIMIT),
   };
+  // Metric shows sink in m/s to a tenth and speed in km/h; aviation keeps whole fpm and kt.
+  const metric = units === 'metric', sinkIn = v => metric ? Math.round(v * 10) / 10 : Math.round(v * FPM);
   const metrics = [
-    { id: 'sink', label: 'Sink rate', value: Math.round(t.sink * FPM), unit: 'fpm', limit: Math.round(f.maxTouchdownSink * FPM), over: over.sink },
-    { id: 'speed', label: rotor ? 'Ground speed' : 'Airspeed', value: Math.round(t.speed * KT), unit: 'kt', limit: Math.round(f.maxTouchdownSpeed * KT), over: over.speed },
+    { id: 'sink', label: 'Sink rate', value: sinkIn(t.sink), unit: metric ? 'm/s' : 'fpm', limit: sinkIn(f.maxTouchdownSink), over: over.sink },
+    { id: 'speed', label: rotor ? 'Ground speed' : 'Airspeed', value: Math.round(t.speed * (metric ? 3.6 : KT)), unit: metric ? 'km/h' : 'kt', limit: Math.round(f.maxTouchdownSpeed * (metric ? 3.6 : KT)), over: over.speed },
     { id: 'bank', label: 'Bank', value: Math.round(Math.abs(t.bank) * DEG), unit: '°', limit: Math.round(attitudeLimit * DEG), over: Math.abs(t.bank) >= attitudeLimit },
   ];
   const severe = t.sink >= f.maxTouchdownSink * SEVERE_SINK || t.speed >= f.maxTouchdownSpeed * SEVERE_SPEED

@@ -1,6 +1,7 @@
 // Saved preferences: one validated shape, finite bounds and enums, and safe storage.
 // Every value read back from storage passes through normalizeSettings, so a corrupt,
 // partial, older or hand-edited `aeronaut-settings` entry still yields a flyable sim.
+import { UNIT_SYSTEMS } from './units.js';
 import { aircraftType } from './fleet.js';
 import { FRAMINGS, ZOOM_SPANS } from './navigation.js';
 import { WINDS } from './wind.js';
@@ -26,7 +27,7 @@ export const DISPLAY = Object.freeze(['showHud', 'showInstruments', 'showHints',
 export const FEATURES = Object.freeze(['showFlightPath']);
 
 const DEFAULTS = Object.freeze({
-  quality: 'high', invertPitch: false, mouseSteering: false,
+  quality: 'high', invertPitch: false, mouseSteering: false, units: 'aviation',
   response: Object.freeze({ pitch: 1, roll: 1, yaw: 1, throttle: 1 }),
   camera: 'chase', chaseDistance: 1,
   // Sound stays off until the pilot turns it on, as before; unmuting is remembered.
@@ -38,7 +39,7 @@ const DEFAULTS = Object.freeze({
 
 // Restore defaults resets these; aircraft, airfield/runway, weather, wind and map framing are choices
 // made elsewhere and survive, as do the logbook and the flight in progress.
-export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES]);
+export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'units', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES]);
 
 export function defaultSettings() {
   return { ...DEFAULTS, response: { ...DEFAULTS.response }, version: SETTINGS_VERSION };
@@ -65,6 +66,7 @@ export function normalizeSettings(raw) {
     quality: oneOf(QUALITIES, s.quality, d.quality),
     invertPitch: flag(s.invertPitch, d.invertPitch),
     mouseSteering: flag(s.mouseSteering, d.mouseSteering),
+    units: oneOf(UNIT_SYSTEMS, s.units, d.units),
     response: Object.fromEntries(AXES.map(axis => [axis, bounded(response[axis], RESPONSE, 1)])),
     camera: oneOf(VIEWS, s.camera, d.camera),
     chaseDistance: bounded(s.chaseDistance, CHASE_DISTANCE, d.chaseDistance),

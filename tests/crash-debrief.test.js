@@ -93,3 +93,15 @@ test('on touch screens the tips name the on-screen buttons instead of keys', () 
   const level = crashDebrief(impact({ bank: 0.4, sink: f.maxTouchdownSink * 1.2 }), jet, { touch: true });
   assert.doesNotMatch(level.advice, /with [ASDW]\b|A \/ D/);
 });
+
+test('metric debriefs show sink in m/s and speed in km/h against the same limits', () => {
+  const d = crashDebrief(impact({ sink: f.maxTouchdownSink * 1.4 }), jet, { units: 'metric' });
+  const [sink, speed] = d.metrics;
+  assert.equal(sink.unit, 'm/s');
+  assert.equal(sink.limit, Math.round(f.maxTouchdownSink * 10) / 10);
+  assert.equal(sink.value, Math.round(f.maxTouchdownSink * 1.4 * 10) / 10);
+  assert.equal(sink.over, true);
+  assert.equal(speed.unit, 'km/h');
+  assert.equal(speed.limit, Math.round(f.maxTouchdownSpeed * 3.6));
+  assert.equal(crashDebrief(impact(), jet).metrics[0].unit, 'fpm', 'aviation stays the default');
+});
