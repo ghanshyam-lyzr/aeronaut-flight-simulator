@@ -14,7 +14,7 @@ import { WATER_LEVEL } from './regions.js';
  */
 
 export const SMOKE = Object.freeze({
-  pool: 64,
+  pool: 112,
   /** Puffs per touchdown, from a gentle slow contact to a firm fast one; Performance quality releases fewer. */
   puffs: Object.freeze({ min: 6, max: 26, low: 0.4 }),
   /** Seconds a puff lives, shortest to longest. */
@@ -82,6 +82,41 @@ export function smokeBurst(touchdown, type, quality = 'high', surface = 'paved')
   if (look === 'dust' && !skids) for (const p of puffs) { p.size *= 1.15; p.grow *= 1.35; p.rise *= .45; p.carry *= .4; p.spread *= 1.5; }
   if (look === 'spray') for (const p of puffs) { p.rise *= .3; p.carry *= .6; }
   return { kind: skids || look !== 'smoke' ? 'dust' : 'smoke', look, surface, strength, puffs };
+}
+
+/**
+ * Rotor downwash: a helicopter low over the ground blows a ring of dust (spray over water, grit off pavement) outward
+ * from beneath its rotor, as long as it hovers there. Strongest within a rotor radius of the surface and gone by
+ * `reach` radii; it scales with the lift the rotor is making. Released every `interval` seconds of flight time.
+ */
+export const DOWNWASH = Object.freeze({ interval: 0.12, reach: 4, full: 1.5, radius: 5.5, puffs: 8 });
+
+/** Rotor radius (m) of a rotorcraft type, from its size. */
+export const rotorRadius = type => DOWNWASH.radius * (type.cameraScale ?? 1);
+
+/** 0–1: how hard the downwash strikes the surface `agl` metres below a rotor of `radius` making `power` (1 = hover). */
+export function downwashStrength(agl, radius, power) {
+  const t = clamp((agl - DOWNWASH.full * radius) / ((DOWNWASH.reach - DOWNWASH.full) * radius), 0, 1);
+  return (1 - t * t * (3 - 2 * t)) * clamp(power, 0, 1.2) / 1.2;
+}
+
+/**
+ * One release of downwash puffs around the point under the rotor: offsets (m, world x/z) from that point, outward
+ * speed (m/s) and the usual size, growth, life and rise. Deterministic for the same inputs.
+ */
+export function downwashPuffs({ strength, radius, surface = 'soft', quality = 'high', time = 0 }) {
+  let count = Math.round(DOWNWASH.puffs * strength);
+  if (quality === 'low') count = Math.round(count * SMOKE.puffs.low);
+  const next = sequence(time * 13.7 + radius), puffs = [], look = surface === 'water' ? 'spray' : surface === 'paved' ? 'grit' : 'dust';
+  for (let i = 0; i < count; i++) {
+    const angle = next() * Math.PI * 2, out = radius * (0.45 + next() * 0.6), speed = (16 + next() * 14) * (0.6 + 0.4 * strength);
+    puffs.push({
+      x: Math.cos(angle) * out, z: Math.sin(angle) * out, dx: Math.cos(angle) * speed, dz: Math.sin(angle) * speed,
+      size: radius * (0.35 + next() * 0.25), grow: radius * (0.6 + next() * 0.6) * (0.6 + 0.4 * strength),
+      life: 1 + next() * 0.9, rise: (look === 'spray' ? 0.6 : 0.35) + next() * 0.5, delay: next() * DOWNWASH.interval, seed: next(),
+    });
+  }
+  return { look, strength, puffs };
 }
 
 const vertexShader = /* glsl */`
@@ -162,7 +197,7 @@ export function createTyreSmoke(scene) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 2;
   scene.add(mesh);
-  let cursor = 0, until = -Infinity, last = 0, look = null;
+  let cursor = 0, until = -Infinity, last = 0, look = null, lastWash = -Infinity, wash = 0;
   const right = new THREE.Vector3(), back = new THREE.Vector3(), point = new THREE.Vector3();
 
   /**
@@ -190,6 +225,37 @@ export function createTyreSmoke(scene) {
     mesh.visible = true;
     return burst;
   }
+  /**
+   * Keeps a low-hovering rotorcraft's downwash going: call every frame the flight runs. Returns the current strength
+   * (0 when none: a fixed-wing type, too high, or the rotor not lifting).
+   */
+  function downwash(state, type, heightAt, quality) {
+    const now = state.flightTime;
+    if (!type.flight.rotorcraft || state.crashed) return wash = 0;
+    if (now - lastWash < DOWNWASH.interval && now >= lastWash) return wash;
+    lastWash = now;
+    const { x, z } = state.position, ground = heightAt(x, z), radius = rotorRadius(type);
+    const agl = state.position.y - (type.groundClearance ?? type.flight.groundClearance ?? 1.6) - ground;
+    const power = (state.rotorSpeed ?? 1) ** 2 * (state.spool ?? state.throttle ?? 0) / (type.flight.hoverCollective || 0.58);
+    wash = downwashStrength(agl, radius, power);
+    if (wash < 0.05) return wash;
+    const release = downwashPuffs({ strength: wash, radius, surface: contactSurface(x, z), quality, time: now });
+    look = release.look;
+    material.uniforms.smokeColor.value.copy(SMOKE_COLOR[release.look]);
+    material.uniforms.opacity.value = SMOKE_LOOK[release.look].opacity * (0.5 + 0.5 * wash);
+    for (const p of release.puffs) {
+      const i = cursor; cursor = (cursor + 1) % SMOKE.pool;
+      // Clear of a runway deck (raised ~0.7 m above the terrain) so no puff is cut flat by the pavement.
+      origin.setXYZ(i, x + p.x, ground + p.size * .5 + .8, z + p.z);
+      drift.setXYZ(i, p.dx, 0, p.dz);
+      shape.setXYZW(i, now + p.delay, p.life, p.size, p.grow);
+      extra.setXY(i, p.rise, p.seed);
+      until = Math.max(until, now + p.delay + p.life);
+    }
+    for (const a of [origin, drift, shape, extra]) a.needsUpdate = true;
+    mesh.visible = true;
+    return wash;
+  }
   /** Advances the puffs to flight time `now`; hides the draw once the last one has gone. */
   function update(now) {
     // The flight clock only runs backwards when a new flight starts.
@@ -200,7 +266,7 @@ export function createTyreSmoke(scene) {
   /** Clears every puff (a reset, a new aircraft or a runway start). */
   function clear() {
     for (let i = 0; i < SMOKE.pool; i++) shape.setXYZW(i, -1e6, 1, 0, 0);
-    shape.needsUpdate = true; until = -Infinity; mesh.visible = false;
+    shape.needsUpdate = true; until = -Infinity; mesh.visible = false; lastWash = -Infinity; wash = 0;
   }
-  return { mesh, emit, update, clear, get active() { return mesh.visible; }, get look() { return look; } };
+  return { mesh, emit, downwash, update, clear, get active() { return mesh.visible; }, get look() { return look; }, get downwashStrength() { return wash; } };
 }

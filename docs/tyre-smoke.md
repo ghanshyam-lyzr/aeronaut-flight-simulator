@@ -30,3 +30,16 @@ It is presentation only: it never changes the flight, touchdown thresholds or sc
 - In Chromium (SwiftShader), a Mira T2 flown from an approach start onto Alpine Field reported a gentle touchdown (1.6 m/s sink, 19 m/s), drew the burst and showed no console or shader errors.
 
 ![Tyre smoke at a Mira T2 touchdown](tyre-smoke/trainer-chase.png)
+
+## Rotor downwash
+
+A helicopter hovering low now blows the surface away beneath it, continuously for as long as it hovers: tan dust from grass and dirt, grey grit from pavement, white spray from the lake. Puffs leave a ring under the rotor, fly outward at 10–30 m/s, slow and spread.
+
+- **Strength** (`downwashStrength()`): full within 1.5 rotor radii of the surface, fading out by 4 radii (about 22 m for the light helicopter), and scaled by the lift the rotor is making. A helicopter idling on the ground or high above blows nothing. Rotor radius is 5.5 m × the type's size (`rotorRadius()`).
+- **Puffs** (`downwashPuffs()`): up to 8 every 0.12 s of flight time, 40% of that on Performance quality. They share the touchdown smoke's single instanced draw, whose pool grew from 64 to 112 puffs. They sit clear of raised runway decks so none is cut flat by the pavement.
+- `aeronaut.getTouchdown().downwash` reports the current strength.
+
+The helicopter's approach start, hovering about 12 m over the Alpine Field aim point (strength 0.52):
+
+![Downwash grit on the runway, orbit view](tyre-smoke/downwash-orbit.png)
+![Chase view at golden hour](tyre-smoke/downwash-chase.png)

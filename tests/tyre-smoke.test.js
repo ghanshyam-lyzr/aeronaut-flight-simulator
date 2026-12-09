@@ -60,3 +60,24 @@ test('wheels throw low tan dust on soft ground, skids grey grit on pavement', ()
   assert.equal(smokeBurst(record, helicopter, 'high', 'paved').look, 'grit');
   assert.equal(smokeBurst(record, helicopter, 'high', 'soft').look, 'dust');
 });
+
+test('rotor downwash is strongest low over the surface and gone a few rotor radii up', async () => {
+  const { downwashStrength, DOWNWASH } = await import('../src/tyre-smoke.js');
+  const r = 5.5;
+  assert.equal(downwashStrength(r * DOWNWASH.reach + 1, r, 1), 0);
+  assert.ok(downwashStrength(2, r, 1) > downwashStrength(12, r, 1));
+  assert.ok(downwashStrength(2, r, 1) > downwashStrength(2, r, .3), 'a lightly loaded rotor blows less');
+  assert.equal(downwashStrength(2, r, 0), 0);
+});
+
+test('downwash blows dust outward on grass, spray on water and grit off pavement', async () => {
+  const { downwashPuffs } = await import('../src/tyre-smoke.js');
+  const soft = downwashPuffs({ strength: 1, radius: 5.5, surface: 'soft', time: 3 });
+  assert.equal(soft.look, 'dust');
+  assert.ok(soft.puffs.length > 0);
+  for (const p of soft.puffs) assert.ok(p.x * p.dx + p.z * p.dz > 0, 'every puff moves away from the rotor');
+  assert.equal(downwashPuffs({ strength: 1, radius: 5.5, surface: 'water' }).look, 'spray');
+  assert.equal(downwashPuffs({ strength: 1, radius: 5.5, surface: 'paved' }).look, 'grit');
+  assert.ok(downwashPuffs({ strength: 1, radius: 5.5, quality: 'low', time: 3 }).puffs.length < soft.puffs.length);
+  assert.deepEqual(downwashPuffs({ strength: .7, radius: 5.5, time: 9 }), downwashPuffs({ strength: .7, radius: 5.5, time: 9 }));
+});
