@@ -12,6 +12,7 @@ import { nearChurch, onLandmark } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
+import { canopyShader } from './canopy.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -74,7 +75,7 @@ function makeTerrainMaterial() {
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + farmlandShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + farmlandShader + canopyShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -88,7 +89,8 @@ function makeTerrainMaterial() {
       vec3 meadow=mix(vec3(.112,.19,.074),vec3(.25,.31,.125),broad);
       meadow=mix(meadow,vec3(.33,.33,.16),smoothstep(.55,.9,pasture)*.45);
       meadow*=.86+grain*.25+detail*.055;
-      // The open lowland is farmed: a patchwork of fields and hedgerows.
+      // Under the forest stands, the dappled floor of the woods; the open lowland is farmed in a patchwork of fields and hedgerows.
+      meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture);
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
@@ -1624,7 +1626,7 @@ export function createWorld(scene, renderer) {
       if (shaded) material.defines.CLOUD_SHADOWS = 1; else delete material.defines.CLOUD_SHADOWS;
       material.needsUpdate = true;
     }
-    // Performance paints the fields plain: no furrows, uneven growth or gaps in the hedges.
+    // Performance paints the fields and woods plain: no furrows, uneven growth, gaps in the hedges or single crowns.
     const farmDetail = value !== 'low';
     if (Boolean(terrainMaterial.defines?.FARMLAND_DETAIL) !== farmDetail) {
       terrainMaterial.defines ??= {};
