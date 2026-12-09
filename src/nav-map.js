@@ -4,7 +4,7 @@
 // navigation.js; this file only draws. One tile cache serves every map.
 import { WORLD } from './regions.js';
 import { chartRoads } from './world.js';
-import { mapAirports, mapPlaces, mapSymbols, cableHazards, chartRails, RAIL_SPAN, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
+import { mapAirports, mapPlaces, mapSymbols, cableHazards, runwayBoxes, airportLabelOffsets, chartRails, RAIL_SPAN, SYMBOL_KINDS, SYMBOL_SPAN, CABLE_SPAN, frameView, placeLabels, edgePointer, scaleBar, tileLevel, tilesFor, parentTile, rasterTile, TILE_PIXELS, ZOOM_SPANS } from './navigation.js';
 
 // ---- Tile cache ---------------------------------------------------------------
 
@@ -186,7 +186,7 @@ export class NavigationMap {
       ctx.strokeStyle = 'hsl(38 30% 92%)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 5]); trace();
       // Stations: a small pale square on the line.
       ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'hsl(210 8% 9% / .85)'; ctx.fillStyle = 'hsl(38 30% 92%)';
-      for (const [x, z] of rail.stations) { const q = view.project(x, z); ctx.fillRect(q[0] - 3, q[1] - 3, 6, 6); ctx.strokeRect(q[0] - 3, q[1] - 3, 6, 6); }
+      for (const [x, z] of rail.stations) { const q = view.project(x, z); ctx.fillRect(q[0] - 3, q[1] - 3, 6, 6); ctx.strokeRect(q[0] - 3, q[1] - 3, 6, 6); reserved.push({ x: q[0] - 4, y: q[1] - 4, w: 8, h: 8 }); }
       ctx.restore();
     }
 
@@ -230,10 +230,11 @@ export class NavigationMap {
       ctx.restore();
       if (dest) { ctx.strokeStyle = colors.accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(...p, Math.max(9, len + 4), 0, Math.PI * 2); ctx.stroke(); }
       const r = dest ? Math.max(9, len + 4) : Math.min(len, 8);
-      reserved.push({ x: p[0] - r, y: p[1] - r, w: r * 2, h: r * 2 });
+      reserved.push({ x: p[0] - r, y: p[1] - r, w: r * 2, h: r * 2 }, ...runwayBoxes(p[0], p[1], a.heading, len));
       const text = compact ? a.ident : `${a.name} · ${a.ident}`;
       ctx.font = compact ? `500 13px 'Barlow Condensed', sans-serif` : `500 12px 'DM Sans', sans-serif`;
-      labels.push({ id: a.id, text, font: ctx.font, w: textWidth(ctx, text) + 4, h: 14, x: p[0], y: p[1], gap: r + 3, priority: dest ? 0 : 1,
+      const tw = textWidth(ctx, text) + 4;
+      labels.push({ id: a.id, text, font: ctx.font, w: tw, h: 14, x: p[0], y: p[1], offsets: airportLabelOffsets(tw, 14, r + 3, Math.max(r, len) + 6), priority: dest ? 0 : 1,
         color: dest ? colors.accent : colors.ivory });
     }
 
@@ -248,7 +249,7 @@ export class NavigationMap {
       if (count++ >= maxPlaces) break;
       const region = p.kind === 'region';
       ctx.font = region ? `500 11px 'DM Sans', sans-serif` : `400 11px 'DM Sans', sans-serif`;
-      const symbol = SYMBOL_KINDS.includes(p.kind) || p.kind === 'cablecar' || p.kind === 'gondola';
+      const symbol = SYMBOL_KINDS.includes(p.kind) || ['cablecar', 'gondola', 'station'].includes(p.kind);
       labels.push({ id: p.name, text: p.name, font: ctx.font, w: textWidth(ctx, p.name) + 4, h: 13, x: q[0], y: q[1], priority: 2 + p.priority, gap: symbol ? 9 : undefined,
         color: region ? 'hsl(60 9% 96% / .7)' : 'hsl(60 9% 96% / .85)', dot: !region && !symbol, offsets: region ? [[-(textWidth(ctx, p.name) + 4) / 2, -6.5]] : undefined });
     }
