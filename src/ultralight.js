@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
+import { createLightRig } from './aircraft-lights.js';
 
 const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp;
 const colors = {
@@ -89,6 +90,12 @@ export function createUltralight() {
     }
   }
   // Only immutable root meshes are batched. Prop, wheels and control pivots retain their geometry and names.
+  // Ultralight position lights: red and green at the wingtips and white at the tail; no strobes or beacon.
+  const bulbs = [[-4.82, 1.0, -0.25, '#ff4534'], [4.82, 1.0, -0.25, '#56ff8a'], [0, 0.3, 3.8, '#fff6df']].map(([x, y, z, color]) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    bulb.position.set(x, y, z); bulb.scale.set(0.05, 0.045, 0.065); group.add(bulb); return bulb;
+  });
+  const rig = createLightRig(group, 9.6); rig.fromBulbs(bulbs, { strobes: false });
   const batches = new Map(); group.updateMatrixWorld(true);
   for (const m of [...group.children]) if (m.isMesh) {
     const geo = m.geometry.clone().applyMatrix4(m.matrixWorld), flat = geo.index ? geo.toNonIndexed() : geo;
@@ -102,6 +109,7 @@ export function createUltralight() {
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.fabric], accent: [materials.frame], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
+      rig.update(dt, state);
       prop.rotation.z -= dt * (20 + clamp(state.spool ?? throttle, 0, 1) * 150);
       if (state.grounded) for (const { wheel, radius } of wheels) wheel.rotation.x -= dt * (state.speed ?? 0) / radius;
       if (dt > 0) {
@@ -125,6 +133,7 @@ export function createUltralight() {
     },
     get gearPosition() { return 1; },
     get surfaces() { return { ...Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])), flaps: [] }; },
+    get lights() { return rig.lights; },
     setCockpit(enabled) { group.visible = !enabled; },
     dispose() { disposeObject(group); },
   };

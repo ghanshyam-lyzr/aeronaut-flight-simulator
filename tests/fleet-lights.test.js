@@ -80,3 +80,19 @@ for (const id of ['jet', 'airliner']) test(`${id}: glowing wingtips with strobes
   a.update(0.01, 0.7, { ...state, crashed: true }); assert.ok(a.lights.every(l => l.opacity === 0));
   a.dispose();
 });
+
+// The biplane and ultralight carry steady position lights only; the wingless gyro hangs them on its stabiliser endplates
+// and adds a red fin beacon.
+for (const [id, beaconCount] of [['biplane', 0], ['ultralight', 0], ['gyro', 1]]) test(`${id}: red left, green right and white tail position lights, no strobes`, () => {
+  const a = createAircraft(id), nav = sprites(a, 'nav'), strobes = sprites(a, 'strobe'), beacons = sprites(a, 'beacon');
+  const sides = nav.filter(s => Math.abs(s.position.x) > 0.5).sort((p, q) => p.position.x - q.position.x);
+  assert.equal(nav.length, 3); assert.equal(sides.length, 2); assert.equal(strobes.length, 0); assert.equal(beacons.length, beaconCount);
+  const hue = s => s.material.color.getHSL({}).h;
+  assert.ok(hue(sides[0]) < 0.05 || hue(sides[0]) > 0.95, 'left red'); assert.ok(hue(sides[1]) > 0.3 && hue(sides[1]) < 0.45, 'right green');
+  const state = { flightTime: 1, spool: 0.7, speed: 30, bank: 0, pitch: 0, heading: 0, gearDown: true, flaps: 0 };
+  const seen = new Set(); for (let i = 0; i < 150; i++) { a.update(0.01, 0.7, state); for (const b of beacons) seen.add(b.material.opacity); }
+  if (beaconCount) assert.deepEqual([...seen].sort(), [0, 1], 'the beacon flashes');
+  assert.ok(nav.every(s => s.material.opacity > 0.8));
+  a.update(0.01, 0.7, { ...state, crashed: true }); assert.ok(a.lights.every(l => l.opacity === 0));
+  a.dispose();
+});
