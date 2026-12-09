@@ -5,7 +5,7 @@ import { aircraftType } from './fleet.js';
 import { disposeObject } from './helicopter.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createLightRig } from './aircraft-lights.js';
-import { slideCanopy } from './sliding-canopy.js';
+import { slideCanopy, swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -63,6 +63,7 @@ export function createFleetAircraft(id) {
   };
   const propTips = d.props ? materials.stripe.clone() : null; // Preserve blade safety markings when exterior paint changes.
   const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] }, gears = [], rotors = [], lights = [];
+  let cabinDoor = null;
   function part(geometry, material, parent = group, name = '') {
     const mesh = new THREE.Mesh(geometry, material); mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -105,7 +106,17 @@ export function createFleetAircraft(id) {
     }
     const small = !!d.props && d.props === 1;
     const start = small ? 0.31 : 0.17, end = small ? 0.49 : 0.25;
-    part(grid(8, 7, (u, v) => { const t = mix(start, end, u), [rx, ry, cy] = section(t), a = mix(0.22, 1.22, v); return [side * (rx + 0.025) * Math.cos(a), cy + (ry + 0.025) * Math.sin(a), (t - 0.5) * d.length]; }, side < 0), materials.glass);
+    // The high-wing cabins hang the pilot's door on the left, hinged at its front edge; elsewhere the glazing is fixed.
+    const patch = (lift, a0, a1, rows = 8) => grid(rows, 7, (u, v) => { const t = mix(start, end, u), [rx, ry, cy] = section(t), a = mix(a0, a1, v); return [side * (rx + lift) * Math.cos(a), cy + (ry + lift) * Math.sin(a), (t - 0.5) * d.length]; }, side < 0);
+    if (side < 0 && (id === 'trainer' || id === 'bush')) {
+      part(patch(0.016, -0.45, 1.22), materials.dark); // the door opening, hidden behind the shut door
+      const [rx] = section(start), hinge = new THREE.Vector3(side * (rx + 0.036), 0, (start - 0.5) * d.length);
+      cabinDoor = new THREE.Group(); cabinDoor.name = 'cabin door'; cabinDoor.position.copy(hinge); group.add(cabinDoor);
+      for (const [geometry, material] of [[patch(0.036, -0.45, 0.22), materials.paint], [patch(0.04, -0.1575, -0.0825, 2), materials.accent],
+        [patch(0.04, -0.2875, -0.2125, 2), materials.stripe], [patch(0.036, 0.22, 1.22), materials.glass]]) {
+        part(geometry.translate(-hinge.x, -hinge.y, -hinge.z), material, cabinDoor);
+      }
+    } else part(patch(0.025, 0.22, 1.22), materials.glass);
     if (!small) for (let z = -d.length * 0.21; z < d.length * 0.27; z += id === 'widebody' ? 1.15 : 1.05) {
       ellipsoid(side * (d.radius + 0.015), d.height * 0.3, z, 0.025, 0.21, 0.14, materials.glass);
     }
@@ -307,7 +318,7 @@ export function createFleetAircraft(id) {
   const pivots = [];
   group.traverse(o => { if (o !== group && o.isGroup && !o.isMesh && o.name !== 'propeller') pivots.push(o); });
   for (const pivot of pivots) batchStaticMeshes(pivot, lights);
-  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0;
+  let gearPosition = type.fixedGear ? 1 : 0, flapAngle = 0, previous = null, spoilerPosition = 0, reverserOpen = 0, canopyOpening = 0, doorOpening = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   // The airframe hangs inside a root the flight state positions, so the ground sit never touches the flight attitude.
   const stance = mountTailSit(group, axleY, d.gearZ), root = stance.root;
@@ -317,6 +328,7 @@ export function createFleetAircraft(id) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       if (d.tailwheel) stance.update(dt, type, state);
       if (canopySlide) canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, canopySlide);
+      if (cabinDoor) doorOpening = swingDoor(cabinDoor, doorOpening, state, dt, -1);
       // Ground spoilers pop up on a rolling, idle touchdown and fold away as power comes up or the roll ends.
       if (reversers.length) {
         reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
@@ -354,6 +366,7 @@ export function createFleetAircraft(id) {
     get lights() { return rig.lights; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get canopy() { return canopySlide ? canopyOpening : null; },
+    get door() { return cabinDoor ? doorOpening : null; },
     get sit() { return d.tailwheel ? stance.sit : 0; },
     setCockpit(enabled) { root.visible = !enabled; },
     dispose() { disposeObject(root); },

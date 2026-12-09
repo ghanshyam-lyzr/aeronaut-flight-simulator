@@ -38,3 +38,29 @@ for (const [id, slide] of Object.entries(BUBBLES)) test(`${id}: the canopy stand
   a.update(5, 0, { ...s, spool: 0, speed: 0, crashed: true }); assert.equal(a.canopy, 0);
   a.dispose();
 });
+
+// High-wing cabins: the pilot's door, hinged at its front edge on the left, swings out when parked.
+for (const id of ['trainer', 'bush']) test(`${id}: the left cabin door swings outward when parked and shuts for flight`, () => {
+  const a = createAircraft(id), door = a.group.getObjectByName('cabin door');
+  assert.ok(door && door.position.x < 0, 'hung on the left side');
+  const rearEdge = () => { a.group.updateMatrixWorld(true); return new Box3().setFromObject(door, true); };
+  a.update(0.01, 0, { ...parked, flightTime: 1, spool: 0.6 }); a.update(0.01, 0, { ...parked, spool: 0.6 });
+  assert.equal(a.door, 0); const shut = rearEdge();
+  a.update(0.01, 0, parked); assert.equal(a.door, 1);
+  const open = rearEdge();
+  assert.ok(open.min.x < shut.min.x - 0.5, `swings outward ${open.min.x} vs ${shut.min.x}`);
+  assert.ok(Math.abs(door.rotation.y + 1.2) < 1e-9, 'about 70°');
+  const s = { ...parked, flightTime: 1, spool: 0.6 };
+  a.update(0.75, 0.6, s); assert.ok(Math.abs(a.door - 0.5) < 1e-9, 'shuts at a steady rate');
+  a.update(1, 0.6, s); assert.equal(a.door, 0);
+  a.update(5, 0.6, { ...s, grounded: false, spool: 0.2, speed: 40 }); assert.equal(a.door, 0, 'never opens in flight');
+  door.traverse(o => { if (o.isMesh && o.material === a.materials.paint) assert.ok(a.paint.materials.body.includes(o.material), 'door skin takes the body paint'); });
+  a.dispose();
+});
+
+test('only the high-wing trainer and bush plane hang a swinging door', () => {
+  for (const id of EXPANDED_AIRCRAFT) {
+    const a = createAircraft(id); a.update(0.01, 0, parked);
+    assert.equal(a.door, ['trainer', 'bush'].includes(id) ? 1 : null, id); a.dispose();
+  }
+});
