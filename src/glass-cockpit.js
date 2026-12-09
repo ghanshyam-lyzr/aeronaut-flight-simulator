@@ -19,6 +19,16 @@ const wrapDeg = d => ((d % 360) + 360) % 360;
 export const GLASS_PANEL = { x: 0, y: -0.3, z: -1.85, tilt: -0.1, eyePitch: -0.12 };
 /** Display placement on the panel (panel-local metres): pilot PFD, ND, engine display, copilot PFD. */
 export const GLASS_DISPLAYS = { width: 0.7, height: 0.54, y: -0.42, x: [-1.11, -0.37, 0.37, 1.11] };
+/**
+ * Per-type layout, in metres from the aircraft's centreline. The Vela's eye point is on the centreline between two
+ * seats; the 737's is in the captain's seat, 0.65 m left of it, so its deck sits to the right of the camera with the
+ * captain's PFD a little left of straight ahead, the ND dead ahead and the centre post, pedestal and upper display on
+ * the centreline. `mirror` lists screens that reuse another's texture (the copilot's PFD, the 737's second ND).
+ */
+export const GLASS_LAYOUTS = {
+  jet: { centre: 0, displays: GLASS_DISPLAYS, mirror: [[3, 'pfd']], centrePost: false, halfWidth: 1.6, yokeX: [-0.74, 0.74], gearX: 0.76, mcpWidth: 2.64, overhead: { width: 1.5, depth: 0.62, rows: 2 }, post: 1.62 },
+  airliner: { centre: 0.65, displays: { width: 0.56, height: 0.5, y: -0.4, x: [-1.2, -0.6, 0, 0.6, 1.2] }, mirror: [[3, 'nd'], [4, 'pfd']], centrePost: true, halfWidth: 1.85, yokeX: [-0.65, 0.65], gearX: 0.42, mcpWidth: 3.2, overhead: { width: 1.7, depth: 0.9, rows: 3 }, post: 1.7 },
+};
 /** Control travel: yoke turn (rad) and column swing (rad), thrust lever swing (rad), flap lever per stage, gear lever, trim wheel. */
 export const GLASS_TRAVEL = { yokeTurn: 1.2, yokePull: 0.16, thrust: 0.6, thrustIdle: 0.25, flapStep: 0.22, gear: 0.45, trimTurn: 2.2 };
 
@@ -88,7 +98,7 @@ const colors = {
 
 /** The Vela J8 glass deck. */
 export function createGlassCockpit(id = 'jet') {
-  const type = aircraftType(id), P = GLASS_PANEL, D = GLASS_DISPLAYS;
+  const type = aircraftType(id), P = GLASS_PANEL, L = GLASS_LAYOUTS[id] ?? GLASS_LAYOUTS.jet, D = L.displays, C = L.centre;
   const root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   root.userData.eyePitch = P.eyePitch;
   const charcoal = new THREE.MeshStandardMaterial({ color: colors.panel, roughness: 0.8, metalness: 0.1 });
@@ -111,27 +121,30 @@ export function createGlassCockpit(id = 'jet') {
 
   // Windscreen: swept side posts and a roof arch keep the Vela's uninterrupted centre windshield; sills and visors.
   for (const side of [-1, 1]) {
-    tube([[side * 1.62, -1.2, -1.45], [side * 1.4, -0.36, -1.8], [side * 1.16, 0.58, -2.1], [side * 0.94, 1.3, -2.2]], 0.05, cabin, root, 'windshield post');
-    tube([[side * 1.64, -0.95, -1.42], [side * 1.66, -0.98, -1.22], [side * 1.68, -1.02, -1.03]], 0.045, cabin, root, 'window sill');
-    const visor = part(new THREE.BoxGeometry(0.6, 0.02, 0.2), leather, root, 'sun visor'); visor.position.set(side * 0.62, 1.32, -2.05); visor.rotation.x = 0.3;
+    tube([[C + side * L.post, -1.2, -1.45], [C + side * (L.post - 0.22), -0.36, -1.8], [C + side * (L.post - 0.46), 0.58, -2.1], [C + side * (L.post - 0.68), 1.3, -2.2]], 0.05, cabin, root, 'windshield post');
+    tube([[C + side * (L.post + 0.02), -0.95, -1.42], [C + side * (L.post + 0.04), -0.98, -1.22], [C + side * (L.post + 0.06), -1.02, -1.03]], 0.045, cabin, root, 'window sill');
+    const visor = part(new THREE.BoxGeometry(0.6, 0.02, 0.2), leather, root, 'sun visor'); visor.position.set(C + side * 0.62, 1.32, -2.05); visor.rotation.x = 0.3;
   }
-  tube([[-0.96, 1.29, -2.2], [-0.5, 1.4, -2.22], [0, 1.44, -2.23], [0.5, 1.4, -2.22], [0.96, 1.29, -2.2]], 0.055, cabin, root, 'roof arch');
-  const roof = part(new THREE.BoxGeometry(2.4, 0.06, 0.5), headliner, root, 'roof'); roof.position.set(0, 1.52, -2.05);
+  tube([[C - L.post + 0.68, 1.29, -2.2], [C - 0.5, 1.4, -2.22], [C, 1.44, -2.23], [C + 0.5, 1.4, -2.22], [C + L.post - 0.68, 1.29, -2.2]], 0.055, cabin, root, 'roof arch');
+  // The 737's two-piece windshield meets at a centre post.
+  if (L.centrePost) tube([[C, -0.3, -1.84], [C, 0.3, -1.98], [C, 0.9, -2.12], [C, 1.42, -2.22]], 0.045, cabin, root, 'centre post');
+  const roof = part(new THREE.BoxGeometry(L.halfWidth * 1.5, 0.06, 0.5), headliner, root, 'roof'); roof.position.set(C, 1.52, -2.05);
 
   // Overhead panel: a tilted box above and ahead of the pilots, seen by looking up.
   // Tilted to face the pilots' eyes, so its switch rows read when they look up.
-  const overhead = new THREE.Group(); overhead.name = 'overhead panel'; overhead.position.set(0, 1.18, -1.5); overhead.rotation.x = -0.8; root.add(overhead);
-  part(new THREE.BoxGeometry(1.5, 0.06, 0.62), headliner, overhead, 'overhead shell');
+  const overhead = new THREE.Group(); overhead.name = 'overhead panel'; overhead.position.set(C, 1.18, -1.5); overhead.rotation.x = -0.8; root.add(overhead);
+  part(new THREE.BoxGeometry(L.overhead.width, 0.06, L.overhead.depth), headliner, overhead, 'overhead shell');
 
   // The panel: a tilted group whose origin is the centre of the glareshield's front edge, face at z = 0.
-  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
+  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
   const shape = new THREE.Shape();
-  shape.moveTo(-1.6, -1.2); shape.lineTo(-1.6, -0.08); shape.quadraticCurveTo(-1.6, 0, -1.52, 0);
-  shape.lineTo(1.52, 0); shape.quadraticCurveTo(1.6, 0, 1.6, -0.08); shape.lineTo(1.6, -1.2); shape.closePath();
+  const W = L.halfWidth;
+  shape.moveTo(-W, -1.2); shape.lineTo(-W, -0.08); shape.quadraticCurveTo(-W, 0, -W + 0.08, 0);
+  shape.lineTo(W - 0.08, 0); shape.quadraticCurveTo(W, 0, W, -0.08); shape.lineTo(W, -1.2); shape.closePath();
   const shell = part(new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2 }), charcoal, panel, 'panel shell');
   shell.position.z = -0.172;
-  const glare = part(new THREE.BoxGeometry(3.3, 0.06, 0.36), leather, panel, 'glareshield'); glare.position.set(0, 0.03, -0.08);
-  part(new THREE.BoxGeometry(3.3, 0.03, 0.05), trim, panel, 'glareshield lip').position.set(0, 0.015, 0.11);
+  const glare = part(new THREE.BoxGeometry(W * 2 + 0.1, 0.06, 0.36), leather, panel, 'glareshield'); glare.position.set(0, 0.03, -0.08);
+  part(new THREE.BoxGeometry(W * 2 + 0.1, 0.03, 0.05), trim, panel, 'glareshield lip').position.set(0, 0.015, 0.11);
   const pedestal = part(new THREE.BoxGeometry(0.6, 0.5, 0.7), charcoal, panel, 'pedestal'); pedestal.position.set(0, -1.44, 0.25);
   for (const x of D.x) {
     const bezel = part(new THREE.BoxGeometry(D.width + 0.05, D.height + 0.05, 0.02), black, panel, 'display bezel'); bezel.position.set(x, D.y, 0.002);
@@ -139,13 +152,13 @@ export function createGlassCockpit(id = 'jet') {
   // Lit pushbuttons under the outer displays.
   const litMaterial = new THREE.MeshStandardMaterial({ color: '#2b3236', emissive: new THREE.Color(colors.lit), emissiveIntensity: 0.35, roughness: 0.6 });
   for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-    const button = part(new THREE.BoxGeometry(0.06, 0.04, 0.02), i % 2 ? litMaterial : black, panel, 'pushbutton'); button.position.set(side * 1.11 + (i - 2) * 0.085, -0.78, 0.012);
+    const button = part(new THREE.BoxGeometry(0.06, 0.04, 0.02), i % 2 ? litMaterial : black, panel, 'pushbutton'); button.position.set(D.x[side < 0 ? 0 : D.x.length - 1] + (i - 2) * 0.085, -0.78, 0.012);
   }
 
   // Yokes: a column from the floor to a hub with two horns, linked: both move with the pilot's inputs.
   const yokes = [];
   for (const side of [-1, 1]) {
-    const mount = new THREE.Group(); mount.name = side < 0 ? 'pilot yoke' : 'copilot yoke'; mount.position.set(side * 0.74, -1.42, 0.22); panel.add(mount);
+    const mount = new THREE.Group(); mount.name = side < 0 ? 'pilot yoke' : 'copilot yoke'; mount.position.set(L.yokeX[side < 0 ? 0 : 1], -1.42, 0.22); panel.add(mount);
     const column = part(new THREE.CylinderGeometry(0.03, 0.035, 0.56, 10), black, mount, 'yoke column'); column.position.set(0, 0.28, 0.05); column.rotation.x = 0.18;
     const wheel = new THREE.Group(); wheel.name = 'yoke wheel'; wheel.position.set(0, 0.56, 0.1); wheel.rotation.x = -0.3; mount.add(wheel);
     part(new THREE.BoxGeometry(0.14, 0.1, 0.05), black, wheel, 'yoke hub');
@@ -177,16 +190,16 @@ export function createGlassCockpit(id = 'jet') {
     wheel.rotation.z = Math.PI / 2; wheel.position.set(side * 0.31, -1.3, 0.42); trimWheels.push(wheel);
   }
   // Gear lever right of the engine display: a wheel-shaped knob on a short arm.
-  const gearLever = new THREE.Group(); gearLever.name = 'gear lever'; gearLever.position.set(0.76, -0.78, 0.02); panel.add(gearLever);
+  const gearLever = new THREE.Group(); gearLever.name = 'gear lever'; gearLever.position.set(L.gearX, -0.78, 0.02); panel.add(gearLever);
   part(new THREE.BoxGeometry(0.014, 0.12, 0.014), chrome, gearLever, 'gear arm').position.y = 0.06;
   const gearKnob = part(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 14), whiteKnob, gearLever, 'gear knob'); gearKnob.rotation.x = Math.PI / 2; gearKnob.position.y = 0.13;
-  part(new THREE.BoxGeometry(0.05, 0.2, 0.012), black, panel, 'gear gate').position.set(0.76, -0.7, 0.008);
+  part(new THREE.BoxGeometry(0.05, 0.2, 0.012), black, panel, 'gear gate').position.set(L.gearX, -0.7, 0.008);
   // Rudder pedals under each yoke.
   const pedalPairs = [];
   for (const side of [-1, 1]) {
     const pair = [];
     for (const s of [-1, 1]) {
-      const pedal = new THREE.Group(); pedal.name = s < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(side * 0.74 + s * 0.17, -1.64, 0.2); panel.add(pedal);
+      const pedal = new THREE.Group(); pedal.name = s < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(L.yokeX[side < 0 ? 0 : 1] + s * 0.17, -1.64, 0.2); panel.add(pedal);
       part(new THREE.BoxGeometry(0.1, 0.16, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pair.push(pedal);
     }
     pedalPairs.push(pair);
@@ -198,9 +211,9 @@ export function createGlassCockpit(id = 'jet') {
     pfd: { width: D.width, height: D.height, x: D.x[0], y: D.y, pixels: [512, 400] },
     nd: { width: D.width, height: D.height, x: D.x[1], y: D.y, pixels: [512, 400] },
     eicas: { width: D.width, height: D.height, x: D.x[2], y: D.y, pixels: [512, 400] },
-    mcp: { width: 2.64, height: 0.1, x: 0, y: -0.07, pixels: [1056, 40] },
-    standby: { width: 0.26, height: 0.26, x: -0.37, y: -0.86, pixels: [256, 256] },
-    overhead: { width: 1.4, height: 0.56, x: 0, y: -0.035, pixels: [1024, 410], parent: overhead, rotateX: Math.PI / 2, z: 0 },
+    mcp: { width: L.mcpWidth, height: 0.1, x: 0, y: -0.07, pixels: [Math.round(L.mcpWidth * 400), 40] },
+    standby: { width: 0.26, height: 0.26, x: D.x[1], y: -0.86, pixels: [256, 256] },
+    overhead: { width: L.overhead.width - 0.1, height: L.overhead.depth - 0.06, x: 0, y: -0.035, pixels: [1024, Math.round(L.overhead.rows * 205)], parent: overhead, rotateX: Math.PI / 2, z: 0 },
   };
   let currentState, currentInputs, currentExtras, lastDraw = -Infinity, lastFlightTime = null;
   const keys = {};
@@ -231,8 +244,8 @@ export function createGlassCockpit(id = 'jet') {
     mesh.position.set(s.x, s.y, s.z ?? 0.014); if (s.rotateX) mesh.rotation.x = s.rotateX; // the overhead canvas faces down at the pilots
     faces[name] = { ctx, texture, canvas, material };
   }
-  // The copilot's PFD shares the pilot's texture: one paint, two screens.
-  part(new THREE.PlaneGeometry(D.width, D.height), faces.pfd.material, panel, 'copilot pfd screen').position.set(D.x[3], D.y, 0.014);
+  // The copilot's screens share the pilot's textures: one paint, two screens.
+  for (const [slot, source] of L.mirror) part(new THREE.PlaneGeometry(D.width, D.height), faces[source].material, panel, `copilot ${source} screen`).position.set(D.x[slot], D.y, 0.014);
 
   function text(ctx, value, x, y, size = 14, color = colors.ink, align = 'center', weight = 500, numeric = true) {
     ctx.font = `${weight} ${size}px "${numeric ? 'Barlow Condensed' : 'DM Sans'}", sans-serif`;
@@ -456,10 +469,11 @@ export function createGlassCockpit(id = 'jet') {
     ctx.fillStyle = '#23282c'; ctx.fillRect(0, 0, w, h);
     const sections = [['ELECTRICAL', ['BATT', 'GEN 1', 'GEN 2', 'APU GEN']], ['FUEL', ['PUMP L', 'PUMP R', 'XFEED']], ['ANTI-ICE', ['WING', 'ENG 1', 'ENG 2', 'PROBE']],
       ['LIGHTS', ['NAV', 'BEACON', 'STROBE', 'LANDING', 'TAXI']], ['AIR', ['PACK 1', 'PACK 2', 'BLEED 1', 'BLEED 2']], ['IGNITION', ['ENG 1', 'ENG 2', 'APU']]];
-    const colWidth = w / 3;
+    if (L.overhead.rows > 2) sections.push(['HYDRAULICS', ['ENG 1', 'ENG 2', 'ELEC 1', 'ELEC 2']], ['PRESSURISATION', ['AUTO', 'ALTN', 'MAN']], ['WINDOW HEAT', ['L SIDE', 'L FWD', 'R FWD', 'R SIDE']]);
+    const colWidth = w / 3, rowHeight = h / L.overhead.rows;
     sections.forEach(([title, switches], i) => {
-      const x = (i % 3) * colWidth + 20, y = Math.floor(i / 3) * (h / 2) + 20;
-      ctx.strokeStyle = '#4a5358'; ctx.lineWidth = 2; ctx.strokeRect(x, y, colWidth - 40, h / 2 - 40);
+      const x = (i % 3) * colWidth + 20, y = Math.floor(i / 3) * rowHeight + 20;
+      ctx.strokeStyle = '#4a5358'; ctx.lineWidth = 2; ctx.strokeRect(x, y, colWidth - 40, rowHeight - 40);
       text(ctx, title, x + 12, y + 16, 15, colors.ink, 'left', 600, false);
       switches.forEach((label, j) => {
         const sx = x + 20 + j * 58, sy = y + 60;
@@ -470,7 +484,7 @@ export function createGlassCockpit(id = 'jet') {
       });
     });
     const lamps = [['ENG FAIL', v.engineOut, colors.red], ['LOW FUEL', v.fuel < 20, colors.amber], ['FLAP FAIL', v.messages.some(([m]) => m === 'FLAP FAIL'), colors.amber], ['GEAR', v.gearDown, colors.green]];
-    lamps.forEach(([label, on, color], i) => { const lx = w / 2 - 170 + i * 90; ctx.fillStyle = on ? color : '#15191b'; ctx.fillRect(lx, h / 2 - 18, 80, 30); text(ctx, label, lx + 40, h / 2 - 3, 12, on ? colors.screen : '#596267', 'center', 600, false); });
+    lamps.forEach(([label, on, color], i) => { const lx = w / 2 - 170 + i * 90; ctx.fillStyle = on ? color : '#15191b'; ctx.fillRect(lx, rowHeight - 18, 80, 30); text(ctx, label, lx + 40, rowHeight - 3, 12, on ? colors.screen : '#596267', 'center', 600, false); });
   }
 
   const painters = {
