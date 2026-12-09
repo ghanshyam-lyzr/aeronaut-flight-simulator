@@ -416,3 +416,9 @@ dialog.paint-dialog{width:min(980px,calc(100% - 32px));max-height:calc(100dvh - 
 /* Loading progress: a determinate fill per start-up step (src/main.js loadingStep). */
 .loading-track{--loaded:10%;width:180px}.loading-track span{width:var(--loaded);animation:none;transition:width .4s ease-out}.loading-screen #loading-step{min-height:1.4em;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.loading-track span{transition:none}}
+/* Wind instrument: speed with a nose-up arrow pointing where the air goes, components underneath. */
+.wind-cell{flex:.85;padding:0 14px}.wind-cell .instrument-number{font-size:24px;gap:5px;align-items:center}.wind-rel{width:17px;height:17px;color:var(--accent);transition:transform .3s ease-out;flex-shrink:0}.wind-rel.calm{opacity:0}.wind-cell .instrument-sub{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.wind-rel{transition:none}}
+@media(max-width:550px){.wind-cell{display:none}}
+@media(min-width:551px) and (max-width:1280px){.wind-cell{flex:.75;padding:0 12px}.wind-cell .instrument-number{gap:3px}.vertical{flex:.95}.throttle{flex:1.7}}
+@media(min-width:1500px){.wind-cell{flex:1.05}}
