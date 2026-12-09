@@ -28,15 +28,25 @@ import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
 const smooth = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-let randomSeed = 784391;
+// It starts where the valley's forest, which once drew first from it, left it
+// (see FOREST_SEEDS), so the villages and clouds stay where they were.
+let randomSeed = 1243213867;
 function random() { randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) | 0; return (randomSeed >>> 0) / 4294967296; }
 // The regions' scenery draws from its own sequence, so the original valley's
 // forest, villages and clouds stay exactly where they were.
-let regionSeed = 1928371;
+let regionSeed = 1688954323;
 function regionRandom() { regionSeed = (Math.imul(regionSeed, 1664525) + 1013904223) | 0; return (regionSeed >>> 0) / 4294967296; }
 // And the outer regions beyond the Divide draw from a third, so neither moves.
 let outerSeed = 5550113;
 function outerRandom() { outerSeed = (Math.imul(outerSeed, 1664525) + 1013904223) | 0; return (outerSeed >>> 0) / 4294967296; }
+// The clouds draw from where the villages left the three sequences, so they stay
+// where they were while the villages are built later, behind the main menu.
+const CLOUD_SEEDS = Object.freeze([586911337, 1644821739, -620414671]);
+function withSeeds(seeds, build) {
+  const saved = [randomSeed, regionSeed, outerSeed];
+  [randomSeed, regionSeed, outerSeed] = seeds;
+  try { return build(); } finally { [randomSeed, regionSeed, outerSeed] = saved; }
+}
 const { x: airportX, z: airportZ, elevation: airportY } = AIRFIELD;
 export { groundHeight };
 
@@ -288,12 +298,46 @@ export function* buildTile(tx, tz, step) {
     position[to] = position[from]; position[to + 1] = position[from + 1] - drop; position[to + 2] = position[from + 2];
     normal[to] = normal[from]; normal[to + 1] = normal[from + 1]; normal[to + 2] = normal[from + 2];
   }
+  return tileFrom(position, normal, step);
+}
+/** A tile's geometry from its vertex positions and normals (built here or in terrain-worker.js). */
+function tileFrom(position, normal, step) {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geom.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   geom.setIndex(step === 1 ? FULL_INDICES[1] : COARSE_INDICES);
   geom.computeBoundingSphere();
   return geom;
+}
+
+/**
+ * Full-detail tiles built in a worker (terrain-worker.js, started by `start`),
+ * so neither the start nor flying over new ground waits on them: request(mesh)
+ * asks for a tile once, and take() hands back the tiles that have arrived as
+ * [mesh, geometry]. Null without a worker; a failed worker stops taking requests.
+ */
+function tileWorker(start) {
+  let worker;
+  try { worker = start?.(); } catch { worker = null; }
+  if (!worker) return null;
+  const asked = new Map(), arrived = [];
+  let failed = false;
+  worker.onmessage = ({ data: { key, position, normal } }) => {
+    const mesh = asked.get(key);
+    if (mesh) { asked.delete(key); arrived.push([mesh, tileFrom(position, normal, 1)]); }
+  };
+  // A failed worker hands its tiles back unbuilt, for the main thread to build.
+  worker.onerror = event => { event.preventDefault?.(); failed = true; for (const mesh of asked.values()) arrived.push([mesh, null]); asked.clear(); worker.terminate(); };
+  return {
+    get working() { return !failed; },
+    get waiting() { return asked.size > 0 || arrived.length > 0; },
+    request(mesh) {
+      const { tx, tz } = mesh.userData, key = tz * WORLD.tiles + tx;
+      if (failed || asked.has(key)) return;
+      asked.set(key, mesh); worker.postMessage({ key, tx, tz });
+    },
+    take: () => arrived.splice(0),
+  };
 }
 
 // Coarse tiles are drawn in blocks of BLOCK x BLOCK, one draw each; a block with
@@ -396,11 +440,17 @@ function sharpenTile(mesh, until = Infinity) {
   data.building ??= buildTile(data.tx, data.tz, 1);
   let next;
   while (!(next = data.building.next()).done) if (performance.now() > until) return false;
-  data.full = next.value; data.building = null;
+  data.building = null;
+  fullTile(mesh, next.value);
+  return true;
+}
+/** Give a tile its full-detail geometry, and any water its sharper shore adds. */
+function fullTile(mesh, geometry) {
+  const data = mesh.userData;
+  data.full = geometry;
   mesh.geometry = data.full;
   const wet = markWet(data.wet.slice(), data.full, 1);
   if (wet.some((w, k) => w !== data.wet[k])) { data.wet = wet; data.wetChanged = true; }
-  return true;
 }
 function softenTile(mesh) {
   if (!mesh.userData.full) return;
@@ -657,10 +707,20 @@ function inVineyard(x, z, h) {
   return vineyardAt(x, z, h, -gx / l, 1 / l, -gz / l) > .3;
 }
 
-function buildForest(scene) {
-  const geometries = treeGeometries();
-  // Painted foliage, cut out by its alpha; with multisampling its edges are smoothed rather than jagged.
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, vertexColors: true, map: treeAtlasTexture(), alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide });
+/** A seeded sequence like random(), as a function of its own. */
+const sequence = seed => () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+// The valley's and the regions' forest draw from their own copies of the first
+// two sequences, from the seeds they always started at, so they plant the same
+// trees on the main thread or in a worker (forest-worker.js).
+export const FOREST_SEEDS = Object.freeze({ valley: 784391, regions: 1928371 });
+
+/**
+ * Plant the valley's and the regions' forest: one list of trees per stand that
+ * has any ([x, y, z, size, tone] each), the valley's 6 x 6 buckets first, then the
+ * regions' tile cells. Pure: no three.js objects, so a worker can run it.
+ */
+export function plantForest() {
+  const random = sequence(FOREST_SEEDS.valley), regionRandom = sequence(FOREST_SEEDS.regions);
   const buckets = Array.from({ length: 36 }, () => []);
   let count = 0;
   for (let attempts = 0; attempts < 195000 && count < 28200; attempts++) {
@@ -692,16 +752,41 @@ function buildForest(scene) {
     const ix = Math.min(cells - 1, Math.floor((x - CORE.minX) / cell)), iz = Math.min(cells - 1, Math.floor((z - CORE.minZ) / cell));
     regional[iz * cells + ix].push([x, h - 2, z, .6 + size, tone]); planted++;
   }
-  const forestMeshes = [];
-  for (const planted of [...buckets, ...regional]) {
-    // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
-    const trees = planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2) && !nearFarmstead(x, z) && !inVineyard(x, z, y + 2));
-    if (!trees.length) continue;
-    const mesh = stand(geometries, mat, trees);
-    forestMeshes.push(mesh);
-    scene.add(mesh);
-  }
-  return { meshes: forestMeshes, geometries, material: mat };
+  // Trees drawn where a church or castle or a farmed field now lies are left out after the draw, so every other tree keeps its place.
+  const stands = [...buckets, ...regional].map(planted => planted.filter(([x, y, z]) => !onLandmark(x, z) && !inFarmedField(x, z, y + 2) && !nearFarmstead(x, z) && !inVineyard(x, z, y + 2)));
+  return stands.filter(trees => trees.length);
+}
+
+/**
+ * Plant the forest in a worker started by `start` (see world-workers.js), so the
+ * first frames need not wait for it, and hand its stands to `done(stands, now)`;
+ * without a worker (or if it fails) the main thread plants it, at once (now) or late.
+ */
+function plantForestAsync(start, done) {
+  let worker;
+  try { worker = start?.(); } catch { worker = null; }
+  if (!worker) return done(plantForest(), true);
+  worker.onmessage = ({ data: { lengths, values } }) => {
+    worker.terminate();
+    let k = 0;
+    done(Array.from(lengths, n => Array.from({ length: n }, () => [values[k++], values[k++], values[k++], values[k++], values[k++]])), false);
+  };
+  worker.onerror = event => { event.preventDefault?.(); worker.terminate(); done(plantForest(), false); };
+  worker.postMessage(null);
+}
+
+/** The forest's shared geometries and material, its stands added as they are planted (see addStands). */
+function buildForest(scene) {
+  const geometries = treeGeometries();
+  // Painted foliage, cut out by its alpha; with multisampling its edges are smoothed rather than jagged.
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, vertexColors: true, map: treeAtlasTexture(), alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide });
+  const meshes = [];
+  const addStands = stands => {
+    const added = stands.map(trees => stand(geometries, material, trees));
+    for (const mesh of added) { meshes.push(mesh); scene.add(mesh); }
+    return added;
+  };
+  return { meshes, geometries, material, addStands };
 }
 
 /**
@@ -2264,7 +2349,8 @@ function buildBoats(scene) {
   return boats;
 }
 
-export function createWorld(scene, renderer) {
+/** `workers` (world-workers.js) start the forest and terrain workers; without them the main thread builds everything. */
+export function createWorld(scene, renderer, workers = null) {
   scene.background = new THREE.Color(0xa5c5d3);
   scene.fog = new THREE.FogExp2(0xb8d3dd, .000043);
   const sky = new Sky(); sky.scale.setScalar(380000); scene.add(sky);
@@ -2334,22 +2420,42 @@ export function createWorld(scene, renderer) {
     sun.shadow.normalBias = SHADOW_NORMAL_BIAS * 2 * half / SHADOW_MAP;
     return half;
   }
-  const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene);
+  const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene), tiles = tileWorker(workers?.tiles);
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   shareCoarse(terrainBlocks);
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
   const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
+  // The forest grows in a worker while the rest of the world is built and the first
+  // frames draw; its stands join hidden, and the next update() sets their detail and shows them.
+  plantForestAsync(workers?.forest, (stands, now) => {
+    const added = forest.addStands(stands);
+    if (now) return; // planted before setQuality and updateDetail below, which see to them
+    for (const mesh of added) { mesh.visible = false; thinStand(mesh, density()); }
+    lastLodX = lastLodZ = Infinity;
+  });
   // Pavement that can get wet: the fields' runways, aprons and markings, and the roads (built with the villages).
   const wet = { wetness: { value: 0 }, wetSky: { value: scene.fog.color } }, wettable = [];
   const runwayLights = createGlowMaterial(), fields = airports(scene, runwayLights, m => wettable.push(...[m.runway, m.concrete, m.stripe].map(x => makeWettable(x, wet)))), airfield = fields[0];
-  buildVillages(scene);
-  const roadSurface = scene.getObjectByName('roads')?.material;
-  if (roadSurface) wettable.push(makeWettable(roadSurface, wet));
-  buildFarmsteads(scene);
-  buildHamlets(scene);
-  // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
-  buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) });
-  const clouds = buildClouds(scene), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene), built = buildLandmarks(scene);
+  // The villages, farms, hamlets, Calmeterre and the landmarks are built behind the
+  // main menu, which draws only its hangar: one a frame from the first update(), or
+  // all at once by finish() (main.js calls it before any flight). In this order, so
+  // the villages draw the same numbers from the sequences as they always did.
+  let built = null;
+  const behind = [
+    () => {
+      buildVillages(scene);
+      const roadSurface = scene.getObjectByName('roads')?.material;
+      if (roadSurface) { const road = makeWettable(roadSurface, wet); wettable.push(road); setWet([road], quality !== 'low'); }
+    },
+    () => buildFarmsteads(scene),
+    () => buildHamlets(scene),
+    // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
+    () => buildCity(scene, { blocked: (x, z) => onRoad(x, z) || onLandmark(x, z) || nearAirport(x, z, onAirfield) || nearSite(x, z, onAirfield), plant: trees => stand(forest.geometries, forest.material, trees) }),
+    () => { built = buildLandmarks(scene); },
+  ];
+  const finish = () => { while (behind.length) behind.shift()(); };
+  let compiled = false;
+  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
     cloudShadowFrame: { value: new THREE.Vector4(WORLD.minX, WORLD.minZ, 1 / WORLD.size, CLOUD_SHADOW.layer) },
@@ -2480,7 +2586,7 @@ export function createWorld(scene, renderer) {
     pendingTiles.length = 0;
     for (const mesh of terrainMeshes) {
       const c = mesh.userData.center, distance = mesh.userData.distance = edgeDistance(position, c.x, c.y);
-      if (distance > full + FULL_LAG) { softenTile(mesh); mesh.userData.building = null; }
+      if (distance > full + FULL_LAG) { softenTile(mesh); mesh.userData.building = null; mesh.userData.requested = false; }
       else if (!mesh.userData.full && distance < full + FULL_LEAD) pendingTiles.push(mesh);
       tileStep(mesh);
     }
@@ -2510,17 +2616,27 @@ export function createWorld(scene, renderer) {
     pendingStands.sort((a, b) => b.distance - a.distance);
     lastLodX = position.x; lastLodZ = position.z;
   }
+  function finishTile(mesh) {
+    tileStep(mesh); showBlocks();
+    if (!mesh.userData.shore) { mesh.userData.shore = true; shore.write(mesh.userData.tx, mesh.userData.tz, mesh.userData.full); }
+    if (mesh.userData.wetChanged) { mesh.userData.wetChanged = false; waterChanged = true; }
+  }
   // Build what updateDetail queued: tiles the camera is over (within URGENT) at
-  // once, the rest within `budget` milliseconds a frame.
+  // once; the rest in the tile worker, or within `budget` milliseconds a frame without one.
   function grow(budget = 4) {
     const start = performance.now();
+    for (const [mesh, geometry] of tiles?.take() ?? []) {
+      const wanted = mesh.userData.requested && !mesh.userData.full;
+      mesh.userData.requested = false;
+      if (!wanted) geometry?.dispose();
+      else if (geometry) { fullTile(mesh, geometry); finishTile(mesh); }
+      else pendingTiles.unshift(mesh);
+    }
     while (pendingTiles.length) {
-      const mesh = pendingTiles.at(-1);
-      if (!sharpenTile(mesh, mesh.userData.distance < URGENT ? Infinity : start + budget)) break;
-      pendingTiles.pop(); tileStep(mesh);
-      showBlocks();
-      if (!mesh.userData.shore) { mesh.userData.shore = true; shore.write(mesh.userData.tx, mesh.userData.tz, mesh.userData.full); }
-      if (mesh.userData.wetChanged) { mesh.userData.wetChanged = false; waterChanged = true; }
+      const mesh = pendingTiles.at(-1), urgent = mesh.userData.distance < URGENT;
+      if (!urgent && tiles?.working) { mesh.userData.requested = true; tiles.request(mesh); pendingTiles.pop(); continue; }
+      if (!sharpenTile(mesh, urgent ? Infinity : start + budget)) break;
+      pendingTiles.pop(); finishTile(mesh);
     }
     // At most once per tile in a session: a tile softened and sharpened again finds no new cells.
     if (waterChanged) { waterChanged = false; lake.geometry.dispose(); lake.geometry = waterGeometry(terrainMeshes.map(m => m.userData)); }
@@ -2549,7 +2665,7 @@ export function createWorld(scene, renderer) {
       sunFlare.update(position, sunDirection, renderer.getDrawingBufferSize(viewSize).y);
       runwayLights.uniforms.time.value = time; runwayLights.uniforms.viewHeight.value = viewSize.y; runwayLights.uniforms.haze.value = scene.fog.density;
       if (Math.hypot(position.x - lastLodX, position.z - lastLodZ) > 500) updateDetail(position);
-      if (pendingTiles.length || pendingStands.length) grow();
+      if (pendingTiles.length || pendingStands.length || tiles?.waiting) grow();
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
@@ -2560,12 +2676,16 @@ export function createWorld(scene, renderer) {
     if (position) { grazing.update(position); birds.update(time, position); }
     fields.forEach((field, i) => updateWindsock(field.windsock, wind, i));
     for (const field of fields) field.animate?.(time);
-    built.update(time);
+    built?.update(time);
+    if (behind.length) behind.shift()();
+    // Once all of it is built, browsers that compile shaders in parallel compile its shaders in the
+    // background, so leaving the menu does not stall on them; a fresh camera sees every light.
+    else if (!compiled) { compiled = true; if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {}); }
   }
   setWeather('clear');
   setQuality('high');
   updateDetail(new THREE.Vector3(0, 0, 1900));
   grow(Infinity);
-  return { heightAt: surfaceHeight, update, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt };
 }
