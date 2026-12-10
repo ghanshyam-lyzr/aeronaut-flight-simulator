@@ -24,3 +24,22 @@ The seas and lakes used to meet the land in smooth grass banks with a band of sa
 | --- | --- |
 | ![](rocky-coasts-2/before.png) | ![](rocky-coasts-2/after.png) |
 | ![](rocky-coasts-2/surf-before.png) | ![](rocky-coasts-2/surf-after.png) |
+
+## Milestone 3: a boreal lake district
+
+Les Mille Lacs used to look like a farmed lowland: a patchwork of fields and sandy rims round every lake. Now they look like a lake district on old granite (src/boreal.js):
+- **No farms**: fields and hedgerows stop at the district (`borealAt`, in farmland.js and its shader twin).
+- **Closed forest down to the water** (canopy.js): the woodland floor covers most of the land from 3 m above the lakes.
+  - The outer forest plants 2.2 times as many trees there, low ground included (`OUTER_CELL.boreal`).
+  - The trees are mostly spruce, then fir and a few pines, with birch as the only broadleaf (trees.js species shader).
+- **Ice-smoothed granite** (`graniteAt` and the shader's `borealGranite`): a bare grey lip round every shore and domes on the knolls. No trees stand on it, and there is no sand.
+- Open ground between the woods is dark heath and bog, not pasture.
+
+| Before | After |
+| --- | --- |
+| ![](rocky-coasts-3/before.png) | ![](rocky-coasts-3/after.png) |
+| ![](rocky-coasts-3/shore-before.png) | ![](rocky-coasts-3/shore-after.png) |
+
+The Aérodrome des Mille Lacs is now a bush strip cut through the spruce:
+
+![](rocky-coasts-3/airfield-after.png)
