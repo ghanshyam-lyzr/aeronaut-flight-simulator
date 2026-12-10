@@ -37,3 +37,20 @@ What changed:
 | ![](ice-world-2/before.png) | ![](ice-world-2/after.png) |
 | ![](ice-world-2/horns-before.png) | ![](ice-world-2/horns-after.png) |
 | ![](ice-world-2/south-before.png) | ![](ice-world-2/south-after.png) |
+
+## Milestone 3: the Altiport de la Calotte
+
+- **A ski-plane strip on the summit** (airports.js `calotte`, kind `glacier`, QACA):
+  - 1,500 × 40 m at 3,035 m, runway 10/28, unpaved and unlit. It is the highest field in the world; only light aircraft and helicopters suit it.
+  - Its approaches are clear on both runways, and it is flyable from both ends.
+- **Its look** (world.js `networkField`):
+  - Snow groomed blue-grey in the piste machine's lanes.
+  - Orange flags on poles along both edges and across each threshold, orange boards and dyed panels.
+  - A stone and timber refuge under a snow-laden roof, a rack of fuel drums, a red snowcat, and a bush plane and a utility aircraft parked on the snow.
+  - On the world map it is a white "Glacier strip" with a "Snow" surface.
+- **A smooth summit** (`SHAPES.icecap.summit`; terrain JS, GLSL and wasm): within about 2.6 km of the dome's top, the ice buries the old ranges 600 m deeper. The buried peaks that poked through there are gone, and the strip lies on clean snow.
+
+| Before | After |
+| --- | --- |
+| ![](ice-world-3/before.png) | ![](ice-world-3/after.png) |
+| ![](ice-world-3/final-before.png) | ![](ice-world-3/final-after.png) |

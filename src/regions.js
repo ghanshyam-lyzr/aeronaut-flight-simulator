@@ -97,7 +97,9 @@ export const SHAPES = Object.freeze({
   // Near its line the ice stands at its surface even where the ground was lower,
   // falling away `outletDrop` metres between `outletFill` half-widths from it, so the
   // tongues lie on the valley floors with convex flanks and each ends in a lobe.
-  icecap: { x: -55000, z: -56500, rx: 14500, rz: 11500, top: 3050, rim: 2450, bury: 1300, edge: 66000, outletRise: 900, outletFill: [.3, .85], outletDrop: 500,
+  // Within summit[0] metres of the top the ice buries them summit[2] metres deeper,
+  // easing off by summit[1], so the altiport's strip lies on smooth snow.
+  icecap: { x: -55000, z: -56500, rx: 14500, rz: 11500, top: 3050, rim: 2450, bury: 1300, summit: [2600, 3800, 600], edge: 66000, outletRise: 900, outletFill: [.3, .85], outletDrop: 500,
     outlets: [
       { name: 'Glacier de la Vigie', points: [[-52600, -49600, 2700, 850], [-52900, -47200, 2580, 800], [-53300, -45400, 2160, 720], [-53700, -43700, 1450, 720], [-54100, -42100, 930, 800]] },
       { name: 'Glacier de Pointe Noire', points: [[-61600, -49800, 2690, 760], [-63000, -47300, 2590, 700], [-63700, -45500, 2200, 650], [-63600, -43900, 1460, 680], [-62900, -42400, 930, 760]] },

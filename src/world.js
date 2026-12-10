@@ -1578,6 +1578,9 @@ function airportMaterials() {
     beacon: new THREE.MeshStandardMaterial({ color: 0xb0412e, roughness: .8 }),
     barn: new THREE.MeshStandardMaterial({ color: 0x7c3b2c, roughness: .9 }),
     snow: new THREE.MeshStandardMaterial({ color: 0xe8ecee, roughness: .9 }),
+    // The glacier strip: the piste machine's compacted passes, and the orange of its marker flags.
+    groomed: new THREE.MeshStandardMaterial({ color: 0xaebdc8, roughness: .7 }),
+    flag: new THREE.MeshStandardMaterial({ color: 0xf06a1c, roughness: .8 }),
     light: new THREE.MeshBasicMaterial({ color: 0xffe1a7 }),
   };
 }
@@ -1702,18 +1705,18 @@ function networkField(scene, airport, materials) {
   function arch(w, d, x, y, z) {
     const roof = new THREE.Mesh(vaultGeometry(w, d), materials.roof); roof.position.set(x, y, z); group.add(roof);
   }
-  const paved = surface === 'asphalt';
-  box(W, .45, L, 0, 0, 0, paved ? materials.runway : materials.grass);
+  const paved = surface === 'asphalt', glacier = kind === 'glacier';
+  box(W, .45, L, 0, 0, 0, paved ? materials.runway : glacier ? materials.groomed ?? materials.snow : materials.grass);
   // Apron and its taxiway, toward the buildings' side.
   const apron = airport.apron, side = Math.sign(apron.cross[0] + apron.cross[1]), mid = (apron.along[0] + apron.along[1]) / 2;
   const near = side > 0 ? apron.cross[0] : apron.cross[1], far = side > 0 ? apron.cross[1] : apron.cross[0];
   const apronDepth = Math.abs(far - near), apronLength = apron.along[1] - apron.along[0];
   const large = kind === 'regional' || kind === 'international' || kind === 'commercial';
-  const deck = large || kind === 'lakeside' || kind === 'coastal' || kind === 'island' ? materials.concrete : materials.gravel;
+  const deck = glacier ? materials.snow : large || kind === 'lakeside' || kind === 'coastal' || kind === 'island' ? materials.concrete : materials.gravel;
   box(apronDepth, .3, apronLength, (near + far) / 2, 0, at(mid), deck);
   const taxi = Math.abs(near) - W / 2;
   const taxiways = kind === 'international' || kind === 'commercial' ? [apron.along[0] + 60, mid, apron.along[1] - 60] : kind === 'regional' ? [apron.along[0] + 60, apron.along[1] - 60] : [mid];
-  for (const t of taxiways) box(taxi + 2, .3, large ? 23 : 15, side * (W / 2 + taxi / 2), 0, at(t), paved ? materials.runway : materials.gravel);
+  for (const t of taxiways) box(taxi + 2, .3, large ? 23 : 15, side * (W / 2 + taxi / 2), 0, at(t), paved ? materials.runway : glacier ? materials.groomed ?? materials.snow : materials.gravel);
   if (paved) {
     // Designators, threshold bars, centreline and edge lines, read from each approach.
     const bars = THRESHOLD_BARS.find(([width]) => W >= width)[1], pitch = (W - 6) / bars;
@@ -1728,6 +1731,20 @@ function networkField(scene, airport, materials) {
     }
     for (let d = 90; d < L - 90; d += 50) box(W >= 30 ? .9 : .6, .1, 30, 0, .36, at(d), materials.stripe);
     for (const x of [-1, 1]) box(.8, .1, L - 6, x * (W / 2 - 1.2), .36, 0, materials.stripe);
+  } else if (glacier) {
+    // Groomed snow: the piste machine's passes in lanes down the strip, orange flags on poles along both edges
+    // and in rows across each threshold, and orange boards marking the corners.
+    const flag = materials.flag ?? materials.beacon;
+    for (let x = -W / 2 + 2.5, k = 0; x <= W / 2 - 2.5; x += 5, k++) if (k % 2) box(4.6, .08, L - 8, x, .24, 0, materials.snow);
+    const flagAt = (x, z) => { box(.12, 2.6, .12, x, 1.3, z, materials.timber); box(.06, .9, 1.4, x, 2.1, z + .7, flag); };
+    for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) flagAt(x * (W / 2 + 3), at(d));
+    // Dyed panels down both edges, read from a long final, and a bar across each threshold.
+    for (let d = 30; d < L; d += 150) for (const x of [-1, 1]) box(2.2, .12, 9, x * (W / 2 - 1.5), .3, at(d), flag);
+    for (const end of [0, L]) {
+      for (let x = -W / 2 + 4; x <= W / 2 - 4; x += 8) flagAt(x, at(end) + (end ? -2 : 2));
+      box(W - 4, .12, 3, 0, .3, at(end + (end ? -8 : 8)), flag);
+      for (const x of [-1, 1]) box(5, .5, 1.2, x * (W / 2 + 3), .4, at(end), flag);
+    }
   } else {
     // Grass strip: mown lanes, white boards along the edges and across each threshold.
     for (const x of [-W / 3, W / 3]) box(W / 3, .1, L - 4, x, .2, 0, materials.mown);
@@ -1839,6 +1856,13 @@ function networkField(scene, airport, materials) {
     box(.1, 1.4, 2.2, row - side * 6, 9.2, along(.18) + 1.1, materials.beacon);
     box(16, 5.5, 18, row, 2.75, along(.75), materials.stone); gable(17.5, 5.5, 19, row, 5.5, along(.75), materials.snow);
     box(.4, 4.5, 13, row - side * 8.2, 2.4, along(.75), materials.timber);
+  } else if (glacier) {
+    // A stone refuge with a timber upper floor under a snow-laden roof, a rack of fuel drums and a red snowcat.
+    box(13, 3.5, 10, row + side * 3, 1.75, along(.3), materials.stone); box(13, 3, 10, row + side * 3, 5, along(.3), materials.timber);
+    gable(14.5, 5, 11, row + side * 3, 6.5, along(.3), materials.snow);
+    for (let k = 0; k < 6; k++) { const drum = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .9, 8), materials.roof); drum.position.set(row - side * 4 + (k % 3) * .7, .45, along(.55) + Math.floor(k / 3) * .7); group.add(drum); }
+    box(3.4, 1.4, 6.5, row - side * 2, .9, along(.75), materials.barn); box(2.8, 1.6, 2.6, row - side * 2, 2.3, along(.75) - 1.2, materials.glass);
+    box(4.2, .9, 7.2, row - side * 2, .45, along(.75), materials.roof);
   } else if (kind === 'altiport') {
     // A timber chalet on a stone base and a small hangar, both under snow-laden roofs.
     box(11, 3, 14, row + side * 4, 1.5, along(.25), materials.stone); box(11, 3, 14, row + side * 4, 4.5, along(.25), materials.timber);
