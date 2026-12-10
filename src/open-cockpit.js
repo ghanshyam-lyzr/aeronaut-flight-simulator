@@ -3,6 +3,7 @@ import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
+import { addCockpitExterior } from './cockpit-exterior.js';
 
 // The open-frame machines, the Sova U1 ultralight and the Ardea G2 autogyro, from the pilot's seat: an instrument
 // pod on a mast ahead with four round gauges drawn from the flight state (airspeed, altimeter, vertical speed and the
@@ -85,6 +86,7 @@ export function createOpenCockpit(id = 'ultralight') {
   const seatBack = part(new THREE.BoxGeometry(0.6, 0.08, 0.5), grip, root, 'seat pan'); seatBack.position.set(0, -1.75, -1.3);
   // A small windscreen ahead of the pod, raked back.
   const glass = addCockpitGlass(root, { width: 1.1, topWidth: 0.7, height: 0.8, y: -0.45, z: -1.62, tilt: -0.5 }, []);
+  const exterior = addCockpitExterior(root, { kind: id === 'gyro' ? 'gyro' : 'trike' });
 
   // The pod: a shallow box with a canvas of four gauges, tilted up at the pilot.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
@@ -122,7 +124,7 @@ export function createOpenCockpit(id = 'ultralight') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[-0.28, P.y + 0.24, P.z + 0.02], [0.28, P.y + 0.24, P.z + 0.02]] });
-  root.userData.update = (state, inputs, extras) => { pose(openReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(openReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -191,7 +193,7 @@ export function createOpenCockpit(id = 'ultralight') {
   const draw = { pod: drawPod };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = openReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

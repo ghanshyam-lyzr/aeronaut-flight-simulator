@@ -330,7 +330,9 @@ let initialCamera=true, cockpit=createCockpit(settings.aircraft), toastTimeout, 
 // scene draw after restoration, even without a resize or camera interaction.
 renderer.domElement.addEventListener('webglcontextrestored',()=>{sceneDirty=true;});
 // Cockpit decks hang on a rig at the pilot's eye point, fixed to the airframe, so the head can turn inside them (drag to look, wheel to zoom, double-click to recentre).
-const cockpitRig=new THREE.Group();cockpitRig.name='cockpit rig';scene.add(cockpitRig);cockpitRig.add(cockpit);cockpit.visible=false;
+const cockpitRig=new THREE.Group();cockpitRig.name='cockpit rig';scene.add(cockpitRig);cockpitRig.add(cockpit);cockpit.visible=false;attachExterior(cockpit);
+function attachExterior(c){const e=c?.userData.exterior?.group;if(e){cockpitRig.add(e);e.visible=c.visible;}}
+function detachExterior(c){const e=c?.userData.exterior?.group;if(e){cockpitRig.remove(e);disposeObject(e);}}
 const cockpitWorld={heightAt:(x,z)=>world.heightAt(x,z),airports:AIRPORTS,navaids:NAVAIDS};
 const head={yaw:0,pitch:0,zoom:1};let headDrag=null;const cockpitShake=new CockpitShake(),shakeOffset=new THREE.Vector3(),shakeQuat=new THREE.Quaternion(),shakeAxis=new THREE.Vector3(0,0,1);let canFlyNow=false;const headEuler=new THREE.Euler(0,0,0,'YXZ'),headQuat=new THREE.Quaternion();
 function recentreHead(){head.yaw=0;head.pitch=0;head.zoom=1;sceneDirty=true;}
@@ -400,7 +402,7 @@ function setAircraft(id){systems.reset();atmosphere.profile=null;atmosphere.clea
  const type=aircraftType(id);if(type.id===flight.type.id)return false;
  const was=activities.kind;cancelLanding(false);saveFlight();flight.setAircraft(type.id);settings.aircraft=type.id;saveSettings();
  scene.remove(aircraft.group);aircraft.dispose?.();aircraft=createAircraft(type.id);aircraft.paint.apply(loadAircraftTheme(type.id));scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);aircraft.setCockpit(view==='cockpit');
- cockpitRig.remove(cockpit);disposeObject(cockpit);cockpit=createCockpit(type.id);cockpitRig.add(cockpit);cockpit.visible=view==='cockpit';recentreHead();
+ detachExterior(cockpit);cockpitRig.remove(cockpit);disposeObject(cockpit);cockpit=createCockpit(type.id);cockpitRig.add(cockpit);cockpit.visible=view==='cockpit';attachExterior(cockpit);recentreHead();
  restart(false);updateAircraftLabels();toast(`${type.name} ready · ${was==='course'?'course cancelled · ':was==='crosswind'?'crosswind practice ended · ':was==='recovery'?'stall recovery ended · ':was==='mission'?'mission cancelled · ':''}a fresh start in the air`);return true;
 }
 // ?airport=<id>&runway=<nn> selects a field as the picker does; &start=runway or &start=approach begins there.
@@ -794,7 +796,7 @@ headingInput.addEventListener('input',()=>headingError(''));
 document.addEventListener('pointerdown',e=>{if(!headingSelect.hidden&&!headingSelect.contains(e.target)&&!headingBug.contains(e.target))closeHeadingSelect();},true);
 window.addEventListener('resize',placeHeadingSelect);
 altitudeControls=createAltitudeReminderUI({monitor:altitudeReminder,getState:()=>flight.state,finished:()=>activities.finished,clearControls,closeHeading:closeHeadingSelect,units:()=>settings.units});
-function setView(value,notify=true){sceneDirty=true;view=value;settings.camera=value;saveSettings();aircraft.setCockpit(view==='cockpit');if(cockpit)cockpit.visible=view==='cockpit';recentreHead();$('camera-label').textContent=({chase:'Chase camera',cockpit:'Cockpit view',orbit:'Orbit camera'})[view];initialCamera=true;if(notify)toast(`${$('camera-label').textContent}${view==='orbit'?' · drag to look around':view==='cockpit'?' · drag to look around, wheel to zoom':''}`);}
+function setView(value,notify=true){sceneDirty=true;view=value;settings.camera=value;saveSettings();aircraft.setCockpit(view==='cockpit');if(cockpit){cockpit.visible=view==='cockpit';attachExterior(cockpit);}recentreHead();$('camera-label').textContent=({chase:'Chase camera',cockpit:'Cockpit view',orbit:'Orbit camera'})[view];initialCamera=true;if(notify)toast(`${$('camera-label').textContent}${view==='orbit'?' · drag to look around':view==='cockpit'?' · drag to look around, wheel to zoom':''}`);}
 function cycleView(){const views=['chase','cockpit','orbit'];setView(views[(views.indexOf(view)+1)%views.length]);}
 // Map and HUD toggles follow the map, whose height grows with its rows: a row over its top-right corner when the
 // weather panel leaves room, otherwise a column beside its top-left. Phones and a hidden map keep the stylesheet's place.
