@@ -142,6 +142,15 @@
 @media(max-width:550px){.map-title{padding:0 3px 0 6px;gap:1px}.map-title>span:first-child svg,#map-zoom-in,#map-zoom-out{display:none}.map-framing{padding:0 6px;margin-right:0}.map-nav{padding:6px 8px 0;gap:4px}.map-nav-arrow{width:10px;height:10px}.map-nav-ident,.map-nav-values{font-size:13px}.map-motion{padding:6px 8px 0}.map-motion strong{font-size:14px}.map-nav-values{gap:5px}}
 @media(prefers-reduced-motion:reduce){.map-nav-arrow{transition:none}}
 dialog.chart-dialog{width:min(1060px,calc(100% - 32px))}
+/* Approach plates: the paper sheet beside the list of plates. */
+.plate-body{display:grid;grid-template-columns:minmax(0,1fr) 284px;gap:22px;align-items:start}
+.plate-sheet{border-radius:6px;overflow:hidden;border:1px solid var(--border);background:#f6f3ea;max-height:calc(100vh - 170px);overflow-y:auto}
+.plate-sheet canvas{display:block;width:100%;aspect-ratio:720/900}
+.chart-plates{display:grid;gap:6px}
+.plate-link{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--foreground);text-align:left;cursor:pointer}
+.plate-link span{font-size:12px;color:var(--muted)}
+.plate-link.selected,.plate-link:hover{border-color:var(--accent)}
+@media(max-width:860px){.plate-body{grid-template-columns:1fr}}
 .chart-body{display:grid;grid-template-columns:minmax(0,1fr) 284px;gap:22px;align-items:start}
 .chart-map{position:relative;height:min(560px,calc(100vh - 210px));min-height:300px;border-radius:8px;overflow:hidden;background:var(--background);border:1px solid var(--border)}
 #chart-canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}

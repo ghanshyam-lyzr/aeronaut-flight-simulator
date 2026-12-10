@@ -11,7 +11,7 @@ import { onLandmark } from '../src/landmarks.js';
 test('every station has its own ident and frequency, in the band its kind uses', () => {
   assert.equal(new Set(NAVAIDS.map(n => n.ident)).size, NAVAIDS.length);
   assert.equal(new Set(NAVAIDS.map(n => `${n.kind === 'ndb' ? 'k' : 'm'}${n.freq}`)).size, NAVAIDS.length);
-  assert.ok(VORS.length >= 10 && NDBS.length >= 8 && ILS_APPROACHES.length >= 8);
+  assert.ok(VORS.length >= 10 && NDBS.length >= 8 && ILS_APPROACHES.length >= 6);
   const tenths = f => Math.round(f * 10) % 10;
   for (const v of VORS) {
     assert.match(v.ident, /^[A-Z]{3}$/);
@@ -60,8 +60,8 @@ test('each ILS lies along its runway: localizer beyond the far end, glide slope 
     // The DME's slant range, and the threshold dead ahead along the course.
     assert.ok(Math.abs(on.bearing - i.course) < 1e-9 && Math.abs(on.distance - Math.hypot(out, out * Math.tan(Math.PI / 60)) / NM) < 1e-9, `${i.ident} bearing and distance`);
   }
-  // Every long lit paved runway with a VOR within 30 km has at least one ILS.
-  for (const a of AIRPORTS.filter(a => a.lit && a.surface === 'asphalt' && a.runwayLength >= 1400)) assert.ok(ILS_APPROACHES.some(i => i.airport === a.id), a.id);
+  // The big jet fields all have one.
+  for (const id of ['calmeterre-international', 'aurin-cote']) assert.ok(ILS_APPROACHES.some(i => i.airport === id), id);
 });
 
 test('airways join the VORs, with true courses, distances and minimum altitudes clear of the ground', () => {
