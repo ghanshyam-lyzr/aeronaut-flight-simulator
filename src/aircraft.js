@@ -12,6 +12,8 @@ import { createFighter } from './fighter.js';
 import { createHelicopter } from './helicopter.js';
 import { createLaretCockpit } from './laret-cockpit.js';
 import { createFighterCockpit } from './fighter-cockpit.js';
+import { createOpenCockpit } from './open-cockpit.js';
+import { createAirshipCockpit } from './airship-cockpit.js';
 import { aircraftType } from './fleet.js';
 import { createCanard, createCanardCockpit } from './canard.js';
 import { createTransport, createTransportCockpit } from './transport.js';
@@ -22,8 +24,8 @@ import { createTandem, createTandemCockpit } from './tandem.js';
 import { createInterceptor } from './interceptor.js';
 import { createGlassCockpit } from './glass-cockpit.js';
 import { createTrainerCockpit } from './trainer-cockpit.js';
-import { createUltralight, createUltralightCockpit } from './ultralight.js';
-import { createGyro, createGyroCockpit } from './gyro.js';
+import { createUltralight } from './ultralight.js';
+import { createGyro } from './gyro.js';
 import { createMiraT2 } from './mira-t2.js';
 import { createBrentaB6 } from './brenta-b6.js';
 import { createSilexA3 } from './silex-a3.js';
@@ -495,10 +497,9 @@ export const ROTORCRAFT_DECK_TYPES = Object.freeze(['helicopter', 'tandem', 'tra
 export function createCockpit(type = 'jet') {
   // Three modelled decks cover the fleet: the dial deck for light aircraft, the glass deck for jets and airliners,
   // the bubble-cabin deck for rotorcraft. Open-frame machines and the fighters keep their own.
-  if (type === 'ultralight') return createUltralightCockpit();
-  if (type === 'gyro') return createGyroCockpit();
+  if (type === 'ultralight' || type === 'gyro') return createOpenCockpit(type);
+  if (type === 'airship') return createAirshipCockpit(type);
   if (type === 'fighter' || type === 'interceptor') return createFighterCockpit(type);
-  if (type === 'airship') return createTiltrotorCockpit(type);
   if (DIAL_DECK_TYPES.includes(type)) return createTrainerCockpit(type);
   if (ROTORCRAFT_DECK_TYPES.includes(type)) return createLaretCockpit(type);
   if (GLASS_DECK_TYPES.includes(type)) return createGlassCockpit(type);
