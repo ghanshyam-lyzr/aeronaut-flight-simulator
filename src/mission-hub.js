@@ -4,13 +4,18 @@
 // record, and its brief opens one Enter away. Today's challenge, the flight school and quick practice lead the board.
 // Data in src/mission-hub-data.js.
 import './mission-hub.css';
-import { hubFilters, hubCards, filterCards, hubTotals, routeFrame, routePixels, objectiveLines, stepIndex } from './mission-hub-data.js';
+import { createDiorama } from './world-map-diorama.js';
+import { hubFilters, hubCards, filterCards, hubTotals, routeFrame, routePixels, objectiveLines, stepIndex, searchCards, sortCards, HUB_SORTS } from './mission-hub-data.js';
 
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// three.js reads hsl() only in its comma form.
+const commaHsl = c => c.replace(/^hsl\((\S+) (\S+) (\S+)\)$/, 'hsl($1, $2, $3)');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICONS = {
   back: '<path d="m15 5-7 7 7 7"/>', brief: '<path d="M7 17 17 7M8 7h9v9"/>', map: '<path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2Z"/><path d="M9 4v14M15 6v14"/>',
   daily: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', school: '<path d="M2 9 12 4l10 5-10 5Z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   jobs: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 const PRACTICE = [['landing', 'Landing', 'Short final to Alpine Field'], ['course', 'Checkpoint course', 'Six gates up the lake'],
@@ -33,10 +38,15 @@ export function createMissionHub(root, api) {
       <div><p class="mh-kicker">Missions</p><h1>Choose a mission</h1></div>
       <p class="mh-totals" id="mh-totals"></p>
     </header>
-    <nav class="mh-filters" id="mh-filters" role="radiogroup" aria-label="Kinds of mission"></nav>
+    <div class="mh-tools">
+      <label class="mh-search">${svg(ICONS.search)}<input id="mh-search" type="search" placeholder="Search missions" aria-label="Search missions" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+      <nav class="mh-filters" id="mh-filters" role="radiogroup" aria-label="Kinds of mission"></nav>
+      <label class="mh-sort"><span>Sort</span><select id="mh-sort" aria-label="Sort missions">${HUB_SORTS.map(o => `<option value="${o.id}">${o.label}</option>`).join('')}</select></label>
+    </div>
     <div class="mh-board" id="mh-board"><div class="mh-featured" id="mh-featured"></div><div class="mh-grid" id="mh-grid" role="listbox" aria-label="Missions"></div><div class="mh-practice" id="mh-practice"></div></div>
     <aside class="mh-detail" id="mh-detail" aria-live="polite">
-      <div class="mh-hero"><canvas id="mh-hero" aria-hidden="true"></canvas><span class="mh-hero-note" id="mh-hero-note"></span></div>
+      <div class="mh-hero" id="mh-hero-box" data-view="3d"><canvas id="mh-hero" aria-hidden="true"></canvas><canvas class="mh-diorama" id="mh-diorama" aria-hidden="true"></canvas><span class="mh-hero-note" id="mh-hero-note"></span>
+        <div class="mh-view" role="group" aria-label="Route view"><button data-view="3d" aria-pressed="true">3D</button><button data-view="chart" aria-pressed="false">Chart</button></div></div>
       <div class="mh-detail-body" id="mh-detail-body"></div>
       <div class="mh-actions">
         <button class="mh-open" id="mh-open"><span><strong>Open the brief</strong><small id="mh-open-note"></small></span><kbd>Enter</kbd></button>
@@ -45,16 +55,17 @@ export function createMissionHub(root, api) {
     </aside>`;
   root.append(el);
   const $ = id => el.querySelector(`#${id}`);
-  let open = false, filter = 'all', selected = null, cards = [], shown = [], worker = null, queue = [], busy = null;
+  let open = false, filter = 'all', query = '', sort = 'catalog', selected = null, cards = [], shown = [], worker = null, queue = [], busy = null;
   const reliefs = new Map(), waiting = new Map();
 
   // ---- Relief pictures from the world map's worker, one at a time, the detail panel's first ----------------------
-  function relief(key, frame, cols, rows, contour, urgent = false) {
+  // `heights` asks for the ground's heights (a Float32Array) instead of a painted picture.
+  function relief(key, frame, cols, rows, contour, urgent = false, heights = false) {
     if (reliefs.has(key)) return Promise.resolve(reliefs.get(key));
     if (waiting.has(key)) { if (urgent) { const i = queue.findIndex(j => j.key === key); if (i > 0) queue.unshift(...queue.splice(i, 1)); } return waiting.get(key).promise; }
     let resolve; const promise = new Promise(r => { resolve = r; });
     waiting.set(key, { promise, resolve });
-    queue[urgent ? 'unshift' : 'push']({ key, frame, cols, rows, contour }); pump();
+    queue[urgent ? 'unshift' : 'push']({ key, frame, cols, rows, contour, heights }); pump();
     return promise;
   }
   function pump() {
@@ -62,12 +73,12 @@ export function createMissionHub(root, api) {
     worker ??= new Worker(new URL('./world-map-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data: { id, data } }) => {
       const job = busy; busy = null; if (!job || job.key !== id) { pump(); return; }
-      const c = document.createElement('canvas'); c.width = job.cols; c.height = job.rows;
-      c.getContext('2d').putImageData(new ImageData(data, job.cols, job.rows), 0, 0);
+      let c = data;
+      if (!job.heights) { c = document.createElement('canvas'); c.width = job.cols; c.height = job.rows; c.getContext('2d').putImageData(new ImageData(data, job.cols, job.rows), 0, 0); }
       reliefs.set(id, c); waiting.get(id)?.resolve(c); waiting.delete(id); pump();
     };
     busy = queue.shift();
-    worker.postMessage({ id: busy.key, bounds: busy.frame, cols: busy.cols, rows: busy.rows, options: { exaggeration: 1.35, contour: busy.contour } });
+    worker.postMessage({ id: busy.key, bounds: busy.frame, cols: busy.cols, rows: busy.rows, options: busy.heights ? { heights: true } : { exaggeration: 1.35, contour: busy.contour } });
   }
 
   // A route over its relief: a dark casing, the kind's colour, a ring at the start and a disc at the end.
@@ -110,24 +121,27 @@ export function createMissionHub(root, api) {
   }
   function renderFeatured() {
     const box = $('mh-featured'), practice = $('mh-practice');
-    box.hidden = practice.hidden = filter !== 'all' && filter !== 'lesson';
+    box.hidden = practice.hidden = (filter !== 'all' && filter !== 'lesson') || !!query.trim();
     if (box.hidden) return;
     const d = api.daily?.(), s = api.school?.();
     box.innerHTML = (filter === 'all' && d ? `<button class="mh-daily" id="mh-daily"><span class="mh-feature-kicker">${svg(ICONS.daily)}${esc(d.title)}</span><strong>${esc(d.mission)}</strong><small>${esc(d.kind)} · ${esc(d.aircraft)}${d.best !== null ? ` · best today ${d.best.toLocaleString('en')}` : ''}${d.streak ? ` · ${d.streak}-day streak` : ''}</small><em>Fly today's challenge</em></button>` : '')
       + (s ? `<button class="mh-school" id="mh-school"><span class="mh-feature-kicker">${svg(ICONS.school)}Flight school</span><strong>${s.graduated ? 'Graduated' : `${s.passed} of ${s.total} lessons passed`}</strong><small>${esc(s.next ?? 'Every lesson passed: fly them again for stars')}</small><i class="mh-progress"><b style="width:${Math.round(100 * s.passed / Math.max(1, s.total))}%"></b></i></button>` : '');
     $('mh-daily')?.addEventListener('click', () => { close(false); api.dailyStart?.(); });
     $('mh-school')?.addEventListener('click', () => { close(false); api.openSchool?.(); });
-    practice.hidden = filter !== 'all' || !api.practice;
+    practice.hidden = filter !== 'all' || !api.practice || !!query.trim();
     practice.innerHTML = `<h2>Quick practice</h2><div>${PRACTICE.map(([k, t, d]) => `<button data-practice="${k}"><strong>${t}</strong><small>${d}</small></button>`).join('')}</div>`;
     practice.querySelectorAll('[data-practice]').forEach(b => { b.onclick = () => { close(false); api.practice(b.dataset.practice); }; });
   }
   function renderGrid() {
-    shown = filterCards(cards, filter);
+    const mine = api.current?.() ?? null;
+    shown = sortCards(searchCards(filterCards(cards, filter), query), sort, mine);
     const grid = $('mh-grid');
     grid.innerHTML = shown.map(c => `<button class="mh-card${c.best ? ' flown' : ''}" role="option" data-id="${c.id}" aria-selected="${c.id === selected}" style="--kind:${c.colour}">
       <span class="mh-thumb"><canvas width="320" height="180" data-card="${c.id}"></canvas><span class="mh-badge">${c.letter}</span>${c.best ? starRow(c.stars) : ''}</span>
       <span class="mh-card-text"><small class="mh-card-kind">${esc(c.kindLabel)} · ${esc(c.region)}</small><strong>${esc(c.name)}</strong><span class="mh-tagline">${esc(c.tagline)}</span>
-      <span class="mh-card-foot">${dots(c.difficulty)}<span>${c.km}</span><span>${esc(c.aircraft)}</span></span></span></button>`).join('');
+      <span class="mh-card-foot">${dots(c.difficulty)}<span>${c.km}</span>${c.aircraftId === mine ? '<span class="mh-yours">Your aircraft</span>' : `<span>${esc(c.aircraft)}</span>`}</span></span></button>`).join('')
+      || `<p class="mh-empty">No ${filter === 'all' ? '' : `${esc(hubFilters(api.missions).find(f => f.id === filter)?.label.toLowerCase() ?? '')} `}missions match “${esc(query.trim())}”. <button id="mh-clear">Clear the search</button></p>`;
+    $('mh-clear')?.addEventListener('click', () => { $('mh-search').value = query = ''; renderFeatured(); renderGrid(); $('mh-search').focus(); });
     grid.querySelectorAll('[data-id]').forEach(b => { b.onclick = () => select(b.dataset.id); b.ondblclick = () => openBrief(); });
     grid.querySelectorAll('canvas[data-card]').forEach(c => seen ? seen.observe(c) : paint(c, cards.find(x => x.id === c.dataset.card), false));
     if (!shown.some(c => c.id === selected)) select(shown[0]?.id ?? null, false);
@@ -159,18 +173,46 @@ export function createMissionHub(root, api) {
     hero.classList.remove('painted'); hero.getContext('2d').clearRect(0, 0, hero.width, hero.height); $('mh-hero-note').textContent = 'Charting…';
     const sheet = getComputedStyle(el.querySelector('.mh-detail')).display === 'grid', clear = sheet ? .92 : .64;
     const frame = routeFrame(card.points, hero.width / (hero.height * clear));
-    paint(hero, card, true, frame[2] - frame[0] < 14000 ? 50 : 0, clear).then(() => { if (selected === id) $('mh-hero-note').textContent = ''; });
+    paint(hero, card, true, frame[2] - frame[0] < 14000 ? 50 : 0, clear).then(() => { if (selected === id && !view3d) $('mh-hero-note').textContent = ''; });
+    show3d(card);
   }
+
+  // ---- The route in 3D: a turning block of the ground under it, the route draped above ----------------------------
+  let diorama, view3d = true;
+  function show3d(card) {
+    const box = $('mh-hero-box'), canvas = $('mh-diorama');
+    if (!view3d || !card || !box.clientWidth) { diorama?.hide(); return; }
+    diorama ??= createDiorama(canvas, { reducedMotion, minutes: 1.5, offset: (w, h) => [0, getComputedStyle(el.querySelector('.mh-detail')).display === 'grid' ? h * .04 : h * .2] });
+    if (!diorama) { setView(false); return; }
+    canvas.classList.remove('ready'); $('mh-hero-note').textContent = 'Building the 3D view…';
+    const frame = routeFrame(card.points, 1, { pad: .26, min: 9000 }), size = frame[2] - frame[0], n = 96, tex = 512, id = card.id;
+    Promise.all([relief(`${id}:h${n}`, frame, n, n, 0, true, true), relief(`${id}:t${tex}`, frame, tex, tex, size < 14000 ? 50 : size < 30000 ? 100 : 0, true)]).then(([heights, texture]) => {
+      if (selected !== id || !view3d || !open) return;
+      diorama.show({ heights, n, bounds: frame, texture, subject: { x: (frame[0] + frame[2]) / 2, z: (frame[1] + frame[3]) / 2 }, extent: size * .86, weather: 'clear',
+        route: { points: card.points, colour: commaHsl(card.colour) } });
+      canvas.classList.add('ready'); $('mh-hero-note').textContent = '';
+    });
+  }
+  function setView(on) {
+    view3d = on; $('mh-hero-box').dataset.view = on ? '3d' : 'chart';
+    $('mh-hero-box').querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.view === '3d') === on)));
+    if (on) show3d(cards.find(c => c.id === selected)); else { diorama?.hide(); $('mh-hero-note').textContent = ''; }
+  }
+  $('mh-hero-box').querySelectorAll('[data-view]').forEach(b => { b.onclick = () => setView(b.dataset.view === '3d'); });
   function openBrief() { if (!selected) return; const id = selected; close(false); api.brief(id); }
   $('mh-open').onclick = openBrief;
   $('mh-map').onclick = () => { if (!selected) return; const id = selected; close(false); api.map?.(id); };
   $('mh-back').onclick = () => close();
+  $('mh-search').addEventListener('input', e => { query = e.target.value; $('mh-board').scrollTop = 0; renderFeatured(); renderGrid(); });
+  $('mh-sort').addEventListener('change', e => { sort = e.target.value; $('mh-board').scrollTop = 0; renderGrid(); });
 
   // Arrows walk the grid (up and down by a row), Enter opens the brief, Esc goes back, [ and ] change the kind.
   function key(e) {
     if (!open || e.defaultPrevented) return;
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (e.target === $('mh-search') && query) { e.target.value = query = ''; renderFeatured(); renderGrid(); } else close(); return; }
+    if (e.target === $('mh-search') && (e.key === 'ArrowDown' || e.key === 'Enter')) { e.preventDefault(); const b = $('mh-grid').querySelector('[data-id]'); if (b) { select(b.dataset.id); b.focus(); } return; }
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.key === '/') { e.preventDefault(); $('mh-search').focus(); return; }
     const i = shown.findIndex(c => c.id === selected), grid = $('mh-grid');
     const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
@@ -185,7 +227,7 @@ export function createMissionHub(root, api) {
 
   function close(notify = true) {
     if (!open) return;
-    open = false; el.hidden = true; if (notify) api.closed?.();
+    open = false; el.hidden = true; diorama?.hide(); if (notify) api.closed?.();
   }
   return {
     open(kind = filter) {
@@ -194,6 +236,9 @@ export function createMissionHub(root, api) {
       $('mh-grid').querySelector('[aria-selected=true]')?.focus({ preventScroll: true });
     },
     close, isOpen: () => open, select: id => { if (open) select(id); }, filter: id => { if (open) setFilter(id); },
-    view: () => open && { filter, selected, shown: shown.length, painted: el.querySelectorAll('canvas.painted').length },
+    search: q => { if (open) { $('mh-search').value = query = q; renderFeatured(); renderGrid(); } },
+    sort: id => { if (open) { $('mh-sort').value = sort = id; renderGrid(); } },
+    view3d: on => { if (open) setView(on); },
+    view: () => open && { filter, query, sort, selected, shown: shown.length, painted: el.querySelectorAll('canvas.painted').length, view3d, ready: $('mh-diorama').classList.contains('ready') },
   };
 }

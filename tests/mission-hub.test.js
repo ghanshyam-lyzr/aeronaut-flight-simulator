@@ -25,7 +25,7 @@ test('every mission has a card with a route, its texts and its record', () => {
   for (const c of cards) {
     assert.ok(c.name && c.tagline && c.kindLabel && c.aircraft, `${c.id} named`);
     assert.ok(c.points.length >= 1 && c.points.every(p => p.every(Number.isFinite)), `${c.id} has a route`);
-    assert.match(c.km, /^\d+(\.\d)? km$/, `${c.id} length`);
+    assert.match(c.km, /^(\d+(\.\d)? km|At the field)$/, `${c.id} length`);
     assert.ok(c.letter && c.colour, `${c.id} badge`);
   }
   assert.equal(cards[0].stars, 2); assert.equal(cards[0].best.score, 900);
@@ -66,4 +66,32 @@ test('objectives fold gates and figures, and keep every other name', () => {
 test('par times and grid steps', () => {
   assert.equal(parText(540), '9:00'); assert.equal(parText(75), '1:15'); assert.equal(parText(0), null); assert.equal(parText(undefined), null);
   assert.equal(stepIndex(0, -1, 5), 0); assert.equal(stepIndex(3, 3, 5), 4); assert.equal(stepIndex(2, 1, 5), 3); assert.equal(stepIndex(0, 1, 0), -1);
+});
+
+test('search matches every word, ignoring accents and case, across name, region, kind and aircraft', async () => {
+  const { searchCards } = await import('../src/mission-hub-data.js');
+  const cards = hubCards(MISSIONS, {});
+  assert.equal(searchCards(cards, '  ').length, cards.length);
+  const serein = searchCards(cards, 'SEREIN circuit');
+  assert.ok(serein.length >= 1 && serein.every(c => /serein/i.test(`${c.name} ${c.tagline} ${c.region}`)));
+  const accents = searchCards(cards, 'cote'), withAccent = searchCards(cards, 'côte');
+  assert.deepEqual(accents.map(c => c.id), withAccent.map(c => c.id));
+  assert.ok(searchCards(cards, 'race').every(c => c.kind === 'race' || /race/i.test(`${c.name} ${c.tagline} ${c.aircraft}`)));
+  assert.equal(searchCards(cards, 'zzzz-nothing').length, 0);
+});
+
+test('sorts are stable and put the right missions first', async () => {
+  const { sortCards, HUB_SORTS } = await import('../src/mission-hub-data.js');
+  const cards = hubCards(MISSIONS, { [MISSIONS[0].id]: { score: 1, stars: 1, completions: 1 } });
+  assert.deepEqual(sortCards(cards, 'catalog'), cards);
+  assert.equal(sortCards(cards, 'unflown').at(-1).id, MISSIONS[0].id);
+  const short = sortCards(cards, 'short').map(c => parseFloat(c.km) || 0);
+  assert.deepEqual(short, [...short].sort((a, b) => a - b));
+  const easy = sortCards(cards, 'easy');
+  assert.ok(easy[0].difficulty <= easy.at(-1).difficulty);
+  assert.ok(sortCards(cards, 'hard')[0].difficulty >= sortCards(cards, 'hard').at(-1).difficulty);
+  const mine = sortCards(cards, 'aircraft', cards[5].aircraftId);
+  assert.equal(mine[0].aircraftId, cards[5].aircraftId);
+  assert.ok(HUB_SORTS.every(s => s.id && s.label));
+  assert.equal(sortCards(cards, 'catalog').length, cards.length);
 });

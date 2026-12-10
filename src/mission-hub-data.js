@@ -31,7 +31,7 @@ export function hubCards(missions, progress = {}) {
   return missions.map(m => {
     const [colour, letter] = kindStyle(m.kind), best = progress[m.id] ?? null, rec = aircraftType(m.aircraft.recommended);
     return { id: m.id, kind: m.kind, kindLabel: MISSION_KINDS[m.kind]?.label ?? kindLabel(m.kind), name: m.name, tagline: m.tagline,
-      region: region(m.region)?.name ?? '', difficulty: m.difficulty, difficultyLabel: DIFFICULTY[m.difficulty] ?? '', km: kmText(missionLength(m)),
+      region: region(m.region)?.name ?? '', difficulty: m.difficulty, difficultyLabel: DIFFICULTY[m.difficulty] ?? '', km: missionLength(m) < 500 ? 'At the field' : kmText(missionLength(m)),
       par: parText(m.par), aircraft: rec?.name ?? '', aircraftId: rec?.id ?? null, colour, letter, best, stars: best?.stars ?? 0,
       points: routes.get(m.id)?.points ?? [] };
   });
@@ -78,3 +78,33 @@ export function objectiveLines(mission) {
 
 /** Keyboard movement through the grid: the index `step` cards on (wrapping at neither end). */
 export const stepIndex = (index, step, length) => length ? Math.max(0, Math.min(length - 1, index + step)) : -1;
+
+const fold = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/**
+ * The cards matching a search: every word of `query` (accents and case ignored) must appear in the mission's name,
+ * tagline, region, kind or aircraft. An empty query matches everything.
+ */
+export function searchCards(cards, query) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return cards;
+  return cards.filter(c => { const text = fold(`${c.name} ${c.tagline} ${c.region} ${c.kindLabel} ${kindLabel(c.kind)} ${c.aircraft}`); return words.every(w => text.includes(w)); });
+}
+
+/** The board's orders. */
+export const HUB_SORTS = Object.freeze([
+  Object.freeze({ id: 'catalog', label: 'Suggested' }), Object.freeze({ id: 'unflown', label: 'Not flown yet' }), Object.freeze({ id: 'aircraft', label: 'For my aircraft' }),
+  Object.freeze({ id: 'short', label: 'Shortest' }), Object.freeze({ id: 'easy', label: 'Easiest' }), Object.freeze({ id: 'hard', label: 'Hardest' }),
+]);
+const kmOf = c => parseFloat(c.km) || 0;
+/**
+ * Cards in a board order (stable: ties keep catalog order). `aircraft` is the selected aircraft's id, for
+ * "For my aircraft" (missions written for it first).
+ */
+export function sortCards(cards, sort = 'catalog', aircraft = null) {
+  const by = {
+    unflown: c => c.best ? 1 : 0, aircraft: c => c.aircraftId === aircraft ? 0 : 1, short: kmOf,
+    easy: c => c.difficulty * 1000 + kmOf(c), hard: c => -c.difficulty * 1000 + kmOf(c),
+  }[sort];
+  if (!by) return cards;
+  return cards.map((c, i) => [by(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}

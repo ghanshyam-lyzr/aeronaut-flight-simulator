@@ -390,3 +390,10 @@ The menu's Missions choice (or N on the menu) opens a full-screen board of every
   - Arrows walk the grid and Esc goes back.
 - **Portrait tablets:** the panel is a bottom sheet (clamp 380–520 px), with the route on the left over the buttons and the brief on the right.
 - **Phones:** two columns of cards without taglines, and a sheet with the brief and no picture.
+- **The route in 3D (default; a 3D / Chart switch top right):**
+  - a turning block of the ground under the route (`createDiorama` with a `route`, a square frame at least 9 km across);
+  - the route is a tube in the kind's colour with a soft halo, kept about 3% of the block above the ground and eased over ridges;
+  - dashed drop lines from each turn point, a white ball at the start and a ball in the kind's colour at the end;
+  - Chart is the painted picture from milestone 1.
+- **Search and sort:** a search box (`/` focuses it, Esc clears it) left of the chips matches every word in the name, tagline, region, kind and aircraft, ignoring accents. A Sort menu on the right offers Suggested, Not flown yet, For my aircraft, Shortest, Easiest and Hardest. Searching hides the featured row, and no match shows a "Clear the search" line.
+- **Your aircraft:** cards written for the selected aircraft say so with a chartreuse "Your aircraft" tag in place of its name. Missions that never leave their field read "At the field" instead of 0.0 km.
