@@ -119,7 +119,9 @@ export function createOrsinoR70() {
   wheel(nose, [0.14, noseY, 0.1], ORSINO.noseWheel, 0.18);
   wheel(nose, [-0.14, noseY, 0.1], ORSINO.noseWheel, 0.18, '');
   legs.push({ pivot: nose, axis: new THREE.Vector3(1, 0, 0), stowAngle: 1.5 });
-  const gear = createRetractableGear(legs);
+  // Nose-well doors (the mains fold into open wells in the wing roots, as on the type's real cousins).
+  for (const side of [-1, 1]) kit.gearDoor({ hinge: [-side * 0.25, -1.95, -13.8], length: 0.8, width: 0.25, side, material: materials.paint });
+  const gear = createRetractableGear(legs, kit.doors);
   for (const { pivot } of legs) batchStaticMeshes(pivot);
 
   // ── Exterior lights ─────────────────────────────────────────────────────────────────────────────────────────────────

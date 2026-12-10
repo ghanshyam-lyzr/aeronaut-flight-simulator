@@ -122,7 +122,10 @@ export function createMerlaD4() {
   rod([0, 0, 0], [0, noseAxle[1] + 0.08, -0.06], 0.04, materials.metal, nose);
   wheel(nose, noseAxle, MERLA.noseWheel, 0.12);
   legs.push({ pivot: nose, axis: new THREE.Vector3(1, 0, 0), stowAngle: -1.5 });
-  const gear = createRetractableGear(legs);
+  // Wheel-well doors: a pair under each nacelle and under the nose; they open first and shut once the legs are home.
+  for (const x0 of [-MERLA.engineX, MERLA.engineX]) for (const side of [-1, 1]) kit.gearDoor({ hinge: [x0 - side * 0.24, -0.68, -1.25], length: 0.85, width: 0.24, side, material: materials.paint });
+  for (const side of [-1, 1]) kit.gearDoor({ hinge: [-side * 0.18, -0.66, -3.75], length: 0.85, width: 0.18, side, material: materials.paint });
+  const gear = createRetractableGear(legs, kit.doors);
   for (const { pivot } of legs) batchStaticMeshes(pivot);
 
   // ── Exterior lights: wingtip position lights and strobes, a white tail light, beacons on the fin and belly ───────────
