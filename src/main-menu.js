@@ -41,7 +41,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /**
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
- * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), showroom() (the Showroom item), catalog() ({ count, kinds }) and missions() for the mission catalog,
+ * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), showroom() (the Showroom item), whatsNew() (the brand's What's new pill), catalog() ({ count, kinds }) and missions() for the mission catalog,
  * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen(),
  * and daily() ({ title, mission, kind, aircraft, best, stars, streak }) with dailyStart().
  */
@@ -49,7 +49,7 @@ export function createMainMenu(root, api) {
   root.innerHTML = `<section class="main-menu" id="main-menu" aria-label="Main menu" hidden>
   <div class="menu-shade" aria-hidden="true"></div>
   <div class="menu-fade" id="menu-fade" aria-hidden="true"></div>
-  <header class="menu-brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><span>AERONAUT</span></header>
+  <header class="menu-brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><span>AERONAUT</span>${api.whatsNew ? '<button class="menu-whats-new" id="menu-whats-new"><i></i>What\'s new</button>' : ''}</header>
   <div class="menu-main">
     <div class="menu-kicker-row"><p class="menu-kicker" id="menu-kicker"></p><button class="menu-showroom" id="menu-showroom" title="Showroom (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Showroom <b id="menu-showroom-count"></b></button></div>
     <div class="menu-aircraft">
@@ -126,6 +126,7 @@ export function createMainMenu(root, api) {
   $('menu-takeoff').onclick = () => api.takeOff();
   $('menu-air').onclick = () => api.airStart();
   $('menu-settings').onclick = () => api.settings();
+  if (api.whatsNew) $('menu-whats-new').onclick = () => api.whatsNew();
   $('menu-showroom').onclick = () => api.showroom ? api.showroom() : api.explore();
   if (api.school) $('menu-school').onclick = () => api.openSchool();
   const worldMap = () => api.worldMap ? api.worldMap() : api.explore();
