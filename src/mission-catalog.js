@@ -5,6 +5,7 @@
 // height above the ground beneath it. No DOM, clock, rendering or persistence (src/mission.js runs them).
 import { surfaceHeight, riverX } from './terrain.js';
 import { airportById } from './airports.js';
+import { aircraftType } from './fleet.js';
 import { runwayPoint } from './airfield.js';
 import { airwayLegs, vorByIdent } from './navaids.js';
 
@@ -23,6 +24,7 @@ export const MISSION_KINDS = Object.freeze({
   ifr: Object.freeze({ label: 'Instrument flight', icon: 'radio-tower', summary: 'Airways between the VORs, flown on the needles and scored on the centreline.' }),
   lesson: Object.freeze({ label: 'Flight school lesson', icon: 'graduation-cap', summary: 'Graded lessons, one unlocking the next.' }),
   emergency: Object.freeze({ label: 'Emergency', icon: 'siren', summary: 'Something fails in flight: declare Mayday, take the vector, and land it.' }),
+  charter: Object.freeze({ label: 'Charter', icon: 'briefcase', summary: "Today's jobs between any two fields: a load or passengers, paid by the distance." }),
 });
 
 export const DIFFICULTY = Object.freeze(['', 'Easy', 'Moderate', 'Demanding']);
@@ -566,7 +568,23 @@ export const MISSIONS = Object.freeze([
     objectives: [mayday(), divert(['ile-haute', 'ile-aux-phoques'])] }),
 ]);
 
-export const missionById = id => MISSIONS.find(m => m.id === id);
+/** Missions built at run time (the charter board, src/charters.js): looked up by id beside the catalog, never in MISSIONS. */
+const REGISTERED = new Map();
+export function registerMissions(list) { for (const m of list) REGISTERED.set(m.id, m); return REGISTERED.size; }
+export const registeredMissions = () => [...REGISTERED.values()];
+export const missionById = id => MISSIONS.find(m => m.id === id) ?? REGISTERED.get(id) ?? null;
+/**
+ * A charter between two fields: take off, fly the waypoints (`via`: [{ name, x, z, agl? }]) and land. `pay` is the job's
+ * own base pay (career.payFor uses it instead of the kind's rate); `charter` carries the job ({ from, to, load, distance }).
+ */
+export function buildCharter({ id, name, tagline, briefing, from, to, via = [], aircraft, difficulty = 2, par, pay, charter, region: regionId = null }) {
+  const a = airportById(from), b = airportById(to);
+  if (!a || !b) return null;
+  const waypoints = via.map(w => waypoint(w.name, w.x, w.z, { agl: w.agl ?? 500, radius: w.radius ?? 600 }));
+  const type = aircraftType(aircraft), spec = type?.flight?.rotorcraft ? rotorcraft(aircraft) : fixedWing(aircraft);
+  return mission({ id, kind: 'charter', name, region: regionId ?? a.region, difficulty, tagline, briefing, aircraft: spec, start: runwayStart(from), par, pay, charter, limits: { time: par * 3 },
+    objectives: [takeoff(), ...waypoints, land(to)] });
+}
 /** The missions a random pick (the daily challenge) draws from: never a lesson. */
 export const MISSION_POOL = Object.freeze(MISSIONS.filter(m => m.kind !== 'lesson'));
 

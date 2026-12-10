@@ -321,6 +321,6 @@ export function fanOut(points, gap, hole = 0) {
 
 // Mission kinds on the map: a colour and a one-letter badge each.
 export const KIND_STYLE = { cargo: ['hsl(38 92% 62%)', 'C'], tour: ['hsl(178 60% 58%)', 'T'], race: ['hsl(8 88% 66%)', 'R'], landing: ['hsl(77 88% 67%)', 'L'],
-  rescue: ['hsl(352 85% 68%)', 'H'], aerobatic: ['hsl(268 75% 76%)', 'A'], lesson: ['hsl(199 70% 70%)', 'S'], ifr: ['hsl(220 70% 74%)', 'I'], emergency: ['hsl(0 78% 64%)', 'E'] };
+  rescue: ['hsl(352 85% 68%)', 'H'], aerobatic: ['hsl(268 75% 76%)', 'A'], lesson: ['hsl(199 70% 70%)', 'S'], ifr: ['hsl(220 70% 74%)', 'I'], emergency: ['hsl(0 78% 64%)', 'E'], charter: ['hsl(30 80% 66%)', 'J'] };
 // A kind added to the catalog later still gets a badge: neutral ivory, its first letter.
 export const kindStyle = kind => KIND_STYLE[kind] ?? ['hsl(60 9% 90%)', (kind?.[0] ?? '?').toUpperCase()];
