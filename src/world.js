@@ -624,13 +624,34 @@ float drawnHeight(sampler2D grid, vec2 p, float spacing, int last, out bool undr
 
 /** Surf on the southern seas: from what z (m) it starts, the depth of its breaking line and of the swell it rolls in over, and how far it is drawn. */
 export const SURF = Object.freeze({ from: 42000, line: 4, depth: 14, reach: 11000 });
+/**
+ * The open sea (the Mer d'Aurin and the Îles de Kervenn, south of SURF.from): waves as [heading (degrees, where they
+ * run to), wavelength (m), steepness (amplitude × wavenumber)], each moving at deep water's own speed. A long swell
+ * rolling in from the south-west under a shorter wind sea; `wind` marks the waves whose crests break into whitecaps.
+ * `state` scales the sea by weather: calm evenings, a working sea under the overcast.
+ */
+export const SEA = Object.freeze({
+  waves: Object.freeze([[20, 220, .055], [35, 150, .05], [5, 95, .045], [60, 42, .07], [80, 27, .06], [45, 16, .05], [70, 9, .04]]),
+  wind: 3, state: Object.freeze({ clear: .7, golden: .45, overcast: 1.05 }),
+  deep: Object.freeze([.012, .055, .105]),
+});
+/** GLSL summing the sea's waves at `p`: their slope into `seaSlope`, the wind waves' crest (−1 to 1) into `seaCrest`. */
+function seaWavesGlsl(p) {
+  const windWaves = SEA.waves.slice(SEA.wind), windSum = windWaves.reduce((a, [, , s]) => a + s, 0);
+  return SEA.waves.map(([heading, length, steep], i) => {
+    const k = 2 * Math.PI / length, w = Math.sqrt(9.81 * k), a = THREE.MathUtils.degToRad(heading), dx = Math.sin(a), dz = Math.cos(a);
+    const phase = `(${p}.x * ${(dx * k).toFixed(6)} + ${p}.y * ${(dz * k).toFixed(6)} - time * ${w.toFixed(4)} + ${(i * 1.7).toFixed(2)})`;
+    return `{ float ph = ${phase}; seaSlope += vec2(${(dx * steep).toFixed(5)}, ${(dz * steep).toFixed(5)}) * filteredWave(ph);`
+      + (i >= SEA.wind ? ` seaCrest += filteredWave(ph - 1.5708) * ${(steep / windSum).toFixed(4)};` : '') + ' }';
+  }).join('\n          ');
+}
 function makeLake(sunDirection, geometry, shore) {
   const material = new THREE.ShaderMaterial({
     fog: true,
     defines: { ALPINE_SHORE: 1 },
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { time: { value: 0 }, sunDirection: { value: sunDirection.clone() }, sunColor: { value: new THREE.Color(0xfff4dc) }, waterColor: { value: new THREE.Color(0x127d89) }, skyColor: { value: new THREE.Color(0xa8cddd) }, waterLight: { value: 1 } },
+      { time: { value: 0 }, sunDirection: { value: sunDirection.clone() }, sunColor: { value: new THREE.Color(0xfff4dc) }, waterColor: { value: new THREE.Color(0x127d89) }, skyColor: { value: new THREE.Color(0xa8cddd) }, waterLight: { value: 1 }, seaState: { value: SEA.state.clear } },
     ]),
     vertexShader: /* glsl */`
       varying vec3 vLakePosition;
@@ -648,6 +669,7 @@ function makeLake(sunDirection, geometry, shore) {
       uniform vec3 waterColor;
       uniform vec3 skyColor;
       uniform float waterLight;
+      uniform float seaState;
       uniform sampler2D shoreHeights;
       uniform sampler2D coarseHeights;
       uniform vec3 sunColor;
@@ -684,6 +706,13 @@ function makeLake(sunDirection, geometry, shore) {
         float c1 = filteredWave(w1), c2 = filteredWave(w2), c3 = filteredWave(w3);
         vec2 slope = vec2(.023,.015)*c1 + vec2(-.008,.021)*c2 + vec2(.009,.013)*c3;
         slope *= 1.-smoothstep(4000.,16000.,range)*.6;
+        // The open sea: swell and wind waves far steeper than any lake's, and whitecaps where the wind sea breaks.
+        float sea = smoothstep(${SURF.from}., ${SURF.from + 2000}., p.y), seaCrest = 0.;
+        if (sea > 0.) {
+          vec2 seaSlope = vec2(0.);
+          ${seaWavesGlsl('p')}
+          slope = mix(slope, seaSlope * seaState * (1. - smoothstep(9000., 30000., range) * .5), sea);
+        }
         vec3 n = normalize(vec3(slope.x,1.,slope.y));
         float depth = 40.;
         #ifdef ALPINE_SHORE
@@ -709,6 +738,8 @@ function makeLake(sunDirection, geometry, shore) {
         vec3 bed = vec3(.43,.45,.34)*waterLight;
         vec3 body = mix(deep,shallow,shelf);
         body = mix(body,bed,(1.-smoothstep(0.,3.5,depth))*.5);
+        // Offshore the sea is deep navy, not a lake's teal; it greens only over the coastal shelf.
+        body = mix(body, vec3(${SEA.deep.join(', ')}) * (.3 + .7 * waterLight), sea * (1. - shelf) * .85);
         body *= .82+.18*max(sunDirection.y,0.);
         float cloudLight = 1.;
         #ifdef CLOUD_SHADOWS
@@ -723,21 +754,32 @@ function makeLake(sunDirection, geometry, shore) {
           // The real reflection: the scene drawn from the camera mirrored in the water (src/water-reflection.js),
           // bent by the swell, less so far off where it flattens. A calm lake mirrors a little more than glass would.
           vec4 mirrorAt = reflectionMatrix * vec4(vLakePosition, 1.);
-          vec2 mirrorUv = mirrorAt.xy / mirrorAt.w + n.xz * (.006 + .03 * near);
-          sky = texture2D(reflectionMap, clamp(mirrorUv, .001, .999)).rgb;
-          mirrorShare = clamp(fresnel * 1.05 + .1, 0., .96);
+          // A rough sea breaks the mirror: bent much further, and partly lost into the plain sky's colour.
+          vec2 mirrorUv = mirrorAt.xy / mirrorAt.w + n.xz * (.006 + .03 * near) * (1. + sea * 3.);
+          sky = mix(texture2D(reflectionMap, clamp(mirrorUv, .001, .999)).rgb, mix(skyColor * 1.02, skyColor * vec3(.74, .86, .99), .5), sea * .35);
+          mirrorShare = clamp(fresnel * 1.05 + .1, 0., .96) * mix(1., .62, sea);
         #endif
         vec3 color = mix(body,sky,mirrorShare);
         vec3 h = normalize(eye+sunDirection);
         float glint = pow(max(dot(n,h),0.),220.)*.75+pow(max(dot(n,h),0.),32.)*.05;
+        // A rough sea spreads the sun into a wide path of glitter.
+        glint += sea * pow(max(dot(n,h),0.),48.) * .16 * seaState;
+        // And sparkles: the sun itself caught on single wave facets, far brighter than the sky (the bloom spreads them).
+        glint += sea * pow(max(dot(n,h),0.),900.) * 14. * seaState;
         color += sunColor*glint*(.35+.65*near)*cloudLight*cloudLight;
         // A soft lap of foam where the water meets the stones.
         float lap = depth+sin(time*1.4+p.x*.045+p.y*.037)*.12;
         float foam = (1.-smoothstep(.0,.45,lap))*smoothstep(-.3,.05,depth);
         color = mix(color,vec3(.88,.92,.9)*waterLight,foam*.4*near);
+        // Whitecaps: the wind sea's steepest crests break white, in patches the gusts move across the sea.
+        if (sea > 0.) {
+          vec2 gust = p * .0045 + vec2(time * .02, time * -.013);
+          float patches = sin(gust.x * 1.7 + sin(gust.y * 1.3)) * sin(gust.y * 2.1 + sin(gust.x * .9)) * .5 + .5;
+          float whitecap = smoothstep(.45, .8, seaCrest) * smoothstep(.35, .8, patches) * smoothstep(.5, 1., seaState) * sea;
+          color = mix(color, vec3(.9, .94, .96) * (.25 + .75 * waterLight), clamp(whitecap * (1. - smoothstep(6000., 16000., range)), 0., 1.) * .75);
+        }
         // Surf on the southern seas (the Mer d'Aurin and the Îles de Kervenn): a white line breaking on the rocks
         // and the shores, and bands of swell rolling in over the shallows toward it, read from ${SURF.reach / 1000} km.
-        float sea = smoothstep(${SURF.from}., ${SURF.from + 2000}., p.y);
         if (sea > 0. && depth < ${SURF.depth}.) {
           float roll = sin(depth*1.3 - time*1.15 + (p.x*.7+p.y)*.0035)*.5+.5;
           // The breaking line is drawn from the air only: close by it would trace the shoreline's facets, and the lap of foam does that work.
@@ -2956,7 +2998,7 @@ export function createWorld(scene, renderer, workers = null) {
   function setLensFlare(on) { lensFlare = Boolean(on); sunFlare.setEnabled(lensFlare && quality !== 'low' && (skyState?.sunUp ?? 1) > .05); }
   let weather = 'clear', quality = 'high', hours = null, environmentKey = null, skyState = null;
   const base = { sunColor: new THREE.Color(), sunIntensity: 0, hemiIntensity: 0, hemiColor: new THREE.Color(), ground: new THREE.Color(), environment: .7,
-    fog: new THREE.Color(), glow: 0, goldenLit: 0, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
+    fog: new THREE.Color(), glow: 0, goldenLit: 0, seaState: SEA.state.clear, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
   const nightSky = createNightSky(scene);
   let lastLodX = Infinity, lastLodZ = Infinity;
   function setWeather(preset = 'clear') {
@@ -2972,6 +3014,7 @@ export function createWorld(scene, renderer, workers = null) {
     base.fog.set(golden ? 0xd5b3a1 : overcast ? 0xb5c4c8 : 0xb8d3dd); scene.fog.density = overcast ? .000077 : golden ? .000053 : .000043;
     base.glow = GLOW_INTENSITY[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     base.water.set(golden ? 0x22737a : overcast ? 0x347881 : 0x127d89);
+    base.seaState = SEA.state[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     base.waterSky.set(golden ? 0xd3bba6 : overcast ? 0xaebdc2 : 0xa8cddd);
     base.cloud.set(overcast ? 0xabb7bc : golden ? 0xffe1bd : 0xffffff);
     base.shadow = CLOUD_SHADOW.strength[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
@@ -3017,6 +3060,7 @@ export function createWorld(scene, renderer, workers = null) {
     scene.fog.color.copy(base.fog).lerp(DUSK_FOG, t.low * (1 - t.night) * (base.alpenglow ? .5 : .2)).multiplyScalar(.12 + .88 * t.day).lerp(NIGHT_FOG, t.night * .9);
     scene.background.copy(scene.fog.color);
     lake.material.uniforms.sunDirection.value.copy(sunDirection); lake.material.uniforms.sunColor.value.copy(sun.color).multiplyScalar(moonlit ? .5 : 1);
+    lake.material.uniforms.seaState.value = base.seaState;
     lake.material.uniforms.waterColor.value.copy(base.water).multiplyScalar(.1 + .9 * t.day); lake.material.uniforms.waterLight.value = .06 + .94 * t.day;
     lake.material.uniforms.skyColor.value.copy(scene.fog.color).lerp(base.waterSky, t.day * (1 - t.low * .5));
     sunFlare.setWeather(base.flare, sun.color);
