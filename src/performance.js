@@ -20,6 +20,29 @@ export const FORCE_TYPES = Object.freeze({
   jet: Object.freeze({ mass: 6300, wingArea: 27.3, cd0: 0.023, aspect: 8.8, e: 0.8, gearCd: 0.02, maxThrust: 25200, mcrit: 0.72 }),
   airliner: Object.freeze({ mass: 65000, wingArea: 124.6, cd0: 0.024, aspect: 9.45, e: 0.8, gearCd: 0.02, maxThrust: 214000, mcrit: 0.78 }),
   fighter: Object.freeze({ mass: 12000, wingArea: 27.9, cd0: 0.021, aspect: 3.2, e: 0.85, gearCd: 0.02, maxThrust: 76300, afterburnerThrust: 51000, mcrit: 0.9 }),
+  // The rest of the powered fleet (Flight model 2.0, milestone 2), each as its real-world class.
+  bush: Object.freeze({ mass: 794, wingArea: 16.6, cd0: 0.036, aspect: 6.5, e: 0.75, gearCd: 0, maxPower: 112000, maxThrust: 2000, mcrit: 0.6 }),
+  biplane: Object.freeze({ mass: 1232, wingArea: 27.6, cd0: 0.045, aspect: 5.5, e: 0.7, gearCd: 0, maxPower: 164000, maxThrust: 3500, mcrit: 0.6 }),
+  ultralight: Object.freeze({ mass: 250, wingArea: 15, cd0: 0.05, aspect: 6, e: 0.7, gearCd: 0, maxPower: 37000, maxThrust: 1500, mcrit: 0.5 }),
+  amphibian: Object.freeze({ mass: 686, wingArea: 12.6, cd0: 0.04, aspect: 7.5, e: 0.75, gearCd: 0.01, maxPower: 75000, maxThrust: 1800, mcrit: 0.6 }),
+  motorglider: Object.freeze({ mass: 770, wingArea: 15.3, cd0: 0.02, aspect: 17, e: 0.85, gearCd: 0, maxPower: 60000, maxThrust: 1600, mcrit: 0.6 }),
+  aerobatic: Object.freeze({ mass: 870, wingArea: 10.7, cd0: 0.025, aspect: 5.6, e: 0.8, gearCd: 0, maxPower: 224000, maxThrust: 5000, mcrit: 0.65 }),
+  racer: Object.freeze({ mass: 2800, wingArea: 21, cd0: 0.018, aspect: 6.8, e: 0.8, gearCd: 0.015, maxPower: 1500000, maxThrust: 15000, mcrit: 0.72 }),
+  warbird: Object.freeze({ mass: 4175, wingArea: 21.8, cd0: 0.0163, aspect: 5.86, e: 0.8, gearCd: 0.015, maxPower: 1220000, maxThrust: 14000, mcrit: 0.7 }),
+  canard: Object.freeze({ mass: 650, wingArea: 7.6, cd0: 0.02, aspect: 9, e: 0.8, gearCd: 0, maxPower: 86000, maxThrust: 1800, mcrit: 0.6 }),
+  utility: Object.freeze({ mass: 3629, wingArea: 26, cd0: 0.035, aspect: 9.7, e: 0.75, gearCd: 0, maxPower: 503000, maxThrust: 9000, mcrit: 0.6 }),
+  pushpull: Object.freeze({ mass: 2000, wingArea: 18.8, cd0: 0.03, aspect: 7.2, e: 0.75, gearCd: 0, maxPower: 313000, maxThrust: 5000, mcrit: 0.6 }),
+  twin: Object.freeze({ mass: 2495, wingArea: 18.5, cd0: 0.026, aspect: 7.2, e: 0.75, gearCd: 0.015, maxPower: 448000, maxThrust: 8000, mcrit: 0.65 }),
+  commuter: Object.freeze({ mass: 15650, wingArea: 54.4, cd0: 0.027, aspect: 12.4, e: 0.8, gearCd: 0.015, maxPower: 2980000, maxThrust: 45000, mcrit: 0.65 }),
+  cargo: Object.freeze({ mass: 70300, wingArea: 162.1, cd0: 0.03, aspect: 10.1, e: 0.8, gearCd: 0.015, maxPower: 13400000, maxThrust: 200000, mcrit: 0.6 }),
+  cityliner: Object.freeze({ mass: 38000, wingArea: 77.3, cd0: 0.025, aspect: 9, e: 0.8, gearCd: 0.02, maxThrust: 124000, mcrit: 0.7 }),
+  regional: Object.freeze({ mass: 37200, wingArea: 72.7, cd0: 0.024, aspect: 8.6, e: 0.8, gearCd: 0.02, maxThrust: 124600, mcrit: 0.75 }),
+  widebody: Object.freeze({ mass: 228000, wingArea: 360.5, cd0: 0.022, aspect: 11, e: 0.85, gearCd: 0.02, maxThrust: 560000, mcrit: 0.82 }),
+  jettrainer: Object.freeze({ mass: 5700, wingArea: 16.7, cd0: 0.02, aspect: 5.3, e: 0.8, gearCd: 0.02, maxThrust: 29000, mcrit: 0.8 }),
+  interceptor: Object.freeze({ mass: 20200, wingArea: 56.5, cd0: 0.021, aspect: 3, e: 0.8, gearCd: 0.02, maxThrust: 129800, afterburnerThrust: 81600, mcrit: 0.9 }),
+  // A sailplane has no engine: only the tow rope pulls (src/aerotow.js drives the throttle on tow); free, it glides on
+  // its drag alone, best L/D ~32.
+  glider: Object.freeze({ mass: 600, wingArea: 17.95, cd0: 0.011, aspect: 16.1, e: 0.9, gearCd: 0, maxThrust: 3000, mcrit: 0.5 }),
 });
 const FORCE_KEYS = ['forceModel', 'mass', 'wingArea', 'cd0', 'inducedK', 'gearCd', 'maxThrust', 'maxPower', 'propEfficiency', 'afterburnerThrust', 'mcrit'];
 
@@ -187,6 +210,18 @@ export function flightTestCard(type) {
     curve.push({ v, thrust, drag });
     if ((thrust - drag) / weight > steepest) { steepest = (thrust - drag) / weight; vx = v; }
     if (thrust >= drag) top = v;
+  }
+  if (type.noEngine) {
+    // A sailplane's card is its glide polar: sink rate (drag × speed / weight) against speed, best glide and min sink.
+    let bestGlide = null, minSink = null;
+    for (const p of curve) {
+      const sink = p.drag * p.v / weight;
+      if (!bestGlide || p.v / sink > bestGlide.ratio) bestGlide = { v: p.v, ratio: p.v / sink };
+      if (!minSink || sink < minSink.sink) minSink = { v: p.v, sink };
+    }
+    return Object.freeze({ id: type.id, glider: true, analogue: 'Schleicher ASK 21', mass: f.mass, wingArea: f.wingArea, wingLoading: f.mass / f.wingArea,
+      ldMax: 1 / (2 * Math.sqrt(f.cd0 * f.inducedK)), bestGlide: bestGlide.v, glideRatio: bestGlide.ratio, minSink: minSink.sink, minSinkSpeed: minSink.v,
+      stall: f.stallSpeed, curve: curve.filter(p => p.v <= f.stallSpeed * 3.5).map(p => ({ ...p, thrust: 0 })) });
   }
   const vy = bestForceClimb(f, 1, gear);
   let lo = 0, hi = 25000;
