@@ -21,7 +21,8 @@ test('Vela construction preserves its complete geometry and initial transforms',
       const g = o.geometry;
       hash.update(JSON.stringify({ name: o.name, position: o.position.toArray(), quaternion: o.quaternion.toArray(),
         scale: o.scale.toArray(), visible: o.visible, groups: g.groups, drawRange: g.drawRange }));
-      for (const name of Object.keys(g.attributes).sort()) {
+      // The livery attribute is paint coordinates baked from this geometry (tests/livery-schemes.test.js), not shape.
+      for (const name of Object.keys(g.attributes).sort().filter(name => name !== 'livery')) {
         const attr = g.attributes[name];
         hash.update(JSON.stringify({ name, itemSize: attr.itemSize, normalized: attr.normalized, type: attr.array.constructor.name }));
         hash.update(new Uint8Array(attr.array.buffer, attr.array.byteOffset, attr.array.byteLength));

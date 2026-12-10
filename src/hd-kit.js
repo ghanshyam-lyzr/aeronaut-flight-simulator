@@ -60,6 +60,8 @@ export function createHdKit(group, stations) {
     for (const a of [0.55, Math.PI - 0.55, Math.PI * 1.5 - 0.5, Math.PI * 1.5 + 0.5]) {
       panels.push(grid(30, 1, (u, v) => hull(mix(z0 + length * 0.12, z1 - length * 0.12, u), a + (v - 0.5) * width / Math.max(0.2, station(mix(z0, z1, u)).w), 0.003)));
     }
+    // The first fuselage built is the airframe's: src/livery-schemes.js paints airline schemes against its profile.
+    group.userData.fuselage ??= { z0, z1, at: z => { const st = station(z); return { y: st.y, top: st.top, bottom: st.bottom, w: st.w }; } };
     return part(grid(rows, cols, (u, v) => hull(mix(z0, z1, u), v * Math.PI * 2)), material);
   }
   /** A rod between two points; `flat` stretches its section fore and aft into a streamlined strut. */

@@ -166,6 +166,7 @@ export function create737() {
     [17.8, 0.47, 0.5, 0.85], [19.735, 0.01, 0.01, 1.05],
   ];
   loft(body, paint, 0, 0, 128, 56);
+  group.userData.fuselage = { z0: body[0][0], z1: body.at(-1)[0], at: z => { const [w, r, y] = interpolate(body, z); return { y, top: r, bottom: r, w }; } };
   const hull = (z, a, lift = 0.015) => {
     const [rx, ry, cy] = interpolate(body, z);
     return [(rx + lift) * Math.cos(a), cy + (ry + lift) * Math.sin(a), z];
