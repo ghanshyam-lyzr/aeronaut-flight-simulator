@@ -1,7 +1,7 @@
 import { createAircraftPaint } from './aircraft-paint.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE } from './fleet-models.js';
+import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE, speedbrakePosition } from './fleet-models.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createLightRig, lightPulse } from './aircraft-lights.js';
 
@@ -355,7 +355,7 @@ export function create737() {
   group.traverse(o => { if (o === group || (o.isGroup && !o.isMesh)) frames.push(o); });
   for (const frame of frames) batchStaticMeshes(frame, moving);
 
-  let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0, reverserOpen = 0;
+  let gearPosition = 0, flapAngle = 0, clock = 0, last = null, spoilerPosition = 0, airbrake = 0, reverserOpen = 0;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 }, turn = new THREE.Quaternion();
   return {
     group, materials, paint: createAircraftPaint({ body: [paint], accent: [teal], stripe: [coral] }),
@@ -366,7 +366,9 @@ export function create737() {
       spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
       reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
       for (const sleeve of reversers) sleeve.position.z = reverserOpen * 0.55;
-      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
+      // The same panels serve as speedbrakes in flight: they show whichever stands higher.
+      airbrake = speedbrakePosition(airbrake, state, dt);
+      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -Math.max(spoilerPosition, airbrake) * SPOILER_ANGLE);
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
       else gearPosition += clamp(target - gearPosition, -dt / 5, dt / 5);
@@ -397,7 +399,7 @@ export function create737() {
       for (const { bulb, flash } of navigation) if (flash) bulb.visible = !state.crashed && lightPulse('beacon', rig.time) > 0;
     },
     get gearPosition() { return gearPosition; },
-    get spoilers() { return spoilerPosition; },
+    get spoilers() { return Math.max(spoilerPosition, airbrake); },
     get lights() { return rig.lights; },
     get reversers() { return reverserOpen; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([name, list]) => [name, list.map(s => s.angle)])); },

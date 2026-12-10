@@ -175,7 +175,7 @@ const airliner = {
   groundClearance: 4.53, // 3.6 m to the tyres + 0.93 m raised runway (the existing fleet uses the same offset)
   cameraScale: 2.65,
   cockpitOffset: [-0.65, 0.95, -15.6],
-  flight: {
+  flight: { speedbrakeDrag: 12,
     cruiseSpeed: 128,
     cruiseThrottle: 0.72,
     throttleRate: 0.16,
@@ -275,7 +275,7 @@ const regional = {
   help: 'Rear-mounted turbofans spool gradually. The slim regional jet responds faster than the big airliners. Rotate near 113 kt with 15° flaps; approach at 128 kt with gear down and full flaps.',
   runwayHint: 'Runway 36 · F for 15° flaps, full power, hold S near 113 kt',
   speedScale: 330, groundClearance: 3.625, cameraScale: 2.1, cockpitOffset: [-0.5, 0.65, -12.5],
-  flight: {
+  flight: { speedbrakeDrag: 12,
     cruiseSpeed: 115.92, cruiseThrottle: 0.72, throttleRate: 0.21, spoolUp: 0.48, spoolCruise: 0.85,
     idleSpeed: 36, thrustSpeed: 111, afterburnerFrom: null, afterburnerSpeed: 0,
     minSpeed: 25, maxSpeed: 180, speedRate: 0.16, maxAcceleration: 5.2,
@@ -293,7 +293,7 @@ const widebody = {
   help: 'The largest aircraft needs early power changes and gentle inputs. Use 15° flaps to take off near 138 kt. Approach at 150 kt with gear down and full flaps; idle power on touchdown and keep straight. Runway performance is compressed for this valley.',
   runwayHint: 'Runway 36 · F for 15° flaps, full power, hold S near 138 kt',
   speedScale: 420, groundClearance: 5.925, cameraScale: 4.05, cockpitOffset: [-0.85, 1.1, -22.9],
-  flight: {
+  flight: { speedbrakeDrag: 14,
     cruiseSpeed: 141.36, cruiseThrottle: 0.72, throttleRate: 0.15, spoolUp: 0.28, spoolCruise: 0.52,
     idleSpeed: 42, thrustSpeed: 138, afterburnerFrom: null, afterburnerSpeed: 0,
     minSpeed: 32, maxSpeed: 218, speedRate: 0.11, maxAcceleration: 4.8,

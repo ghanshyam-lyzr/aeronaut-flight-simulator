@@ -1116,7 +1116,7 @@ function showDialog(type){
 document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showDialog(b.dataset.dialog));
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(2,'0')+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(Math.floor(t)%60).padStart(2,'0')}`;}
-const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyO','KeyL','KeyR','KeyN','KeyJ','KeyK','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI','KeyY'];
+const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyO','KeyL','KeyR','KeyN','KeyJ','KeyK','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI','KeyY','Slash'];
 window.addEventListener('keydown',e=>{
  if(hudTour.isOpen())return;
  if(shareSheet.open){if(e.key==='Escape'){e.preventDefault();shareSheet.hide();}return;}
@@ -1128,7 +1128,7 @@ window.addEventListener('keydown',e=>{
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyU:toggleThermals,KeyY:()=>aerotow.release(flight.state),KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyK:()=>navRadio.cycle(),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyU:toggleThermals,Slash:()=>{const b=flight.toggleSpeedbrake();if(b!==null)toast(b?'Speedbrakes out':'Speedbrakes stowed','',b?'/ stows them':'/ extends them');},KeyY:()=>aerotow.release(flight.state),KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyK:()=>navRadio.cycle(),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});

@@ -250,7 +250,7 @@ class Flight {
     }
     if(s.grounded) { s.stalled=0; stepGround(dt,burner); setQuaternion(); return; }
     double thrust=f.idleSpeed+s.spool*f.thrustSpeed+burner;
-    double target=clamp(thrust-s.flaps*f.flapDrag-(s.gearDown?f.gearDrag:0)-abs(sin(s.bank))*f.bankDrag-max(0.,sin(s.pitch))*f.climbDrag+max(0.,-sin(s.pitch))*f.diveGain,f.minSpeed,f.maxSpeed);
+    double target=clamp(thrust-s.flaps*f.flapDrag-(s.gearDown?f.gearDrag:0)-abs(sin(s.bank))*f.bankDrag-max(0.,sin(s.pitch))*f.climbDrag+max(0.,-sin(s.pitch))*f.diveGain-s.speedbrake*f.speedbrakeDrag,f.minSpeed,f.maxSpeed);
     double next=damp(s.speed,target,f.speedRate,dt); s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
     if(s.spin) s.speed=damp(s.speed,stallSpeed()*0.85,3*abs(s.spin)/2.2,dt);
     double stall=stallSpeed();

@@ -135,6 +135,8 @@ export class FlightController {
       verticalTravelEndpoint: null,
       gForce: 1,
       gearDown: !!f.rotorcraft || !!this.type.fixedGear,
+      // Speedbrake lever, 0 stowed to 1 out: in flight it costs speedbrakeDrag m/s of airspeed (types that have them).
+      speedbrake: 0,
       rotorSpeed: f.rotorcraft ? 1 : 0,
       flaps: 0,
       // A transient vertical-speed change (m/s) from moving the flaps in flight; it fades (src/handling.js).
@@ -316,6 +318,13 @@ export class FlightController {
     s.headingHold = false;
   }
 
+  /** Extends or stows the speedbrakes, on the types that have them; returns the new lever (0 or 1), or null. */
+  toggleSpeedbrake() {
+    if (!this.type.flight.speedbrakeDrag || this.state.crashed) return null;
+    this.state.speedbrake = this.state.speedbrake ? 0 : 1;
+    return this.state.speedbrake;
+  }
+
   toggleGear() {
     if (this.type.flight.rotorcraft || this.type.fixedGear) return true;
     this.state.gearDown = !this.state.gearDown;
@@ -472,7 +481,8 @@ export class FlightController {
     const climbDrag = Math.max(0, Math.sin(s.pitch)) * f.climbDrag;
     const diveGain = Math.max(0, -Math.sin(s.pitch)) * f.diveGain;
     const thrust = f.idleSpeed + s.spool * f.thrustSpeed + burner;
-    const desiredSpeed = clamp(thrust - flapDrag - gearDrag - bankDrag - climbDrag + diveGain, f.minSpeed, f.maxSpeed);
+    const brakeDrag = s.speedbrake * (f.speedbrakeDrag ?? 0);
+    const desiredSpeed = clamp(thrust - flapDrag - gearDrag - bankDrag - climbDrag + diveGain - brakeDrag, f.minSpeed, f.maxSpeed);
     const nextSpeed = mix(s.speed, desiredSpeed, f.speedRate, dt);
     // A jet's acceleration is thrust-limited, so leaving the runway does not jump to the airborne target.
     s.speed = f.maxAcceleration ? Math.min(nextSpeed, s.speed + f.maxAcceleration * dt) : nextSpeed;

@@ -7,7 +7,7 @@ export const STATE = [
   'state.windVelocity.x', 'state.windVelocity.z', 'windEndpoint.x', 'windEndpoint.z',
   ...['speed', 'airspeed', 'throttle', 'spool', 'afterburner', 'brake', 'pitchTrim', 'heading', 'pitch', 'bank',
     'verticalSpeed', 'gForce', 'gearDown', 'rotorSpeed', 'flaps', 'crashed', 'stalled', 'grounded',
-    'flightTime', 'distance', 'autopilot', 'selectedHeading', 'headingHold'].map(k => `state.${k}`),
+    'flightTime', 'distance', 'autopilot', 'selectedHeading', 'headingHold', 'speedbrake'].map(k => `state.${k}`),
   'state.bodyRates.pitch', 'state.bodyRates.roll', 'state.bodyRates.yaw',
   'pitchRate', 'rollRate', 'yawRate', 'holdPosition.x', 'holdPosition.y', 'holdPosition.z',
   'holdAltitude', 'holdHeading', 'recovering', 'loadElapsed', 'loadPreviousElapsed',
@@ -30,7 +30,7 @@ export const PARAMS = [
   'flapStallGain', 'idleSink', 'groundThrust', 'groundRate', 'rotateSpeed', 'maxTouchdownSink',
   'maxTouchdownSpeed', 'groundClearance', 'brakeDeceleration', 'levelRate', 'hoverCollective',
   'collectiveResponse', 'rotorSpinUp', 'rotorSpinDown', 'footprintX', 'footprintZ', 'groundTurnRate', 'wingspan', 'weathervane', 'propTorque', 'translationalLift',
-  'amphibian',
+  'amphibian', 'speedbrakeDrag',
 ];
 export const CONTROLS = ['pitch', 'roll', 'yaw', 'throttle', 'brake', 'trim'];
 export const WIND = ['time', 'direction', 'speed', 'gust', 'veer', 'seed', 'blending', 'fromX', 'fromZ', 'start'];

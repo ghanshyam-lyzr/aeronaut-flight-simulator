@@ -21,7 +21,8 @@ test('fleet retains the Vela J8 default and consistent aircraft labels', () => {
     assert.ok(type.summary.startsWith(type.name));
   }
   assert.equal(Object.keys(FLEET.fighter.flight).sort().join(), Object.keys(FLEET.jet.flight).sort().join());
-  assert.equal(Object.keys(FLEET.airliner.flight).sort().join(), Object.keys(FLEET.jet.flight).sort().join());
+  // Speedbrakes are an optional extra the airliners carry; every other flight key matches the jet's.
+  assert.equal(Object.keys(FLEET.airliner.flight).filter(k => k !== 'speedbrakeDrag').sort().join(), Object.keys(FLEET.jet.flight).sort().join());
   assert.equal(new FlightController(() => 78).state.aircraft, 'jet');
 });
 
