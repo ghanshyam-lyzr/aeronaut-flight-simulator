@@ -16,7 +16,7 @@
   .menu-item strong{font-size:17px;min-width:0}.menu-item small{font-size:12px;line-height:1.35}
   .menu-item:hover,.menu-item[aria-expanded=true]{padding-left:16px;border-color:var(--accent)}.menu-item:hover:before,.menu-item[aria-expanded=true]:before{display:none}
   .menu-foot{left:48px;right:48px;top:100px;bottom:auto;justify-content:center}.menu-foot>button+button{margin-right:0}.menu-hint{display:none}
-  .menu-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:70%;border-radius:18px 18px 0 0}
+  .menu-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-width:none;max-height:70%;border-radius:18px 18px 0 0;box-shadow:0 -20px 60px hsl(210 30% 2% / .6)}
 }
 
 /* ---- The glass flight view on tablets and small laptops. ---- */

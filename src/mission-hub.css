@@ -1,0 +1,134 @@
+/* The missions hub (src/mission-hub.js): the board of missions on the left (kind chips, today's challenge and the
+   flight school, then a grid of route cards), the chosen mission's panel on the right. Portrait tablets and phones
+   put the panel in a bottom sheet. --kind is the chosen mission's colour. */
+.mission-hub{--kind:var(--accent);--side:424px;position:fixed;inset:0;z-index:31;overflow:hidden;color:var(--foreground);font-family:var(--font);animation:mh-in .35s ease-out}
+.mission-hub[hidden]{display:none}
+@keyframes mh-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.mission-hub{animation:none}}
+.mh-backdrop{position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 30% 0%,hsl(205 25% 17%),transparent 70%),radial-gradient(ellipse 50% 60% at 85% 100%,hsl(30 25% 12%),transparent 70%),#0e1215}
+.mission-hub svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mission-hub button{font-family:inherit;color:inherit;cursor:pointer}
+.mission-hub kbd{font-family:var(--numbers);font-size:12px;padding:2px 7px;border-radius:4px;border:1px solid hsl(210 8% 9% / .3)}
+
+/* Title, totals and the way to the full list. */
+.mh-head{position:absolute;left:28px;right:calc(var(--side) + 24px);top:22px;display:flex;align-items:center;gap:18px}
+.mh-head h1{margin:0;font-size:26px;font-weight:500;letter-spacing:-.6px;white-space:nowrap}
+.mh-kicker{margin:0 0 2px;font-size:12px;color:var(--accent)}
+.mh-back{display:flex;align-items:center;gap:6px;height:38px;padding:0 15px 0 10px;border-radius:999px;background:hsl(210 12% 7% / .78);border:1px solid hsl(60 9% 96% / .16);font-size:13px;flex:none}
+.mh-back:hover{border-color:var(--accent)}
+.mh-totals{margin:0 0 0 auto;display:flex;align-items:center;gap:16px;font-size:12px;color:var(--muted);white-space:nowrap}
+.mh-totals b{font-family:var(--numbers);font-size:16px;font-weight:400;color:var(--foreground)}
+.mh-totals button{display:flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:1px solid hsl(60 9% 96% / .16);background:hsl(210 12% 7% / .7);font-size:12px}
+.mh-totals button svg{width:15px;height:15px}.mh-totals button:hover{border-color:var(--accent)}
+
+/* Kind chips, in one scrolling row. */
+.mh-filters{position:absolute;left:28px;right:calc(var(--side) + 24px);top:82px;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.mh-filters button{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:1px solid hsl(60 9% 96% / .14);background:hsl(210 12% 7% / .6);font-size:13px;white-space:nowrap}
+.mh-filters button i{width:8px;height:8px;border-radius:50%;background:var(--kind)}
+.mh-filters small{font-family:var(--numbers);font-size:12px;color:var(--subtle)}
+.mh-filters button:hover{border-color:hsl(60 9% 96% / .35)}
+.mh-filters button[aria-checked=true]{background:var(--foreground);border-color:var(--foreground);color:var(--background)}.mh-filters button[aria-checked=true] small{color:hsl(210 8% 40%)}
+
+/* The board. */
+.mh-board{position:absolute;left:0;right:calc(var(--side) + 24px);top:128px;bottom:0;overflow:auto;padding:6px 4px 28px 28px;scrollbar-width:thin}
+.mh-featured{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:18px}
+.mh-featured[hidden],.mh-practice[hidden]{display:none}
+.mh-daily,.mh-school{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:120px;padding:16px 18px;border-radius:14px;text-align:left;border:1px solid hsl(60 9% 96% / .1);overflow:hidden}
+.mh-daily{background:linear-gradient(125deg,hsl(32 70% 36% / .9),hsl(12 55% 24% / .9) 60%,hsl(270 30% 18% / .9))}
+.mh-school{background:linear-gradient(125deg,hsl(199 55% 30% / .9),hsl(210 40% 16% / .9))}
+.mh-daily:hover,.mh-school:hover{border-color:hsl(60 9% 96% / .4)}
+.mh-feature-kicker{display:flex;align-items:center;gap:7px;font-size:12px;color:hsl(60 9% 96% / .85)}.mh-feature-kicker svg{width:15px;height:15px}
+.mh-daily strong,.mh-school strong{font-size:22px;font-weight:500;letter-spacing:-.4px}
+.mh-daily small,.mh-school small{font-size:12px;color:hsl(60 9% 96% / .75);line-height:1.4}
+.mh-daily em{margin-top:auto;padding:6px 12px;border-radius:999px;background:var(--foreground);color:var(--background);font-style:normal;font-size:12px;font-weight:600}
+.mh-progress{display:block;width:100%;height:5px;margin-top:auto;border-radius:3px;background:hsl(0 0% 100% / .15);overflow:hidden}.mh-progress b{display:block;height:100%;background:hsl(199 70% 70%)}
+.mh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));grid-auto-rows:max-content;gap:14px}
+.mh-grid:focus{outline:none}
+
+/* A mission card: its route on the relief, then its name and facts. */
+.mh-card{position:relative;display:flex;flex-direction:column;padding:0;border-radius:14px;overflow:hidden;text-align:left;background:hsl(210 12% 9%);border:1px solid hsl(60 9% 96% / .08);transition:border-color .16s,transform .16s}
+.mh-card:hover{border-color:hsl(60 9% 96% / .3);transform:translateY(-1px)}
+.mh-card[aria-selected=true]{border-color:var(--kind);box-shadow:0 0 0 1px var(--kind),0 14px 34px hsl(210 30% 2% / .45)}
+.mh-card:focus-visible{outline:2px solid var(--foreground);outline-offset:2px}
+.mh-thumb{position:relative;display:block;aspect-ratio:16/9;background:linear-gradient(135deg,#1c2429,#141a1e)}
+.mh-thumb canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .4s}.mh-thumb canvas.painted{opacity:1}
+.mh-thumb:after{content:"";position:absolute;inset:auto 0 0;height:36%;background:linear-gradient(transparent,hsl(210 12% 9% / .75));pointer-events:none}
+.mh-badge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--kind);color:hsl(210 20% 6%);font-family:var(--numbers);font-size:13px;font-weight:600;border:2px solid hsl(210 20% 6%);flex:none}
+.mh-thumb .mh-badge{position:absolute;left:10px;top:10px;z-index:1}
+.mh-stars{display:inline-flex;gap:3px}
+.mh-stars i{width:12px;height:12px;background:hsl(0 0% 100% / .2);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.mh-stars i.on{background:hsl(44 92% 62%)}
+.mh-thumb .mh-stars{position:absolute;right:10px;top:10px;z-index:1;padding:4px 6px;border-radius:999px;background:hsl(210 20% 6% / .7)}
+.mh-card-text{display:flex;flex-direction:column;gap:3px;padding:10px 13px 12px}
+.mh-card-kind{font-size:11px;color:var(--kind);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh-card strong{font-size:16px;font-weight:500;letter-spacing:-.2px}
+.mh-tagline{font-size:12px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.mh-card-foot{display:flex;align-items:center;gap:10px;margin-top:5px;font-size:11.5px;color:hsl(60 9% 96% / .7);white-space:nowrap;overflow:hidden}
+.mh-card-foot span:last-child{overflow:hidden;text-overflow:ellipsis}
+.mh-diff{display:inline-flex;gap:2px;margin-right:2px}.mh-diff b{width:5px;height:11px;border-radius:1px;background:hsl(0 0% 100% / .18)}.mh-diff b.on{background:var(--kind)}
+.mh-card.flown .mh-card-text strong:after{content:" ✓";font-size:13px;color:var(--kind)}
+
+/* Quick practice. */
+.mh-practice h2{margin:26px 0 10px;font-size:12px;font-weight:500;color:var(--subtle)}
+.mh-practice>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.mh-practice button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 14px;border-radius:11px;border:1px solid hsl(60 9% 96% / .1);background:hsl(210 12% 9% / .8);text-align:left}
+.mh-practice button:hover{border-color:var(--accent)}
+.mh-practice strong{font-size:14px;font-weight:500}.mh-practice small{font-size:12px;color:var(--muted)}
+
+/* The chosen mission. */
+.mh-detail{position:absolute;right:24px;top:22px;bottom:22px;width:var(--side);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:hsl(210 10% 8%);border:1px solid hsl(60 9% 96% / .1);box-shadow:0 24px 60px hsl(210 30% 2% / .55)}
+.mh-detail[hidden]{display:none}
+.mh-hero{position:relative;flex:none;height:clamp(170px,32vh,270px);background:linear-gradient(135deg,#1c2429,#141a1e)}
+.mh-hero canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .35s}.mh-hero canvas.painted{opacity:1}
+.mh-hero:after{content:"";position:absolute;inset:auto 0 0;height:42%;background:linear-gradient(transparent,hsl(210 10% 8%));pointer-events:none}
+.mh-hero-note{position:absolute;left:16px;top:14px;font-size:12px;color:var(--muted)}
+.mh-detail-body{flex:1;min-height:0;overflow:auto;position:relative;margin-top:-40px;padding:0 24px 14px;scrollbar-width:thin}
+.mh-detail-kind{display:flex;align-items:center;gap:9px;margin:0 0 6px;font-size:12px;color:var(--kind)}
+.mh-detail h2{margin:0 0 12px;font-size:30px;font-weight:500;letter-spacing:-.7px;line-height:1.1}
+.mh-facts{display:grid;grid-template-columns:auto auto auto 1fr;gap:10px 18px;margin:0 0 12px;padding:10px 0;border-top:1px solid hsl(60 9% 96% / .1);border-bottom:1px solid hsl(60 9% 96% / .1)}
+.mh-facts dt{font-size:11px;color:var(--muted)}.mh-facts dd{display:flex;align-items:center;gap:5px;margin:2px 0 0;font-family:var(--numbers);font-size:18px;white-space:nowrap}
+.mh-facts dd.mh-plane{font-family:var(--font);font-size:14px;line-height:22px;white-space:normal}
+.mh-facts .mh-diff b{height:13px}
+.mh-record{display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:9px 12px;border-radius:9px;background:hsl(44 92% 62% / .08);border:1px solid hsl(44 92% 62% / .25);font-size:12px;color:var(--muted)}
+.mh-record b{font-family:var(--numbers);font-size:16px;font-weight:400;color:var(--foreground)}.mh-record .mh-stars i{width:15px;height:15px}
+.mh-brief{margin:0 0 9px;font-size:13px;line-height:1.6;color:hsl(60 6% 84%)}
+.mh-detail h3{margin:16px 0 8px;font-size:11px;font-weight:500;color:var(--subtle)}
+.mh-objectives{margin:0;padding:0;list-style:none;counter-reset:obj;display:flex;flex-direction:column;gap:6px}
+.mh-objectives li{counter-increment:obj;display:flex;align-items:baseline;gap:10px;font-size:13px}
+.mh-objectives li:before{content:counter(obj);flex:none;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;font-family:var(--numbers);font-size:12px;color:hsl(210 20% 6%);background:var(--kind);transform:translateY(4px)}
+.mh-actions{flex:none;display:flex;gap:8px;padding:14px 20px 18px;border-top:1px solid hsl(60 9% 96% / .1)}
+.mh-open{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:0;border-radius:10px;background:var(--foreground);color:var(--background)!important;text-align:left;transition:background .16s}
+.mh-open:hover{background:var(--kind)}
+.mh-open span{display:flex;flex-direction:column;min-width:0}.mh-open strong{font-size:16px;font-weight:600}.mh-open small{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh-map{flex:none;display:flex;align-items:center;gap:7px;padding:0 14px;border-radius:10px;background:none;border:1px solid hsl(60 9% 96% / .18);font-size:13px}
+.mh-map:hover{border-color:var(--kind)}
+
+/* Small laptops and landscape tablets: a narrower panel. */
+@media(max-width:1180px){.mission-hub{--side:350px}.mh-totals>span:nth-child(3){display:none}.mh-head h1{font-size:23px}.mh-detail h2{font-size:26px}}
+@media(max-width:1100px){.mh-totals>span{display:none}}
+@media(max-height:760px) and (min-width:641px){.mh-hero{height:clamp(150px,28vh,220px)}.mh-brief{font-size:12.5px;line-height:1.5}}
+
+/* Portrait tablets: the board above, the chosen mission as a bottom sheet with its route beside the brief. */
+@media(min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  .mission-hub{--side:0px;--sheet:clamp(380px,40vh,520px)}
+  .mh-head{left:20px;right:20px}.mh-filters{left:20px;right:20px}
+  .mh-board{right:0;padding-left:20px;padding-right:16px;bottom:var(--sheet)}
+  .mh-detail{left:0;right:0;bottom:0;top:auto;width:auto;height:var(--sheet);display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:22px 22px 0 0;border-width:1px 0 0;box-shadow:0 -18px 50px hsl(210 30% 2% / .55)}
+  .mh-hero{grid-row:1;grid-column:1;height:auto}.mh-hero:after{inset:0 0 0 auto;width:30%;height:auto;background:linear-gradient(90deg,transparent,hsl(210 10% 8%))}
+  .mh-detail-body{grid-row:1 / -1;grid-column:2;margin-top:0;padding:20px 22px 12px}
+  .mh-actions{grid-row:2;grid-column:1;flex-direction:column;border-top:0;padding:12px 16px 18px}.mh-map{height:40px;justify-content:center}.mh-open kbd{display:none}
+}
+
+/* Phones: the board above a sheet with the brief; no route picture in the sheet. */
+@media(max-width:640px){
+  .mission-hub{--side:0px;--sheet:46%}
+  .mh-head{left:12px;right:12px;top:12px;gap:10px}.mh-head h1{font-size:19px}.mh-back span{display:none}.mh-back{padding:0 8px;height:34px}
+  .mh-totals>span{display:none}.mh-totals button{padding:0 10px;font-size:0;gap:0}.mh-totals button svg{width:16px;height:16px}
+  .mh-filters{left:12px;right:0;top:60px}.mh-filters button{height:30px;padding:0 11px;font-size:12px}
+  .mh-board{right:0;top:100px;bottom:var(--sheet);padding:4px 12px 16px}
+  .mh-featured{grid-template-columns:1fr;gap:10px}.mh-daily,.mh-school{min-height:0}
+  .mh-grid{grid-template-columns:1fr 1fr;gap:10px}.mh-tagline,.mh-card-foot span:last-child{display:none}.mh-card strong{font-size:14px}.mh-card-text{padding:8px 10px 10px}
+  .mh-detail{left:0;right:0;bottom:0;top:auto;width:auto;height:var(--sheet);border-radius:18px 18px 0 0;border-width:1px 0 0}
+  .mh-hero{display:none}.mh-detail-body{margin-top:0;padding:16px 16px 8px}.mh-detail h2{font-size:22px}.mh-facts dd{font-size:15px}
+  .mh-actions{padding:10px 14px 14px}.mh-open kbd{display:none}
+}
