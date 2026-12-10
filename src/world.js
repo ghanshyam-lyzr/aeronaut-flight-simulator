@@ -8,7 +8,8 @@ import { buildCity } from './city-scenery.js';
 import { buildHouses, kitMaterials } from './house-kit.js';
 import { villageSquares, onSquare } from './villages.js';
 import { shoreHamlets, onShoreHamlet } from './shore-hamlets.js';
-import { setLit } from './lighting.js';
+import { setLit, LIT } from './lighting.js';
+import { buildingLights, streetLights, litPlaces, createNightLights } from './night-lights.js';
 import { aurinPlan, inAurin } from './aurin.js';
 import { buildAurin } from './aurin-scenery.js';
 import { buildVillageCharacter } from './village-scenery.js';
@@ -2616,6 +2617,7 @@ export function createWorld(scene, renderer, workers = null) {
   // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
   const finish = () => {
     while (behind.length) behind.shift()();
+    if (!nightLights) lightTowns();
     grow(Infinity);
     // A flight never waits for the textures' worker: what it has not delivered yet is made here, as before.
     if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
@@ -2654,9 +2656,19 @@ export function createWorld(scene, renderer, workers = null) {
   Object.assign(lake.material.uniforms, cloudShadows);
   const shadedByClouds = [terrainMaterial, forest.material, lake.material];
   const landmarks = LANDMARKS.map(({ name, type, region, x, z, y }) => ({ name, type, region, position: new THREE.Vector3(x, y ?? Math.max(WATER_LEVEL, groundHeight(x, z)), z) }));
+  // The towns' lights seen from afar (night-lights.js), gathered once everything is built.
+  let nightLights = null;
+  function lightTowns() {
+    const walls = [];
+    scene.traverse(o => { if (o.isInstancedMesh && o.material?.userData?.windows && o.geometry.attributes.facade) walls.push(o); });
+    const windows = buildingLights(walls), near = litPlaces(windows.positions);
+    const streets = streetLights(chartRoads().roads.map(r => r.points), near, surfaceHeight);
+    nightLights = createNightLights(scene, { positions: [...windows.positions, ...streets.positions], tints: [...windows.tints, ...streets.tints], sizes: [...windows.sizes, ...streets.sizes] }, LIT);
+    nightLights.update();
+  }
   let weather = 'clear', quality = 'high', hours = null, environmentKey = null, skyState = null;
   const base = { sunColor: new THREE.Color(), sunIntensity: 0, hemiIntensity: 0, hemiColor: new THREE.Color(), ground: new THREE.Color(), environment: .7,
-    fog: new THREE.Color(), glow: 0, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
+    fog: new THREE.Color(), glow: 0, goldenLit: 0, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
   const nightSky = createNightSky(scene);
   let lastLodX = Infinity, lastLodZ = Infinity;
   function setWeather(preset = 'clear') {
@@ -2688,7 +2700,7 @@ export function createWorld(scene, renderer, workers = null) {
     terrainWeather.alpineSnow.value = FRESH_SNOW[golden ? 'golden' : overcast ? 'overcast' : 'clear'];
     const light = CLOUD_LIGHT[golden ? 'golden' : overcast ? 'overcast' : 'clear']; cloudLighting.cloudLight.value.set(light.under, light.side, light.rim);
     // The towns light up at the golden hour: window panes and lamps (lighting.js).
-    setLit(golden ? 1 : 0);
+    base.goldenLit = golden ? 1 : 0;
     volumes.setWeather(golden ? 'golden' : overcast ? 'overcast' : 'clear');
     drawShadows();
     applyTime();
@@ -2725,6 +2737,9 @@ export function createWorld(scene, renderer, workers = null) {
     runwayLights.uniforms.intensity.value = base.glow + (NIGHT_GLOW - base.glow) * (1 - t.day * (1 - t.low * .4));
     for (const cloud of clouds) cloud.material.color.copy(base.cloud).multiplyScalar(.06 + .94 * t.day).lerp(sun.color, moonlit ? 0 : t.low * .3);
     volumes.setDaylight(moonlit ? MOONLIGHT * t.night * moonUp * .3 : t.sunUp, .05 + .95 * t.day);
+    // Windows, lamps and street lights come on as the sun goes down (the golden preset keeps its lit towns).
+    setLit(Math.max(hours === null ? base.goldenLit : 0, 1 - THREE.MathUtils.smoothstep(t.sunElevation, -3, 8)));
+    nightLights?.update();
     terrainWeather.alpineGlow.value = base.alpenglow * t.glow; terrainWeather.alpineSun.value.copy(t.sun);
     cloudShadows.cloudShadowStrength.value = base.shadow * (moonlit ? .5 * t.night * moonUp : t.sunUp);
     // The aircraft's sky reflection follows only a real change of light.
@@ -2914,7 +2929,7 @@ export function createWorld(scene, renderer, workers = null) {
     if (behind.length) behind.shift()();
     // Once all of it is built, browsers that compile shaders in parallel compile its shaders in the
     // background, so leaving the menu does not stall on them; a fresh camera sees every light.
-    else if (!compiled) { compiled = true; if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {}); }
+    else if (!compiled) { compiled = true; if (!nightLights) lightTowns(); if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {}); }
   }
   setWeather('clear');
   setQuality('high');
