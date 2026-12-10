@@ -43,14 +43,15 @@ export const NDBS = Object.freeze([
 export const ILS = Object.freeze({ glideslope: 3, localizer: 300, gsAlong: 300, gsCross: 120, feather: 9 * NM });
 
 // The runways with an instrument landing system: [airport, runway, ident, frequency in MHz].
+// Only where the straight-in approach is clear: a 3° path from five miles out and a
+// gentle intermediate segment before it (approach-plate.js works both out). Not at
+// Orvane, Serein Lakeside or Île Haute: the ground rises through or just beyond
+// their finals, and they are flown visually.
 const ILS_RUNWAYS = [
   ['alpine-field', '36', 'IAZF', 109.1],
-  ['orvane-regional', '14', 'IORV', 110.3], ['orvane-regional', '32', 'IORN', 111.3],
-  ['serein-lakeside', '16', 'ISER', 108.7],
   ['calmeterre-international', '01', 'ICAL', 109.9], ['calmeterre-international', '19', 'ICAN', 108.5],
   ['aurin-cote', '10', 'IAUC', 110.9], ['aurin-cote', '28', 'IAUW', 111.7],
   ['aurin-estuary', '09', 'IAUE', 109.5],
-  ['ile-haute', '11', 'IKRV', 108.9],
 ];
 
 /**

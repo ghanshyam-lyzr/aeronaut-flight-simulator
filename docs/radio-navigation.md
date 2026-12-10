@@ -3,7 +3,7 @@
 The world has radio aids to fly by (src/navaids.js):
 - 11 VOR/DMEs
 - 9 NDBs serving the small fields
-- 10 ILS approaches on the long, lit runways
+- 6 ILS approaches on the runways whose straight-in finals are clear (Orvane, Serein Lakeside and Île Haute are flown visually: the ground rises through or just beyond their finals)
 - 13 airway legs (A1–A2, B3–B8) between the VORs
 
 Every name, identifier and frequency is fictional; bearings are true (the world has no variation).
