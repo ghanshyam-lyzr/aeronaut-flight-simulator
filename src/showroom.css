@@ -10,7 +10,7 @@
 .sr-head h1{margin:0;font-size:26px;font-weight:500;letter-spacing:-.6px}
 .sr-kicker{margin:0 0 2px;font-size:12px;color:var(--accent)}
 .sr-back{display:flex;align-items:center;gap:6px;height:38px;padding:0 15px 0 10px;border-radius:999px;background:hsl(210 12% 7% / .6);border:1px solid hsl(60 9% 96% / .16)}.sr-back:hover{border-color:var(--accent)}
-.sr-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-80%);margin:0;padding:6px 14px;border-radius:999px;background:hsl(210 12% 7% / .5);font-size:12px;color:var(--muted);pointer-events:none}
+
 
 /* The aircraft's card. */
 .sr-detail{position:absolute;left:28px;bottom:28px;width:360px;padding:20px 22px;border-radius:16px;background:hsl(210 14% 8% / .72);border:1px solid hsl(0 0% 100% / .1);backdrop-filter:blur(16px)}
@@ -76,3 +76,41 @@
 .menu-showroom b{font-family:var(--numbers);font-weight:500;color:var(--accent)}
 .menu-showroom:hover{border-color:var(--accent)}
 @media(max-width:550px){.menu-kicker-row{justify-content:center}.menu-showroom{height:26px;padding:0 9px}.menu-showroom b{display:none}}
+
+/* Walkaround: stops at the bottom of the stage, a caption above them. */
+.sr-walk{position:absolute;left:calc(50% + 17px);bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+.sr-caption{margin:0;padding:5px 14px;border-radius:999px;background:hsl(210 12% 7% / .55);font-size:13px;color:hsl(60 9% 96% / .9);white-space:nowrap}
+.sr-stops{display:flex;gap:2px;padding:4px;border-radius:999px;background:hsl(210 14% 8% / .66);border:1px solid hsl(0 0% 100% / .1);backdrop-filter:blur(14px)}
+.sr-stops button{display:flex;align-items:center;gap:6px;height:30px;padding:0 13px;border:0;border-radius:999px;background:none;font-size:13px}
+.sr-stops button:hover{background:hsl(0 0% 100% / .08)}
+.sr-stops button[aria-checked=true]{background:var(--foreground);color:var(--background)}
+.sr-stops kbd{font-family:var(--numbers);font-size:11px;padding:0 4px;border-radius:3px;border:1px solid hsl(0 0% 100% / .22);color:var(--muted)}.sr-stops button[aria-checked=true] kbd{color:hsl(210 8% 40%);border-color:hsl(210 8% 40% / .4)}
+.sr-dims{margin:-4px 0 8px;font-family:var(--numbers);font-size:14px;color:hsl(60 9% 96% / .75)}
+
+/* Buying, and the delivery banner. */
+.sr-buy{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:12px;color:var(--muted)}.sr-buy:empty{display:none}
+.sr-buy-btn{display:flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--accent);background:hsl(77 88% 67% / .14);color:var(--accent)!important;font-size:13px;font-weight:600;white-space:nowrap}
+.sr-buy-btn svg{width:16px;height:16px}
+.sr-buy-btn:hover:not(:disabled){background:var(--accent);color:var(--background)!important}
+.sr-buy-btn:disabled{border-color:hsl(0 0% 100% / .18);background:none;color:var(--muted)!important;cursor:not-allowed}
+.sr-delivered{position:absolute;left:50%;top:24px;transform:translate(-50%,-10px);display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--background);font-size:14px;font-weight:600;opacity:0;box-shadow:0 12px 30px hsl(77 60% 20% / .4)}
+.sr-delivered{transition:opacity .3s,transform .3s}.sr-delivered.show{opacity:1;transform:translate(-50%,0)}
+
+/* Compare: two names, paired bars (the first chartreuse, the second blue), the better one bright. */
+.sr-actions:has(.sr-compare){margin-bottom:8px}
+.sr-compare{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;border-radius:9px;border:1px solid hsl(0 0% 100% / .16);background:none;font-size:13px}
+.sr-compare:hover{border-color:var(--accent)}.sr-compare[aria-pressed=true]{border-color:hsl(199 80% 70%);color:hsl(199 80% 78%)!important}
+.showroom.comparing .sr-specs{grid-template-columns:1fr 1fr;gap:10px 18px}
+.sr-vs{grid-column:1 / -1;display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.sr-vs .a{color:var(--accent)}.sr-vs .b{color:hsl(199 80% 72%)}
+.sr-pair{display:grid!important;grid-template-columns:1fr auto!important;gap:1px 8px!important}
+.sr-pair dt{grid-column:1 / -1}
+.sr-pair dd{font-size:16px!important;opacity:.6}.sr-pair dd.best{opacity:1}.sr-pair dd.best:after{content:" ▲";font-size:10px;vertical-align:2px}
+.sr-pair i{grid-column:1 / -1}.sr-pair i.a{background:linear-gradient(90deg,var(--accent) var(--f),hsl(0 0% 100% / .1) var(--f))}.sr-pair i.b{background:linear-gradient(90deg,hsl(199 80% 70%) var(--f),hsl(0 0% 100% / .1) var(--f))}
+.sr-pair dd.a{grid-row:2}.sr-pair i.a{grid-row:3}.sr-pair dd.b{grid-row:4}.sr-pair i.b{grid-row:5}
+.sr-pair dd{grid-column:1 / -1;text-align:right}
+.sr-scale,.sr-pick{grid-column:1 / -1;margin:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.sr-pick{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:9px;border:1px dashed hsl(199 80% 70% / .5);color:hsl(199 70% 82%)}
+.sr-grid button.compared{border-color:hsl(199 80% 70%);box-shadow:0 0 0 1px hsl(199 80% 70%)}
+@media(max-width:700px){.sr-walk{left:50%;transform:translateX(-50%);bottom:auto;top:270px}.sr-stops kbd{display:none}.sr-stops button{padding:0 9px;font-size:12px}.sr-caption{font-size:11px}.sr-dims{display:none}}
+@media(max-height:760px) and (min-width:701px){.sr-buy{margin-bottom:8px}}

@@ -1,11 +1,13 @@
 // The aircraft showroom: the whole fleet as studio photographs in a filterable grid, the chosen aircraft large on a
 // turntable in a softly lit studio (drag to turn it, scroll to come closer), its specs as bars against the fleet,
-// its liveries, and whether the career owns it. Two small WebGL renderers of its own: one for the turntable, one that
-// photographs each aircraft once for the grid. It draws only while open. Data in src/showroom-data.js.
+// its liveries, and whether the career owns it (with a Buy button through career.js). A walkaround eases the camera
+// to the nose, profile, tail or above; Compare stands a second aircraft beside it at true scale with paired spec bars.
+// Two small WebGL renderers of its own: one for the turntable, one that photographs each aircraft once for the grid.
+// It draws only while open. Data in src/showroom-data.js.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import './showroom.css';
-import { showroomEntries, showroomFilters, filterEntries, studioFraming } from './showroom-data.js';
+import { showroomEntries, showroomFilters, filterEntries, studioFraming, WALKAROUND, walkaroundPose, walkaroundCaption, modelDims, pairLayout, compareSpecs, buyState } from './showroom-data.js';
 import { AIRCRAFT_THEME_PRESETS, normalizeAircraftTheme } from './aircraft-themes.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -43,7 +45,7 @@ function buildModel(api, id) {
   try { model.update?.(0, .3, POSE()); } catch { /* some models pose without a state */ }
   const box = new THREE.Box3().setFromObject(model.group), sphere = box.getBoundingSphere(new THREE.Sphere());
   model.group.position.y = -box.min.y; model.group.position.x = -sphere.center.x; model.group.position.z = -sphere.center.z;
-  return { model, radius: Math.max(2, sphere.radius), height: box.max.y - box.min.y };
+  return { model, radius: Math.max(2, sphere.radius), height: box.max.y - box.min.y, dims: modelDims(box, sphere.center.z) };
 }
 function disposeModel(model) {
   if (!model) return;
@@ -55,7 +57,8 @@ function disposeModel(model) {
 /**
  * Builds the showroom into `root`. `api`: fleet, create(id) (createAircraft), theme(id) / saveTheme(id, theme),
  * career(), units(), current() (the selected aircraft's id), choose(id) (fly it), paint(id) (open the Paint Hangar
- * for it), closed(). Returns { open(id), close(), isOpen(), select(id) }.
+ * for it), buy(id) (career.js buyAircraft: { ok, reason }), closed(). Returns { open(id), close(), isOpen(), select(id),
+ * stop(id), compare(id), buy(id) }.
  */
 export function createShowroom(root, api) {
   const el = document.createElement('section');
@@ -64,22 +67,29 @@ export function createShowroom(root, api) {
     <header class="sr-head"><button class="sr-back" id="sr-back">${icon('<path d="m15 5-7 7 7 7"/>')}<span>Hangar</span></button><div><p class="sr-kicker">Showroom</p><h1 id="sr-count">The fleet</h1></div></header>
     <div class="sr-detail" id="sr-detail" aria-live="polite">
       <p class="sr-family" id="sr-family"></p><h2 id="sr-name"></h2><p class="sr-type" id="sr-type"></p>
+      <p class="sr-dims" id="sr-dims"></p>
       <p class="sr-choice" id="sr-choice"></p>
       <dl class="sr-specs" id="sr-specs"></dl>
+      <div class="sr-buy" id="sr-buy"></div>
       <h3>Livery</h3><div class="sr-liveries" id="sr-liveries" role="radiogroup" aria-label="Livery"></div>
+      <div class="sr-actions"><button class="sr-compare" id="sr-compare" aria-pressed="false" title="Compare with another aircraft (V)">${icon('<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>')}Compare</button></div>
       <div class="sr-actions"><button class="sr-fly" id="sr-fly"><span><strong>Fly this aircraft</strong><small id="sr-fly-note"></small></span><kbd>Enter</kbd></button><button class="sr-paint" id="sr-paint">${icon('<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 9 15l.2-3Z"/><path d="M8 16c-2.5 0-4 1.5-4 4 2 0 4-.5 5-2"/>')}Paint Hangar</button></div>
     </div>
-    <p class="sr-hint" id="sr-hint">Drag to turn · scroll to look closer</p>
+    <div class="sr-walk"><p class="sr-caption" id="sr-caption" aria-live="polite">Drag to turn · scroll to look closer</p>
+      <div class="sr-stops" role="radiogroup" aria-label="Walkaround">${WALKAROUND.map((w, i) => `<button role="radio" data-stop="${w.id}" aria-checked="${i === 0}">${w.label}<kbd>${i + 1}</kbd></button>`).join('')}</div></div>
+    <div class="sr-delivered" id="sr-delivered" hidden>${icon('<path d="M20 6 9 17l-5-5"/>')}<span></span></div>
     <aside class="sr-roster" aria-label="Fleet">
       <div class="sr-filters" id="sr-filters" role="radiogroup" aria-label="Filter the fleet"></div>
       <div class="sr-grid" id="sr-grid" role="listbox" aria-label="Aircraft"></div>
     </aside>`;
   root.append(el);
   const $ = id => el.querySelector(`#${id}`);
-  let open = false, entries = [], filter = 'all', selected = null, frame = 0, spin = { yaw: .9, pitch: 0, zoom: 1, drag: null, idle: 0 }, last = 0;
+  let open = false, entries = [], filter = 'all', selected = null, frame = 0, spin = { yaw: .9, pitch: 0, zoom: 1, drag: null, idle: 0, focus: { x: 0, y: 0, z: 0 } }, last = 0;
+  // A walkaround stop eases the camera to its pose; compare stands a second aircraft beside the first at true scale.
+  let stop = 'overview', goal = null, compare = null, compareMode = false;
 
   // ---- The turntable ---------------------------------------------------------------------------------------------
-  let renderer = null, set = null, camera = null, current = null;
+  let renderer = null, set = null, camera = null, current = null, other = null, frameRadius = 10;
   function ensureRenderer() {
     if (renderer) return true;
     try { renderer = new THREE.WebGLRenderer({ canvas: $('sr-stage'), antialias: true, alpha: true }); } catch { return false; }
@@ -90,9 +100,29 @@ export function createShowroom(root, api) {
   function show(id) {
     if (!ensureRenderer()) return;
     if (current) { disposeModel(current.model); current = null; }
-    current = buildModel(api, id); set.scene.add(current.model.group);
-    const r = current.radius; set.shadow.scale.set(r * 2.6, r * 2.6, 1); set.floor.scale.setScalar(r * 7);
-    spin.zoom = 1; frameLoop();
+    if (other) { disposeModel(other.model); other = null; }
+    current = buildModel(api, id); set.scene.add(current.model.group); frameRadius = current.radius;
+    if (compare && compare !== id) {
+      // Side by side, wingtip to wingtip, at true scale: the size difference is the point.
+      other = buildModel(api, compare); set.scene.add(other.model.group);
+      const pair = pairLayout(current.dims, other.dims, Math.max(3, Math.min(current.dims.span, other.dims.span) * .25));
+      current.model.group.position.x += pair.ax; other.model.group.position.x += pair.bx; frameRadius = pair.radius;
+    }
+    const r = frameRadius; set.shadow.scale.set(r * 2.6, r * 2.6, 1); set.floor.scale.setScalar(r * 7);
+    setStop(other ? 'overview' : stop, true); frameLoop();
+  }
+  /** Ease to a walkaround stop (instantly with `now` or reduced motion). */
+  function setStop(id, now = false) {
+    stop = other ? 'overview' : id;
+    const dims = other ? { ...current.dims, height: Math.max(current.dims.height, other.dims.height) } : current.dims;
+    // Side by side, seen from ahead and a little above, so the smaller aircraft is never behind the larger one.
+    const pose = other ? { yaw: Math.PI + .22, pitch: .16, zoom: 1.2, focus: { x: 0, y: dims.height * .35, z: 0 } } : walkaroundPose(stop, dims);
+    goal = pose; spin.idle = 0;
+    if (now || reducedMotion()) { Object.assign(spin, { yaw: stop === 'overview' && !now ? spin.yaw : pose.yaw, pitch: pose.pitch, zoom: pose.zoom }); spin.focus = { ...pose.focus }; goal = stop === 'overview' && !other ? null : goal; }
+    el.querySelectorAll('[data-stop]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.stop === stop)));
+    const e = entries.find(x => x.id === selected);
+    $('sr-caption').textContent = other ? `Side by side at true scale · ${e.name} and ${entries.find(x => x.id === compare).name}` : walkaroundCaption(stop, current.dims, e);
+    frameLoop();
   }
   function frameLoop() {
     cancelAnimationFrame(frame);
@@ -103,27 +133,33 @@ export function createShowroom(root, api) {
       const ratio = Math.min(devicePixelRatio || 1, 1.5);
       if (c.width !== Math.round(w * ratio) || c.height !== Math.round(h * ratio)) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); }
       // The aircraft stands left of the detail panel on wide screens, above it on phones.
-      const phone = w < 700, f = studioFraming(current.radius, w / h), d = f.distance * spin.zoom;
-      if (!spin.drag && !reducedMotion() && (spin.idle += dt) > 1.2) spin.yaw += dt * .22;
+      const phone = w < 700, f = studioFraming(frameRadius, w / h), d = f.distance * spin.zoom;
+      if (goal) {
+        // Ease toward the stop, the short way round.
+        const k = 1 - Math.exp(-dt * 3.2), dy = Math.atan2(Math.sin(goal.yaw - spin.yaw), Math.cos(goal.yaw - spin.yaw));
+        spin.yaw += dy * k; spin.pitch += (goal.pitch - spin.pitch) * k; spin.zoom += (goal.zoom - spin.zoom) * k;
+        for (const a of ['x', 'y', 'z']) spin.focus[a] += (goal.focus[a] - spin.focus[a]) * k;
+        if (Math.abs(dy) + Math.abs(goal.pitch - spin.pitch) + Math.abs(goal.zoom - spin.zoom) < .002) goal = null;
+      } else if (stop === 'overview' && !other && !spin.drag && !reducedMotion() && (spin.idle += dt) > 1.2) spin.yaw += dt * .22;
       camera.fov = f.fov; camera.aspect = w / h;
       // Centre the aircraft in the space the panels leave: between the card (left) and the roster (right) on wide
       // screens, above the card on phones.
       const card = $('sr-detail').getBoundingClientRect(), roster = el.querySelector('.sr-roster').getBoundingClientRect();
       const freeX = phone ? w / 2 : (card.right + roster.left) / 2, freeY = phone ? card.top * .5 : h * .46;
       camera.setViewOffset(w, h, w / 2 - freeX, h / 2 - freeY, w, h); camera.updateProjectionMatrix();
-      const e = f.elevation + spin.pitch, y = current.height * .45;
-      camera.position.set(Math.sin(spin.yaw) * Math.cos(e) * d, y + Math.sin(e) * d, Math.cos(spin.yaw) * Math.cos(e) * d);
-      camera.lookAt(0, y, 0);
+      const e = f.elevation + spin.pitch, o = spin.focus;
+      camera.position.set(o.x + Math.sin(spin.yaw) * Math.cos(e) * d, o.y + Math.sin(e) * d, o.z + Math.cos(spin.yaw) * Math.cos(e) * d);
+      camera.lookAt(o.x, o.y, o.z);
       renderer.render(set.scene, camera);
     }
-    if (!reducedMotion() || spin.drag) frame = requestAnimationFrame(frameLoop);
+    if (!reducedMotion() || spin.drag || goal) frame = requestAnimationFrame(frameLoop);
   }
   const stage = $('sr-stage');
   stage.addEventListener('pointerdown', e => { spin.drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture?.(e.pointerId); frameLoop(); });
   stage.addEventListener('pointermove', e => {
     if (!spin.drag) return;
     spin.yaw -= (e.clientX - spin.drag.x) * .008; spin.pitch = Math.max(-.15, Math.min(1.1, spin.pitch + (e.clientY - spin.drag.y) * .005));
-    spin.drag = { x: e.clientX, y: e.clientY }; spin.idle = 0;
+    spin.drag = { x: e.clientX, y: e.clientY }; spin.idle = 0; goal = null;
   });
   const endDrag = () => { spin.drag = null; spin.idle = 0; };
   stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
@@ -171,16 +207,53 @@ export function createShowroom(root, api) {
     queuePhotos(list.map(e => e.id));
   }
   function select(id) {
+    // While comparing, picks from the fleet set the second aircraft.
+    if (compareMode && selected && id !== selected) { compare = id; el.querySelectorAll('[data-aircraft]').forEach(b => b.classList.toggle('compared', b.dataset.aircraft === id)); show(selected); renderCard(); return; }
     const e = entries.find(x => x.id === id) ?? entries[0]; selected = e.id;
     el.querySelectorAll('[data-aircraft]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.aircraft === e.id)));
     $('sr-family').innerHTML = `${esc(e.familyName)} <span class="sr-tag ${e.owned ? 'owned' : ''}">${e.owned ? 'In your hangar' : e.price === 0 ? 'Starter' : `${esc(e.priceText)} to buy`}</span>`;
     $('sr-name').textContent = e.name; $('sr-type').textContent = `${e.type} · ${e.registration}`; $('sr-choice').textContent = e.choice;
-    $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('');
-    renderLiveries();
-    $('sr-fly-note').textContent = e.owned || e.price === 0 ? 'Free flight, and missions pay in it' : 'Free flight · missions pay once it is in your hangar';
-    $('sr-count').textContent = e.name;
     show(e.id);
+    renderCard();
+    $('sr-count').textContent = e.name;
     el.querySelector(`[data-aircraft="${e.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+  /** The card's specs (or the side-by-side comparison), dimensions, buying and notes for the selected aircraft. */
+  function renderCard() {
+    const e = entries.find(x => x.id === selected), b = compare && compareMode ? entries.find(x => x.id === compare) : null, d = current?.dims;
+    $('sr-dims').textContent = d ? `Length ${d.length.toFixed(1)} m · ${e.rotorcraft ? 'Width' : 'Span'} ${d.span.toFixed(1)} m · Height ${d.height.toFixed(1)} m` : '';
+    el.classList.toggle('comparing', compareMode);
+    if (b) {
+      $('sr-specs').innerHTML = `<div class="sr-vs"><span class="a">${esc(e.name)}</span><span class="b">${esc(b.name)}</span></div>` + compareSpecs(e, b).map(s => `<div class="sr-pair"><dt>${esc(s.label)}</dt>
+        <dd class="a ${s.better === 'a' ? 'best' : ''}">${esc(s.a)}</dd><i class="a" style="--f:${(s.fa * 100).toFixed(1)}%"></i><dd class="b ${s.better === 'b' ? 'best' : ''}">${esc(s.b)}</dd><i class="b" style="--f:${(s.fb * 100).toFixed(1)}%"></i></div>`).join('')
+        + (other ? `<p class="sr-scale">${esc(e.name)} ${current.dims.span.toFixed(0)} m and ${esc(b.name)} ${other.dims.span.toFixed(0)} m across, side by side.</p>` : '');
+    } else if (compareMode) {
+      $('sr-specs').innerHTML = `<p class="sr-pick">${icon('<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>')}Pick an aircraft from the fleet to stand beside the ${esc(e.name)}.</p>`;
+    } else {
+      $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('');
+    }
+    const buy = buyState(e, api.career().balance ?? 0);
+    $('sr-buy').innerHTML = buy.owned ? '' : `<button class="sr-buy-btn" id="sr-buy-btn" ${buy.can ? '' : 'disabled'}>${icon('<path d="M3 7h18l-2 12H5Z"/><path d="M8 7a4 4 0 0 1 8 0"/>')}${esc(buy.label)}</button><span>${esc(buy.note)}</span>`;
+    $('sr-buy-btn')?.addEventListener('click', () => purchase(e.id));
+    $('sr-compare').setAttribute('aria-pressed', String(compareMode)); $('sr-compare').lastChild.textContent = compareMode ? 'Done comparing' : 'Compare';
+    $('sr-fly-note').textContent = e.owned || e.price === 0 ? 'Free flight, and missions pay in it' : 'Free flight · missions pay once it is in your hangar';
+    renderLiveries();
+  }
+  function purchase(id) {
+    const r = api.buy?.(id); if (!r) return;
+    if (!r.ok) { const note = $('sr-buy').querySelector('span'); if (note) note.textContent = r.reason; return r; }
+    entries = showroomEntries(api.fleet, api.career(), api.units()); const e = entries.find(x => x.id === id);
+    renderFilters(); renderGrid(); renderCard();
+    $('sr-family').innerHTML = `${esc(e.familyName)} <span class="sr-tag owned">In your hangar</span>`;
+    const banner = $('sr-delivered'); banner.querySelector('span').textContent = `${e.name} delivered to your hangar`;
+    banner.hidden = false; void banner.offsetWidth; banner.classList.add('show');
+    clearTimeout(purchase.timer); purchase.timer = setTimeout(() => { banner.classList.remove('show'); purchase.timer = setTimeout(() => { banner.hidden = true; }, 350); }, 3000);
+    return r;
+  }
+  function toggleCompare() {
+    compareMode = !compareMode; if (!compareMode) compare = null;
+    el.querySelectorAll('[data-aircraft]').forEach(b => b.classList.remove('compared'));
+    show(selected); renderCard();
   }
   function renderLiveries() {
     const theme = normalizeAircraftTheme(api.theme(selected)), all = [...AIRCRAFT_THEME_PRESETS, ...(theme.preset === 'custom' ? [{ id: 'custom', label: 'Custom', colors: theme.colors }] : [])];
@@ -193,10 +266,14 @@ export function createShowroom(root, api) {
   }
 
   $('sr-back').onclick = () => close();
+  $('sr-compare').onclick = toggleCompare;
+  el.querySelectorAll('[data-stop]').forEach(b => { b.onclick = () => setStop(b.dataset.stop); });
   $('sr-fly').onclick = () => { const id = selected; close(false); api.choose(id); };
   $('sr-paint').onclick = () => { const id = selected; close(false); api.paint(id); };
   el.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (compareMode) toggleCompare(); else close(); return; }
+    const n = Number(e.key); if (n >= 1 && n <= WALKAROUND.length && !e.target.closest('input')) { e.preventDefault(); setStop(WALKAROUND[n - 1].id); return; }
+    if ((e.key === 'v' || e.key === 'V') && !e.repeat) { e.preventDefault(); toggleCompare(); return; }
     if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('sr-fly').click(); return; }
     if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('.sr-grid, .sr-stage, .showroom')) {
       const list = filterEntries(entries, api.fleet, filter), i = list.findIndex(x => x.id === selected), step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
@@ -208,6 +285,8 @@ export function createShowroom(root, api) {
     if (!open) return;
     open = false; el.hidden = true; cancelAnimationFrame(frame); clearTimeout(photoTimer);
     if (current) { disposeModel(current.model); current = null; }
+    if (other) { disposeModel(other.model); other = null; }
+    compareMode = false; compare = null; stop = 'overview';
     if (notify) api.closed?.();
   }
   return {
@@ -218,6 +297,7 @@ export function createShowroom(root, api) {
       el.querySelector(`[data-aircraft="${selected}"]`)?.focus({ preventScroll: true });
     },
     close, isOpen: () => open, select: id => { if (open) select(id); },
+    stop: id => { if (open) setStop(id); }, compare: id => { if (!open) return; if (!compareMode) toggleCompare(); if (id) select(id); }, buy: id => purchase(id ?? selected),
     photographed: () => photos.size,
   };
 }
