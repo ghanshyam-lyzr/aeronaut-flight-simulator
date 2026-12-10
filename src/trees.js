@@ -222,9 +222,8 @@ function paintBroadleafTop(c, x0, y0, species, seed) {
   }
 }
 
-/** The atlas as a canvas, painted once. */
-export function paintTreeAtlas() {
-  const canvas = document.createElement('canvas');
+/** The atlas painted on `canvas` (a new page canvas, or an OffscreenCanvas in a worker), returned. */
+export function paintTreeAtlas(canvas = document.createElement('canvas')) {
   canvas.width = ATLAS.width; canvas.height = ATLAS.height;
   const c = canvas.getContext('2d');
   ATLAS.conifers.forEach((species, k) => paintConifer(c, k * 256, 0, species, 1031 + k * 97));
@@ -268,18 +267,40 @@ export function bleed(data, width, cells) {
  * canvas cannot keep colour in a clear pixel, so the pixels go up as data).
  */
 export function bledTexture(canvas, cells, renderer) {
-  const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-  const texture = new THREE.DataTexture(bleed(data, canvas.width, cells), canvas.width, canvas.height);
+  return pixelTexture(bledPixels(canvas, cells), canvas.width, canvas.height, renderer);
+}
+
+/** A painted canvas's RGBA pixels, its clear pixels bled (see bleed). */
+export const bledPixels = (canvas, cells) => bleed(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, cells);
+
+/** RGBA `pixels` (bled) as a mipmapped colour texture. */
+function pixelTexture(pixels, width, height, renderer) {
+  const texture = new THREE.DataTexture(pixels, width, height);
   Object.assign(texture, { flipY: true, generateMipmaps: true, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace });
   texture.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 1);
   texture.needsUpdate = true;
   return texture;
 }
 
-/** The atlas as a texture for the tree material. */
-export function treeAtlasTexture(renderer) {
-  return bledTexture(paintTreeAtlas(), atlasCells(), renderer);
+/** The atlas's bled RGBA pixels, painted on `canvas` (an OffscreenCanvas in tree-atlas-worker.js). */
+export const treeAtlasPixels = canvas => bledPixels(paintTreeAtlas(canvas), atlasCells());
+
+/**
+ * The atlas as a texture for the tree material, painted now; or, given `pixels`,
+ * from those: all zeros leave every tree clear (cut out) until fillTreeAtlas.
+ */
+export function treeAtlasTexture(renderer, pixels = treeAtlasPixels()) {
+  return pixelTexture(pixels, ATLAS.width, ATLAS.height, renderer);
 }
+
+/** Puts the painted atlas `pixels` (treeAtlasPixels) into a texture made by treeAtlasTexture. */
+export function fillTreeAtlas(texture, pixels) {
+  texture.image.data.set(pixels);
+  texture.needsUpdate = true;
+}
+
+/** Clear pixels the size of the atlas, for treeAtlasTexture while the atlas is painted elsewhere. */
+export const clearTreeAtlas = () => new Uint8ClampedArray(ATLAS.width * ATLAS.height * 4);
 
 /**
  * Teaches a tree material the atlas: each instance picks its species from a
