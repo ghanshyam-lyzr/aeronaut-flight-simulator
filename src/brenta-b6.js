@@ -6,7 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Brenta B6: an original STOL bush plane. Metres; nose towards -Z, y up, tail +Z. Tall sprung gear on balloon
@@ -136,14 +136,14 @@ export function createBrentaB6() {
   const stance = mountTailSit(group, axleY, BRENTA.mainZ);
   const animate = createSurfaceAnimator(surfaces);
   let doorOpening = 0;
+  const drive = createPropDrive([prop]);
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
       rig.update(dt, state);
-      if (!state.crashed) prop.rotation.z += dt * (8 + spool * 155);
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
+      drive.update(dt, state, 8 + spool * 155, spool); // a dead engine's prop windmills, then feathers
       doorOpening = swingDoor(door, doorOpening, state, dt, -1);
       animate(dt, state);
     },

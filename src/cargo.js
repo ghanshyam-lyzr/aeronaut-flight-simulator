@@ -4,7 +4,7 @@ import { cargo as type } from './cargo-type.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, gearDoorOpening } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, gearDoorOpening, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -96,9 +96,9 @@ export function createCargo() {
         const a = i * TAU / 6, g = new THREE.BoxGeometry(r * 0.2, r * 0.8, 0.06, 1, 6, 1), p = g.attributes.position;
         for (let k = 0; k < p.count; k++) { const s = p.getY(k) / (r * 0.8) + 0.5; p.setX(k, p.getX(k) * mix(1, 0.45, s) + r * 0.1 * s * s); }
         g.computeVertexNormals();
-        const blade = part(g, materials.blades, rotor);
+        const blade = part(g, materials.blades, rotor, 'blade');
         blade.position.set(-Math.sin(a) * r * 0.5, Math.cos(a) * r * 0.5, 0); blade.rotation.set(0, 0.35, a);
-        const tip = part(new THREE.BoxGeometry(r * 0.1, r * 0.08, 0.065), materials.tips, rotor);
+        const tip = part(new THREE.BoxGeometry(r * 0.1, r * 0.08, 0.065), materials.tips, rotor, 'blade tip');
         tip.position.set(-Math.sin(a) * r * 0.9 + Math.cos(a) * r * 0.1, Math.cos(a) * r * 0.9 + Math.sin(a) * r * 0.1, 0); tip.rotation.z = a;
       }
       part(new THREE.LatheGeometry(Array.from({ length: 9 }, (_, i) => { const u = i / 8; return new THREE.Vector2(0.46 * Math.sqrt(Math.max(0, 1 - u * u)) + 0.0005, -u * 0.95); }), 24).rotateX(Math.PI / 2), materials.accent, rotor);
@@ -155,13 +155,14 @@ export function createCargo() {
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let gearPosition = 0;
+  const drive = createPropDrive(rotors, { featherAxis: 'y' });
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       rig.update(dt, state);
       const spool = clamp(state.spool ?? throttle, 0, 1);
       // All four propellers turn the same way, at the shared turbine spool.
-      for (const rotor of rotors) rotor.rotation.z += dt * (6 + spool * 140);
+      drive.update(dt, state, 6 + spool * 140, spool); // a dead engine's prop windmills, then feathers
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
       else gearPosition += clamp(target - gearPosition, -dt / 4, dt / 4);

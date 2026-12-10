@@ -7,7 +7,7 @@ import { slideCanopy } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createExhaustFlames } from './exhaust-flames.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Strale W4: an original radial-engine warbird. Metres; nose towards -Z, y up, tail +Z. A big radial in a
@@ -120,6 +120,7 @@ export function createStraleW4() {
   const stance = mountTailSit(group, axleY, STRALE.mainZ);
   const animate = createSurfaceAnimator(surfaces, { aerobatic: true });
   let canopyOpening = 0;
+  const drive = createPropDrive([prop]);
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
@@ -128,8 +129,7 @@ export function createStraleW4() {
       rig.update(dt, state);
       exhaust.update(dt, state, spool);
       gear.update(dt, state);
-      if (!state.crashed) prop.rotation.z += dt * (8 + spool * 155);
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
+      drive.update(dt, state, 8 + spool * 155, spool); // a dead engine's prop windmills, then feathers
       canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, STRALE.slide);
       animate(dt, state);
     },
