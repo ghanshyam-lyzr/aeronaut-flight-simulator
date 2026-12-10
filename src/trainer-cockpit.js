@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
+import { addCockpitGlass } from './cockpit-glass.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
 // cluster drawn to canvas textures from the flight state, a ram's-horn yoke, throttle and mixture knobs, flap
@@ -103,6 +104,8 @@ export function createTrainerCockpit(id = 'trainer') {
   tube([[-1.25, 1.42, -2.3], [-0.6, 1.5, -2.33], [0, 1.52, -2.34], [0.6, 1.5, -2.33], [1.25, 1.42, -2.3]], 0.06, cabin, root, 'roof beam');
   // The wing's underside, visible above the windscreen.
   const wingRoot = part(new THREE.BoxGeometry(3.4, 0.06, 1.2), cabin, root, 'wing root'); wingRoot.position.set(0, 1.58, -1.75);
+  // Windscreen glass between the posts, raked back to the roof beam, with a wiper each side.
+  const glass = addCockpitGlass(root, { width: 3.0, topWidth: 2.4, height: 1.78, y: -0.34, z: -1.88, tilt: -0.22 }, [{ x: -0.78, length: 0.72, rest: 0.12 }, { x: 0.78, length: 0.72, rest: 0.12 }]);
 
   // The panel: a tilted group whose local origin is the centre of the panel's top edge, with the face at z = 0.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
@@ -183,7 +186,7 @@ export function createTrainerCockpit(id = 'trainer') {
     avionics: { width: 0.46, height: tile * 2, x: 0.02, y: -0.42, pixels: [236, 512] },
     compass: { width: 0.25, height: 0.095, x: 0, y: 0, pixels: [384, 146], parent: compass, z: 0.061 },
   };
-  let layout = 'wide', currentState, currentInputs, lastDraw = -Infinity, lastFlightTime = null;
+  let layout = 'wide', currentState, currentInputs, currentExtras, lastDraw = -Infinity, lastFlightTime = null;
   const keys = {};
   root.userData.panel = panel; root.userData.screens = screens;
   // The resting head looks a little down over the glareshield, as a pilot's does, so the whole six-pack is in view.
@@ -192,7 +195,7 @@ export function createTrainerCockpit(id = 'trainer') {
     const next = aspect < 1.2 ? 'narrow' : 'wide';
     panel.scale.x = clamp(aspect / 1.45, 0.5, 1);
     panel.position.y = aspect < 0.8 ? P.y + 0.1 : P.y;
-    if (next !== layout) { layout = next; if (currentState) root.userData.update(currentState, currentInputs, true); }
+    if (next !== layout) { layout = next; if (currentState) root.userData.update(currentState, currentInputs, currentExtras, true); }
   };
   root.userData.fit(16 / 9);
 
@@ -206,7 +209,7 @@ export function createTrainerCockpit(id = 'trainer') {
     trimWheel.rotation.x = c.trimWheel;
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs) => { currentState = state; currentInputs = inputs; pose(trainerReadout(state, type), inputs); };
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -461,10 +464,10 @@ export function createTrainerCockpit(id = 'trainer') {
     compass: v => [v.headingDeg],
   };
   const draw = { sixpack: drawSixpack, engine: drawEngine, avionics: drawAvionics, compass: drawCompass };
-  root.userData.update = (state, inputs, force = false) => {
-    currentState = state; currentInputs = inputs;
+  root.userData.update = (state, inputs, extras, force = false) => {
+    currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = trainerReadout(state, type);
-    pose(v, inputs);
+    pose(v, inputs); glass.update(state, extras);
     if (!root.visible && !force) return;
     // Needles sweep continuously in flight, so cap repaints at ~15 Hz on the wall clock; while the flight clock
     // stands still (paused, a dialog open) any changed value repaints at once so the one frame drawn is right.

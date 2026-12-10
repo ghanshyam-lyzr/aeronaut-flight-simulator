@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
+import { addCockpitGlass } from './cockpit-glass.js';
 
 // The Laret H4's bubble cabin from the pilot's seat: a narrow centre console of round instruments (airspeed, attitude,
 // altimeter, dual tachometer, torque, vertical speed) and an engine strip drawn to a canvas from the flight state,
@@ -90,6 +91,7 @@ export function createLaretCockpit(id = 'helicopter') {
   tube([[0, -1.85, -1.55], [0, -1.3, -1.9], [0, -0.85, -2.0]], 0.03, frame, root, 'chin bow');
   tube([[-0.9, 1.65, -1.55], [-0.4, 1.78, -1.6], [0, 1.82, -1.62], [0.4, 1.78, -1.6], [0.9, 1.65, -1.55]], 0.045, frame, root, 'roof beam');
   const floor = part(new THREE.BoxGeometry(2.6, 0.04, 0.72), charcoal, root, 'cabin floor'); floor.position.set(0, -1.85, -1.4); // the chin glass is forward of it
+  const glass = addCockpitGlass(root, { width: 2.5, topWidth: 1.0, height: 3.1, y: -1.8, z: -1.62, tilt: -0.12 }, [{ x: 0.34, y: -0.95, z: -1.92, length: 0.72, rest: 0.35 }]);
   for (const side of [-1, 1]) { const cushion = part(new THREE.BoxGeometry(0.5, 0.08, 0.3), seat, root, 'seat cushion'); cushion.position.set(side * 0.55, -1.62, -1.2); }
 
   // Roof console: a small switch panel hanging from the roof beam, read by looking up.
@@ -144,7 +146,7 @@ export function createLaretCockpit(id = 'helicopter') {
     hoverLamp.material.emissiveIntensity = readout.hoverHold ? 1 : 0;
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs, extras) => pose(laretReadout(state, extras ?? {}, type), inputs);
+  root.userData.update = (state, inputs, extras) => { pose(laretReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -274,7 +276,7 @@ export function createLaretCockpit(id = 'helicopter') {
   const draw = { console: drawConsole, roof: drawRoof };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = laretReadout(state, extras ?? {}, type);
-    pose(v, inputs);
+    pose(v, inputs); glass.update(state, extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;
