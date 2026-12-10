@@ -14,7 +14,7 @@ import { createLaretCockpit } from './laret-cockpit.js';
 import { createFighterCockpit } from './fighter-cockpit.js';
 import { createOpenCockpit } from './open-cockpit.js';
 import { createAirshipCockpit } from './airship-cockpit.js';
-import { aircraftType } from './fleet.js';
+import { aircraftType, FLEET } from './fleet.js';
 import { createCanard, createCanardCockpit } from './canard.js';
 import { createTransport, createTransportCockpit } from './transport.js';
 import { createMotorglider, createMotorgliderCockpit } from './motorglider.js';
@@ -41,6 +41,7 @@ import { createAvenW280 } from './aven-w280.js';
 import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createLightRig } from './aircraft-lights.js';
+import { applyLivery, FACTORY_LIVERIES } from './livery-schemes.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -57,8 +58,17 @@ export function nightGlow(model, lit) {
   return model.glowing.length;
 }
 
-/** Builds the procedural airframe for any fleet id; unknown saved choices fall back to the Vela J8. */
+/**
+ * Builds the procedural airframe for any fleet id; unknown saved choices fall back to the Vela J8. Types with a
+ * fuselage profile wear their factory airline scheme (src/livery-schemes.js); `model.livery.set(name)` switches it.
+ */
 export function createAircraft(type = 'jet') {
+  const model = buildAircraft(type), scheme = FACTORY_LIVERIES[type in FLEET ? type : 'jet'];
+  if (scheme && model.paint) model.livery = applyLivery(model, scheme);
+  return model;
+}
+
+function buildAircraft(type) {
   if (type === 'ultralight') return createUltralight();
   if (type === 'gyro') return createGyro();
   if (type === 'trainer') return createMiraT2();
@@ -183,6 +193,7 @@ function createVela() {
     [7.15, 0.13, 0.17, 0.62], [7.55, 0.02, 0.03, 0.66],
   ];
   loft(body, paint, 0, 0, 96, 64);
+  group.userData.fuselage = { z0: body[0][0], z1: body.at(-1)[0], at: z => { const [w, r, y] = interpolate(body, z); return { y, top: r, bottom: r, w }; } };
   const hull = (z, angle, lift = 0) => {
     const [rx, ry, cy] = interpolate(body, z);
     return [(rx + lift) * Math.cos(angle), cy + (ry + lift) * Math.sin(angle), z];
