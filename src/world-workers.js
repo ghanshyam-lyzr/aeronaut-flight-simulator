@@ -5,5 +5,6 @@ export const worldWorkers = {
   tiles: () => new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' }),
   surfaces: () => new Worker(new URL('./surface-worker.js', import.meta.url), { type: 'module' }),
   atlas: () => new Worker(new URL('./tree-atlas-worker.js', import.meta.url), { type: 'module' }),
+  stands: () => new Worker(new URL('./stand-worker.js', import.meta.url), { type: 'module' }),
   clouds: () => new Worker(new URL('./cloud-noise-worker.js', import.meta.url), { type: 'module' }),
 };
