@@ -24,7 +24,7 @@ test('the scene draws into the HDR view, the chain runs down and up, and the scr
   bloom.render(scene, camera);
   const [first, ...passes] = renderer.calls;
   assert.equal(first[0], 'scene'); assert.ok(first[1]?.mainView, 'into the HDR target, marked as the main view');
-  assert.equal(passes.length, 1 + (BLOOM.levels - 1) * 2 + 1, 'prefilter, downs, ups, composite');
+  assert.equal(passes.length, 5 + 1 + (BLOOM.levels - 1) * 2 + 1, 'the eye\'s meter (4) and adaptation (1), prefilter, downs, ups, composite');
   assert.equal(passes.at(-1)[1], null, 'the composite goes to the screen');
   assert.equal(renderer.target, null); assert.equal(renderer.autoClear, true, 'leaves the renderer as it found it');
   assert.equal(first[1].width, 320); assert.equal(first[1].samples, BLOOM.samples.high);

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 
 export const LANDING_LIGHT = Object.freeze({
   /** Candela-like intensity, reach (m) and how fast it falls off; the cone's half angle and the spread of its edge. */
-  intensity: 60000, distance: 750, decay: 1.5, angle: THREE.MathUtils.degToRad(11), penumbra: .55,
+  intensity: 60000, distance: 500, decay: 1.5, angle: THREE.MathUtils.degToRad(11), penumbra: .55,
   /** How far below the flight path it points (radians), and where the lamp sits ahead of the aircraft's centre (m). */
   tilt: THREE.MathUtils.degToRad(2), ahead: 3, below: .8,
   /** The visible beam: its length (m) and the share of LIT under which it stays off. */
