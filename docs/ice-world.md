@@ -21,3 +21,19 @@ What changed:
 | --- | --- |
 | ![](ice-world/before.png) | ![](ice-world/after.png) |
 | ![](ice-world/tongue-before.png) | ![](ice-world/tongue-after.png) |
+
+## Milestone 2: meltwater lakes, horns and the cap's margins
+
+- **Meltwater lakes** (src/glacier-lakes.js; basins in terrain.js `lakeBasin`, its GLSL twin and the wasm):
+  - Lac de la Vigie and Lac Noir lie at the two southern snouts, dammed by terminal moraines.
+  - Their water stands at its own level (765 m and 840 m), milky turquoise with glacial flour.
+  - Icebergs calved from the ice front drift on them, more and bigger near the glacier.
+- **Nunataks** (`SHAPES.icecap.nunataks`): six four-faced horns of rock stand 650–950 m through the ice, steep enough to shed their snow. The dome's summit is left clear for the landing strip.
+- **The cap's margins** (glaciers.js `capMargin`): fields of narrow crevasses where the cap steepens toward its walls, and wind-scoured patches of blue ice.
+- Side effect: the wind farm that stood at the Vigie snout keeps its distance from the new lake's landmark, so it now stands elsewhere. There are still eight farms.
+
+| Before | After |
+| --- | --- |
+| ![](ice-world-2/before.png) | ![](ice-world-2/after.png) |
+| ![](ice-world-2/horns-before.png) | ![](ice-world-2/horns-after.png) |
+| ![](ice-world-2/south-before.png) | ![](ice-world-2/south-after.png) |

@@ -154,6 +154,18 @@ const OUTLET_BOX = (() => {
   const all = I.outlets.flatMap(o => o.points), reach = Math.max(...all.map(p => p[3])) * 2.2 + 200, xs = all.map(p => p[0]), zs = all.map(p => p[1]);
   return [Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach];
 })();
+// The cap's nunataks: four-faced horns, each face's outward direction.
+const NUNATAKS = I.nunataks.map(([x, z, rise, r, turn]) => ({ x, z, rise, r, faces: [turn, turn + 1.4, turn + 3.05, turn + 4.6].map(a => [Math.cos(a), Math.sin(a)]) }));
+/** The meltwater lakes at the snouts: a bed below each lake's level within .8 of its ellipse, its moraine 12 m above it at the edge. */
+function lakeBasin(x, z, h) {
+  for (const L of I.lakes) {
+    const e = Math.sqrt(((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2);
+    if (e >= 1.5) continue;
+    const w = e + (noise(x * .004 + 471, z * .004 + 479) - .5) * .12;
+    h = mix(L.level - L.depth * (1 - smooth(.2, .8, w)) + 12 * smooth(.8, 1, w), h, smooth(1, 1.5, e));
+  }
+  return h;
+}
 /** The outlet glaciers' valleys: a flat floor of ice half a half-width either side of each line, walls rising beyond; the ice stands at its surface near its line. */
 function outletCut(x, z, h, detail) {
   let best = h, fill = -1e5;
@@ -247,10 +259,19 @@ function outerHeight(x, z, h) {
       // Long swells in the ice and the wind's ripples on it.
       const dome = I.top - (I.top - I.rim) * Math.min(e, 1) ** 2 + (fbm(x * .0005 + 431, z * .0005 + 433) - .5) * 70 + (noise(x * .004 + 439, z * .004 + 443) - .5) * 6;
       h = mix(h, Math.max(dome, h - I.bury), weight);
+      // Horns of rock standing through the ice, their faces concave and steepening to the summit.
+      for (const n of NUNATAKS) {
+        const dx = x - n.x, dz = z - n.z;
+        if (dx * dx + dz * dz > n.r * n.r * 2.6) continue;
+        let reach = -1e9;
+        for (const [c, s] of n.faces) reach = Math.max(reach, dx * c + dz * s);
+        reach += (noise(x * .006 + 461, z * .006 + 467) - .5) * n.r * .3;
+        h += n.rise * Math.pow(clamp(1 - reach / n.r, 0, 1), .85) * weight;
+      }
     }
   }
-  // Its outlet glaciers, pouring through the gaps in its walls.
-  if (x > OUTLET_BOX[0] && x < OUTLET_BOX[2] && z > OUTLET_BOX[1] && z < OUTLET_BOX[3]) h = outletCut(x, z, h, (noise(x * .004 + 451, z * .004 + 457) - .5) * 8);
+  // Its outlet glaciers, pouring through the gaps in its walls, and the lakes at their snouts.
+  if (x > OUTLET_BOX[0] && x < OUTLET_BOX[2] && z > OUTLET_BOX[1] && z < OUTLET_BOX[3]) h = outletCut(x, z, lakeBasin(x, z, h), (noise(x * .004 + 451, z * .004 + 457) - .5) * 8);
   // Mer d'Aurin: a coastal plain along the north shore, the sea bed and its islands.
   if (z > S.north - 700) {
     const north = smooth(S.north, S.northFull, z + (noise(x * .0007 + 97, z * .0007 + 11) - .5) * 1400), e = seaDistance(x, z) + (noise(x * .0004 + 13, z * .0004 + 29) - .5) * .16;
@@ -552,10 +573,25 @@ ${FLOWS.map(([ux, uz, length, width, thick]) => `      {
       float reach = min(e, 1.);
       float dome = ${v(I.top)} - ${v(I.top - I.rim)} * (reach * reach) + (groundFbm(x * .0005 + 431., z * .0005 + 433.) - .5) * 70. + (groundNoise(x * .004 + 439., z * .004 + 443.) - .5) * 6.;
       h = mix(h, max(dome, h - ${v(I.bury)}), weight);
+${NUNATAKS.map(n => `      {
+        float dx = x - ${v(n.x)}, dz = z - ${v(n.z)};
+        if (dx * dx + dz * dz <= ${v(n.r * n.r * 2.6)}) {
+          float reach = max(max(dx * ${v(n.faces[0][0])} + dz * ${v(n.faces[0][1])}, dx * ${v(n.faces[1][0])} + dz * ${v(n.faces[1][1])}), max(dx * ${v(n.faces[2][0])} + dz * ${v(n.faces[2][1])}, dx * ${v(n.faces[3][0])} + dz * ${v(n.faces[3][1])}));
+          reach += (groundNoise(x * .006 + 461., z * .006 + 467.) - .5) * ${v(n.r * .3)};
+          h += ${v(n.rise)} * pow(clamp(1. - reach / ${v(n.r)}, 0., 1.), .85) * weight;
+        }
+      }`).join('\n')}
     }
   }
   if (x > ${v(OUTLET_BOX[0])} && x < ${v(OUTLET_BOX[2])} && z > ${v(OUTLET_BOX[1])} && z < ${v(OUTLET_BOX[3])}) {
     float detail = (groundNoise(x * .004 + 451., z * .004 + 457.) - .5) * 8.;
+${I.lakes.map(L => `    {
+      float lx = (x - ${v(L.x)}) / ${v(L.rx)}, lz = (z - ${v(L.z)}) / ${v(L.rz)}, e = sqrt(lx * lx + lz * lz);
+      if (e < 1.5) {
+        float w = e + (groundNoise(x * .004 + 471., z * .004 + 479.) - .5) * .12;
+        h = mix(${v(L.level)} - ${v(L.depth)} * (1. - groundSmooth(.2, .8, w)) + 12. * groundSmooth(.8, 1., w), h, groundSmooth(1., 1.5, e));
+      }
+    }`).join('\n')}
     float best = h, fill = -1e5;
 ${I.outlets.flatMap(o => o.points.slice(0, -1).map(([ax, az, ay, aw], k) => { const [bx, bz, by, bw] = o.points[k + 1], args = `${v(ax)}, ${v(az)}, ${v(ay)}, ${v(aw)}, ${v(bx)}, ${v(bz)}, ${v(by)}, ${v(bw)}`; return `    best = min(best, groundOutletSegment(x, z, h, detail, ${args}));\n    fill = max(fill, groundOutletFill(x, z, detail, ${args}));`; })).join('\n')}
     h = max(best, fill);

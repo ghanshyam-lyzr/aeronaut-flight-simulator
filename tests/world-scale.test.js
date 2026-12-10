@@ -22,7 +22,7 @@ function glslAsJs() {
     .replace(/^float groundHash[^\n]*\n/m, '')
     .replace(/\bfloat (\w+)\(([^)]*)\)\s*\{/g, (_, name, args) => `function ${name}(${args.replace(/\bfloat /g, '')}) {`)
     .replace(/\bfloat /g, 'let ');
-  const prelude = `const {abs,min,max,sin,exp,floor,sqrt}=Math; const clamp=(x,a,b)=>min(b,max(a,x)), mix=(a,b,t)=>a+(b-a)*t, vec2=(a,b)=>[a,b], length=v=>sqrt(v[0]*v[0]+v[1]*v[1]);`;
+  const prelude = `const {abs,min,max,sin,exp,floor,sqrt,pow}=Math; const clamp=(x,a,b)=>min(b,max(a,x)), mix=(a,b,t)=>a+(b-a)*t, vec2=(a,b)=>[a,b], length=v=>sqrt(v[0]*v[0]+v[1]*v[1]);`;
   return new Function('groundHash', `${prelude}\n${body}\nreturn groundHeight;`)(hash);
 }
 

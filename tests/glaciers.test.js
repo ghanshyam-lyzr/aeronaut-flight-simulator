@@ -58,3 +58,32 @@ test('the shader twin is generated from the same numbers', () => {
   for (const n of [GLACIER.firn - GLACIER.firnBlend, ...GLACIER.edge, ...GLACIER.steep, ...GLACIER.icefall]) assert.ok(glacierShader.includes(String(n)), `${n}`);
   for (const o of I.outlets) for (const p of o.points.slice(0, -1)) assert.ok(glacierShader.includes(String(p[0])), `${p[0]}`);
 });
+
+test('meltwater lakes lie at the southern snouts, below their level inside and dammed above it all round', async () => {
+  const { bergSpots, GLACIER_LAKES } = await import('../src/glacier-lakes.js');
+  for (const lake of I.lakes) {
+    assert.ok(groundHeight(lake.x, lake.z) < lake.level - 10, `${lake.name} is deep at its heart`);
+    // Wherever its water is drawn (its whole ellipse) beyond the shore, the ground stands above the water, so the surface never shows past its moraine.
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) {
+      const x = lake.x + Math.cos(a) * lake.rx, z = lake.z + Math.sin(a) * lake.rz;
+      assert.ok(groundHeight(x, z) > lake.level + 2, `${lake.name}'s rim at ${Math.round(x)}, ${Math.round(z)}`);
+    }
+    // A glacier's snout lies at its edge.
+    const snout = I.outlets.map(o => o.points.at(-1)).find(([x, z]) => Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 2.2);
+    assert.ok(snout, `${lake.name} at a snout`);
+    assert.ok(LANDMARKS.some(l => l.name === lake.name && l.type === 'lake'));
+  }
+  const bergs = bergSpots();
+  assert.ok(bergs.length > 20 && bergs.length <= GLACIER_LAKES.bergs * I.lakes.length);
+  for (const b of bergs) assert.ok(groundHeight(b.x, b.z) < b.y - 4 && b.width >= GLACIER_LAKES.width[0] && b.width <= GLACIER_LAKES.width[1]);
+});
+
+test('nunataks stand as horns of rock well above the ice round them', () => {
+  for (const [x, z, rise, r] of I.nunataks) {
+    const top = groundHeight(x, z), round = Math.min(...[0, 1, 2, 3, 4, 5].map(k => groundHeight(x + Math.cos(k) * r * 1.4, z + Math.sin(k) * r * 1.4)));
+    assert.ok(top - round > rise * .6, `${x}, ${z}: ${Math.round(top - round)} m above the ice`);
+    // Steep: halfway out from the summit the ground has already fallen a good share of the rise, on average round it.
+    const half = [0, 1, 2, 3, 4, 5].reduce((sum, k) => sum + groundHeight(x + Math.cos(k) * r / 2, z + Math.sin(k) * r / 2), 0) / 6;
+    assert.ok(top - half > rise * .15, `${x}, ${z}: ${Math.round(top - half)} m in half its radius`);
+  }
+});

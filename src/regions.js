@@ -102,7 +102,18 @@ export const SHAPES = Object.freeze({
       { name: 'Glacier de la Vigie', points: [[-52600, -49600, 2700, 850], [-52900, -47200, 2580, 800], [-53300, -45400, 2160, 720], [-53700, -43700, 1450, 720], [-54100, -42100, 930, 800]] },
       { name: 'Glacier de Pointe Noire', points: [[-61600, -49800, 2690, 760], [-63000, -47300, 2590, 700], [-63700, -45500, 2200, 650], [-63600, -43900, 1460, 680], [-62900, -42400, 930, 760]] },
       { name: 'Glacier de Vauclair', points: [[-47500, -56600, 2760, 1100], [-44000, -57600, 2480, 1150], [-40000, -58500, 2160, 1200], [-35000, -56800, 2060, 1150], [-31500, -55600, 1990, 1000]] },
-    ] },
+    ],
+    // Meltwater lakes at the southern snouts, each dammed by its terminal moraine:
+    // its shore lies at .8 of its ellipse (rx, rz), its surface at `level` and its bed
+    // `depth` below it; the moraine stands 12 m above the water at the ellipse's edge.
+    lakes: [
+      { name: 'Lac de la Vigie', x: -54300, z: -41250, rx: 1150, rz: 640, level: 765, depth: 30 },
+      { name: 'Lac Noir', x: -62150, z: -41450, rx: 820, rz: 540, level: 840, depth: 25 },
+    ],
+    // Horns of rock through the ice, each [x, z, height over the ice, radius, turn]:
+    // a pyramid of four faces, the turn (radians) setting where its ridges run.
+    nunataks: [[-54800, -50800, 760, 640, .4], [-60600, -53000, 900, 720, 1.3], [-50500, -60500, 800, 650, 2.2],
+      [-59500, -61500, 950, 760, .9], [-64500, -56500, 720, 600, 2.8], [-47500, -53000, 650, 560, 1.7]] },
 });
 
 // Low corridors between regions, flyable below the ridgelines (and by
@@ -250,6 +261,8 @@ export const LANDMARKS = Object.freeze([
   { name: 'Glacier de la Vigie', type: 'glacier', region: 'ice-cap', x: -53500, z: -44200 },
   { name: 'Glacier de Pointe Noire', type: 'glacier', region: 'ice-cap', x: -63500, z: -44500 },
   { name: 'Glacier de Vauclair', type: 'glacier', region: 'northern-glaciers', x: -38000, z: -57800 },
+  { name: 'Lac de la Vigie', type: 'lake', region: 'outer-ranges', x: -54300, z: -41300 },
+  { name: 'Lac Noir', type: 'lake', region: 'outer-ranges', x: -62150, z: -41450 },
   { name: 'Pas des Lacs', type: 'gorge', region: 'outer-ranges', x: 47500, z: -42800, y: 500 },
 ]);
 

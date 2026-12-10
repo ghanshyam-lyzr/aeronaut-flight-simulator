@@ -45,6 +45,7 @@ import { buildNavaids } from './navaid-scenery.js';
 import { litAtNight, setAirportNight } from './airport-night.js';
 import { pilotLights, updatePilotLighting } from './pilot-lighting.js';
 import { buildSeaStacks } from './sea-stacks.js';
+import { buildGlacierLakes } from './glacier-lakes.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
@@ -2821,6 +2822,7 @@ export function createWorld(scene, renderer, workers = null) {
     () => buildNavaids(scene),
     // Sea stacks off the cliffs of the Îles de Kervenn and the Mer d'Aurin (sea-stacks.js).
     () => buildSeaStacks(scene),
+    () => buildGlacierLakes(scene),
   ];
   // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
   const finish = () => {
