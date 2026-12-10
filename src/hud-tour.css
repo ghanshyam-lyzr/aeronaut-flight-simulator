@@ -1,0 +1,24 @@
+/* The flight-deck tour (src/hud-tour.js): the view dims except a glowing spotlight round one instrument, with a card
+   beside it. Without a spotlight the whole view dims and the card sits in the middle. */
+.hud-tour{position:fixed;inset:0;z-index:45;font-family:var(--font);color:var(--foreground)}
+.hud-tour[hidden]{display:none}
+.hud-tour:not(.spotlit){background:hsl(220 30% 4% / .62);backdrop-filter:blur(2px)}
+.tour-spot{position:fixed;display:none;border-radius:16px;box-shadow:0 0 0 9999px hsl(220 30% 4% / .72),0 0 0 2px var(--accent),0 0 32px 4px hsl(77 88% 67% / .35);transition:left .45s cubic-bezier(.3,.7,.2,1),top .45s cubic-bezier(.3,.7,.2,1),width .45s cubic-bezier(.3,.7,.2,1),height .45s cubic-bezier(.3,.7,.2,1);pointer-events:none}
+.hud-tour.spotlit .tour-spot{display:block}
+.tour-spot:after{content:"";position:absolute;inset:-6px;border-radius:20px;border:2px solid var(--accent);opacity:0;animation:tour-pulse 2s ease-out infinite}
+@keyframes tour-pulse{0%{opacity:.8;transform:scale(.98)}100%{opacity:0;transform:scale(1.06)}}
+.tour-card{position:fixed;width:min(340px,calc(100% - 32px));padding:18px 20px 14px;border-radius:16px;background:hsl(210 14% 9% / .96);border:1px solid hsl(0 0% 100% / .12);box-shadow:0 24px 60px hsl(220 30% 2% / .6);transition:left .45s cubic-bezier(.3,.7,.2,1),top .45s cubic-bezier(.3,.7,.2,1)}
+.tour-count{margin:0 0 4px;font-size:12px;color:var(--accent)}
+.tour-card h2{margin:0 0 6px;font-size:22px;font-weight:500;letter-spacing:-.4px}
+.tour-text{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:hsl(60 6% 86%)}
+.tour-keys{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0 0 14px}.tour-keys[hidden]{display:none}
+.tour-keys div{display:flex;align-items:center;gap:8px;font-size:12px;color:hsl(60 6% 84%)}
+.tour-keys dt kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:6px;border:1px solid hsl(0 0% 100% / .25);background:hsl(0 0% 100% / .06);font-family:var(--numbers);font-size:14px;color:var(--foreground)}
+.tour-keys dd{margin:0}
+.tour-actions{display:flex;align-items:center;gap:8px}
+.tour-skip{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:6px 0}.tour-skip:hover{color:var(--foreground)}.tour-skip[hidden]{display:none}
+.tour-pips{display:flex;gap:4px;margin-left:auto}.tour-pips i{width:6px;height:6px;border-radius:50%;background:hsl(0 0% 100% / .2)}.tour-pips i.done{background:hsl(77 88% 67% / .55)}.tour-pips i.now{background:var(--accent);width:16px;border-radius:3px}
+.tour-back{width:34px;height:34px;border-radius:9px;border:1px solid hsl(0 0% 100% / .16);background:none;color:var(--foreground);font-size:20px;line-height:1;cursor:pointer}.tour-back[hidden]{display:none}
+.tour-next{height:34px;padding:0 16px;border-radius:9px;border:0;background:var(--foreground);color:var(--background);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.tour-next:hover{background:var(--accent)}
+.hud-tour:not(.spotlit) .tour-actions .tour-pips{margin-left:auto}
+@media(prefers-reduced-motion:reduce){.tour-spot,.tour-card{transition:none}.tour-spot:after{animation:none}}

@@ -315,3 +315,10 @@ On a first visit (or with `?welcome`) the game opens on a welcome over the main 
   2. **Just fly**: the showroom, then the world map once an aircraft is chosen.
   3. **Explore the world**: the world map.
 - "Skip to the hangar · Esc" leaves for the main menu.
+
+## Flight-deck tour
+The first time a free flight shows the glass HUD, a tour introduces it before the first-flight coach (`src/hud-tour.js`, `src/hud-tour.css`, steps in `src/hud-tour-data.js`). It is shown once (`aeronaut-hud-tour`), and Controls → "Tour the flight deck again" runs it again. The flight holds still behind it without the pause card.
+- **Spotlight.** The view dims to 72% graphite except a rounded window round one instrument: a 2 px chartreuse ring, a soft chartreuse glow and a pulsing outer ring. It glides from one instrument to the next (0.45 s). Without a target the whole view dims under a light blur.
+- **Callout.** A dark card (340 px) beside the spotlight, on the preferred side, flipped or moved when there is no room and kept on screen. It has a chartreuse "n of N", a DM Sans 22 title, two or three sentences, and a footer: "Skip tour", progress pips (the current one a chartreuse bar), a back chevron and an ivory Next ("Start the tour" on the first card, "Fly" on the last).
+- **Steps:** Your flight deck → Airspeed → Altitude → Attitude (a box round the view's centre) → Heading → Systems → Map → You have the aircraft (a two-column key list: H, O, L, I, C, P). Instruments not on screen are skipped (phones have no heading tape). Rotorcraft and touch get their own wording.
+- Keys: → or Enter for next, ← for back, Esc to skip.
