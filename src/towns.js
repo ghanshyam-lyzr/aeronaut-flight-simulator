@@ -1,0 +1,52 @@
+// The towns of the kit (town-kit.js), a spec each: Sorre-Bas at the Ligne de la
+// Côte's western end with a seafront on the Baie de Kervenn, Beaurive in the
+// Lower Verdance with its halt across the river, and Saules on Lac Serein's
+// south shore. Each keeps its old village's square and church.
+import { townPlan, inTown } from './town-kit.js';
+
+const flats = (floors, shops, grand = 0) => Object.freeze({ depth: 14, front: Object.freeze([16, 26]), floors, grand, shops });
+const avenue = (from, end, extra = {}) => Object.freeze({ from: Object.freeze(from), ...(end.to ? { to: Object.freeze(end.to) } : { towards: Object.freeze(end.towards) }), width: 14, pavement: 4, block: 128, gap: 10, cross: 60, lamp: 30, trees: 18, tree: 1, car: 7.5, ...extra });
+const hotels = Object.freeze({ every: 44, w: 14, d: 30, floors: 4, back: 6 });
+
+export const TOWNS = Object.freeze([
+  Object.freeze({
+    key: 'sorre-bas', name: 'Sorre-Bas', x: -12500, z: 45600, village: 19,
+    // The square south of the terminus's platform (the track ends at (-11600, 44700) heading west, its platform on the north side).
+    station: Object.freeze({ x: -11540, z: 44748, w: 64, d: 44, side: 1, hotel: Object.freeze({ w: 14, d: 28, floors: 5 }), coaches: 2 }),
+    avenues: Object.freeze([
+      // The Avenue de la Gare, south-west to the village square; shops on the village half.
+      avenue([-11572, 44770], { to: [-12438, 45548] }, { flats: flats(3, (x, z) => z > 45150) }),
+      // The Avenue de la Mer, from the village square south to the seafront; shops all along.
+      avenue([-12461, 45596], { towards: [-12461, 46900] }, { flats: flats(4, () => true, 2) }),
+    ]),
+    // The seafront along the bay: for every 12 m of a baseline inland, the shore is found southward.
+    front: Object.freeze({ baseline: Object.freeze({ from: Object.freeze([-13700, 46000]), to: Object.freeze([-11300, 46000]) }), scan: Object.freeze([0, 1]), reach: 1500, step: 12, setback: 12, width: 8, lamp: 30, bench: 40, tree: 24, hotels }),
+  }),
+  Object.freeze({
+    key: 'beaurive', name: 'Beaurive', x: -19400, z: 13800, village: 6, tree: 0, footing: 'any',
+    // The square east of the Basse-Verdance halt (the track at x -20640 heading north-west, its platform on the west side), the village side of the river.
+    station: Object.freeze({ x: -20590, z: 14290, w: 56, d: 44, side: -1, hotel: Object.freeze({ w: 14, d: 28, floors: 5 }) }),
+    avenues: Object.freeze([
+      // The Avenue de la Gare, east over the Verdance (on a bridge) to the village square; chalet blocks, shops on the village half.
+      avenue([-20562, 14290], { to: [-19462, 13836] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 2, shops: (x, z) => x > -19900 }) }),
+      // The Boulevard de la Verdance, down the valley past the village; shops about the crossing.
+      avenue([-19620, 13000], { to: [-19620, 14800] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 0, shops: (x, z) => Math.abs(z - 13900) < 350 }) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'saules', name: 'Saules', x: -3600, z: 30800, village: 9,
+    avenues: Object.freeze([
+      // The Avenue du Lac, from the village square north to the lakefront; shops on the lake half.
+      avenue([-3580, 30818], { towards: [-3580, 29600] }, { flats: flats(4, (x, z) => z < 30500, 2) }),
+      // The Boulevard des Saules, along the lake behind the lakefront across it; shops about the crossing.
+      avenue([-4700, 30560], { to: [-2400, 30560] }, { flats: flats(3, (x, z) => Math.abs(x + 3580) < 300) }),
+    ]),
+    // The lakefront: for every 12 m of a baseline inland, the shore is found northward.
+    front: Object.freeze({ baseline: Object.freeze({ from: Object.freeze([-4900, 30700]), to: Object.freeze([-2200, 30700]) }), scan: Object.freeze([0, -1]), reach: 1500, step: 12, setback: 12, width: 8, lamp: 30, bench: 40, tree: 24, hotels }),
+  }),
+]);
+
+/** Every town's plan, each with the ground it may not take and the rivers. */
+export const townPlans = (blocked, river) => TOWNS.map(spec => ({ spec, plan: townPlan(spec, blocked, river) }));
+/** True on any kit town's ground. */
+export const inTowns = (x, z) => TOWNS.some(spec => inTown(spec, x, z));
