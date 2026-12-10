@@ -1470,7 +1470,7 @@ let probing=null;
 function probe(){
  if(probing)return probing;
  probeStyles();const status=document.createElement('div');status.className='probe-status';status.textContent='Measuring…';document.body.append(status);
- if(menuState.open)closeMainMenu();world.finish();resolution.setBase(qualityRatio(settings.quality),settings.quality);
+ if(welcome.isOpen())welcome.close();if(menuState.open)closeMainMenu();world.finish();resolution.setBase(qualityRatio(settings.quality),settings.quality);
  const drawn=()=>renderer.info.render.frame;
  const settle=async()=>{for(let k=0;k<3;k++){const f=drawn();sceneDirty=true;for(let i=0;i<600&&drawn()===f;i++)await new Promise(r=>requestAnimationFrame(r));if(k===1)world.finish();}};
  probing=runProbe({renderer,scene,camera,quality:settings.quality,place:(x,y,z,h)=>window.aeronaut.place(x,y,z,h),settle,
@@ -1483,7 +1483,7 @@ window.aeronaut.probe=probe;
 // The flight probe: the world's own work per frame along a fixed route over new ground (nothing drawn).
 async function probeFlight(){
  probeStyles();const status=document.createElement('div');status.className='probe-status';status.textContent='Flying the probe route…';document.body.append(status);
- if(menuState.open)closeMainMenu();world.finish();
+ if(welcome.isOpen())welcome.close();if(menuState.open)closeMainMenu();world.finish();
  const [x,,z]=FLIGHT_ROUTE.from,y=Math.max(FLIGHT_ROUTE.from[1],world.heightAt(x,z)+FLIGHT_ROUTE.above);window.aeronaut.place(x,y,z,FLIGHT_ROUTE.heading);world.update(1/60,1000,new THREE.Vector3(x,y,z));world.finish();
  const result=await runFlightProbe({update:(dt,t,p)=>world.update(dt,t,p),ground:world.heightAt,Vector3:THREE.Vector3,onProgress:t=>{status.textContent=`Flying the probe route · ${t}`;}});
  status.remove();document.body.append(flightPanel(result));console.info('Aeronaut flight probe',JSON.stringify({route:result.route,stats:result.stats}));return result;
