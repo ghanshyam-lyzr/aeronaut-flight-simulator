@@ -2853,6 +2853,10 @@ export function createWorld(scene, renderer, workers = null) {
     nightLights = createNightLights(scene, { positions: [...windows.positions, ...streets.positions, ...pistes.positions], tints: [...windows.tints, ...streets.tints, ...pistes.tints], sizes: [...windows.sizes, ...streets.sizes, ...pistes.sizes] }, LIT);
     nightLights.update();
   }
+  // The lens flare's glow and ghosts; off where the bloom (bloom.js) gives the sun its glare instead.
+  let lensFlare = true;
+  /** Whether the sun draws its lens flare. */
+  function setLensFlare(on) { lensFlare = Boolean(on); sunFlare.setEnabled(lensFlare && quality !== 'low' && (skyState?.sunUp ?? 1) > .05); }
   let weather = 'clear', quality = 'high', hours = null, environmentKey = null, skyState = null;
   const base = { sunColor: new THREE.Color(), sunIntensity: 0, hemiIntensity: 0, hemiColor: new THREE.Color(), ground: new THREE.Color(), environment: .7,
     fog: new THREE.Color(), glow: 0, goldenLit: 0, water: new THREE.Color(), waterSky: new THREE.Color(), cloud: new THREE.Color(), shadow: 0, alpenglow: 0, flare: 'clear', hours: PRESET_HOURS.clear };
@@ -2919,7 +2923,7 @@ export function createWorld(scene, renderer, workers = null) {
     lake.material.uniforms.waterColor.value.copy(base.water).multiplyScalar(.1 + .9 * t.day); lake.material.uniforms.waterLight.value = .06 + .94 * t.day;
     lake.material.uniforms.skyColor.value.copy(scene.fog.color).lerp(base.waterSky, t.day * (1 - t.low * .5));
     sunFlare.setWeather(base.flare, sun.color);
-    sunFlare.setEnabled(quality !== 'low' && t.sunUp > .05);
+    sunFlare.setEnabled(lensFlare && quality !== 'low' && t.sunUp > .05);
     // Runway and approach lights read brighter as the light goes.
     runwayLights.uniforms.intensity.value = base.glow + (NIGHT_GLOW - base.glow) * (1 - t.day * (1 - t.low * .4));
     for (const cloud of clouds) cloud.material.color.copy(base.cloud).multiplyScalar(.06 + .94 * t.day).lerp(sun.color, moonlit ? 0 : t.low * .3);
@@ -2984,7 +2988,7 @@ export function createWorld(scene, renderer, workers = null) {
       terrainMaterial.needsUpdate = true;
     }
     sun.castShadow = value === 'high';
-    sunFlare.setEnabled(value !== 'low' && (skyState?.sunUp ?? 1) > .05);
+    sunFlare.setEnabled(lensFlare && value !== 'low' && (skyState?.sunUp ?? 1) > .05);
     // The shoreline depth costs a few dozen ALU ops per water pixel; low quality keeps a flat depth.
     const shore = value !== 'low';
     if (Boolean(lake.material.defines.ALPINE_SHORE) !== shore) { if (shore) lake.material.defines.ALPINE_SHORE = 1; else delete lake.material.defines.ALPINE_SHORE; lake.material.needsUpdate = true; }
@@ -3139,6 +3143,6 @@ export function createWorld(scene, renderer, workers = null) {
   // In a browser the main menu opens first and draws none of this: it grows a little each
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
-  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, objectShadows, terrainOcclusion, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, setLensFlare, terrainShadows, objectShadows, terrainOcclusion, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt, clouds };
 }
