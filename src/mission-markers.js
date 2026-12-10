@@ -56,7 +56,7 @@ export function createMissionMarkers(scene, heightAt, signal) {
       clear(); missionShown = mission?.id ?? null;
       if (!mission) return;
       for (const o of mission.objectives) {
-        const m = o.kind === 'waypoint' ? waypointMark(o) : o.kind === 'gate' ? gateMark(o) : o.kind === 'hover' ? spotMark(o, true) : o.kind === 'setdown' ? spotMark(o, false) : null;
+        const m = o.kind === 'waypoint' || o.kind === 'airway' ? waypointMark(o) : o.kind === 'gate' ? gateMark(o) : o.kind === 'hover' ? spotMark(o, true) : o.kind === 'setdown' ? spotMark(o, false) : null;
         if (!m) continue;
         m.index = o.index; group.add(m.node); marks.push(m);
       }

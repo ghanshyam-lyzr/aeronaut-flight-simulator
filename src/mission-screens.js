@@ -51,6 +51,7 @@ const objectiveLine = o => {
     case 'steady': return `${o.name}: within ${o.altitude} m and ${o.heading}° of where you begin, for ${o.seconds} s.`;
     case 'turn': return `${o.name}: bank between ${o.bankMin}° and ${o.bankMax}°.`;
     case 'slow': return `${o.name}: below ${Math.round(o.below * 1.94384)} kt, without a stall.`;
+    case 'airway': return `${o.name}: ${o.from} to ${o.to} on ${o.airway}, course ${String(o.course).padStart(3, '0')}, ${o.distance} NM, within ${(o.corridor / 1852).toFixed(1)} NM of the centreline at or above ${o.mea.toLocaleString('en')} ft.`;
   }
   return o.name;
 };
@@ -65,7 +66,7 @@ export function missionBriefMarkup({ mission, type, progress, availability, extr
   const body = `<span class="landing-eyebrow">${eyebrow}</span><h3>${escape(mission.name)}</h3><p class="mission-brief-tagline">${escape(mission.tagline)}</p>`
     + mission.briefing.map(p => `<p>${escape(p)}</p>`).join('') + recommend + extra
     + `<h4 class="mission-objectives-title">Objectives</h4><ol class="mission-objectives">${mission.objectives.map(o => `<li>${escape(objectiveLine(o))}</li>`).join('')}</ol>`
-    + `<p class="dialog-note">${escape(limits)}. Score: 500 for finishing, up to 500 for time against par, up to 500 for precision (${dest ? 'the landing' : 'clean gates and figures'}), less hard pulls and stalls. Three stars from 1,350; two from 1,050.${best ? ` Your best: ${best.score.toLocaleString('en')} points, ${starsMarkup(best.stars)} in ${best.time === null ? '—' : formatMissionTime(best.time)}.` : ''}</p>`
+    + `<p class="dialog-note">${escape(limits)}. Score: 500 for finishing, up to 500 for time against par, up to 500 for precision (${mission.kind === 'ifr' ? 'the airway centreline and the landing' : dest ? 'the landing' : 'clean gates and figures'}), less hard pulls and stalls. Three stars from 1,350; two from 1,050.${mission.kind === 'ifr' ? ' Instrument flights score the airway centreline first: time within the corridor at or above the minimum altitude.' : ''}${best ? ` Your best: ${best.score.toLocaleString('en')} points, ${starsMarkup(best.stars)} in ${best.time === null ? '—' : formatMissionTime(best.time)}.` : ''}</p>`
     + (availability.available ? `<button class="primary-btn" id="start-mission" data-mission="${mission.id}">Start the mission <i data-lucide="arrow-up-right"></i></button>`
       : `<p class="mission-caution unavailable" role="note"><i data-lucide="triangle-alert"></i><span>Not in the ${escape(type.name)}: ${escape(availability.reason.charAt(0).toLowerCase() + availability.reason.slice(1))}.</span></p>`)
     + `<button class="secondary-btn" data-next-dialog="missions">All missions <i data-lucide="arrow-up-right"></i></button>`;
@@ -94,6 +95,9 @@ export function missionCardView(run, g, state) {
       case 'setdown': { nextLabel = 'To circle'; nextValue = distanceText(g.distance); const turn = turnWord(g);
         cue = g.distance > g.radius ? (turn ? `${turn} · ${distanceText(g.distance)} to the circle` : `${distanceText(g.distance)} to the circle · ease it down`) : state.grounded ? `Down · hold still (${Math.min(1.5, g.settled).toFixed(1)} / 1.5 s)` : 'Inside the circle · lower collective gently'; objective = `Land inside the ${g.radius} m circle and stop`; break; }
       case 'altitude': nextLabel = 'Altitude'; nextValue = `${feet(state.position.y).toLocaleString('en')} ft`; cue = `Climb to ${feet(g.above).toLocaleString('en')} ft · ${feet(-g.height).toLocaleString('en')} ft to go`; objective = `Reach ${g.above.toLocaleString('en')} m above sea level`; break;
+      case 'airway': { const nm = Math.abs(g.cross) / 1852, side = g.cross > 0 ? 'R' : 'L', course = String(g.course).padStart(3, '0'); nextLabel = 'Off track'; nextValue = nm < 0.05 ? 'On track' : `${nm.toFixed(1)} NM ${side}`;
+        cue = g.belowMea ? `Below the minimum altitude · climb to ${g.mea.toLocaleString('en')} ft` : Math.abs(g.cross) > g.corridor ? `Off the airway · turn ${g.cross > 0 ? 'left' : 'right'} to regain ${g.airway}, course ${course}` : `${g.airway} · course ${course} to ${g.to} · ${distanceText(g.distance)}`;
+        objective = `${g.airway} ${g.from} → ${g.to} · MEA ${g.mea.toLocaleString('en')} ft · ${g.total > 0 ? `${Math.round(g.on / g.total * 100)}% on track` : 'on the needles'}`; break; }
       case 'descend': nextLabel = 'Altitude'; nextValue = `${feet(state.position.y).toLocaleString('en')} ft`; cue = `Descend to ${feet(g.below).toLocaleString('en')} ft · ${feet(g.height).toLocaleString('en')} ft to go`; objective = `Come down to ${g.below.toLocaleString('en')} m above sea level`; break;
       case 'clearance': nextLabel = 'Radio'; nextValue = g.given ? 'Given' : 'Waiting'; cue = g.tip ?? 'Transmit when the panel offers the call'; objective = g.name; break;
       case 'steady': { nextLabel = 'Steady for'; nextValue = `${Math.min(g.seconds, g.held).toFixed(0)} / ${g.seconds} s`; const alt = feet(g.altError), hdg = Math.round(g.headingError);
@@ -117,6 +121,7 @@ export function missionCardView(run, g, state) {
     else if (e.type === 'backward') cue = `${e.name} flown backwards · enter from the front`;
     else if (e.type === 'figure-reset') cue = `${e.name} timed out · start the figure again`;
     else if (e.type === 'reset') cue = `Out of the band · ${e.name} starts again`;
+    else if (e.type === 'offtrack') cue = e.below ? 'Below the minimum en-route altitude · climb' : 'Off the airway centreline · regain it';
   }
   if (g && !done) { const o = m.objectives[g.index]; if (o?.tip && !cue.includes(o.tip)) objective = `${o.tip} · ${objective}`; }
   const ceiling = m.limits.ceiling && state.position.y > m.limits.ceiling ? `Above the ${m.limits.ceiling.toLocaleString('en')} m ceiling · descend (${Math.max(0, 8 - run.ceilingTime).toFixed(0)} s)` : '';
@@ -141,7 +146,7 @@ export function missionResultView(run, type, progress = {}) {
   const reason = done ? `${type.name} · ${r.stars} star${r.stars === 1 ? '' : 's'}. ${r.timeBonus >= 500 ? 'Inside par.' : `${formatMissionTime(r.time)} against a par of ${formatMissionTime(r.par)}.`}${r.penalties ? ` ${r.rough ? `${r.rough} hard pull${r.rough === 1 ? '' : 's'}` : ''}${r.rough && r.stalls ? ' and ' : ''}${r.stalls ? `${r.stalls} stall${r.stalls === 1 ? '' : 's'}` : ''} cost ${r.penalties} points.` : ' Smoothly flown.'}`
     : `${run.reason} after ${run.next} of ${run.total} objective${run.total === 1 ? '' : 's'}. Retry starts the mission again from the beginning.`;
   const metrics = done
-    ? [['Score', r.score.toLocaleString('en'), ''], ['Time', formatMissionTime(r.time), `par ${formatMissionTime(r.par)}`], ['Precision', String(r.precision), 'of 500'], ['Penalties', `−${r.penalties}`, '']]
+    ? [['Score', r.score.toLocaleString('en'), ''], ['Time', formatMissionTime(r.time), `par ${formatMissionTime(r.par)}`], ['Precision', String(r.precision), r.onTrack === null ? 'of 500' : `${Math.round(r.onTrack * 100)}% on track`], ['Penalties', `−${r.penalties}`, '']]
     : [['Objectives', `${run.next}`, `of ${run.total}`], ['Time', formatMissionTime(run.elapsed), ''], ...(run.touchdown ? [['Touchdown sink', String(Math.round(run.touchdown.sink * 196.85)), 'fpm'], ['Centreline', run.touchdown.cross.toFixed(1), 'm']] : [['Hard pulls', String(run.rough), ''], ['Stalls', String(run.stalls), '']])];
   const next = nextMission(run.mission, progress);
   const debrief = run.report.map(e => ({ ...e, note: e.failed ? e.reason : e.resets ? `${e.resets} restart${e.resets === 1 ? '' : 's'}` : ['steady', 'turn', 'slow', 'hover'].includes(e.kind) ? 'clean' : '' }));
