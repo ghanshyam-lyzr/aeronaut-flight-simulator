@@ -369,7 +369,7 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
   function fillOutcrops(position) {
     const ci = Math.floor(position.x / OUTCROPS.cell), cj = Math.floor(position.z / OUTCROPS.cell), reach = Math.ceil(outcropRange / OUTCROPS.cell), wanted = [];
     for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
-      const d = Math.hypot((i + .5) * OUTCROPS.cell - position.x, (j + .5) * OUTCROPS.cell - position.z);
+      const d = Math.hypot((i + .5) * OUTCROPS.cell - position.x, (j + .5) * OUTCROPS.cell - position.z, above);
       if (d < outcropRange + OUTCROPS.cell) wanted.push([d, i, j]);
     }
     wanted.sort((a, b) => a[0] - b[0]);
@@ -404,7 +404,7 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
   function fillBales(position) {
     const ci = Math.floor(position.x / BALES.cell), cj = Math.floor(position.z / BALES.cell), reach = Math.ceil(baleRange / BALES.cell), wanted = [];
     for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
-      const d = Math.hypot((i + .5) * BALES.cell - position.x, (j + .5) * BALES.cell - position.z);
+      const d = Math.hypot((i + .5) * BALES.cell - position.x, (j + .5) * BALES.cell - position.z, above);
       if (d < baleRange + BALES.cell) wanted.push([d, i, j]);
     }
     wanted.sort((a, b) => a[0] - b[0]);
@@ -428,14 +428,14 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
     }
     bales.count = n; bales.instanceMatrix.needsUpdate = true; if (bales.instanceColor) bales.instanceColor.needsUpdate = true;
   }
-  let lastKey = null, range = COVER.range.high, waiting = false;
+  let lastKey = null, range = COVER.range.high, waiting = false, above = 0;
   function fill(position) {
     const ci = Math.floor(position.x / COVER.cell), cj = Math.floor(position.z / COVER.cell), reach = Math.ceil(range.rocks / COVER.cell);
     let made = 0, nt = 0, nr = 0, nf = 0, nb = 0;
     waiting = false;
     const wanted = [];
     for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
-      const d = Math.hypot((i + .5) * COVER.cell - position.x, (j + .5) * COVER.cell - position.z);
+      const d = Math.hypot((i + .5) * COVER.cell - position.x, (j + .5) * COVER.cell - position.z, above);
       if (d < range.rocks + COVER.cell) wanted.push([d, i, j]);
     }
     wanted.sort((a, b) => a[0] - b[0]);
@@ -475,11 +475,15 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
   }
   return {
     update(position) {
-      const key = Math.floor(position.x / COVER.cell) * 100003 + Math.floor(position.z / COVER.cell);
+      // Ranges are from the eye, its height above the ground included: flying high, the tufts and stones below are
+      // out of reach and nothing is worked out for them. The height, in 30 m bands, is part of each key.
+      above = Math.max(0, position.y - groundHeight(position.x, position.z));
+      const band = Math.min(1000, Math.floor(above / 30)) * 7919;
+      const key = Math.floor(position.x / COVER.cell) * 100003 + Math.floor(position.z / COVER.cell) + band;
       if (key !== lastKey || waiting) { lastKey = key; fill(position); }
-      const bk = Math.floor(position.x / BALES.cell) * 100003 + Math.floor(position.z / BALES.cell);
+      const bk = Math.floor(position.x / BALES.cell) * 100003 + Math.floor(position.z / BALES.cell) + band;
       if (baleRange > 0 && (bk !== baleKey || balesWaiting)) { baleKey = bk; fillBales(position); }
-      const ok = Math.floor(position.x / OUTCROPS.cell) * 100003 + Math.floor(position.z / OUTCROPS.cell);
+      const ok = Math.floor(position.x / OUTCROPS.cell) * 100003 + Math.floor(position.z / OUTCROPS.cell) + band;
       if (ok !== outcropKey || outcropsWaiting) { outcropKey = ok; fillOutcrops(position); }
     },
     setQuality(quality) {

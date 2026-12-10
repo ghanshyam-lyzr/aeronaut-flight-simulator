@@ -10,7 +10,7 @@ import { createIcons, Clapperboard, Plane, SlidersHorizontal, Maximize, Minimize
 import { createWorld } from './world.js';
 import { worldWorkers } from './world-workers.js';
 import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
-import { runProbe, probePanel, probeStyles } from './perf-probe.js';
+import { runProbe, probePanel, probeStyles, runFlightProbe, flightPanel, FLIGHT_ROUTE } from './perf-probe.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { Aerotow, createTowView } from './aerotow.js';
 import { loadAircraftTheme, saveAircraftTheme } from './aircraft-theme-storage.js';
@@ -1458,7 +1458,16 @@ function probe(){
  return probing;
 }
 window.aeronaut.probe=probe;
-if(query.has('probe'))setTimeout(()=>probe().catch(()=>{}),1500);
+// The flight probe: the world's own work per frame along a fixed route over new ground (nothing drawn).
+async function probeFlight(){
+ probeStyles();const status=document.createElement('div');status.className='probe-status';status.textContent='Flying the probe route…';document.body.append(status);
+ if(menuState.open)closeMainMenu();world.finish();
+ const [x,,z]=FLIGHT_ROUTE.from,y=Math.max(FLIGHT_ROUTE.from[1],world.heightAt(x,z)+FLIGHT_ROUTE.above);window.aeronaut.place(x,y,z,FLIGHT_ROUTE.heading);world.update(1/60,1000,new THREE.Vector3(x,y,z));world.finish();
+ const result=await runFlightProbe({update:(dt,t,p)=>world.update(dt,t,p),ground:world.heightAt,Vector3:THREE.Vector3,onProgress:t=>{status.textContent=`Flying the probe route · ${t}`;}});
+ status.remove();document.body.append(flightPanel(result));console.info('Aeronaut flight probe',JSON.stringify({route:result.route,stats:result.stats}));return result;
+}
+window.aeronaut.probeFlight=probeFlight;
+if(query.get('probe')==='flight')setTimeout(()=>probeFlight().catch(()=>{}),1500);else if(query.has('probe'))setTimeout(()=>probe().catch(()=>{}),1500);
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
 Object.assign(window.aeronaut,{welcome:{open:()=>{if(!menuState.open)openMainMenu();welcome.open();return welcome.isOpen();},isOpen:()=>welcome.isOpen()},showroom:{open:id=>{if(menuState.open)showroom.open(id);return showroom.isOpen();},select:id=>showroom.select(id),stop:id=>showroom.stop(id),tab:t=>showroom.tab(t),hear:()=>showroom.hear(),compare:id=>showroom.compare(id),buy:id=>showroom.buy(id),close:()=>showroom.close(),photographed:()=>showroom.photographed()},replay:{open:openReplay,close:()=>replay.close(),active:()=>replay.active,camera:id=>replay.setCamera(id),seek:t=>replay.seek(t),play:on=>replay.setPlaying(on),duration:()=>recorder.duration,time:()=>replay.time},openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),dropOnMap:(x,z,heading)=>worldMap.dropAt(x,z,heading),missionOnMap:id=>worldMap.showMission(id),mapLayer:(name,on)=>worldMap.layer(name,on),mapMode:()=>worldMap.mode(),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});

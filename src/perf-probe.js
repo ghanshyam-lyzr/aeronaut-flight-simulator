@@ -128,6 +128,7 @@ const STYLE = `
 .probe-panel li i{display:block;height:8px;border-radius:4px;background:hsl(199 70% 64%);min-width:2px}
 .probe-panel li em{font-style:normal;text-align:right;color:var(--muted,#a9aeb2)}
 .probe-panel footer{display:flex;align-items:center;gap:12px;margin-top:10px}
+.probe-panel .probe-stats li{grid-template-columns:1fr auto}.probe-panel .probe-stats{margin-top:10px}
 .probe-status{position:fixed;z-index:60;top:84px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:hsl(210 8% 9% / .9);color:#f4f4f0;font:14px 'DM Sans',system-ui,sans-serif}
 `;
 /** Adds the probe's styles to the page once. */
@@ -161,3 +162,54 @@ export function probePanel(result, { onClose = () => {} } = {}) {
 }
 
 const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// The flight probe (?probe=flight, or aeronaut.probeFlight()): flies a fixed route over new ground at 60 frames a
+// second of simulated time, calling the world's own per-frame update and timing it, without drawing anything. Each
+// frame's world work is main-thread time the frame cannot draw in: over 8 ms it eats half a 60 fps frame, over
+// 16.7 ms it is a dropped frame, a stutter.
+// It follows the ground at `above` metres, as a pilot cruising up the valley and over the passes would.
+export const FLIGHT_ROUTE = Object.freeze({ from: Object.freeze([900, 1500, -3000]), heading: Math.PI / 4, speed: 200, seconds: 60, above: 300 });
+
+/** The statistics of a list of frame times (ms). */
+export function frameStats(times) {
+  const sorted = [...times].sort((a, b) => a - b), at = q => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  return { frames: times.length, median: at(.5), p95: at(.95), p99: at(.99), max: sorted.at(-1) ?? 0,
+    over8: times.filter(t => t > 8).length, over16: times.filter(t => t > 1000 / 60).length, total: times.reduce((a, b) => a + b, 0) };
+}
+
+/**
+ * Flies `route` (at least `route.above` over `ground(x, z)`) calling `update(dt, time, position)` once per 1/60 s frame
+ * and times each call; between frames it
+ * waits `pause` ms of real time so workers deliver as they would. Resolves to `{ route, times, stats }`.
+ */
+export async function runFlightProbe({ update, ground = () => 0, route = FLIGHT_ROUTE, pause = 16, onProgress = () => {}, Vector3 }) {
+  const dt = 1 / 60, frames = Math.round(route.seconds / dt), times = new Array(frames), p = new Vector3();
+  const [x0, y0, z0] = route.from, dx = Math.sin(route.heading) * route.speed, dz = -Math.cos(route.heading) * route.speed;
+  for (let i = 0; i < frames; i++) {
+    const t = i * dt;
+    p.set(x0 + dx * t, 0, z0 + dz * t); p.y = Math.max(y0, ground(p.x, p.z) + route.above);
+    const t0 = performance.now(); update(dt, 1000 + t, p); times[i] = performance.now() - t0;
+    if (i % 60 === 0) onProgress(`${Math.round(t)} s of ${route.seconds}`);
+    await new Promise(r => setTimeout(r, pause));
+  }
+  return { route, times, stats: frameStats(times) };
+}
+
+/** A panel for runFlightProbe's result: the frame strip and its statistics. */
+export function flightPanel(result, { label = 'Flight probe', onClose = () => {} } = {}) {
+  probeStyles();
+  const { stats, times, route } = result, panel = document.createElement('section');
+  panel.className = 'probe-panel panel'; panel.setAttribute('aria-label', label);
+  const top = Math.max(1000 / 30, ...times), w = 520, h = 90, bar = w / times.length;
+  const bars = times.map((t, i) => `<rect x="${(i * bar).toFixed(2)}" y="${(h - t / top * h).toFixed(1)}" width="${Math.max(bar, .6).toFixed(2)}" height="${(t / top * h).toFixed(1)}" fill="${t > 1000 / 60 ? 'hsl(14 90% 69%)' : t > 8 ? 'hsl(40 90% 65%)' : 'hsl(199 70% 64%)'}"/>`).join('');
+  const line = ms => `<line x1="0" x2="${w}" y1="${(h - ms / top * h).toFixed(1)}" y2="${(h - ms / top * h).toFixed(1)}" stroke="hsl(60 9% 96% / .35)" stroke-dasharray="3 3"/>`;
+  const f = ms => ms >= 10 ? ms.toFixed(0) : ms.toFixed(1);
+  panel.innerHTML = `<header><div><strong>${label}</strong><span>${route.seconds} s at ${route.speed} m/s, ${route.above} m over new ground, ${stats.frames} frames: the world's own work per frame (main thread, nothing drawn)</span></div>
+    <button type="button" class="probe-close" aria-label="Close">×</button></header>
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="World work per frame">${bars}${line(1000 / 60)}${line(8)}</svg>
+    <ul class="probe-stats">${[['Median', f(stats.median) + ' ms'], ['99th percentile', f(stats.p99) + ' ms'], ['Worst frame', f(stats.max) + ' ms'],
+      ['Frames over 8 ms', stats.over8], ['Dropped (over 16.7 ms)', stats.over16]].map(([k, v]) => `<li><span>${k}</span><em>${v}</em></li>`).join('')}</ul>
+    <footer><span>Dashed lines: 8 ms (half a 60 fps frame) and 16.7 ms (a whole one).</span></footer>`;
+  panel.querySelector('.probe-close').onclick = () => { panel.remove(); onClose(); };
+  return panel;
+}
