@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Mira T2: an original four-seat high-wing trainer. Metres; nose towards -Z, y up, tail +Z. No downloaded
@@ -147,14 +147,14 @@ export function createMiraT2() {
 
   const animate = createSurfaceAnimator(surfaces);
   let doorOpening = 0;
+  const drive = createPropDrive([prop]);
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       rig.update(dt, state);
-      if (!state.crashed) prop.rotation.z += dt * (8 + spool * 155);
+      drive.update(dt, state, 8 + spool * 155, spool); // a dead engine's prop windmills, then feathers
       // Past about a third of power the blades smear into a faint disc.
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
       doorOpening = swingDoor(door, doorOpening, state, dt, -1);
       animate(dt, state);
     },

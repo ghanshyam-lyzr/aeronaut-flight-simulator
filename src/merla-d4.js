@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Merla D4: an original six-seat low-wing piston twin. Metres; nose towards -Z, y up, tail +Z. A long
@@ -142,6 +142,7 @@ export function createMerlaD4() {
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let stairOpening = 0;
+  const drive = createPropDrive(props, { dirs: [-1, 1], disc: 0.2 });
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
@@ -149,8 +150,7 @@ export function createMerlaD4() {
       rig.update(dt, state);
       gear.update(dt, state);
       // Counter-rotating props: the right one turns clockwise seen from behind, the left one the other way.
-      if (!state.crashed) props.forEach((prop, i) => { prop.rotation.z += dt * (8 + spool * 150) * (i ? 1 : -1); });
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.2;
+      drive.update(dt, state, 8 + spool * 150, spool); // counter-rotating; a dead engine's prop windmills, then feathers
       stairOpening = lowerAirstair(airstair, stairOpening, state, dt);
       animate(dt, state);
     },

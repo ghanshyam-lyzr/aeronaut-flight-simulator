@@ -4,7 +4,7 @@ import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Ondine A6: an original single-turboprop amphibian. Metres; nose towards -Z, y up, tail +Z. A high-wing
@@ -130,14 +130,14 @@ export function createOndineA6() {
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let afloat = 0;
+  const drive = createPropDrive([prop]);
   return {
     group: root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       rig.update(dt, state);
       gear.update(dt, state);
-      if (!state.crashed) prop.rotation.z += dt * (8 + spool * 140);
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
+      drive.update(dt, state, 8 + spool * 140, spool); // a dead engine's prop windmills, then feathers
       // Wheels up on the ground means afloat (a wheels-up runway touchdown is a crash): the floats settle into the lake,
       // rising onto the step with speed; airborne, the settle eases out.
       const target = state.grounded && !state.gearDown ? AFLOAT_DROP - AFLOAT_DRAFT * (1 - smooth(state.speed ?? 0, 6, 24)) : 0;

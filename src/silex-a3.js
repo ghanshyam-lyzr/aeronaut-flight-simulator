@@ -6,7 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { slideCanopy } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Silex A3: an original single-seat aerobatic monoplane. Metres; nose towards -Z, y up, tail +Z. A slim
@@ -111,14 +111,14 @@ export function createSilexA3() {
   const stance = mountTailSit(group, axleY, SILEX.mainZ);
   const animate = createSurfaceAnimator(surfaces, { aerobatic: true });
   let canopyOpening = 0;
+  const drive = createPropDrive([prop]);
   return {
     group: stance.root, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       stance.update(dt, type, state);
       rig.update(dt, state);
-      if (!state.crashed) prop.rotation.z += dt * (8 + spool * 155);
-      materials.disc.opacity = state.crashed ? 0 : smooth(spool, 0.2, 0.7) * 0.22;
+      drive.update(dt, state, 8 + spool * 155, spool); // a dead engine's prop windmills, then feathers
       canopyOpening = slideCanopy(canopy, canopyOpening, state, dt, SILEX.slide);
       animate(dt, state);
     },

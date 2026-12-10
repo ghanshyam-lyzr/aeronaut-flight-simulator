@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition } from './fleet-models.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Orsino R70: an original 70-seat regional jet. Metres; nose towards -Z, y up, tail +Z. A long pointed
@@ -138,13 +138,14 @@ export function createOrsinoR70() {
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces, { slats: kit.slats });
   let spoilerPosition = 0, reverserOpen = 0;
+  const drive = createPropDrive(engines.map(e => e.fan), { feather: false });
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
     update(dt, throttle = 0.72, state = {}) {
       const spool = clamp(state.spool ?? throttle, 0, 1);
       rig.update(dt, state);
       gear.update(dt, state);
-      for (const { fan } of engines) fan.rotation.z += dt * (12 + spool * 95);
+      drive.update(dt, state, 12 + spool * 95); // a dead engine's fan winds down to a windmill
       reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
       for (const { sleeve, travel } of engines) sleeve.position.z = reverserOpen * travel;
       spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);

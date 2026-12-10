@@ -330,3 +330,36 @@ export function createRetractableGear(legs, doors = []) {
     get position() { return position; },
   };
 }
+
+/**
+ * Engine-out rotors. Engines are numbered from the left wingtip to the right (src/systems.js), so each rotor is matched
+ * to its engine by its x position. A dead engine's rotor winds down to a windmill turned by the airflow; a propeller
+ * then auto-feathers after a few seconds (blades turned edge-on, `featherAxis` of each 'blade' / 'blade tip' mesh) and
+ * stops. Each propeller's blur disc gets its own material so a stopped one shows no blur beside a running one.
+ * state.engines is the per-engine running flags (missing: all running).
+ */
+export function createPropDrive(rotors, { feather = true, featherAxis = 'x', dirs = rotors.map(() => 1), disc = 0.22 } = {}) {
+  const rank = rotors.map((_, i) => i).sort((a, b) => rotors[a].position.x - rotors[b].position.x), engineOf = [];
+  rank.forEach((rotor, engine) => { engineOf[rotor] = engine; });
+  const runs = rotors.map(() => ({ running: 1, feathered: 0, deadFor: 0 }));
+  const discs = rotors.map(r => { const d = r.getObjectByName('prop disc'); if (d) d.material = d.material.clone(); return d; });
+  const blades = rotors.map(r => { const list = []; r.traverse(o => { if (o.isMesh && /^blade( tip)?$/.test(o.name)) list.push({ mesh: o, pitch: o.rotation[featherAxis] }); }); return list; });
+  return {
+    update(dt, state, liveRate, spool = 1) {
+      rotors.forEach((rotor, i) => {
+        const run = runs[i], dead = state.engines ? state.engines[engineOf[i]] === false : false;
+        run.deadFor = dead ? run.deadFor + dt : 0;
+        if ((state.flightTime ?? 1) < 0.05) { run.running = dead ? 0 : 1; run.feathered = dead && feather ? 1 : 0; }
+        run.running += clamp((dead ? 0 : 1) - run.running, -dt / 3, dt / 1.5);
+        if (feather) run.feathered += clamp((dead && run.deadFor > 4 ? 1 : 0) - run.feathered, -dt / 2, dt / 2);
+        const windmill = Math.min(liveRate, 1.5 + (state.speed ?? 0) * 0.12) * (1 - run.feathered);
+        if (!state.crashed) rotor.rotation.z += dt * mix(windmill, liveRate, run.running) * dirs[i];
+        for (const { mesh, pitch } of blades[i]) mesh.rotation[featherAxis] = mix(pitch, Math.sign(pitch || 1) * 1.45, run.feathered);
+        if (discs[i]) discs[i].material.opacity = state.crashed ? 0 : THREE.MathUtils.smoothstep(spool, 0.2, 0.7) * disc * run.running;
+      });
+    },
+    running(i) { return runs[i].running; },
+    feathered(i) { return runs[i].feathered; },
+  };
+}
+
