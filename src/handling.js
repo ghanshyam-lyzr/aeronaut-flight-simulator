@@ -256,7 +256,7 @@ export function gustLift(airspeedChange, airspeed) {
  * Translational lift: extra rotor lift (a fraction of hover lift) once a rotorcraft moves through clean air instead
  * of its own downwash. The Corvara V2's wing adds more on top. Arcade tuning.
  */
-export const TRANSLATIONAL_LIFT = Object.freeze({ helicopter: 0.12, transport: 0.1, tandem: 0.1, tiltrotor: 0.3 });
+export const TRANSLATIONAL_LIFT = Object.freeze({ helicopter: 0.12, transport: 0.1, tandem: 0.1, tiltrotor: 0.3, airship: 0.08 });
 
 /** A rotorcraft's translational-lift gain; fixed-wing types have none. */
 export function translationalLift(type) {

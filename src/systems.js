@@ -7,13 +7,13 @@
 export const ENDURANCE_HOURS = Object.freeze({
   ultralight: 2, gyro: 2.5, motorglider: 4, glider: 10, trainer: 4.5, bush: 5, biplane: 2.5, aerobatic: 2, racer: 2, canard: 5,
   utility: 6, pushpull: 5, twin: 5, warbird: 2.5, commuter: 5, jet: 4, cityliner: 5, regional: 5, airliner: 6,
-  widebody: 12, cargo: 8, fighter: 1.5, interceptor: 1.2, helicopter: 2.5, transport: 3, tandem: 3, tiltrotor: 3, jettrainer: 2,
+  widebody: 12, cargo: 8, fighter: 1.5, interceptor: 1.2, helicopter: 2.5, transport: 3, tandem: 3, tiltrotor: 3, jettrainer: 2, airship: 30,
 });
 /** Best glide ratio per type (distance per height), the basis of the glide range ring. */
 export const GLIDE_RATIO = Object.freeze({
   motorglider: 19, glider: 40, ultralight: 7, gyro: 3, trainer: 9, bush: 8, biplane: 7, aerobatic: 8, racer: 10, canard: 11,
   utility: 9, pushpull: 10, twin: 10, warbird: 9, commuter: 13, jet: 15, cityliner: 15, regional: 16, airliner: 17,
-  widebody: 18, cargo: 15, fighter: 8, interceptor: 7, helicopter: 4, transport: 4, tandem: 4, tiltrotor: 5, jettrainer: 12,
+  widebody: 18, cargo: 15, fighter: 8, interceptor: 7, helicopter: 4, transport: 4, tandem: 4, tiltrotor: 5, jettrainer: 12, airship: 3,
 });
 /**
  * Engines per type as their lateral arms (−1 the left wingtip side, +1 the right): one engine sits on the centreline.

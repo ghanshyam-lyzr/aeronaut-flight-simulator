@@ -1231,7 +1231,7 @@ function updateUI(time){
  const terrain=terrainView=terrainAlert.update(s,flight.type,activities.finished);
  const reminder=altitudeReminder.update(s,{suspended:paused||dialog.open||document.hidden,finished:activities.finished});
  const reminderNotice=altitudeReminderNotice(reminder,settings.units);altitudeControls?.refresh();
- let notice='';if(stalled)notice='STALL · Add power and regain airspeed';else if(terrain.level!=='clear')notice=terrainNotice(terrain.level,h);else if(overspeed)notice=OVERSPEED_NOTICE;else if(reminderNotice)notice=reminderNotice;else if(s.grounded&&!h&&s.brake>0.02)notice='Wheel brakes on · release to roll';else if(s.grounded&&landing.status==='idle')notice=h?'On the ground · Raise collective to lift vertically':'On the ground · Add power and pitch up to take off';
+ let notice='';if(stalled)notice=flight.type.noEngine?'STALL · Lower the nose and regain airspeed':'STALL · Add power and regain airspeed';else if(terrain.level!=='clear')notice=terrainNotice(terrain.level,h);else if(overspeed)notice=OVERSPEED_NOTICE;else if(reminderNotice)notice=reminderNotice;else if(s.grounded&&!h&&s.brake>0.02)notice='Wheel brakes on · release to roll';else if(aerotow.phase==='towing')notice=s.grounded?'On tow · The tug pulls you down the runway: ease the stick back near 41 kt':'On tow · Keep the tug just above the nose · Y releases the rope';else if(s.grounded&&landing.status==='idle')notice=h?'On the ground · Raise collective to lift vertically':flight.type.noEngine?'Gliding · No engine: land straight ahead':'On the ground · Add power and pitch up to take off';
  if(activities.finished)notice='';
  const overspeedShown=notice===OVERSPEED_NOTICE;
  $('altitude-notice-ack').hidden=!reminderNotice||notice!==reminderNotice;
