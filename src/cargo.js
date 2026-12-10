@@ -78,7 +78,7 @@ export function createCargo() {
   // ── High wing: flaps and ailerons, de-icing boots, olive tips; four nacelles slung under it ────────────────────────
   const half = D.span / 2, rotors = [];
   for (const side of [-1, 1]) {
-    const wing = { thick: 0.15, camber: 0.02, side, section: t => ({ x: mix(0, half, t), y: D.wingY + 0.1 * t, z: D.rootLE + t * (D.tipLE - D.rootLE), chord: mix(D.rootChord, D.tipChord, t) }) };
+    const wing = { thick: 0.15, camber: 0.02, fowler: 0.55, side, section: t => ({ x: mix(0, half, t), y: D.wingY + 0.1 * t, z: D.rootLE + t * (D.tipLE - D.rootLE), chord: mix(D.rootChord, D.tipChord, t) }) };
     liftingSurface(wing, [['flap', 0.07, 0.6], ['aileron', 0.62, 0.96, side]], materials.paint, materials.paint, 0.72);
     part(surfaceGeometry({ ...wing, thick: 0.156 }, 0.07, 1, 0, 0.08, 16, 12), materials.metal);
     part(surfaceGeometry({ ...wing, thick: 0.157 }, 0.965, 1, 0, 1, 2, 24), materials.accent);

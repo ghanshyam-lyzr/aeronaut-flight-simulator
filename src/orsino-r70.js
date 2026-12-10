@@ -66,10 +66,10 @@ export function createOrsinoR70() {
   const half = ORSINO.span / 2, spoilers = [];
   for (const side of [-1, 1]) {
     const chord = t => t < 0.3 ? mix(4.6, 2.9, t / 0.3) : mix(2.9, 1.2, (t - 0.3) / 0.7);
-    const wing = { thick: 0.12, camber: 0.02, side, section: t => ({ x: mix(0.9, half, t), y: ORSINO.wingY + t * 0.75, z: ORSINO.wingLE + t * ORSINO.sweep, chord: chord(t) }) };
+    const wing = { thick: 0.12, camber: 0.02, fowler: 0.7, side, section: t => ({ x: mix(0.9, half, t), y: ORSINO.wingY + t * 0.75, z: ORSINO.wingLE + t * ORSINO.sweep, chord: chord(t) }) };
     liftingSurface(wing, [['flap', 0.06, 0.6], ['aileron', 0.63, 0.94, side]], materials.paint, materials.paint, 0.74);
     spoilers.push(kit.spoiler(wing, 0.14, 0.5, 0.52, 0.72, materials.paint, well));
-    part(surfaceGeometry({ ...wing, thick: 0.126 }, 0.08, 1, 0, 0.08, 16, 12), materials.metal); // leading-edge slats
+    kit.slat(wing, 0.08, 0.5, 0.08, materials.paint); kit.slat(wing, 0.52, 0.97, 0.08, materials.paint); // leading-edge slats
     const tip = wing.section(1);
     part(surfaceGeometry({ thick: 0.1, vertical: true, side, section: t => ({ x: half + 0.05 + t * 0.12, y: tip.y + 0.02 + t * 1.4, z: tip.z + 0.1 + t * 0.95, chord: mix(tip.chord * 0.95, 0.5, t) }) }, 0, 1, 0, 1, 6, 20), materials.accent);
     for (const t of [0.2, 0.38, 0.56]) { // flap-track fairings
@@ -134,7 +134,7 @@ export function createOrsinoR70() {
 
   addLiveryDecals(kit, group, { registration: type.registration, title: 'ORSINO', emblem: { color: '#1e2f57', ring: '#ef7b5c', letter: 'O' }, color: '#1e2f57', marks: [{ text: 'registration', z: 11.6, height: 0.6, angle: -0.1 }, { text: 'title', z: -6.5, height: 1.1, angle: 0.62 }, { text: 'emblem', fin: { x: 0.21, y: 3.1, z: 13.7, height: 1.5 } }] });
   batchStaticMeshes(group);
-  const animate = createSurfaceAnimator(surfaces);
+  const animate = createSurfaceAnimator(surfaces, { slats: kit.slats });
   let spoilerPosition = 0, reverserOpen = 0;
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
