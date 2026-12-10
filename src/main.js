@@ -10,6 +10,7 @@ import { createIcons, Clapperboard, Plane, SlidersHorizontal, Maximize, Minimize
 import { createWorld } from './world.js';
 import { worldWorkers } from './world-workers.js';
 import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
+import { runProbe, probePanel, probeStyles } from './perf-probe.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { Aerotow, createTowView } from './aerotow.js';
 import { loadAircraftTheme, saveAircraftTheme } from './aircraft-theme-storage.js';
@@ -1400,6 +1401,23 @@ if(query.has('mission')&&missionById(query.get('mission'))){if(!catalogAvailabil
 if(query.has('daily'))startDaily();
 if(query.has('lesson')){const l=LESSONS.find(m=>String(m.lesson)===query.get('lesson'));if(l)startMission(l.id);}
 if(menuFirst)openMainMenu();
+// The frame-time probe (src/perf-probe.js; ?probe runs it after loading): three fixed views timed on this machine's
+// GPU, and what each part of the world costs in them, in a panel; resolves to the numbers.
+let probing=null;
+function probe(){
+ if(probing)return probing;
+ probeStyles();const status=document.createElement('div');status.className='probe-status';status.textContent='Measuring…';document.body.append(status);
+ if(menuState.open)closeMainMenu();world.finish();resolution.setBase(qualityRatio(settings.quality),settings.quality);
+ const drawn=()=>renderer.info.render.frame;
+ const settle=async()=>{for(let k=0;k<3;k++){const f=drawn();sceneDirty=true;for(let i=0;i<600&&drawn()===f;i++)await new Promise(r=>requestAnimationFrame(r));if(k===1)world.finish();}};
+ probing=runProbe({renderer,scene,camera,quality:settings.quality,place:(x,y,z,h)=>window.aeronaut.place(x,y,z,h),settle,
+  extra:()=>[['Airfields',world.airports.map(f=>f.group).filter(Boolean)],['Aircraft',[aircraft.group]]],onProgress:t=>{status.textContent=`Measuring · ${t}`;}})
+  .then(result=>{status.remove();document.body.append(probePanel(result));console.info('Aeronaut probe',JSON.stringify(result));probing=null;return result;},
+   error=>{status.textContent=`Probe failed: ${error.message}`;probing=null;throw error;});
+ return probing;
+}
+window.aeronaut.probe=probe;
+if(query.has('probe'))setTimeout(()=>probe().catch(()=>{}),1500);
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
 Object.assign(window.aeronaut,{showroom:{open:id=>{if(menuState.open)showroom.open(id);return showroom.isOpen();},select:id=>showroom.select(id),close:()=>showroom.close(),photographed:()=>showroom.photographed()},replay:{open:openReplay,close:()=>replay.close(),active:()=>replay.active,camera:id=>replay.setCamera(id),seek:t=>replay.seek(t),play:on=>replay.setPlaying(on),duration:()=>recorder.duration,time:()=>replay.time},openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),dropOnMap:(x,z,heading)=>worldMap.dropAt(x,z,heading),missionOnMap:id=>worldMap.showMission(id),mapLayer:(name,on)=>worldMap.layer(name,on),mapMode:()=>worldMap.mode(),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
