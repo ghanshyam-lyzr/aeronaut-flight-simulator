@@ -1,12 +1,12 @@
 // Shore hamlets, as pure data: for the lakeside villages whose shore lies too
-// far from their centre for a quay (Port Serein and Bellarive on Lac Serein), a
+// far from their centre for a quay (Bellarive on Lac Serein; Port Serein's gave way to its lakefront, port-serein.js), a
 // handful of houses on the shore nearest the village, a jetty straight out over
 // the water and a couple of boats at its end. world.js builds the houses with
 // the kit; village-scenery.js draws the jetty and boats; the planters keep off.
 import { groundHeight, hash } from './terrain.js';
 import { VILLAGES, WATER_LEVEL } from './regions.js';
 
-export const SHORE = Object.freeze({ villages: Object.freeze([7, 8]), houses: 7, spacing: 22, jetty: Object.freeze([30, 90]), reach: 2200 });
+export const SHORE = Object.freeze({ villages: Object.freeze([8]), houses: 7, spacing: 22, jetty: Object.freeze([30, 90]), reach: 2200 });
 
 /** The nearest shore to (cx, cz) within `reach`, with open water beyond: { x, z, dir: [toward the water] } or null. */
 export function nearestShore(cx, cz, reach = SHORE.reach) {
