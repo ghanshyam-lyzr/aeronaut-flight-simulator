@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tiltrotor as type } from './tiltrotor-type.js';
+import { aircraftType } from './fleet.js';
 import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
@@ -146,7 +147,8 @@ export function createTiltrotor() {
 }
 
 /** Camera-local deck: airspeed, altitude and VSI, with collective, rotor speed and nacelle angle. */
-export function createTiltrotorCockpit() {
+export function createTiltrotorCockpit(id = 'tiltrotor') {
+  const type = aircraftType(id), airship = id === 'airship';
   const cockpit = new THREE.Group(); cockpit.name = `${type.name} — cockpit`;
   const ink = new THREE.MeshStandardMaterial({ color: palette.ink, roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: palette.metal, roughness: 0.3, metalness: 0.65 });
   const panel = new THREE.Group(); cockpit.add(panel);
@@ -174,8 +176,8 @@ export function createTiltrotorCockpit() {
       const x = 28 + i * 333; ctx.textAlign = 'left'; ctx.fillStyle = palette.muted; ctx.font = '24px "DM Sans", sans-serif'; ctx.fillText(label, x, 105);
       ctx.fillStyle = palette.shell; ctx.font = '500 74px "Barlow Condensed", sans-serif'; ctx.fillText(String(values[i]), x, 197);
     });
-    ctx.fillStyle = palette.muted; ctx.font = '25px "DM Sans", sans-serif'; ctx.fillText(`COLL ${values[3]}%    NR ${values[4]}%    NACELLES ${values[5]}°`, 28, 267);
-    ctx.fillStyle = palette.signal; ctx.font = '23px "DM Sans", sans-serif'; ctx.fillText(`${Math.round(type.flight.hoverCollective * 100)}% HOVER   ·   W TILTS THE NACELLES FORWARD`, 28, 326);
+    ctx.fillStyle = palette.muted; ctx.font = '25px "DM Sans", sans-serif'; ctx.fillText(`COLL ${values[3]}%    NR ${values[4]}%    ${airship ? 'PROPS' : 'NACELLES'} ${values[5]}°`, 28, 267);
+    ctx.fillStyle = palette.signal; ctx.font = '23px "DM Sans", sans-serif'; ctx.fillText(`${Math.round(type.flight.hoverCollective * 100)}% HOVER   ·   ${airship ? 'W SWIVELS THE PROPELLERS FORWARD' : 'W TILTS THE NACELLES FORWARD'}`, 28, 326);
     texture.needsUpdate = true;
   };
   return cockpit;
