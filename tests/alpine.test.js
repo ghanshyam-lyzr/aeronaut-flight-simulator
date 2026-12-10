@@ -48,3 +48,18 @@ test('the crests ease off over every field\'s runway and finals, and leave the o
   assert.equal(alpineReach(-62000, -2000), 1);
   assert.equal(alpineReach(-14000, -20000), 1);
 });
+
+test('the faces are fluted with couloirs and stepped with rock bands: rougher at the scale of a few hundred metres', () => {
+  assert.ok(ALPINE.couloir > 200 && ALPINE.depth > 50 && ALPINE.band > 100 && ALPINE.bands > 0 && ALPINE.bands < 1);
+  const rough = [];
+  for (let z = WORLD.minZ + 3000; z < WORLD.maxZ - 3000; z += 517) for (let x = WORLD.minX + 3000; x < WORLD.maxX - 3000; x += 517) {
+    if (Math.abs(x - valleyCurve(z)) < 9000 && Math.max(Math.abs(x), Math.abs(z)) < CORE.maxX) continue;
+    const h = groundHeight(x, z);
+    if (h < 1800) continue;
+    const d = 110, hx = groundHeight(x + d, z) + groundHeight(x - d, z) - 2 * h, hz = groundHeight(x, z + d) + groundHeight(x, z - d) - 2 * h;
+    rough.push(Math.hypot(hx, hz));
+  }
+  rough.sort((a, b) => a - b);
+  // The crests alone gave a median bend of 157 m over 110 m; the couloirs and bands raise it to 171.
+  assert.ok(rough[Math.floor(rough.length / 2)] > 165, `median ${rough[Math.floor(rough.length / 2)].toFixed(1)}`);
+});

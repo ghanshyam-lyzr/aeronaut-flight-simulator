@@ -43,16 +43,17 @@ test('the world is 140.8 km square, four times the original, with the original a
 
 test('the original 70.4 km world matches its recorded heights, bit for bit, outside the new passes and the Vérane', () => {
   // Recorded from the height function over the same 200 m grid, leaving out the Vérane's channel and lake
-  // (nearRiver), which were cut into Val Verdance later. Re-recorded once, deliberately, when the original
-  // world's ranges gained their alpine crests (terrain.js ALPINE); its valley is pinned on its own below.
+  // (nearRiver), which were cut into Val Verdance later. Re-recorded deliberately when the original world's
+  // ranges gained their alpine crests (terrain.js ALPINE), and again for their couloirs and rock bands; its
+  // valley is pinned on its own (world-regions.test.js).
   let sum = 0, sq = 0, n = 0;
   grid(CORE.minX, CORE.maxX, CORE.minZ, CORE.maxZ, 200, (x, z) => {
     if (outerBoxes.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) || nearRiver(x, z)) return;
     const h = groundHeight(x, z); sum += h; sq += h * h * 1e-3; n++;
   });
   assert.equal(n, 117020);
-  assert.equal(sum, 258811541.98984024);
-  assert.equal(sq, 787634983.8874476);
+  assert.equal(sum, 256887134.10778454);
+  assert.equal(sq, 775679040.0989274);
   // Every field keeps its graded runway; the five original fields keep their positions and elevations.
   for (const a of AIRPORTS) for (let along = 0; along <= a.runwayLength; along += 50) for (const cross of [-a.runwayWidth / 2, 0, a.runwayWidth / 2]) {
     const p = runwayPoint(along, cross, a);

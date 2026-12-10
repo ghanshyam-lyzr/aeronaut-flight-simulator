@@ -22,7 +22,13 @@ function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
  * by valley[1]; only on ground between `low` and `high` metres and above; `relief` metres from the lowest gullies to
  * the sharpest crests.
  */
-export const ALPINE = Object.freeze({ edge: 4000, valley: Object.freeze([5700, 8500]), low: 950, high: 1750, relief: 1300, approach: 9000, guard: Object.freeze([1500, 3500]) });
+export const ALPINE = Object.freeze({ edge: 4000, valley: Object.freeze([5700, 8500]), low: 950, high: 1750, relief: 1300, approach: 9000, guard: Object.freeze([1500, 3500]),
+  // The faces: couloirs every `couloir` metres across the fall line, cut up to `depth` metres, and rock bands, ledges
+  // stepping down every `band` metres of height, pulled `bands` of the way to their steps; both only where the crests'
+  // own slope passes `steep` (from none to full), the gradient read `probe` metres either way.
+  // The couloirs are laid out from a lattice every `lattice` metres, each point with its own phase, blended between the
+  // four round a point: measured from far-off coordinates, a turn of the fall line would sweep them into jitter.
+  couloir: 330, depth: 130, band: 180, bands: .6, steep: Object.freeze([.25, .8]), probe: 90, lattice: 600 });
 // Every field's (and surveyed site's) runway and finals, `approach` metres out either way: the crests ease off within
 // ALPINE.guard of them, so no final gains a new wall.
 const GUARDED = [...GRADED_AIRPORTS.map(g => g.airport), ...AIRPORT_SITES.filter(s => !GRADED_AIRPORTS.some(g => g.airport.id === s.id))]
@@ -42,6 +48,37 @@ function approachGuard(x, z) {
 function alpineCrest(x, z) {
   const r1 = ridge(x * .00085 + 21, z * .00085 + 37), r2 = ridge(x * .0019 + 5, z * .0019 + 43), r3 = ridge(x * .0041 + 29, z * .0041 + 3);
   return r1 * r1 * .55 + r1 * r2 * r2 * .3 + r2 * r3 * r3 * .15 - .3;
+}
+/** The crests' broad shape (their two lower octaves), whose fall line the couloirs follow. */
+function alpineBroad(x, z) {
+  const r1 = ridge(x * .00085 + 21, z * .00085 + 37), r2 = ridge(x * .0019 + 5, z * .0019 + 43);
+  return r1 * r1 * .55 + r1 * r2 * r2 * .3;
+}
+/**
+ * The height the crests add at (x, z) on ground `h` high, `alpine` of the way in: the crest, couloirs cut down its
+ * faces along their fall lines, and its steep high ground stepped into rock bands.
+ */
+function alpineFace(x, z, h, alpine) {
+  const A = ALPINE, e = A.probe, gx = (alpineBroad(x + e, z) - alpineBroad(x - e, z)) / (2 * e), gz = (alpineBroad(x, z + e) - alpineBroad(x, z - e)) / (2 * e);
+  const g = Math.sqrt(gx * gx + gz * gz) + 1e-9, steep = smooth(A.steep[0], A.steep[1], g * A.relief) * alpine;
+  let lift = alpine * alpineCrest(x, z) * A.relief;
+  if (steep > 0) {
+    // Across the fall line, wandering a little, a narrow groove every `couloir` metres.
+    const wander = (noise(x * .0031 + 13, z * .0031 + 19) - .5) * A.couloir * 1.5, u = x / A.lattice, v = z / A.lattice, i = Math.floor(u), j = Math.floor(v);
+    const su = smooth(0, 1, u - i), sv = smooth(0, 1, v - j);
+    // Each point's own grooves hold most of the ground round it (weights to the fourth power), so they stay crisp
+    // and only jog where two points' meet.
+    let groove = 0, total = 0;
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+      const across = ((x - (i + a) * A.lattice) * gz - (z - (j + b) * A.lattice) * gx) / g + wander + hash(i + a + 701, j + b + 709) * A.couloir;
+      const w0 = (a ? su : 1 - su) * (b ? sv : 1 - sv), w = w0 * w0 * w0 * w0 + 1e-6;
+      groove += w * smooth(.72, .98, 1 - Math.abs(Math.sin(across * Math.PI / A.couloir))); total += w;
+    }
+    lift -= groove / total * A.depth * steep;
+    const f = (h + lift) / A.band, stepped = (Math.floor(f) + smooth(.55, 1, f - Math.floor(f))) * A.band;
+    lift += (stepped - h - lift) * A.bands * steep;
+  }
+  return lift;
 }
 
 const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K, lakes: M, icecap: I } = SHAPES;
@@ -387,7 +424,7 @@ export function referenceHeight(x, z) {
   // Sharp alpine crests on the high ground, away from the original valley.
   let alpine = smooth(ALPINE.low, ALPINE.high, h) * alpineSpread(x, z, dist);
   if (alpine > 0) alpine *= approachGuard(x, z);
-  if (alpine > 0) h += alpine * alpineCrest(x, z) * ALPINE.relief;
+  if (alpine > 0) h += alpineFace(x, z, h, alpine);
   // Val Verdance: a broad meadow floor between the western ranges.
   // (The cheap tests ahead of each region skip work whose weight would be zero;
   // the GLSL twin computes it anyway and gets the same height.)
@@ -746,6 +783,30 @@ ${CARVED.map((route, i) => glslCorridor(route, i)).join('\n')}
 ${OUTER_CARVED.map((route, i) => glslCorridor(route, i, 'groundOuterCorridor')).join('\n')}
 ${glslOuter}
 ${glslRiver()}
+float groundAlpineBroad(float x, float z) {
+  float r1 = groundRidge(x * .00085 + 21., z * .00085 + 37.), r2 = groundRidge(x * .0019 + 5., z * .0019 + 43.);
+  return r1 * r1 * .55 + r1 * r2 * r2 * .3;
+}
+float groundAlpineFace(float x, float z, float h, float alpine) {
+  float r1 = groundRidge(x * .00085 + 21., z * .00085 + 37.), r2 = groundRidge(x * .0019 + 5., z * .0019 + 43.), r3 = groundRidge(x * .0041 + 29., z * .0041 + 3.);
+  float gx = (groundAlpineBroad(x + ${v(ALPINE.probe)}, z) - groundAlpineBroad(x - ${v(ALPINE.probe)}, z)) / ${v(2 * ALPINE.probe)};
+  float gz = (groundAlpineBroad(x, z + ${v(ALPINE.probe)}) - groundAlpineBroad(x, z - ${v(ALPINE.probe)})) / ${v(2 * ALPINE.probe)};
+  float g = sqrt(gx * gx + gz * gz) + 1e-9, steep = groundSmooth(${v(ALPINE.steep[0])}, ${v(ALPINE.steep[1])}, g * ${v(ALPINE.relief)}) * alpine;
+  float lift = alpine * (r1 * r1 * .55 + r1 * r2 * r2 * .3 + r2 * r3 * r3 * .15 - .3) * ${v(ALPINE.relief)};
+  if (steep > 0.) {
+    float wander = (groundNoise(x * .0031 + 13., z * .0031 + 19.) - .5) * ${v(ALPINE.couloir * 1.5)}, u = x / ${v(ALPINE.lattice)}, w = z / ${v(ALPINE.lattice)}, i = floor(u), j = floor(w);
+    float su = groundSmooth(0., 1., u - i), sv = groundSmooth(0., 1., w - j), groove = 0., total = 0.;
+${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => `    {
+      float across = ((x - (i + ${a}.) * ${v(ALPINE.lattice)}) * gz - (z - (j + ${b}.) * ${v(ALPINE.lattice)}) * gx) / g + wander + groundHash(i + ${a + 701}., j + ${b + 709}.) * ${v(ALPINE.couloir)};
+      float w0 = ${a ? 'su' : '(1. - su)'} * ${b ? 'sv' : '(1. - sv)'}, wk = w0 * w0 * w0 * w0 + 1e-6;
+      groove += wk * groundSmooth(.72, .98, 1. - abs(sin(across * ${v(Math.PI / ALPINE.couloir)}))); total += wk;
+    }`).join('\n')}
+    lift -= groove / total * ${v(ALPINE.depth)} * steep;
+    float f = (h + lift) / ${v(ALPINE.band)}, stepped = (floor(f) + groundSmooth(.55, 1., f - floor(f))) * ${v(ALPINE.band)};
+    lift += (stepped - h - lift) * ${v(ALPINE.bands)} * steep;
+  }
+  return lift;
+}
 float groundHeight(float x, float z) {
   float curve = sin(z * .00028) * 480. + sin(z * .00074) * 170.;
   float dist = abs(x - curve + (groundNoise(x * .00055, z * .00055) - .5) * 230.);
@@ -766,10 +827,7 @@ ${GUARDED.map(a => `    {
     }`).join('\n')}
     alpine *= guard;
   }
-  if (alpine > 0.) {
-    float r1 = groundRidge(x * .00085 + 21., z * .00085 + 37.), r2 = groundRidge(x * .0019 + 5., z * .0019 + 43.), r3 = groundRidge(x * .0041 + 29., z * .0041 + 3.);
-    h += alpine * (r1 * r1 * .55 + r1 * r2 * r2 * .3 + r2 * r3 * r3 * .15 - .3) * ${v(ALPINE.relief)};
-  }
+  if (alpine > 0.) h += groundAlpineFace(x, z, h, alpine);
   float westCurve = ${v(W.x)} + sin(z * ${v(W.f1)} + ${v(W.p1)}) * ${v(W.a1)} + sin(z * ${v(W.f2)}) * ${v(W.a2)} + groundSmooth(${v(W.bendFrom)}, ${v(W.bendTo)}, z) * ${v(W.bend)};
   float westOffset = abs(x - westCurve + (groundNoise(x * .0006 + 7., z * .0006 + 3.) - .5) * 700.);
   float westWeight = (1. - groundSmooth(${v(W.floor)}, ${v(W.wall)}, westOffset)) * groundSmooth(${v(W.head)}, ${v(W.headTop)}, z);
