@@ -105,6 +105,8 @@ export function createCrashEffects(scene, heightAt = () => 0) {
     get counts() { return { smoke: smoke.pool.filter(p => p.live).length, fire: fire.pool.filter(p => p.live).length, resting: debris.filter(d => d.rest).length }; },
     debrisPositions() { return debris.map(d => d.p.clone()); },
     trigger, clear,
+    /** Moves the burning wreck (the fire and fresh smoke) to where the main wreckage slid to (src/airframe-breakup.js). */
+    follow(position) { if (active && position) { wreck.x = position.x; wreck.z = position.z; wreck.y = groundAt(wreck.x, wreck.z); } },
     /** Pixels per metre at unit distance (viewport height / (2 tan(fov / 2))), so particle sizes are in metres. */
     setScale(value) { smoke.points.material.uniforms.scale.value = fire.points.material.uniforms.scale.value = value; },
     /** Advances the effects; arms on a fresh crash and clears for a new flight. `size` scales them to the airframe. */
