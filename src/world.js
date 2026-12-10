@@ -52,6 +52,7 @@ import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
 import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
 import { createTerrainShadows, TERRAIN_SHADOW } from './terrain-shadows.js';
+import { createObjectShadows, CASTER_LAYER } from './object-shadows.js';
 import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
 import { createNightSky, MOON } from './night-sky.js';
 
@@ -1417,8 +1418,26 @@ uniform vec4 terrainShadowFrame; // world min x, min z, 1 / size, 1 when worked 
 float ridgeLight(vec3 p) {
   return terrainShadowFrame.w > 0. ? texture2D(terrainShadowMap, (p.xz - terrainShadowFrame.xy) * terrainShadowFrame.z).r : 1.;
 }
+// The houses' and trees' shadows (object-shadows.js): a depth view from the sun, four taps for a soft edge.
+uniform sampler2D objectShadowMap;
+uniform mat4 objectShadowMatrix;
+uniform vec4 objectShadowParams; // on, one texel, depth bias, strength
+float objectLight(vec3 p) {
+  if (objectShadowParams.x < .5) return 1.;
+  vec4 s = objectShadowMatrix * vec4(p, 1.);
+  vec3 c = s.xyz / s.w;
+  vec2 edge = abs(c.xy * 2. - 1.);
+  if (max(edge.x, edge.y) >= 1. || c.z >= 1.) return 1.;
+  float t = objectShadowParams.y, z = c.z - objectShadowParams.z, lit = 0.;
+  lit += step(z, texture2D(objectShadowMap, c.xy + vec2(-.5, -.5) * t).r);
+  lit += step(z, texture2D(objectShadowMap, c.xy + vec2(.5, -.5) * t).r);
+  lit += step(z, texture2D(objectShadowMap, c.xy + vec2(-.5, .5) * t).r);
+  lit += step(z, texture2D(objectShadowMap, c.xy + vec2(.5, .5) * t).r);
+  // Fade out towards the map's edge, where its area ends.
+  return mix(1., 1. - objectShadowParams.w * (1. - lit * .25), 1. - smoothstep(.85, 1., max(edge.x, edge.y)));
+}
 float cloudShade(vec3 p) {
-  float mountain = 1. - ${TERRAIN_SHADOW.strength} * (1. - ridgeLight(p));
+  float mountain = (1. - ${TERRAIN_SHADOW.strength} * (1. - ridgeLight(p))) * objectLight(p);
   vec2 c = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudShadowFrame.w - p.y);
   float shade = texture2D(cloudShadowMap, (c - cloudShadowFrame.xy) * cloudShadowFrame.z).r;
   if (cloudDeck.w > 0. && p.y < cloudDeck.x) {
@@ -1431,7 +1450,7 @@ float cloudShade(vec3 p) {
 #endif
 `;
 /** Lets a standard material's sunlight be shaded by the clouds; `position` is a fragment world-position expression. */
-function shadeByClouds(material, uniforms, position) {
+function shadeByClouds(material, uniforms, position, key = '') {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous?.call(material, shader, renderer);
@@ -1444,7 +1463,17 @@ function shadeByClouds(material, uniforms, position) {
         reflectedLight.indirectDiffuse *= mix(vec3(${TERRAIN_SHADOW.shade.join(', ')}), vec3(1.), ridgeLight(${position}));
       #endif`);
   };
-  material.customProgramCacheKey = () => 'cloud-shadow:' + position;
+  material.customProgramCacheKey = () => key + 'cloud-shadow:' + position;
+}
+/** Gives a standard material's fragments their world position as vCloudWorld (instanced or not). */
+function worldPositionShader(shader) {
+  shader.vertexShader = 'varying vec3 vCloudWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vec4 cloudWorld = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      cloudWorld = instanceMatrix * cloudWorld;
+    #endif
+    vCloudWorld = (modelMatrix * cloudWorld).xyz;`);
+  shader.fragmentShader = 'varying vec3 vCloudWorld;\n' + shader.fragmentShader;
 }
 
 // Every field shares one set of materials, sized and placed in runway-local
@@ -2660,6 +2689,7 @@ export function createWorld(scene, renderer, workers = null) {
   const finish = () => {
     while (behind.length) behind.shift()();
     if (!nightLights) lightTowns();
+    objectShadows?.changed();
     grow(Infinity);
     // A flight never waits for the textures' worker: what it has not delivered yet is made here, as before.
     if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
@@ -2683,6 +2713,9 @@ export function createWorld(scene, renderer, workers = null) {
   // The mountains shade the valleys: worked out on the GPU from the clouds' height map, whenever the sun moves.
   const terrainShadows = createTerrainShadows(renderer);
   Object.assign(cloudShadows, terrainShadows.uniforms);
+  // Houses and trees cast shadows too: a sun's-eye depth map, drawn again only when the camera or the sun has moved.
+  const objectShadows = createObjectShadows(renderer, scene);
+  Object.assign(cloudShadows, objectShadows.uniforms);
   const drawShadows = () => { if (quality !== 'low') shadowMap.draw(clouds.filter(cloud => !volumes.takesOver(cloud))); };
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
@@ -2700,6 +2733,39 @@ export function createWorld(scene, renderer, workers = null) {
   shadeByClouds(forest.material, cloudShadows, 'vCloudWorld');
   Object.assign(lake.material.uniforms, cloudShadows);
   const shadedByClouds = [terrainMaterial, forest.material, lake.material];
+  /**
+   * Before each draw of the houses' and trees' shadows: every tree stand and every building (the instanced walls and
+   * roofs with facade tiles) not yet among the casters joins them; the buildings' materials learn the shadows too.
+   */
+  // The trees' shadows keep their crowns' cut-outs: the atlas, cell by cell as the trees pick it (trees.js), alpha-tested.
+  const treeDepth = new THREE.MeshBasicMaterial({ map: forest.material.map, alphaTest: forest.material.alphaTest || .5, colorWrite: false, side: THREE.DoubleSide });
+  treeDepth.onBeforeCompile = shader => {
+    speciesShader(shader);
+    // The crown card's edge-on fade needs the normal, which a depth pass has not got: every card casts whole.
+    shader.fragmentShader = shader.fragmentShader.replace(/if \(vTreeTop > \.5\) diffuseColor\.a \*= [^;]*;/, '');
+  };
+  function gatherCasters() {
+    const found = [];
+    scene.traverse(object => {
+      if (!object.isMesh || object.layers.isEnabled(CASTER_LAYER)) return;
+      const building = object.isInstancedMesh && object.geometry.attributes.facade;
+      if (building || object.material === forest.material) found.push(object);
+    });
+    for (const object of found) {
+      const building = !(object.material === forest.material);
+      objectShadows.cast(object, building ? null : treeDepth);
+      const material = object.material;
+      if (!building || shadedByClouds.includes(material) || !material.isMeshStandardMaterial) continue;
+      // Each building material keeps its own program: they differ only in what their own hooks inject.
+      const key = material.customProgramCacheKey() + material.uuid, previous = material.onBeforeCompile;
+      material.onBeforeCompile = (shader, r) => { previous?.call(material, shader, r); worldPositionShader(shader); };
+      shadeByClouds(material, cloudShadows, 'vCloudWorld', key);
+      material.defines ??= {};
+      if (quality !== 'low') material.defines.CLOUD_SHADOWS = 1;
+      material.needsUpdate = true;
+      shadedByClouds.push(material);
+    }
+  }
   const landmarks = LANDMARKS.map(({ name, type, region, x, z, y }) => ({ name, type, region, position: new THREE.Vector3(x, y ?? Math.max(WATER_LEVEL, groundHeight(x, z)), z) }));
   // The towns' lights seen from afar (night-lights.js), gathered once everything is built.
   let nightLights = null;
@@ -2813,6 +2879,7 @@ export function createWorld(scene, renderer, workers = null) {
     rain.setEnabled(value !== 'low');
     volumes.setQuality(value);
     terrainShadows.setEnabled(value !== 'low');
+    objectShadows.setEnabled(value !== 'low');
     // Real reflections on Balanced and High; Performance keeps the sky-tinted water.
     reflection.setQuality(value);
     if (Boolean(lake.material.defines.WATER_REFLECTION) !== reflection.enabled) { if (reflection.enabled) lake.material.defines.WATER_REFLECTION = 1; else delete lake.material.defines.WATER_REFLECTION; lake.material.needsUpdate = true; }
@@ -2963,6 +3030,7 @@ export function createWorld(scene, renderer, workers = null) {
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
     terrainShadows.update(sunDirection, volumes.groundTexture, WORLD);
+    if (position) objectShadows.update(position, sunDirection, time, gatherCasters);
     if (skyState) nightSky.update(skyState, time, renderer.getPixelRatio());
     // Seen from above the cloud bases, the rain hangs beneath the clouds: drawn first, so they cover its tops.
     rain.mesh.renderOrder = position && position.y > RAIN_UNDER_CLOUDS ? -3 : 1;
@@ -2990,6 +3058,6 @@ export function createWorld(scene, renderer, workers = null) {
   // In a browser the main menu opens first and draws none of this: it grows a little each
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
-  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, objectShadows, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt, clouds };
 }
