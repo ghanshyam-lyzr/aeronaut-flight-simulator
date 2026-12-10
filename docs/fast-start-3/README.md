@@ -4,8 +4,8 @@
 
 Two of the dearest pieces of start-up work no longer block the first frame:
 
-- **Alpine Field's parked aircraft** (about 120 instanced models of eight types, each baked
-  from the full aircraft and drawn into card impostors) are built behind the main menu, as the
+- **Alpine Field's parked aircraft** (each type baked from the full
+  aircraft model and drawn into card impostors) are built behind the main menu, as the
   other fields already were. The menu draws only its hangar, and `world.finish()` builds whatever
   is still waiting before any flight, so every flight starts with them parked as before.
 - **The trees' atlas** (about half a second of canvas painting) is painted in a worker,
