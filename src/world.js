@@ -53,6 +53,7 @@ import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { borealMaskShader, graniteShader, borealAt, graniteAt, borealBirch, BOREAL } from './boreal.js';
+import { glacierShader, glacierAt } from './glaciers.js';
 import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
@@ -188,7 +189,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + glacierShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -279,6 +280,8 @@ function makeTerrainMaterial() {
         ground=mix(ground,snowColor,snow);
         ground=mix(ground,vec3(.40,.44,.30)*( .9+grain*.17),beach*.72);
       #endif
+      // La Calotte's outlet glaciers (glaciers.js): firn, bare blue ice, crevasses, seracs and moraines.
+      ground=glacierSurface(ground,p,slope,grain,detail,snowColor);
       diffuseColor.rgb*=ground;
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
@@ -297,6 +300,7 @@ function makeTerrainMaterial() {
         if(scree>.01)bend=mix(bend,flatBend(surfaceNormal(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.)),scree);
         if(snow>.01)bend=mix(bend,flatBend(surfaceNormal(SNOW_LAYER,p.xz,${SURFACE_TILE.snow}.))*.6,snow);
         if(beach>.01)bend=mix(bend,flatBend(surfaceNormal(SAND_LAYER,p.xz,${SURFACE_TILE.sand}.)),beach*.72);
+        bend*=1.-glacierIce*.75;
         normal=normalize(mat3(viewMatrix)*normalize(normal*mat3(viewMatrix)+bend));
       #endif
     `);
@@ -998,6 +1002,7 @@ function* plantCell(i, j) {
     const h = groundHeight(x, z);
     if (h < (w > .5 ? BOREAL.floor : 30) || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (w > 0 && graniteAt(x, z, h) > .45) continue;
+    if (glacierAt(x, z).ice > 0) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || inVauclair(x, z) || inPortSerein(x, z) || inAirportTown(x, z) || inVerdance(x, z) || inBellarive(x, z) || inSaintAubry(x, z) || inTowns(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
     if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h) || inRiver(x, z)) continue;
@@ -1019,7 +1024,7 @@ export function* plantHedgerows(i, j) {
     for (const [x, z] of spots) {
       const h = groundHeight(x, z);
       // Flat ground is the most farmable there is, so ground too high or low to farm even flat needs no slope (two more heights).
-      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z) || inRiver(x, z)) continue;
+      if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z) || inRiver(x, z) || glacierAt(x, z).ice > 0) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || inVauclair(x, z) || inPortSerein(x, z) || inAirportTown(x, z) || inVerdance(x, z) || inBellarive(x, z) || inSaintAubry(x, z) || inTowns(x, z)) continue;
       const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);
@@ -1061,7 +1066,7 @@ export function* plantGroves(i, j) {
       const h = groundHeight(x, z);
       if (canopyAt(x, z, h) < .55) continue;
       const slope = 1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16);
-      if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h) || inRiver(x, z)) continue;
+      if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h) || inRiver(x, z) || glacierAt(x, z).ice > 0) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || inVauclair(x, z) || inPortSerein(x, z) || inAirportTown(x, z) || inVerdance(x, z) || inBellarive(x, z) || inSaintAubry(x, z) || inTowns(x, z)) continue;
       if (VILLAGES.some(([cx, cz, spread]) => Math.abs(x - cx) < spread * .6 && Math.abs(z - cz) < spread * .6)) continue;
       const tree = [x, h - 2, z, .6 + hash(gi + 11, gj + 13) * .8, hash(gi + 17, gj + 19)];

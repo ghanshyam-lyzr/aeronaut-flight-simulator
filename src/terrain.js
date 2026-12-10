@@ -149,6 +149,30 @@ function corridorCut(x, z, h, route, detail) {
 
 // A glacial trough: a flat floor between walls that steepen into the mountains
 // (a U, not the corridors' V). Like a corridor it only ever lowers the ground.
+// La Calotte's outlet glaciers are cut within 2.2 half-widths of their lines.
+const OUTLET_BOX = (() => {
+  const all = I.outlets.flatMap(o => o.points), reach = Math.max(...all.map(p => p[3])) * 2.2 + 200, xs = all.map(p => p[0]), zs = all.map(p => p[1]);
+  return [Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach];
+})();
+/** The outlet glaciers' valleys: a flat floor of ice half a half-width either side of each line, walls rising beyond; the ice stands at its surface near its line. */
+function outletCut(x, z, h, detail) {
+  let best = h, fill = -1e5;
+  for (const outlet of I.outlets) {
+    const points = outlet.points;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+      const d = Math.sqrt((x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2), w = mix(a[3], b[3], t);
+      if (d >= w * 2.2) continue;
+      const u = Math.max(d / w - .5, 0);
+      const surface = mix(a[2], b[2], smooth(0, 1, t)) + detail;
+      best = Math.min(best, mix(surface + Math.min(u * u, 1.6) * I.outletRise, h, smooth(w * 1.2, w * 2.2, d)));
+      fill = Math.max(fill, surface - smooth(I.outletFill[0], I.outletFill[1], d / w) * I.outletDrop - smooth(I.outletFill[1], 1.2, d / w) * 1e4);
+    }
+  }
+  return Math.max(best, fill);
+}
+
 function troughCut(x, z, h, detail) {
   let best = h;
   const points = T.points;
@@ -225,6 +249,8 @@ function outerHeight(x, z, h) {
       h = mix(h, Math.max(dome, h - I.bury), weight);
     }
   }
+  // Its outlet glaciers, pouring through the gaps in its walls.
+  if (x > OUTLET_BOX[0] && x < OUTLET_BOX[2] && z > OUTLET_BOX[1] && z < OUTLET_BOX[3]) h = outletCut(x, z, h, (noise(x * .004 + 451, z * .004 + 457) - .5) * 8);
   // Mer d'Aurin: a coastal plain along the north shore, the sea bed and its islands.
   if (z > S.north - 700) {
     const north = smooth(S.north, S.northFull, z + (noise(x * .0007 + 97, z * .0007 + 11) - .5) * 1400), e = seaDistance(x, z) + (noise(x * .0004 + 13, z * .0004 + 29) - .5) * .16;
@@ -464,6 +490,16 @@ float groundTroughSegment(float x, float z, float h, float detail, float ax, flo
   float d = length(vec2(x - ax - dx * t, z - az - dz * t)), w = mix(aw, bw, t), u = max(d / w - .5, 0.);
   return mix(mix(ay, by, groundSmooth(0., 1., t)) + detail + min(u * u, 1.6) * ${v(T.rise)}, h, groundSmooth(w * 1.2, w * 2.2, d));
 }
+float groundOutletSegment(float x, float z, float h, float detail, float ax, float az, float ay, float aw, float bx, float bz, float by, float bw) {
+  float dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0., 1.);
+  float d = length(vec2(x - ax - dx * t, z - az - dz * t)), w = mix(aw, bw, t), u = max(d / w - .5, 0.);
+  return mix(mix(ay, by, groundSmooth(0., 1., t)) + detail + min(u * u, 1.6) * ${v(I.outletRise)}, h, groundSmooth(w * 1.2, w * 2.2, d));
+}
+float groundOutletFill(float x, float z, float detail, float ax, float az, float ay, float aw, float bx, float bz, float by, float bw) {
+  float dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0., 1.);
+  float d = length(vec2(x - ax - dx * t, z - az - dz * t)), w = mix(aw, bw, t);
+  return mix(ay, by, groundSmooth(0., 1., t)) + detail - groundSmooth(${v(I.outletFill[0])}, ${v(I.outletFill[1])}, d / w) * ${v(I.outletDrop)} - groundSmooth(${v(I.outletFill[1])}, 1.2, d / w) * 10000.;
+}
 float groundOuter(float x, float z, float h) {
   if (z > 56000.) h += groundSmooth(56000., 62000., z) * (1. - groundSmooth(1000., 5500., abs(x - (sin(z * .00028) * 480. + sin(z * .00074) * 170.)))) * 900.;
   if (x > 27000.) {
@@ -517,6 +553,12 @@ ${FLOWS.map(([ux, uz, length, width, thick]) => `      {
       float dome = ${v(I.top)} - ${v(I.top - I.rim)} * (reach * reach) + (groundFbm(x * .0005 + 431., z * .0005 + 433.) - .5) * 70. + (groundNoise(x * .004 + 439., z * .004 + 443.) - .5) * 6.;
       h = mix(h, max(dome, h - ${v(I.bury)}), weight);
     }
+  }
+  if (x > ${v(OUTLET_BOX[0])} && x < ${v(OUTLET_BOX[2])} && z > ${v(OUTLET_BOX[1])} && z < ${v(OUTLET_BOX[3])}) {
+    float detail = (groundNoise(x * .004 + 451., z * .004 + 457.) - .5) * 8.;
+    float best = h, fill = -1e5;
+${I.outlets.flatMap(o => o.points.slice(0, -1).map(([ax, az, ay, aw], k) => { const [bx, bz, by, bw] = o.points[k + 1], args = `${v(ax)}, ${v(az)}, ${v(ay)}, ${v(aw)}, ${v(bx)}, ${v(bz)}, ${v(by)}, ${v(bw)}`; return `    best = min(best, groundOutletSegment(x, z, h, detail, ${args}));\n    fill = max(fill, groundOutletFill(x, z, detail, ${args}));`; })).join('\n')}
+    h = max(best, fill);
   }
   if (z > ${v(S.north - 700)}) {
     float north = groundSmooth(${v(S.north)}, ${v(S.northFull)}, z + (groundNoise(x * .0007 + 97., z * .0007 + 11.) - .5) * 1400.);

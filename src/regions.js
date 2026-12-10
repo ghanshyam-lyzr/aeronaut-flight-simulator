@@ -90,8 +90,19 @@ export const SHAPES = Object.freeze({
   // ice is a smooth dome, `top` metres high at its heart and `rim` at its edge;
   // the old ranges lie buried `bury` metres deep under it, so only their highest
   // summits break through as nunataks. The walls close in again `edge` metres from
-  // the world's centre.
-  icecap: { x: -55000, z: -56500, rx: 14500, rz: 11500, top: 3050, rim: 2450, bury: 1300, edge: 66000 },
+  // the world's centre. Outlet glaciers pour from it through the gaps in its walls,
+  // each down the U-shaped valley it has cut: `outlets` are their lines of
+  // [x, z, ice surface, half-width] from the cap to the snout, the valley's walls
+  // rising `outletRise` metres per unit of (distance / half-width - .5) squared.
+  // Near its line the ice stands at its surface even where the ground was lower,
+  // falling away `outletDrop` metres between `outletFill` half-widths from it, so the
+  // tongues lie on the valley floors with convex flanks and each ends in a lobe.
+  icecap: { x: -55000, z: -56500, rx: 14500, rz: 11500, top: 3050, rim: 2450, bury: 1300, edge: 66000, outletRise: 900, outletFill: [.3, .85], outletDrop: 500,
+    outlets: [
+      { name: 'Glacier de la Vigie', points: [[-52600, -49600, 2700, 850], [-52900, -47200, 2580, 800], [-53300, -45400, 2160, 720], [-53700, -43700, 1450, 720], [-54100, -42100, 930, 800]] },
+      { name: 'Glacier de Pointe Noire', points: [[-61600, -49800, 2690, 760], [-63000, -47300, 2590, 700], [-63700, -45500, 2200, 650], [-63600, -43900, 1460, 680], [-62900, -42400, 930, 760]] },
+      { name: 'Glacier de Vauclair', points: [[-47500, -56600, 2760, 1100], [-44000, -57600, 2480, 1150], [-40000, -58500, 2160, 1200], [-35000, -56800, 2060, 1150], [-31500, -55600, 1990, 1000]] },
+    ] },
 });
 
 // Low corridors between regions, flyable below the ridgelines (and by
@@ -236,6 +247,9 @@ export const LANDMARKS = Object.freeze([
   { name: 'Dôme de la Calotte', type: 'glacier', region: 'ice-cap', x: -55000, z: -56500 },
   { name: 'Nunatak de la Vigie', type: 'peak', region: 'ice-cap', x: -54800, z: -50800 },
   { name: 'Pointe Noire', type: 'peak', region: 'ice-cap', x: -60600, z: -53000 },
+  { name: 'Glacier de la Vigie', type: 'glacier', region: 'ice-cap', x: -53500, z: -44200 },
+  { name: 'Glacier de Pointe Noire', type: 'glacier', region: 'ice-cap', x: -63500, z: -44500 },
+  { name: 'Glacier de Vauclair', type: 'glacier', region: 'northern-glaciers', x: -38000, z: -57800 },
   { name: 'Pas des Lacs', type: 'gorge', region: 'outer-ranges', x: 47500, z: -42800, y: 500 },
 ]);
 
