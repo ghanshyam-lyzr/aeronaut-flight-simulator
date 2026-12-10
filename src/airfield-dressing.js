@@ -150,6 +150,8 @@ export function dressField(group, airport, materials) {
     night.push(...blue.map(position => ({ position, color: 'taxi' })), ...green.map(position => ({ position, color: 'centre' })),
       ...stops.map(position => ({ position, color: 'end', facing: [side, 0, 0] })));
     night.push({ position: [bx, 19.3, bz], color: 'beacon', flash: 0, rate: .4 }, { position: [bx, 19.3, bz], color: 'beaconGreen', flash: .5, rate: .4 });
+    // A lamp over the windsock, so the wind can be read on short final.
+    night.push({ position: [wx, 7.5, wz], color: 'sock' });
     const masts = [], step = Math.max(55, apronLength / Math.max(1, Math.round(apronLength / 75)));
     for (let a = apronAlong[0] + step / 2; a < apronAlong[1]; a += step) masts.push(a);
     const mx = near + side * 3, reach = Math.min(apronDepth * .45, 42), height = paved && apronDepth > 90 ? 24 : 16;

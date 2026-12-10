@@ -25,3 +25,14 @@ world.js sets the night level with the towns' windows: 0 by day, 1 after dusk, a
 | Before | After |
 | --- | --- |
 | ![](airports-at-night-2/before.png) | ![](airports-at-night-2/after.png) |
+
+## Milestone 3: pilot-activated lighting at the dark strips
+
+The eight fields without lights of their own now have them, switched off until an aircraft comes near (src/pilot-lighting.js).
+- What lights up: edge lights every 60 m, green thresholds facing each approach, red ends facing back down the runway, and a lamp over the windsock.
+- When: the lights come on within 5 NM and below 3,000 ft over the field, and stay on until the aircraft is a mile further out, so they never flicker on the boundary.
+- The lit fields gain a windsock lamp too.
+
+| Before | After |
+| --- | --- |
+| ![](airports-at-night-3/before.png) | ![](airports-at-night-3/after.png) |
