@@ -5,6 +5,7 @@ import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
 import { addCockpitExterior, PROP_TYPES } from './cockpit-exterior.js';
+import { addCabinInterior } from './cabin-interior.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
 // cluster drawn to canvas textures from the flight state, a ram's-horn yoke, throttle and mixture knobs, flap
@@ -129,6 +130,8 @@ export function createTrainerCockpit(id = 'trainer') {
   const exterior = addCockpitExterior(root, { kind: 'dial', style, engines, prop: PROP_TYPES.includes(id), C });
   // The panel: a tilted group whose local origin is the centre of the panel's top edge, with the face at z = 0.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
+  // The cabin around the seat (doors, windows, bench, headliner, floor, the right seat) and the panel's placards and screws.
+  addCabinInterior(root, exterior.group, { style, C, panel, registration: type.registration, name: type.name });
   const shape = new THREE.Shape();
   shape.moveTo(-1.54, -1.18); shape.lineTo(-1.54, -0.08); shape.quadraticCurveTo(-1.54, 0, -1.46, 0);
   shape.lineTo(1.46, 0); shape.quadraticCurveTo(1.54, 0, 1.54, -0.08); shape.lineTo(1.54, -1.18); shape.closePath();
