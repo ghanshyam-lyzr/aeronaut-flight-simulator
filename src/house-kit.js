@@ -54,7 +54,7 @@ export function houseLook(h) {
   const style = regionStyle(h.x, h.z), t = hash(Math.floor(h.x * 2) + 11, Math.floor(h.z * 2) + 7), k = h.look ?? t, wall = new THREE.Color(), roof = new THREE.Color();
   const chimney = new THREE.Color().setHSL(t < .5 ? .04 : .08, t < .5 ? .35 : .05, t < .5 ? .36 : .55);
   // A shop is a house whose ground floor is a shopfront: the same kit with the shop tiles.
-  const shop = h.kind === 'shop' ? 'Shop' : '';
+  const shop = h.kind === 'shop' || h.kind === 'hotel' ? 'Shop' : '';
   if (h.kind === 'barn' || h.kind === 'shed') {
     // Barns in weathered or oxblood timber, sheds in cladding; grey or rust roofs; no chimney.
     const timber = h.kind === 'barn';

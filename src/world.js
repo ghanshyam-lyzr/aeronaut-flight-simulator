@@ -9,6 +9,8 @@ import { buildHouses, kitMaterials } from './house-kit.js';
 import { villageSquares, onSquare } from './villages.js';
 import { shoreHamlets, onShoreHamlet } from './shore-hamlets.js';
 import { setLit } from './lighting.js';
+import { aurinPlan, inAurin } from './aurin.js';
+import { buildAurin } from './aurin-scenery.js';
 import { buildVillageCharacter } from './village-scenery.js';
 // The house kit's materials, shared by the villages, their streets, the hamlets and the farms.
 let houseKit = null;
@@ -921,7 +923,7 @@ function* plantCell(i, j) {
     if (fbm(x * .0011 + 3, z * .0011 + 7) < (OUTER_OPEN[regionIdAt(x, z)] ?? .55) || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
-    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
+    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
     if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h) || inRiver(x, z)) continue;
     trees.push([x, h - 2, z, .6 + size, tone]);
@@ -944,7 +946,7 @@ export function* plantHedgerows(i, j) {
       // Flat ground is the most farmable there is, so ground too high or low to farm even flat needs no slope (two more heights).
       if (h < 24 || farmable(0, h) <= .5 || nearRoad(x, z) || nearFarmstead(x, z) || inRiver(x, z)) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
-      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
+      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z)) continue;
       const tone = hash(Math.floor(x * 4) + 13, Math.floor(z * 4) + 17), kind = hash(Math.floor(x * 4) + 29, Math.floor(z * 4) + 31);
       // Mostly oaks and limes, the odd poplar-like conifer; all a little smaller than the woods'.
       trees.push([x, h - 2, z, .45 + hash(Math.floor(x * 4) + 41, Math.floor(z * 4) + 43) * .45, tone, h < 1000 && kind < .86]);
@@ -985,7 +987,7 @@ export function* plantGroves(i, j) {
       if (canopyAt(x, z, h) < .55) continue;
       const slope = 1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16);
       if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h) || inRiver(x, z)) continue;
-      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
+      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z)) continue;
       if (VILLAGES.some(([cx, cz, spread]) => Math.abs(x - cx) < spread * .6 && Math.abs(z - cz) < spread * .6)) continue;
       trees.push([x, h - 2, z, .6 + hash(gi + 11, gj + 13) * .8, hash(gi + 17, gj + 19)]);
     }
@@ -1019,7 +1021,7 @@ export function* plantOrchards(i, j) {
     for (let n = 0; n < spots.length; n++) {
       if (n % 100 === 99) yield;
       const [x, z] = spots[n];
-      if (nearRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || inRiver(x, z)) continue;
+      if (nearRoad(x, z) || nearFarmstead(x, z) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || inRiver(x, z)) continue;
       const h = groundHeight(x, z);
       if (h < 24 || farmable(0, h) <= .5) continue;
       if (farmable(1 - 1 / Math.hypot(1, (groundHeight(x + 16, z) - h) / 16, (groundHeight(x, z + 16) - h) / 16), h) <= .5) continue;
@@ -1134,7 +1136,7 @@ export function farmsteads() {
   farmList = [];
   for (const { x, z, angle, seed } of farmsteadSites(WORLD.minX, WORLD.minZ, WORLD.maxX, WORLD.maxZ)) {
     if (VILLAGES.some(([cx, cz, spread]) => Math.hypot(x - cx, z - cz) < spread * .7 + 80)) continue;
-    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || nearRoad(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
+    if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || nearRoad(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z)) continue;
     const h = groundHeight(x, z);
     if (h < 26 || farmable(0, h) < .9) continue;
     const gx = (groundHeight(x + 24, z) - h) / 24, gz = (groundHeight(x, z + 24) - h) / 24;
@@ -1174,7 +1176,7 @@ export function hamlets() {
       const k = q => hash(r * 131 + n * 7 + q, i * 3 + q * 17);
       next = travelled + HAMLET.every[0] + k(1) * HAMLET.every[1]; n++;
       if (wet.has(line[i]) || wet.has(line[i + 1]) || VILLAGES.some(([cx, cz, spread]) => Math.hypot(x - cx, z - cz) < spread * .7 + 300)) continue;
-      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z)) continue;
+      if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z)) continue;
       const h = groundHeight(x, z);
       if (h < 26 || h > 1300) continue;
       // Gentle ground only: houses take its slope from here, each from its own centre.
@@ -1918,7 +1920,7 @@ export function buildVillages(scene) {
       const x = cx + (rand() - .5) * spread, z = cz + (rand() - .5) * spread, y = groundHeight(x, z);
       if (y < 28 || y > ceiling || Math.abs(groundHeight(x + 12, z) - y) > 10) continue;
       spots.push({ x, y, z, w: 13 + rand() * 12, h: 9 + rand() * 9, d: 17 + rand() * 18, rot: rand() * .45, outer,
-        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) && !inCity(x, z) && !onSquare(x, z) });
+        clear: !nearAirport(x, z, onAirfield) && !nearSite(x, z, onAirfield) && !nearChurch(x, z) && !inCity(x, z) && !onSquare(x, z) && !inAurin(x, z) });
     }
   });
   // Every house draws its colours, so the sequence stays as it was; one on an airfield,
@@ -2600,6 +2602,8 @@ export function createWorld(scene, renderer, workers = null) {
     () => buildHamlets(scene),
     // The shore hamlets by Lac Serein: the kit's houses on the shore nearest Port Serein and Bellarive.
     () => scene.add(buildHouses('shore hamlets', shoreHamlets().flatMap(h => h.houses), houseMaterials())),
+    // Aurin's harbour quarter and seafront (aurin.js): the kit's houses and hotels, then the promenade, square and lamps.
+    () => { const plan = aurinPlan((x, z) => onRoad(x, z)); scene.add(buildHouses('aurin', plan.houses, houseMaterials())); buildAurin(scene, { plan, plant: trees => stand(forest.geometries, forest.material, trees) }); },
     // The villages' squares, with their fountains and memorials, and Lake Azure's quays.
     () => buildVillageCharacter(scene, { plant: trees => stand(forest.geometries, forest.material, trees) }),
     // Calmeterre, after everything it keeps off: the roads, the railway and the fields' ground are taken.
