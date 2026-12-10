@@ -171,6 +171,14 @@ export class Systems {
     if (this.lowFuel && !this.lowFuelWarned && !this.failures.engine) { this.lowFuelWarned = true; this.events.push({ system: 'fuel', cause: 'low-fuel' }); }
     this.pilotYaw = Number(inputs.yaw) || 0;
     this.asymmetry = 0;
+    // A rotorcraft keeps its collective: its failed engine leaves the rotor windmilling (state.engineOut,
+    // src/helicopter-flight.js) and the pilot flies the autorotation; the hover assist cannot hold it.
+    if (type.flight?.rotorcraft) {
+      const out = this.failures.engine;
+      if (out && !state.engineOut) state.autopilot = false;
+      state.engineOut = out;
+      return inputs;
+    }
     if (this.failures.engine) return { ...inputs, throttle: -1 };
     if (!this.deadEngines || type.flight?.rotorcraft) { this.lever = null; return inputs; }
     // Some engines out: the lever still moves, but only the live engines' share of it makes thrust, and the live ones

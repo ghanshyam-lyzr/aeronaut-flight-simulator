@@ -69,6 +69,7 @@ export function packState(f, b) {
   b[64] = f.state.spin ?? 0;
   b[65] = f.state.gustLift ?? 0;
   b[66] = f.state.adverseYaw ?? 0;
+  b[67] = f.state.engineOut ?? 0;
 }
 export function unpackState(f, b) {
   f.state.position.x = b[0];
@@ -137,6 +138,7 @@ export function unpackState(f, b) {
   f.state.spin = b[64];
   f.state.gustLift = b[65];
   f.state.adverseYaw = b[66];
+  f.state.engineOut = !!b[67];
 }
 export function packParams(flight, b, brakes) {
   const f = flight.type.flight;

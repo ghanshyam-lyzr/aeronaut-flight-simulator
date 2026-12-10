@@ -21,6 +21,8 @@ export const STATE = [
   'state.spin',
   'state.gustLift',
   'state.adverseYaw',
+  // A rotorcraft whose engine has failed: its rotor windmills (src/helicopter-flight.js).
+  'state.engineOut',
 ];
 export const PARAMS = [
   'rotorcraft', 'aerobatic', 'throttleRate', 'spoolUp', 'spoolCruise', 'afterburnerFrom', 'afterburnerSpeed',

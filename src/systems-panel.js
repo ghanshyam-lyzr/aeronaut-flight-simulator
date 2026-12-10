@@ -55,6 +55,16 @@ export function createSystemsPanel({ systems, flight, airfields = () => [], grou
 
   function checklist(f) {
     const s = f.state, type = f.type, items = [];
+    if (systems.failures.engine && type.flight.rotorcraft) {
+      // Autorotation (src/helicopter-flight.js): the rotor's RPM is the energy for the landing.
+      const kt = Math.hypot(s.velocity.x, s.velocity.z) / KNOT, nr = s.rotorSpeed ?? 0;
+      items.push(['Collective full down · now', s.throttle < 0.15]);
+      items.push([`Keep the rotor in the green · ${Math.round(nr * 100)}%`, nr >= 0.95 && nr <= 1.1]);
+      items.push(['Nose down for 45 kt', kt > 38 && kt < 55]);
+      items.push(['Flare at about 120 ft · nose up', false]);
+      items.push(['Cushion with the collective at about 50 ft · level', false]);
+      return items;
+    }
     if (systems.failures.engine) {
       const best = (type.landing?.speed || type.flight.rotateSpeed * 1.1 || 30) * 1.3;
       const height = s.position.y - groundAt(s.position.x, s.position.z) - (type.groundClearance ?? 2.8);

@@ -18,7 +18,7 @@ await writeFile(new URL('abi.h', generated), `// Generated from src/wasm/schema.
 // Generate direct property access instead of megamorphic per-field loops in
 // the frame loop. The schema remains the only authority for struct offsets.
 const access = path => 'f.' + path.replace(/\.(\d+)/g, '[$1]');
-const bools = new Set(['afterburner','gearDown','crashed','stalled','grounded','autopilot','headingHold','recovering']);
+const bools = new Set(['afterburner','gearDown','crashed','stalled','grounded','autopilot','headingHold','recovering','engineOut']);
 const paramValues = {
   afterburnerFrom: 'f.afterburnerFrom ?? -1', yawResponse: 'f.yawResponse ?? (f.rotorcraft ? 6 : f.pitchResponse)',
   pitchMin: 'f.pitchLimits?.[0] ?? 0', pitchMax: 'f.pitchLimits?.[1] ?? 0', idleSink: 'f.idleSink ?? 6',
