@@ -82,9 +82,10 @@ const surfaces = () => paving ??= {
  * Dresses a field's `group` (its runway `airport` in the group's frame). Returns
  * { parts } to add after batching, `update(time)` (null if nothing moves) and, at a
  * lit field, `lights`: its taxiway, beacon and floodlight halos for runway-glow.js.
- * Given a `later` list, its parked aircraft (models baked and impostors drawn, the
- * dearest part of a field) are not among the parts: a function pushed onto `later`
- * builds them and adds them to `group` when called.
+ * Given a `later` list, its circuit aircraft and parked aircraft (models baked and
+ * impostors drawn, the dearest part of a field) are not among the parts: a function
+ * pushed onto `later` builds them and adds them to `group` when called; until then
+ * `update` has no aircraft to move.
  */
 export function dressField(group, airport, materials, later = null) {
   const m = surfaces(), L = airport.runwayLength, W = airport.runwayWidth, half = L / 2, paved = airport.surface === 'asphalt';
@@ -169,8 +170,12 @@ export function dressField(group, airport, materials, later = null) {
   // The circuit aircraft, out of its stand while it flies.
   let circuit = null, update = null;
   try { circuit = circuitRoute(airport); } catch (error) { console.warn(`No circuit at ${airport.id}:`, error); }
-  if (circuit) {
-    try { const flyer = flyCircuit(circuit, half, undefined, materials?.glow ?? null); extra.push(...flyer.meshes); update = flyer.update; } catch (error) { console.warn(`No circuit ${circuit.type}:`, error); circuit = null; }
+  const fly = () => {
+    try { return flyCircuit(circuit, half, undefined, materials?.glow ?? null); } catch (error) { console.warn(`No circuit ${circuit.type}:`, error); return null; }
+  };
+  if (circuit && !later) {
+    const flyer = fly();
+    if (flyer) { extra.push(...flyer.meshes); update = flyer.update; } else circuit = null;
   }
   // Parked aircraft, one instanced set per type.
   const byType = new Map();
@@ -186,7 +191,15 @@ export function dressField(group, airport, materials, later = null) {
     }
     return parked;
   };
-  if (later) later.push(() => { const parked = park(); if (parked.length) group.add(...parked); });
+  if (later) {
+    let flyer = null;
+    if (circuit) update = time => flyer?.update(time);
+    later.push(() => {
+      flyer = circuit && fly();
+      const parked = [...(flyer?.meshes ?? []), ...park()];
+      if (parked.length) group.add(...parked);
+    });
+  }
   else extra.push(...park());
   return { parts: extra, update, lights: night };
 }
