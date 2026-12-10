@@ -24,6 +24,7 @@ import { clockText, PRESET_HOURS } from './time-of-day.js';
 import { createLandingLight } from './landing-lights.js';
 import { createCrashEffects } from './crash-effects.js';
 import { createAirframeBreakup } from './airframe-breakup.js';
+import { createCrashCamera } from './crash-camera.js';
 import { rivalScheme } from './livery-schemes.js';
 import { createBloom } from './bloom.js';
 import { LIT } from './lighting.js';
@@ -228,7 +229,7 @@ scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircr
 // The landing light (src/landing-lights.js): on with the gear after dark, a pool of light on the runway ahead.
 const landingLight=createLandingLight(scene);
 // A crash shows from outside: fireball, burning wreck, smoke column and debris, or a spray plume on water (src/crash-effects.js).
-const crashFx=createCrashEffects(scene,world.heightAt);const breakup=createAirframeBreakup(scene,world.heightAt);
+const crashFx=createCrashEffects(scene,world.heightAt);const breakup=createAirframeBreakup(scene,world.heightAt);const crashCamera=createCrashCamera();
 // Engineless sailplanes start on an aerotow behind a tug; Y lets go of the rope (src/aerotow.js).
 const aerotow=new Aerotow(),towView=createTowView(scene,createAircraft,id=>aircraftType(id).groundClearance);
 // Raptors circling in the thermals, and the columns of rising air in a sailplane (U toggles them).
@@ -1479,6 +1480,8 @@ function updateCamera(dt){
  if(menuState.open){menuCamera(dt);return;}
  if(photoMode.active){photoMode.place(camera,flight.state,aircraftRadius());camera.updateProjectionMatrix();return;}
  if(replay.active){replay.place(camera,dt);camera.updateProjectionMatrix();return;}
+ // After a crash (src/crash-camera.js): pull out to a wide shot of the wreck field and circle it.
+ if(crashCamera.update(paused?0:dt,camera,{crashed:flight.state.crashed,wreck:breakup.field??{centre:flight.state.position,radius:aircraftRadius()},scale:flight.type.cameraScale??1,heightAt:world.heightAt,wind:flight.state.windVelocity})){camera.fov=50;camera.updateProjectionMatrix();sceneDirty=true;return;}
  // The touchdown settle is added after aiming and taken off again first, so lagging views never accumulate it.
  camera.position.sub(settleOffset);settleOffset.set(0,0,0);
  const s=flight.state,scale=flight.type.cameraScale??1;horizontalEuler.set(0,-s.heading,0);horizontalQuat.setFromEuler(horizontalEuler);

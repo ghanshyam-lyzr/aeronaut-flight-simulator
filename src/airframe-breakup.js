@@ -61,8 +61,11 @@ function profileFrame(root) {
   return { owner: root, frame: { z0: box.min.z, z1: box.max.z, width: () => half } };
 }
 
-/** Scorch: the tear's charred band (m, at a 30 m airframe), its ragged extra, blotches spreading over `spread` s, burn (s). */
-export const SCORCH = Object.freeze({ edge: 0.8, ragged: 2.0, spread: 12, burn: 30 });
+/**
+ * Scorch: the tear's charred band (m, at a 30 m airframe), its ragged extra, blotches spreading over `spread` s, burn (s);
+ * crumple: how far from the tear (m) the skin is dented in and out by up to `dent` m and torn by up to `tear` m.
+ */
+export const SCORCH = Object.freeze({ edge: 0.8, ragged: 2.0, spread: 12, burn: 30, crumple: 1.6, dent: 0.7, tear: 0.5 });
 
 const WRECK_FRAGMENT = /* glsl */`
 uniform vec4 wreckState;   // seconds since the crash, fire heat 0–1, scorch strength 0–1, airframe scale
@@ -87,6 +90,24 @@ float wreckEmber(float charred) {
   return e * charred * wreckState.y * (0.75 + 0.25 * sin(wreckState.x * 8.0 + vWreckPos.x * 3.0));
 }
 `;
+const WRECK_VERTEX = /* glsl */`
+attribute float wreck;
+uniform vec4 wreckState;
+varying float vWreck;
+varying vec3 vWreckPos;
+float wreckHashV(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float wreckNoiseV(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(wreckHashV(i), wreckHashV(i + vec3(1, 0, 0)), f.x), mix(wreckHashV(i + vec3(0, 1, 0)), wreckHashV(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(wreckHashV(i + vec3(0, 0, 1)), wreckHashV(i + vec3(1, 0, 1)), f.x), mix(wreckHashV(i + vec3(0, 1, 1)), wreckHashV(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`;
+// Torn metal: near the tear the skin crumples in and out, jagged, as far as ${SCORCH.crumple} m (at a 30 m airframe).
+const WRECK_CRUMPLE = /* glsl */`
+  vWreck = wreck; vWreckPos = position;
+  float crumple = 1.0 - smoothstep(0.0, ${SCORCH.crumple.toFixed(1)} * wreckState.w, wreck);
+  transformed += normal * (wreckNoiseV(position * 1.4) - 0.5) * ${SCORCH.dent.toFixed(2)} * wreckState.w * crumple
+    + vec3(wreckNoiseV(position * 2.3 + 7.0) - 0.5, wreckNoiseV(position * 2.3 + 13.0) - 0.5, wreckNoiseV(position * 2.3 + 29.0) - 0.5) * ${SCORCH.tear.toFixed(2)} * wreckState.w * crumple * crumple;`;
 const wreckApply = embers => /* glsl */`
   float charred = wreckChar();
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.03, 0.027), charred * 0.94);
@@ -109,7 +130,7 @@ export function wreckMaterial(original, uniforms) {
   material.onBeforeCompile = (shader, renderer) => {
     previous?.call(original, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = 'attribute float wreck;\nvarying float vWreck;\nvarying vec3 vWreckPos;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWreck = wreck; vWreckPos = position;');
+    shader.vertexShader = WRECK_VERTEX + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + WRECK_CRUMPLE);
     const emissive = shader.fragmentShader.includes('#include <emissivemap_fragment>'), hook = emissive ? '#include <emissivemap_fragment>' : '#include <color_fragment>';
     shader.fragmentShader = WRECK_FRAGMENT + shader.fragmentShader.replace(hook, hook + wreckApply(emissive))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (emissive ? WRECK_CLEARCOAT : ''));
@@ -268,6 +289,15 @@ export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.r
     /** The scorch uniform: x seconds since the crash, y fire heat, z scorch strength, w airframe scale. */
     get scorch() { return uniforms.wreckState.value; },
     /** Where the main wreckage (the cabin, or the fuselage) is, for the fire to follow; null while whole. */
+    /** The wreck field: the middle of the pieces and how far it spreads (m), for the crash camera; null while whole. */
+    get field() {
+      if (!pieces.length) return null;
+      const centre = new THREE.Vector3();
+      for (const p of pieces) centre.add(p.group.position);
+      centre.divideScalar(pieces.length);
+      const radius = Math.max(...pieces.map(p => p.group.position.distanceTo(centre) + Math.max(p.size.x, p.size.z) / 2));
+      return { centre, radius };
+    },
     get centre() { return (pieces.find(p => p.name === 'cabin' || p.name === 'fuselage') ?? pieces[0])?.group.position ?? null; },
     /** Watches the flight; `model` is the aircraft being flown (its group is hidden while the wreck is out). */
     update(dt, state = {}, model) {
