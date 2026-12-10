@@ -25,6 +25,9 @@ export function hdMaterials(palette) {
  */
 export function createHdKit(group, stations) {
   const surfaces = { ailerons: [], elevators: [], rudder: [], flaps: [] };
+  // Panel seams collected while the airframe is built: frame rings and lap joints on the fuselage, spar and rib lines on
+  // each lifting surface's fixed part. src/livery-decals.js draws them, darkened, in the airframe's decal mesh.
+  const panels = [];
   function station(z) {
     let i = 0;
     while (i < stations.length - 2 && z > stations[i + 1][0]) i++;
@@ -50,8 +53,15 @@ export function createHdKit(group, stations) {
   }
   /** A patch of hull skin between two stations and two angles, `lift` metres proud. */
   const skin = (z0, z1, a0, a1, lift, rows = 12, cols = 10) => grid(rows, cols, (u, v) => hull(mix(z0, z1, u), mix(a0, a1, v), lift), a0 > Math.PI / 2);
-  /** The whole fuselage as one smooth loft. */
-  const fuselage = (material, rows = 72, cols = 44) => part(grid(rows, cols, (u, v) => hull(mix(stations[0][0], stations.at(-1)[0], u), v * Math.PI * 2)), material);
+  /** The whole fuselage as one smooth loft, with its frame rings and lap joints noted as panel seams. */
+  function fuselage(material, rows = 72, cols = 44) {
+    const z0 = stations[0][0], z1 = stations.at(-1)[0], length = z1 - z0, step = clamp(length / 14, 0.45, 2.4), width = clamp(length * 0.0016, 0.012, 0.05);
+    for (let z = z0 + length * 0.1; z < z1 - length * 0.07; z += step) panels.push(grid(1, 48, (u, v) => hull(z + u * width, v * Math.PI * 2, 0.003)));
+    for (const a of [0.55, Math.PI - 0.55, Math.PI * 1.5 - 0.5, Math.PI * 1.5 + 0.5]) {
+      panels.push(grid(30, 1, (u, v) => hull(mix(z0 + length * 0.12, z1 - length * 0.12, u), a + (v - 0.5) * width / Math.max(0.2, station(mix(z0, z1, u)).w), 0.003)));
+    }
+    return part(grid(rows, cols, (u, v) => hull(mix(z0, z1, u), v * Math.PI * 2)), material);
+  }
   /** A rod between two points; `flat` stretches its section fore and aft into a streamlined strut. */
   function rod(a, b, radius, material, parent = group, flat = 1) {
     const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b), geometry = new THREE.CylinderGeometry(radius, radius, start.distanceTo(end), 10);
@@ -101,6 +111,10 @@ export function createHdKit(group, stations) {
   function liftingSurface(spec, movable, material, movingMaterial, hingeAt) {
     let edge = 0;
     part(surfaceGeometry(spec, 0, 1, 0, hingeAt, 24), material);
+    // Panel seams over the fixed part: the front and rear spar lines, and a rib line every fifth of the span.
+    const seam = { ...spec, thick: spec.thick * 1.04 };
+    for (const u of [0.16, hingeAt - 0.05]) panels.push(surfaceGeometry(seam, 0.02, 0.98, u, u + 0.006, 12, 6));
+    for (const t of [0.2, 0.4, 0.6, 0.8]) panels.push(surfaceGeometry(seam, t, t + 0.004, 0.02, hingeAt - 0.01, 1, 20));
     for (const [, t0, t1] of movable) { if (t0 > edge) part(surfaceGeometry(spec, edge, t0, hingeAt, 1, 3), material); edge = t1; }
     if (edge < 1) part(surfaceGeometry(spec, edge, 1, hingeAt, 1, 3), material);
     for (const [name, t0, t1, side = 1] of movable) {
@@ -220,7 +234,7 @@ export function createHdKit(group, stations) {
     part(geometry, material, pivot); part(geometry.clone().translate(0, -0.02, 0), wellMaterial, pivot);
     return { pivot, axis };
   }
-  return { surfaces, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
+  return { surfaces, panels, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
 }
 
 /**

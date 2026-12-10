@@ -38,7 +38,16 @@ export function addLiveryDecals(kit, parent, spec) {
     ctx.fillText(letter, c, y + ROW * 0.03);
     rows.emblem = { u0: 0, u1: ROW / WIDTH, v0: 0, v1: 1 / 3, aspect: 1 };
   }
+  // Panel seams sample a small translucent dark block in the atlas' last corner: one texel colour for every seam.
+  ctx.fillStyle = 'rgba(8, 12, 16, 0.42)'; ctx.fillRect?.(WIDTH - 48, 2 * ROW, 48, 48);
+  const seamU = (WIDTH - 24) / WIDTH, seamV = 1 - (2 * ROW + 24) / (3 * ROW);
   const pieces = [];
+  for (const seam of kit.panels ?? []) {
+    const g = seam.index ? seam : seam.clone();
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2).map((_, i) => i % 2 ? seamV : seamU), 2));
+    if (!g.attributes.normal) g.computeVertexNormals();
+    pieces.push(g);
+  }
   for (const mark of spec.marks) {
     const r = rows[mark.text]; if (!r) continue;
     const length = (mark.fin?.height ?? mark.height) * r.aspect;
