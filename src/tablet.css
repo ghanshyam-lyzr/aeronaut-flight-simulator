@@ -36,6 +36,8 @@
   .ghud-speed{left:calc(50% - min(330px, 50vw - 270px))}.ghud-alt{left:auto;right:calc(50% - min(330px, 50vw - 270px))}
   .ghud-bar .ghud-cell{min-width:0;padding:4px 9px}.ghud-clock{padding-left:9px}
   #ghud-trim,.ghud-wind{display:none!important}
+  /* The radio stays in the left column, short of the speed tape. */
+  body.glass-hud .radio{left:20px;width:min(285px,calc(50% - min(330px, 50vw - 270px) - 32px))}
 }
 /* Narrower tablets (portrait): the map goes up beside the mission pill, and the touch controls sit above the bar. */
 @media(min-width:551px) and (max-width:900px){
@@ -45,7 +47,7 @@
   body.glass-hud .sys-panel{bottom:auto;top:168px;width:200px}
   /* The map, radio and fullscreen squares sit left of the map, below the top bar's buttons. */
   body.glass-hud .right-tools{top:84px!important;bottom:auto!important;right:242px!important}
-  body.glass-hud .radio{top:auto;bottom:150px;left:20px;width:260px}
+  body.glass-hud .radio{top:auto;bottom:212px;left:20px;width:260px}
   /* The camera chip goes above the heading tape and the systems bar, which span the middle here. */
   body.glass-hud .view-tools{bottom:160px!important}
 }
@@ -54,9 +56,14 @@
   body.glass-hud .mission-panel,body.glass-hud .map-panel{top:166px}
   body.glass-hud .right-tools{top:170px!important}
   body.glass-hud .sys-panel{top:254px}
+  /* No room for the variometer strip between the pill and the map (it already hides at 800 px and below); a
+     windshear warning still shows. */
+  .air-panel:not([data-kind=windshear]){display:none}
+  /* Tall portrait screens: the tapes start below the map. */
+  .ghud-tape{top:max(calc(50% - 140px),500px)}
 }
 /* Phones: the map's square buttons run in a row, clear of the altitude tape. */
-@media(max-width:550px){body.glass-hud .right-tools{flex-direction:row}}
+@media(max-width:550px){body.glass-hud .right-tools{flex-direction:row;bottom:auto!important;align-items:flex-start}}
 
 /* ---- The world map, portrait: the map above, the field card as a bottom sheet with its preview beside the facts;
    regions a row of chips under the title, search and layers at the top right. ---- */
@@ -144,4 +151,47 @@
   .photo-bar{left:calc(50% - 160px)}
   .photo-bar button:not(.photo-shutter){padding:8px 10px;white-space:nowrap}
   .photo-mode-root.card-postcard .photo-hint{display:none}
+}
+
+/* ---- The welcome, portrait: the valley turns in the top half, and the title, name and three ways in sit in the
+   lower half, the ways in as three tall cards side by side. ---- */
+@media(min-width:761px) and (max-width:1100px) and (orientation:portrait){
+  .welcome-shade{background:linear-gradient(0deg,hsl(220 30% 6% / .96) 0%,hsl(220 30% 6% / .86) 46%,hsl(220 30% 6% / .25) 62%,transparent 72%)}
+  .welcome-main{left:48px;right:48px;width:auto;top:auto;bottom:40px;transform:none;max-height:62%}
+  .welcome h1{font-size:96px}
+  .welcome-lead{max-width:600px;font-size:17px;margin:14px 0 20px}
+  .welcome-paths{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .welcome-path{position:relative;grid-template-columns:1fr;grid-template-rows:auto 1fr;align-items:start;gap:14px;padding:18px 18px 16px;min-height:200px}
+  .welcome-path:hover,.welcome-path:focus-visible{transform:translateY(-3px)}
+  .welcome-path i{width:48px;height:48px}
+  .welcome-path span{gap:5px;height:100%}.welcome-path em{margin-top:auto}
+  .welcome-path kbd{position:absolute;top:18px;right:18px}
+  .welcome-skip{margin-top:14px}
+  .welcome-place{left:48px;right:auto;top:36px;bottom:auto}
+}
+
+/* ---- "What's new", portrait: wide tiles with the art beside the words, so all eight and the way out fit. ---- */
+@media(min-width:561px) and (max-width:1100px) and (orientation:portrait){
+  .wn-panel{padding:28px 28px 22px}
+  .wn-head h1{font-size:36px}
+  .wn-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+  .wn-tile{display:grid;grid-template-columns:92px minmax(0,1fr);grid-template-rows:auto 1fr auto;padding:0}
+  .wn-art{grid-row:1 / -1;height:auto}.wn-art svg{width:46px;height:46px}
+  .wn-tile h2{margin:14px 14px 4px}.wn-tile p{margin:0 14px 10px}.wn-foot{margin:0 14px 14px}
+}
+/* Landscape tablets: lower art, so the footer and its way out fit without scrolling. */
+@media(min-width:721px) and (max-width:1100px) and (orientation:landscape) and (max-height:820px){
+  .wn-art{height:70px}.wn-art svg{width:46px;height:46px}.wn-head{margin-bottom:12px}.wn-footer{margin-top:12px}
+  .wn-tile h2{margin-top:10px}.wn-tile p{margin-bottom:10px}
+}
+
+/* ---- Replays, portrait: the cameras at the top right, clear of the badge; the timeline on two rows, the scrubber
+   full width above the speeds and tools. ---- */
+@media(min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  .replay-cams{left:auto;right:20px;transform:none}
+  .replay-bar{flex-wrap:wrap;justify-content:center;row-gap:10px;width:calc(100% - 40px);padding:10px 14px 12px}
+  .replay-scrub{flex:1 1 calc(100% - 170px)}
+  .replay-speeds button:first-child{display:flex}.replay-tool kbd{display:inline}
+  .replay-speeds{margin-right:auto}
+  .replay-readout{bottom:142px}
 }

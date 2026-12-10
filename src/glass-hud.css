@@ -135,3 +135,6 @@ button.ghud-cell:hover{background:hsl(0 0% 100% / .08)}
   .ghud-clock{gap:4px;padding-left:6px;margin-left:0;font-size:14px}.ghud-clock span{min-width:36px}.ghud-clock button{width:28px;height:28px}
   .ghud-clock #ghud-reset{display:none}
 }
+
+/* The variometer strip (src/air-panel.css) starts just below the autopilot bar. */
+body.glass-hud .air-panel{top:166px}
