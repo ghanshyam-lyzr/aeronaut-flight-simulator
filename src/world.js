@@ -429,6 +429,35 @@ function tileWorker(start) {
   };
 }
 
+/**
+ * The stands' worker (stand-worker.js): asked for a stand ({ key, layer, i, j }), it
+ * plants the cell's trees off the main thread; take() returns [stand, trees] for those
+ * planted since, and reclaim() hands back the stands still out, for the main thread.
+ * Without a worker, or once it fails, it is null or not `working`.
+ */
+export function standWorker(start, failed = () => {}) {
+  let worker;
+  try { worker = start?.(); } catch { worker = null; }
+  if (!worker) return null;
+  const asked = new Map(), arrived = [];
+  let working = true;
+  worker.onmessage = ({ data: { key, trees } }) => {
+    const stand = asked.get(key);
+    if (stand) { asked.delete(key); arrived.push([stand, trees]); }
+  };
+  worker.onerror = event => { event.preventDefault?.(); working = false; asked.clear(); worker.terminate(); failed(); };
+  return {
+    get working() { return working; },
+    get waiting() { return asked.size > 0 || arrived.length > 0; },
+    request(stand) {
+      if (!working || asked.has(stand.key)) return;
+      asked.set(stand.key, stand); worker.postMessage({ key: stand.key, layer: stand.layer.index, i: stand.i, j: stand.j });
+    },
+    take: () => arrived.splice(0),
+    reclaim() { const out = [...asked.values()]; asked.clear(); return out; },
+  };
+}
+
 // Coarse tiles are drawn in blocks of BLOCK x BLOCK, one draw each; a block with
 // any full tile in it draws its tiles one by one instead.
 const BLOCK = 2;
@@ -3160,6 +3189,9 @@ export function createWorld(scene, renderer, workers = null) {
     { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2, wanted: () => true, plant: plantGroves, thin: true, far: GROVE_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => GROVE_RANGE[quality] ?? GROVE_RANGE.high },
     { size: GROVE_CELL, cells: GROVE_CELLS, offset: WORLD.tiles ** 2 + HEDGE_CELLS ** 2 + GROVE_CELLS ** 2, wanted: () => true, plant: plantOrchards, thin: true, far: ORCHARD_FAR, lag: GROVE_CELL, lead: GROVE_CELL / 4, range: () => ORCHARD_RANGE[quality] ?? ORCHARD_RANGE.high },
   ];
+  LAYERS.forEach((layer, index) => { layer.index = index; });
+  // With a worker the stands are planted there (stand-worker.js), and only placed here.
+  const standsOut = standWorker(workers?.stands, () => { lastLodX = Infinity; });
   function updateDetail(position) {
     for (const field of fields) if (field.group) airportDetail(field, position);
     const forestRange = FOREST_RANGE[quality] ?? FOREST_RANGE.high, full = FULL_RANGE[quality] ?? FULL_RANGE.high;
@@ -3220,22 +3252,29 @@ export function createWorld(scene, renderer, workers = null) {
     }
     // At most once per tile in a session: a tile softened and sharpened again finds no new cells.
     if (waterChanged) { waterChanged = false; lake.geometry.dispose(); lake.geometry = waterGeometry(terrainMeshes.map(m => m.userData)); }
+    // The worker's stands are placed as they come, unless planted here meanwhile. Without a
+    // budget (finish()), the stands still out are planted here, so a flight starts with them all.
+    for (const [next, trees] of standsOut?.take() ?? []) if (outerStands.get(next.key) === undefined) placeStand(next, trees);
+    if (budget === Infinity && standsOut) pendingStands.push(...standsOut.reclaim().filter(next => outerStands.get(next.key) === undefined));
     while (pendingStands.length && performance.now() - start < budget) {
       const next = pendingStands.at(-1);
+      if (budget !== Infinity && standsOut?.working && !next.planting) { standsOut.request(next); pendingStands.pop(); continue; }
       if (!next.planting) plantings.set(next.key, next.planting = next.layer.plant(next.i, next.j));
       let step;
       while (!(step = next.planting.next()).done && performance.now() - start < budget);
       if (!step.done) break;
       pendingStands.pop(); plantings.delete(next.key);
-      const { key, distance, layer } = next, trees = step.value;
-      const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
-      if (mesh) {
-        thinStand(mesh, density() * (layer.thin ? thinning(distance, layer.range()) : 1)); standDetail(mesh, distance, layer.far);
-        mesh.visible = distance < layer.range();
-        scene.add(mesh);
-      }
-      outerStands.set(key, mesh);
+      placeStand(next, step.value);
     }
+  }
+  function placeStand({ key, distance, layer }, trees) {
+    const mesh = trees.length ? stand(forest.geometries, forest.material, trees) : null;
+    if (mesh) {
+      thinStand(mesh, density() * (layer.thin ? thinning(distance, layer.range()) : 1)); standDetail(mesh, distance, layer.far);
+      mesh.visible = distance < layer.range();
+      scene.add(mesh);
+    }
+    outerStands.set(key, mesh);
   }
   function update(dt, time, position, wind = CALM_SOCK) {
     if (wantTextures && !surfaces && !synthesising()) texturedGround(terrainMeshes[0].material, true);
@@ -3245,7 +3284,7 @@ export function createWorld(scene, renderer, workers = null) {
       sunFlare.update(position, sunDirection, renderer.getDrawingBufferSize(viewSize).y);
       runwayLights.uniforms.time.value = time; runwayLights.uniforms.viewHeight.value = viewSize.y; runwayLights.uniforms.haze.value = scene.fog.density;
       if (Math.hypot(position.x - lastLodX, position.z - lastLodZ) > 500) updateDetail(position);
-      if (pendingTiles.length || pendingStands.length || tiles?.waiting) grow();
+      if (pendingTiles.length || pendingStands.length || tiles?.waiting || standsOut?.waiting) grow();
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
