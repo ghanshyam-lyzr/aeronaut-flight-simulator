@@ -261,6 +261,12 @@ export function createShowroom(root, api) {
     const c = type && flightTestCard(type);
     if (!c) return '';
     const cell = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
+    if (c.glider) return `<section class="sr-ft" aria-label="Flight test">
+      <p class="sr-ft-head"><span class="sr-ft-badge">Forces</span>Glide polar · flies like a ${esc(c.analogue)}</p>
+      <canvas class="sr-ft-chart" id="sr-ft-chart" width="640" height="220" aria-label="Drag against airspeed"></canvas>
+      <div class="sr-ft-grid">${cell('Weight', `${c.mass.toLocaleString('en')} kg`)}${cell('Wing loading', `${Math.round(c.wingLoading)} kg/m²`)}${cell('Best L/D', c.ldMax.toFixed(1))}${cell('Best glide', `${Math.round(c.bestGlide / KT)} kt`)}
+        ${cell('Min sink', `${c.minSink.toFixed(2)} m/s`)}${cell('at', `${Math.round(c.minSinkSpeed / KT)} kt`)}${cell('From 1,000 m', `${Math.round(c.glideRatio)} km`)}${cell('Stall', `${Math.round(c.stall / KT)} kt`)}</div>
+    </section>`;
     return `<section class="sr-ft" aria-label="Flight test">
       <p class="sr-ft-head"><span class="sr-ft-badge">Forces</span>Flight test · flies like a ${esc(c.analogue)}</p>
       <canvas class="sr-ft-chart" id="sr-ft-chart" width="640" height="220" aria-label="Thrust available and drag against airspeed"></canvas>
@@ -272,7 +278,8 @@ export function createShowroom(root, api) {
     const canvas = $('sr-ft-chart'), c = type && flightTestCard(type);
     if (!canvas || !c) return;
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, pad = { l: 18, r: 14, t: 16, b: 34 };
-    const vMax = c.curve.at(-1).v, fMax = Math.max(...c.curve.map(p => Math.min(p.drag, p.thrust * 2.2)), ...c.curve.map(p => p.thrust)) * 1.05;
+    const vMax = c.curve.at(-1).v, fMax = c.glider ? Math.max(...c.curve.map(p => p.drag)) * 0.6
+      : Math.max(...c.curve.map(p => Math.min(p.drag, p.thrust * 2.2)), ...c.curve.map(p => p.thrust)) * 1.05;
     const x = v => pad.l + (v - c.curve[0].v) / (vMax - c.curve[0].v) * (W - pad.l - pad.r), y = f => H - pad.b - f / fMax * (H - pad.t - pad.b);
     g.clearRect(0, 0, W, H);
     g.save(); g.beginPath(); g.rect(0, pad.t - 6, W, H - pad.b - pad.t + 6); g.clip();
@@ -282,11 +289,16 @@ export function createShowroom(root, api) {
     [...c.curve].reverse().forEach(p => g.lineTo(x(p.v), y(Math.min(p.drag, p.thrust))));
     g.closePath(); g.fillStyle = 'hsla(77, 88%, 67%, .16)'; g.fill();
     const line = (key, color) => { g.beginPath(); c.curve.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](x(p.v), y(p[key]))); g.strokeStyle = color; g.lineWidth = 3.5; g.stroke(); };
-    line('drag', 'hsl(20, 95%, 62%)'); line('thrust', 'hsl(77, 88%, 67%)');
+    line('drag', 'hsl(20, 95%, 62%)'); if (!c.glider) line('thrust', 'hsl(77, 88%, 67%)');
     g.restore();
     g.font = '600 28px "Barlow Condensed", sans-serif'; g.textBaseline = 'middle';
     const mark = (v, label, dash = true) => { if (dash) { g.strokeStyle = 'hsla(60, 9%, 96%, .55)'; g.lineWidth = 1.5; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(x(v), pad.t); g.lineTo(x(v), H - pad.b); g.stroke(); g.setLineDash([]); }
       g.fillStyle = 'hsl(60, 9%, 96%)'; g.textAlign = 'center'; g.fillText(label, Math.max(60, Math.min(W - 60, x(v))), H - pad.b + 22); };
+    if (c.glider) {
+      mark(c.minSinkSpeed, ''); mark(c.bestGlide, `Min sink ${Math.round(c.minSinkSpeed / KT)} · best glide ${Math.round(c.bestGlide / KT)} kt`);
+      g.textAlign = 'right'; g.fillStyle = 'hsl(20, 95%, 62%)'; g.fillText('Drag', W - pad.r, pad.t + 12);
+      return;
+    }
     const vx = Math.round(c.vx / KT), vy = Math.round(c.vy / KT);
     // Vx and Vy close together (a trainer's are 2 kt apart) share one label.
     if (Math.abs(x(c.vy) - x(c.vx)) < 90) { mark(c.vx, '', true); mark(c.vy, `Vx ${vx} · Vy ${vy}`, true); } else { mark(c.vx, `Vx ${vx}`); mark(c.vy, `Vy ${vy}`); }

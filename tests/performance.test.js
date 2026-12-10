@@ -19,7 +19,7 @@ function flownClimb(id, pitch, speed) {
     const r = clamp(-s.bank * 2 - (flight.rollRate ?? 0) * 0.3, -1, 1) / f.rollRate;
     flight.update(dt, { pitch: clamp(p, -1, 1), roll: clamp(r, -1, 1), throttle: clamp((1 - s.throttle) * 5, -1, 1) });
   }
-  return s.verticalSpeed;
+  return { rate: s.verticalSpeed, altitude: s.position.y };
 }
 
 test('realistic performance: every powered fixed-wing type climbs like its published class, on both engines', () => {
@@ -29,9 +29,9 @@ test('realistic performance: every powered fixed-wing type climbs like its publi
     for (const id of calibratedIds) {
       const best = bestClimb(FLEET[id]), published = PUBLISHED[id].climb * FPM;
       assert.ok(Math.abs(best.rate - published) / published < 0.01, `${id} solved`);
-      const flown = flownClimb(id, best.pitch, best.speed);
-      // The force-modelled types feel the thinner air of the start's 620–1,000 m: compare with their best there.
-      const expected = FLEET[id].flight.forceModel ? bestForceClimb(FLEET[id].flight, 1, !!FLEET[id].fixedGear, 800).rate : published;
+      const { rate: flown, altitude } = flownClimb(id, best.pitch, best.speed);
+      // The force-modelled types feel the thinner air they have climbed into: compare with their best at that altitude.
+      const expected = FLEET[id].flight.forceModel ? bestForceClimb(FLEET[id].flight, 1, !!FLEET[id].fixedGear, altitude).rate : published;
       assert.ok(Math.abs(flown - expected) / expected < 0.15, `${id} flies ${Math.round(flown / FPM)} ft/min against ${PUBLISHED[id].climb} (${PUBLISHED[id].analogue})`);
       assert.ok(best.speed > FLEET[id].flight.stallSpeed * 1.19, `${id} climbs above its stall`);
     }

@@ -42,6 +42,27 @@ In the showroom, a force-modelled aircraft shows its **flight-test card** (reali
 | Top speed (sea level) | 114 kt | 402 kt | 481 kt | 653 kt |
 | Ceiling | 12,800 ft | 38,500 ft | 28,100 ft | 63,200 ft |
 
+## The whole fleet (milestone 2)
+
+![The Strale W4 (P-51D class) on forces: 1,636 hp, best L/D 15, Vy 119 kt, top speed 298 kt low down](flight-model-fleet/after.png)
+
+Every powered fixed-wing aircraft now flies from forces in realistic mode, each as its real-world class:
+
+- **Light aircraft:** Super Cub, Stearman, Aerolite, Icon A5, HK36, Long-EZ.
+- **Aerobatic and racing:** Extra 300L, the Reno racer, P-51D.
+- **Utility, twins and commuters:** Caravan, Skymaster, Baron, Dash 8-100, C-130.
+- **Jets:** BAe 146, E170, 787-8, Hawk, F-15C.
+
+Each is calibrated to its published climb and flown within 10% of the force model's best climb at the altitude it reaches (tested).
+
+The **gyro** (a rotor wing) keeps the calibrated speed law.
+
+The **Sylph S15** sailplane flies on drag alone once off tow. The tow rope is its only thrust. Its card is a **glide
+polar**: best L/D 32 at 54 kt, minimum sink 0.75 m/s at 40 kt, and 32 km from 1,000 m. Flown hands-off at best-glide
+speed, it glides at better than 18:1 (tested).
+
+![The Sylph S15's glide polar](flight-model-fleet/glide-polar.png)
+
 ## How it works
 
 `src/flight.js` `forces()` and `forceSpeed()` are mirrored in `native/engine.cpp`, and the 11 new parameters cross
