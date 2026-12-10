@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { runwayGlow, glowPoints } from './runway-glow.js';
 import { litAtNight, floodPools } from './airport-night.js';
+import { aircraftLights } from './nav-lights.js';
 import { create737 } from './airliner.js';
 import { impostorCards } from './parked-aircraft.js';
 
@@ -368,14 +369,19 @@ export function buildHub(group, airport, kit) {
   });
   const pose = new THREE.Object3D(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   pose.rotation.order = 'YXZ';
+  // Each airliner's navigation lights, strobes and beacon (nav-lights.js): a 737's span, height and length.
+  const trafficLights = materials.glow ? aircraftLights(new THREE.Vector3(34, 12, 38), materials.glow, HUB_TRAFFIC.length) : null;
+  if (trafficLights) instanced.push({ parent: group, object: trafficLights.points });
   function update(time) {
     HUB_TRAFFIC.forEach((route, i) => {
       const p = trafficPose(route, time, timings[i]);
       // Yaw 0 runs along increasing `along`, which is -z here; the 737's nose is local -z.
       pose.position.set(p.cross, .2 + p.y, z(p.along)); pose.rotation.set(p.pitch, -p.yaw, 0); pose.updateMatrix();
       for (const mesh of traffic) mesh.setMatrixAt(i, p.shown ? pose.matrix : hidden);
+      trafficLights?.place(i, pose.matrix, p.shown);
     });
     for (const mesh of traffic) mesh.instanceMatrix.needsUpdate = true;
+    trafficLights?.commit();
   }
   update(0);
   return { parts: instanced, update };

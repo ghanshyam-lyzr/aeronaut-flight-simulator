@@ -13,3 +13,15 @@ world.js sets the night level with the towns' windows: 0 by day, 1 after dusk, a
 | --- | --- |
 | ![](airports-at-night/before.png) | ![](airports-at-night/after.png) |
 | ![](airports-at-night/before-approach.png) | ![](airports-at-night/after-approach.png) |
+
+## Milestone 2: the long runways and the traffic
+
+- **Centreline lights** on runways of 1,800 m and longer (runway-glow.js `RUNWAY_LIGHTS`), every 30 m. Each spot has two lights, one facing each approach in that approach's colour: white, then red and white in turn over the last 900 m, red over the last 300 m.
+- **Touchdown zone** barrettes either side of the centreline over the first 900 m of runways of 2,400 m and longer.
+- **The long approach system**: its 1,000 ft crossbar and red side-row barrettes over the inner 270 m.
+- **Stop bars**: red lights across every stub at the hold, facing the aircraft coming from the apron.
+- **Aircraft lights** (nav-lights.js): every circuit aircraft and every airliner in the hub's traffic carries a red left and green right wingtip light, a white tail light, double-flashing strobes and a red beacon, moved each frame with its pose. One points draw per fleet.
+
+| Before | After |
+| --- | --- |
+| ![](airports-at-night-2/before.png) | ![](airports-at-night-2/after.png) |

@@ -85,7 +85,7 @@ const surfaces = () => paving ??= {
  */
 export function dressField(group, airport, materials) {
   const m = surfaces(), L = airport.runwayLength, W = airport.runwayWidth, half = L / 2, paved = airport.surface === 'asphalt';
-  const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [], green = [], night = [];
+  const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [], green = [], stops = [], night = [];
   const box = (w, h, d, x, y, zz, mat, geometry) => { const mesh = new THREE.Mesh(geometry ?? new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, zz); group.add(mesh); return mesh; };
   const apronLength = apronAlong[1] - apronAlong[0], apronDepth = Math.abs(far - near), apronMid = (apronAlong[0] + apronAlong[1]) / 2;
 
@@ -109,6 +109,8 @@ export function dressField(group, airport, materials) {
     for (const along of stubs) {
       box(Math.abs(near) - W / 2 + 4, .1, .5, side * (W / 2 + (Math.abs(near) - W / 2) / 2), .33, z(along), m.yellow);
       for (const k of [-.6, 0, .6]) box(.3, .1, 13, side * (W / 2 + 14 + k), .34, z(along), m.yellow);
+      // A stop bar of red lights across the stub at the hold, facing the aircraft coming from the apron.
+      for (let off = -6; off <= 6; off += 2) stops.push([side * (W / 2 + 15.5), .45, z(along) + off]);
       for (let x = W / 2 + 8; x < Math.abs(near); x += 30) for (const s of [-1, 1]) blue.push([side * x, .45, z(along + s * 8.5)]);
       for (let x = W / 2 + 6; x < Math.abs(near); x += 15) green.push([side * x, .4, z(along)]);
     }
@@ -145,7 +147,8 @@ export function dressField(group, airport, materials) {
     if (blue.length) extra.push(lights);
     // By night: the taxiways' edges glow blue and their centrelines green, the beacon sweeps white and green,
     // and floodlight masts along the apron's runway side throw pools of light across it.
-    night.push(...blue.map(position => ({ position, color: 'taxi' })), ...green.map(position => ({ position, color: 'centre' })));
+    night.push(...blue.map(position => ({ position, color: 'taxi' })), ...green.map(position => ({ position, color: 'centre' })),
+      ...stops.map(position => ({ position, color: 'end', facing: [side, 0, 0] })));
     night.push({ position: [bx, 19.3, bz], color: 'beacon', flash: 0, rate: .4 }, { position: [bx, 19.3, bz], color: 'beaconGreen', flash: .5, rate: .4 });
     const masts = [], step = Math.max(55, apronLength / Math.max(1, Math.round(apronLength / 75)));
     for (let a = apronAlong[0] + step / 2; a < apronAlong[1]; a += step) masts.push(a);
@@ -162,7 +165,7 @@ export function dressField(group, airport, materials) {
   let circuit = null, update = null;
   try { circuit = circuitRoute(airport); } catch (error) { console.warn(`No circuit at ${airport.id}:`, error); }
   if (circuit) {
-    try { const flyer = flyCircuit(circuit, half); extra.push(...flyer.meshes); update = flyer.update; } catch (error) { console.warn(`No circuit ${circuit.type}:`, error); circuit = null; }
+    try { const flyer = flyCircuit(circuit, half, undefined, materials?.glow ?? null); extra.push(...flyer.meshes); update = flyer.update; } catch (error) { console.warn(`No circuit ${circuit.type}:`, error); circuit = null; }
   }
   // Parked aircraft, one instanced set per type.
   const byType = new Map();

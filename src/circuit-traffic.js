@@ -12,6 +12,7 @@ import { WATER_LEVEL } from './regions.js';
 import { parkingSpots, apronFrame } from './airfield-dressing.js';
 import { routeLegs } from './hub-airport.js';
 import { bakedAircraft } from './parked-aircraft.js';
+import { aircraftLights } from './nav-lights.js';
 
 /** The aircraft that may fly circuits, the clearance asked of a circuit, and the candidates tried, in order. */
 export const CIRCUIT = Object.freeze({
@@ -159,13 +160,15 @@ export function circuitPose(route, time, timing = routeLegs(route)) {
 
 /**
  * The circuit aircraft for a field's group: { meshes } to add to the group (one
- * instance of each part of its model) and update(time) to move it, `half` being
- * half the runway's length (the group's z is half minus along).
+ * instance of each part of its model, and with a `glow` material its lights) and
+ * update(time) to move it, `half` being half the runway's length (the group's z is
+ * half minus along).
  */
-export function flyCircuit(route, half, create) {
+export function flyCircuit(route, half, create, glow = null) {
   const timing = routeLegs(route), pose = new THREE.Object3D();
   pose.rotation.order = 'YXZ';
-  const meshes = bakedAircraft(route.type, create).map(({ material, geometry }) => {
+  const parts = bakedAircraft(route.type, create), lights = glow && aircraftLights(parts[0].size, glow, 1);
+  const meshes = parts.map(({ material, geometry }) => {
     const mesh = new THREE.InstancedMesh(geometry, material, 1);
     // It moves kilometres from the field: never culled by a stale bounding sphere.
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'circuit traffic';
@@ -176,7 +179,10 @@ export function flyCircuit(route, half, create) {
     // Yaw 0 runs along increasing `along`, which is -z here, as the model's nose; a right turn banks the right wing (+x) down.
     pose.position.set(p.cross, .2 + p.y, half - p.along); pose.rotation.set(p.pitch, -p.yaw, -p.roll); pose.updateMatrix();
     for (const mesh of meshes) { mesh.setMatrixAt(0, pose.matrix); mesh.instanceMatrix.needsUpdate = true; }
+    // Its navigation lights, strobes and beacon (nav-lights.js), with it wherever it is.
+    if (lights) { lights.place(0, pose.matrix); lights.commit(); }
   }
   update(0);
-  return { meshes, update };
+  // The model's instances, and its lights (a points draw update() moves separately).
+  return { meshes: lights ? [...meshes, lights.points] : meshes, update };
 }

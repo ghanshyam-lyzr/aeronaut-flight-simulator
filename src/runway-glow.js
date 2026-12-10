@@ -13,7 +13,18 @@ export const GLOW_INTENSITY = Object.freeze({ clear: 0.35, golden: 0.8, overcast
 export const GLOW = Object.freeze({ size: 14, minPixels: 3, maxPixels: 40, range: 16000 });
 export const GLOW_COLORS = Object.freeze({ edge: 0xffe1a7, threshold: 0x7dff9a, end: 0xff4a3a, approach: 0x8f8676, flash: 0xffffff,
   // Off the runway: taxiway edges in blue, their centrelines in green, apron floodlights, the beacon's white and green, PAPIs (coloured by angle).
-  taxi: 0x4c7dff, centre: 0x48ff8f, flood: 0xffcf8a, beacon: 0xffffff, beaconGreen: 0x52ff7a, papi: 0xffffff });
+  taxi: 0x4c7dff, centre: 0x48ff8f, flood: 0xffcf8a, beacon: 0xffffff, beaconGreen: 0x52ff7a, papi: 0xffffff,
+  // On the long runways: centreline (white, then red toward the end), touchdown zone, the approach's red side rows.
+  centreline: 0xfff1dc, centreRed: 0xff3a2a, tdz: 0xfffaf0, sideRow: 0xff4030,
+  // Aircraft: red left, green right, white tail, white strobes, the red anti-collision beacon.
+  navRed: 0xff2a1a, navGreen: 0x3dff6a, navWhite: 0xffffff, strobe: 0xffffff, beaconRed: 0xff3020 });
+/**
+ * The long runways' lighting (metres): centreline lights every `centreSpacing` from `centreFrom` long, white
+ * until `alternate` from the end, then red and white in turn, red for the last `red`; touchdown-zone
+ * barrettes for the first `tdz` from `tdzFrom` long; and on the long approach system the crossbar
+ * `crossbar` out and red side-row barrettes over the inner `sideRows`.
+ */
+export const RUNWAY_LIGHTS = Object.freeze({ centreFrom: 1800, centreSpacing: 30, alternate: 900, red: 300, tdzFrom: 2400, tdz: 900, crossbar: 300, sideRows: 270 });
 /** PAPI: four units left of each touchdown zone, each red below its angle and white above (degrees, the unit nearest the runway first). */
 export const PAPI = Object.freeze({ angles: Object.freeze([3.5, 3.17, 2.83, 2.5]), out: 14, spacing: 8, aim: 300 });
 
@@ -107,6 +118,15 @@ export function runwayLightLayout({ edges, half, width, length, papi = true }, g
       for (const x of APPROACH.across) add([x, groundY(x, bz) + 1.2, bz], 'approach', [0, 0, end]);
       // Farthest bar first: the flash runs in towards the runway.
       add([0, groundY(0, bz) + 2, bz], 'flash', [0, 0, end], (bars - k) / bars);
+      if (reach === APPROACH.long) {
+        // The crossbar 300 m out, and red side rows either side of the centreline over the inner 270 m.
+        if (k * APPROACH.spacing === RUNWAY_LIGHTS.crossbar) for (let x = -15; x <= 15; x += 1.5) if (Math.abs(x) > 7) add([x, groundY(x, bz) + 1.2, bz], 'approach', [0, 0, end]);
+        if (k * APPROACH.spacing <= RUNWAY_LIGHTS.sideRows) for (const s of [-1, 1]) for (const x of [10.5, 12, 13.5]) add([s * x, groundY(s * x, bz) + 1, bz], 'sideRow', [0, 0, end]);
+      }
+    }
+    // Touchdown zone: rows of three white lights either side of the centreline over the first 900 m.
+    if (length >= RUNWAY_LIGHTS.tdzFrom) for (let d = 60; d <= RUNWAY_LIGHTS.tdz; d += 30) for (const s of [-1, 1]) for (const x of [-1.5, 0, 1.5]) {
+      add([s * (width * .2) + x, .7, end * (half - d)], 'tdz', [0, 0, end]);
     }
     // PAPIs left of the touchdown zone (the approach's left is -x seen from +z), facing the approach.
     if (papi) {
@@ -115,6 +135,16 @@ export function runwayLightLayout({ edges, half, width, length, papi = true }, g
         const x = -end * (width / 2 + PAPI.out + k * PAPI.spacing);
         add([x, groundY(x, zt) + 1.1, zt], 'papi', [0, 0, end], -1, { papi: angle * Math.PI / 180 });
       });
+    }
+  }
+  // Centreline lights, two at each spot, one facing each approach in that approach's colour:
+  // white until 900 m from the far end, then red and white in turn, red over the last 300 m.
+  if (length >= RUNWAY_LIGHTS.centreFrom) for (let d = RUNWAY_LIGHTS.centreSpacing / 2; d < length; d += RUNWAY_LIGHTS.centreSpacing) {
+    const zz = half - d;
+    for (const end of [1, -1]) {
+      const left = end > 0 ? length - d : d, i = Math.round(d / RUNWAY_LIGHTS.centreSpacing);
+      const red = left < RUNWAY_LIGHTS.red || (left < RUNWAY_LIGHTS.alternate && i % 2 === 0);
+      add([0, .6, zz], red ? 'centreRed' : 'centreline', [0, 0, end]);
     }
   }
   return lights;
