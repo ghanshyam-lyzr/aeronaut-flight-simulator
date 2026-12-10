@@ -3,7 +3,7 @@
 // arithmetic in GLSL, so water always knows its true depth. Keep them in step:
 // every change below has its twin in the template further down.
 import { AIRFIELD } from './airfield.js';
-import { SHAPES, ROUTES, WORLD, CORE, WATER_LEVEL } from './regions.js';
+import { SHAPES, ROUTES, WORLD, CORE, WATER_LEVEL, AIRPORT_SITES } from './regions.js';
 import { GRADED_AIRPORTS } from './airports.js';
 import { numerics, nativeSurface, nativeTerrain, sampleNativeGrid } from './wasm/runtime.js';
 
@@ -14,6 +14,31 @@ export function hash(x, z) { let h = Math.imul(x | 0, 374761393) + Math.imul(z |
 export function noise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); return mix(mix(hash(ix, iz), hash(ix + 1, iz), sx), mix(hash(ix, iz + 1), hash(ix + 1, iz + 1), sx), sz); }
 export function fbm(x, z) { return noise(x, z) * .55 + noise(x * 2.03 + 17, z * 2.03 + 31) * .27 + noise(x * 4.13 + 51, z * 4.13 + 11) * .12 + noise(x * 8.17, z * 8.17) * .06; }
 function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
+/**
+ * Alpine relief over the high ground: crests of ridged noise, squared so their ridgelines come to sharp arêtes and
+ * the faces between them are concave, in three octaves each gated by the one above (a ridged multifractal). Nothing
+ * inside the original world (CORE), easing in over `edge` metres beyond it; only on ground between `low` and `high`
+ * metres and above; `relief` metres from the lowest gullies to the sharpest crests.
+ */
+export const ALPINE = Object.freeze({ edge: 4000, low: 950, high: 1750, relief: 1300, approach: 9000, guard: Object.freeze([1500, 3500]) });
+// Every field's (and surveyed site's) runway and finals, `approach` metres out either way: the crests ease off within
+// ALPINE.guard of them, so no final gains a new wall.
+const GUARDED = [...GRADED_AIRPORTS.map(g => g.airport), ...AIRPORT_SITES.filter(s => !GRADED_AIRPORTS.some(g => g.airport.id === s.id))]
+  .map(a => ({ x: a.x, z: a.z, sin: Math.sin(a.heading), cos: Math.cos(a.heading), reach: a.runwayLength / 2 + ALPINE.approach }));
+/** How much of the alpine crests (0 to 1) may stand at (x, z), whatever the ground's height: none in CORE or near a final. */
+export const alpineReach = (x, z) => smooth(CORE.maxX, CORE.maxX + ALPINE.edge, Math.max(Math.abs(x), Math.abs(z))) * approachGuard(x, z);
+function approachGuard(x, z) {
+  let guard = 1;
+  for (const a of GUARDED) {
+    const dx = x - a.x, dz = z - a.z, along = Math.max(Math.abs(dx * a.sin - dz * a.cos) - a.reach, 0), cross = dx * a.cos + dz * a.sin;
+    guard = Math.min(guard, smooth(ALPINE.guard[0], ALPINE.guard[1], Math.sqrt(along * along + cross * cross)));
+  }
+  return guard;
+}
+function alpineCrest(x, z) {
+  const r1 = ridge(x * .00085 + 21, z * .00085 + 37), r2 = ridge(x * .0019 + 5, z * .0019 + 43), r3 = ridge(x * .0041 + 29, z * .0041 + 3);
+  return r1 * r1 * .55 + r1 * r2 * r2 * .3 + r2 * r3 * r3 * .15 - .3;
+}
 
 const { westValley: W, plateau: P, basin: B, divide: D, rim: R, trough: T, lowlands: L, sea: S, highlands: H, isles: K, lakes: M, icecap: I } = SHAPES;
 // The way the ice flowed across the lake district, for its long lakes.
@@ -355,6 +380,10 @@ export function referenceHeight(x, z) {
   h += foot * (noise(x * .017, z * .017) - .5) * 43;
   h += smooth(-6500, -14500, z) * (700 + ridges * 1800) * (1 - foot * .45);
   h += (fbm(x * .0015, z * .0015) - .45) * (28 + foot * 90);
+  // Sharp alpine crests on the high ground beyond the original world.
+  let alpine = smooth(ALPINE.low, ALPINE.high, h) * smooth(CORE.maxX, CORE.maxX + ALPINE.edge, Math.max(Math.abs(x), Math.abs(z)));
+  if (alpine > 0) alpine *= approachGuard(x, z);
+  if (alpine > 0) h += alpine * alpineCrest(x, z) * ALPINE.relief;
   // Val Verdance: a broad meadow floor between the western ranges.
   // (The cheap tests ahead of each region skip work whose weight would be zero;
   // the GLSL twin computes it anyway and gets the same height.)
@@ -724,6 +753,19 @@ float groundHeight(float x, float z) {
   h += foot * (groundNoise(x * .017, z * .017) - .5) * 43.;
   h += groundSmooth(-6500., -14500., z) * (700. + ridges * 1800.) * (1. - foot * .45);
   h += (groundFbm(x * .0015, z * .0015) - .45) * (28. + foot * 90.);
+  float alpine = groundSmooth(${v(ALPINE.low)}, ${v(ALPINE.high)}, h) * groundSmooth(${v(CORE.maxX)}, ${v(CORE.maxX + ALPINE.edge)}, max(abs(x), abs(z)));
+  if (alpine > 0.) {
+    float guard = 1.;
+${GUARDED.map(a => `    {
+      float dx = x - ${v(a.x)}, dz = z - ${v(a.z)}, along = max(abs(dx * ${v(a.sin)} - dz * ${v(a.cos)}) - ${v(a.reach)}, 0.), cross = dx * ${v(a.cos)} + dz * ${v(a.sin)};
+      guard = min(guard, groundSmooth(${v(ALPINE.guard[0])}, ${v(ALPINE.guard[1])}, sqrt(along * along + cross * cross)));
+    }`).join('\n')}
+    alpine *= guard;
+  }
+  if (alpine > 0.) {
+    float r1 = groundRidge(x * .00085 + 21., z * .00085 + 37.), r2 = groundRidge(x * .0019 + 5., z * .0019 + 43.), r3 = groundRidge(x * .0041 + 29., z * .0041 + 3.);
+    h += alpine * (r1 * r1 * .55 + r1 * r2 * r2 * .3 + r2 * r3 * r3 * .15 - .3) * ${v(ALPINE.relief)};
+  }
   float westCurve = ${v(W.x)} + sin(z * ${v(W.f1)} + ${v(W.p1)}) * ${v(W.a1)} + sin(z * ${v(W.f2)}) * ${v(W.a2)} + groundSmooth(${v(W.bendFrom)}, ${v(W.bendTo)}, z) * ${v(W.bend)};
   float westOffset = abs(x - westCurve + (groundNoise(x * .0006 + 7., z * .0006 + 3.) - .5) * 700.);
   float westWeight = (1. - groundSmooth(${v(W.floor)}, ${v(W.wall)}, westOffset)) * groundSmooth(${v(W.head)}, ${v(W.headTop)}, z);

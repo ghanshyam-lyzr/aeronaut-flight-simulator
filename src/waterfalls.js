@@ -102,7 +102,7 @@ export function* findWaterfalls() {
     }
     candidates.sort((a, b) => b.steep - a.steep);
     const chosen = [];
-    for (const c of candidates) if (chosen.length < valley.count && c.steep > 150 && chosen.every(o => Math.hypot(o.x - c.x, o.z - c.z) > valley.spacing || o.side !== c.side)) chosen.push(c);
+    for (const c of candidates) if (chosen.length < valley.count && c.steep > 150 && c.drop > 250 && chosen.every(o => Math.hypot(o.x - c.x, o.z - c.z) > valley.spacing || o.side !== c.side)) chosen.push(c);
     all.push(...chosen.map(({ side, ...fall }) => fall));
   }
   return all;
