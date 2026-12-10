@@ -37,3 +37,16 @@ test('the shader twin is generated from the same numbers', () => {
   for (const n of [...CANOPY.core, ...CANOPY.regions, ...CANOPY.box]) assert.ok(canopyShader.includes(String(n)), `${n}`);
   assert.equal(canopyShader.split('{').length, canopyShader.split('}').length);
 });
+
+test('the woods have ragged outlines, stands of one kind of tree, and cast their shadow on the meadow', async () => {
+  const { edgeDetail, standAt } = await import('../src/canopy.js');
+  // Edge detail varies over tens of metres, so an outline turns every few dozen metres, not once a kilometre.
+  let turns = 0, last = null;
+  for (let x = -25000; x < -15000; x += 25) { const s = Math.sign(edgeDetail(x, 4000)); if (last !== null && s !== last) turns++; last = s; }
+  assert.ok(turns > 40, `${turns} turns in 10 km`);
+  // Stands some 130 m across: neighbours alike, distant points not.
+  let same = 0, far = 0;
+  for (let k = 0; k < 400; k++) { const x = -20000 + k * 97, z = 3000 + k * 61; if (Math.abs(standAt(x, z) - standAt(x + 8, z)) < .05) same++; if (Math.abs(standAt(x, z) - standAt(x + 900, z)) > .15) far++; }
+  assert.ok(same > 360 && far > 100, `${same} ${far}`);
+  for (const part of ['toSun', 'canopyCover(p + toSun * 14.', `${CANOPY.stand}`, `${CANOPY.edge[2]}`]) assert.ok(canopyShader.includes(part), part);
+});

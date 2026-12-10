@@ -12,7 +12,7 @@ test('groves and orchards thin out smoothly towards the edge of their range', ()
 });
 
 test('a thinned stand keeps trees spread over its whole cell', () => {
-  for (const trees of [groveTrees(22, 30), orchardTrees(21, 32)]) {
+  for (const trees of [groveTrees(22, 29), orchardTrees(21, 32)]) {
     assert.ok(trees.length > 200);
     // The first third of a stand (what a far stand draws) covers the cell's extent as the whole does.
     const span = list => { const xs = list.map(t => t[0]), zs = list.map(t => t[2]); return [Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)]; };
