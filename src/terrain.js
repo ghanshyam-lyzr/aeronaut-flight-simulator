@@ -16,17 +16,21 @@ export function fbm(x, z) { return noise(x, z) * .55 + noise(x * 2.03 + 17, z * 
 function ridge(x, z) { return 1 - Math.abs(noise(x, z) * 2 - 1); }
 /**
  * Alpine relief over the high ground: crests of ridged noise, squared so their ridgelines come to sharp arêtes and
- * the faces between them are concave, in three octaves each gated by the one above (a ridged multifractal). Nothing
- * inside the original world (CORE), easing in over `edge` metres beyond it; only on ground between `low` and `high`
- * metres and above; `relief` metres from the lowest gullies to the sharpest crests.
+ * the faces between them are concave, in three octaves each gated by the one above (a ridged multifractal). Full
+ * beyond the original world (CORE), easing in over `edge` metres beyond it; inside it, full on the ranges away from
+ * the original valley, but none within valley[0] metres of its line (the valley keeps its walls bit for bit), easing in
+ * by valley[1]; only on ground between `low` and `high` metres and above; `relief` metres from the lowest gullies to
+ * the sharpest crests.
  */
-export const ALPINE = Object.freeze({ edge: 4000, low: 950, high: 1750, relief: 1300, approach: 9000, guard: Object.freeze([1500, 3500]) });
+export const ALPINE = Object.freeze({ edge: 4000, valley: Object.freeze([5700, 8500]), low: 950, high: 1750, relief: 1300, approach: 9000, guard: Object.freeze([1500, 3500]) });
 // Every field's (and surveyed site's) runway and finals, `approach` metres out either way: the crests ease off within
 // ALPINE.guard of them, so no final gains a new wall.
 const GUARDED = [...GRADED_AIRPORTS.map(g => g.airport), ...AIRPORT_SITES.filter(s => !GRADED_AIRPORTS.some(g => g.airport.id === s.id))]
   .map(a => ({ x: a.x, z: a.z, sin: Math.sin(a.heading), cos: Math.cos(a.heading), reach: a.runwayLength / 2 + ALPINE.approach }));
 /** How much of the alpine crests (0 to 1) may stand at (x, z), whatever the ground's height: none in CORE or near a final. */
-export const alpineReach = (x, z) => smooth(CORE.maxX, CORE.maxX + ALPINE.edge, Math.max(Math.abs(x), Math.abs(z))) * approachGuard(x, z);
+export const alpineReach = (x, z) => alpineSpread(x, z, Math.abs(x - valleyCurve(z) + (noise(x * .00055, z * .00055) - .5) * 230)) * approachGuard(x, z);
+/** The crests' spread before the fields' guards, `dist` being the distance from the original valley's line. */
+const alpineSpread = (x, z, dist) => Math.max(smooth(CORE.maxX, CORE.maxX + ALPINE.edge, Math.max(Math.abs(x), Math.abs(z))), smooth(ALPINE.valley[0], ALPINE.valley[1], dist));
 function approachGuard(x, z) {
   let guard = 1;
   for (const a of GUARDED) {
@@ -380,8 +384,8 @@ export function referenceHeight(x, z) {
   h += foot * (noise(x * .017, z * .017) - .5) * 43;
   h += smooth(-6500, -14500, z) * (700 + ridges * 1800) * (1 - foot * .45);
   h += (fbm(x * .0015, z * .0015) - .45) * (28 + foot * 90);
-  // Sharp alpine crests on the high ground beyond the original world.
-  let alpine = smooth(ALPINE.low, ALPINE.high, h) * smooth(CORE.maxX, CORE.maxX + ALPINE.edge, Math.max(Math.abs(x), Math.abs(z)));
+  // Sharp alpine crests on the high ground, away from the original valley.
+  let alpine = smooth(ALPINE.low, ALPINE.high, h) * alpineSpread(x, z, dist);
   if (alpine > 0) alpine *= approachGuard(x, z);
   if (alpine > 0) h += alpine * alpineCrest(x, z) * ALPINE.relief;
   // Val Verdance: a broad meadow floor between the western ranges.
@@ -753,7 +757,7 @@ float groundHeight(float x, float z) {
   h += foot * (groundNoise(x * .017, z * .017) - .5) * 43.;
   h += groundSmooth(-6500., -14500., z) * (700. + ridges * 1800.) * (1. - foot * .45);
   h += (groundFbm(x * .0015, z * .0015) - .45) * (28. + foot * 90.);
-  float alpine = groundSmooth(${v(ALPINE.low)}, ${v(ALPINE.high)}, h) * groundSmooth(${v(CORE.maxX)}, ${v(CORE.maxX + ALPINE.edge)}, max(abs(x), abs(z)));
+  float alpine = groundSmooth(${v(ALPINE.low)}, ${v(ALPINE.high)}, h) * max(groundSmooth(${v(CORE.maxX)}, ${v(CORE.maxX + ALPINE.edge)}, max(abs(x), abs(z))), groundSmooth(${v(ALPINE.valley[0])}, ${v(ALPINE.valley[1])}, dist));
   if (alpine > 0.) {
     float guard = 1.;
 ${GUARDED.map(a => `    {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALPINE, alpineReach, groundHeight } from '../src/terrain.js';
+import { ALPINE, alpineReach, groundHeight, valleyCurve } from '../src/terrain.js';
 import { CORE, WORLD, AIRPORT_SITES } from '../src/regions.js';
 import { AIRPORTS } from '../src/airports.js';
 
@@ -18,7 +18,19 @@ test('the outer ranges are alpine: high ground beyond the original world is stee
   assert.ok(slopes[Math.floor(slopes.length / 2)] > 1.4, `median ${slopes[Math.floor(slopes.length / 2)].toFixed(2)}`);
 });
 
-test('the crests ease off over every field\'s runway and finals, and leave the original world as it was', () => {
+test('the original world\'s own ranges are alpine too, away from its valley', () => {
+  const slopes = [];
+  for (let z = CORE.minZ + 1000; z < CORE.maxZ - 1000; z += 431) for (let x = CORE.minX + 1000; x < CORE.maxX - 1000; x += 431) {
+    if (Math.abs(x - valleyCurve(z)) < 9000 || groundHeight(x, z) < 1800) continue;
+    slopes.push(slope(x, z));
+  }
+  slopes.sort((a, b) => a - b);
+  assert.ok(slopes.length > 5000);
+  // Before the crests the median was 1.22; now 1.67.
+  assert.ok(slopes[Math.floor(slopes.length / 2)] > 1.45, `median ${slopes[Math.floor(slopes.length / 2)].toFixed(2)}`);
+});
+
+test('the crests ease off over every field\'s runway and finals, and leave the original valley as it was', () => {
   for (const a of [...AIRPORTS, ...AIRPORT_SITES]) {
     // On the runway and its extended centreline out to the guarded reach, and a little either side, none at all.
     for (let d = -a.runwayLength / 2 - ALPINE.approach; d <= a.runwayLength / 2 + ALPINE.approach; d += 250) for (const cross of [-ALPINE.guard[0] * .9, 0, ALPINE.guard[0] * .9]) {
@@ -26,10 +38,13 @@ test('the crests ease off over every field\'s runway and finals, and leave the o
       assert.ok(alpineReach(x, z) < 1e-12, `${a.id} at ${d}, ${cross}`);
     }
   }
+  // Inside the original world, none within ALPINE.valley[0] (less the line's wobble) of the original valley's line,
+  // whose walls stay bit for bit (world-regions.test.js pins them within 5.5 km).
   for (let k = 0; k < 400; k++) {
-    const x = (k * 7919 % 701 / 700 - .5) * CORE.size, z = (k * 104729 % 691 / 690 - .5) * CORE.size;
-    assert.equal(alpineReach(x, z), 0);
+    const z = (k * 104729 % 691 / 690 - .5) * CORE.size, x = valleyCurve(z) + (k * 7919 % 701 / 700 - .5) * 2 * (ALPINE.valley[0] - 150);
+    assert.equal(alpineReach(x, z), 0, `${x}, ${z}`);
   }
-  // Well away from the fields beyond the Divide, the crests stand in full.
+  // Well away from the fields, beyond the Divide and on the original world's own ranges, the crests stand in full.
   assert.equal(alpineReach(-62000, -2000), 1);
+  assert.equal(alpineReach(-14000, -20000), 1);
 });

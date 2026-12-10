@@ -24,3 +24,27 @@ Consequences:
 | --- | --- |
 | ![](alpine-ridges/before.png) | ![](alpine-ridges/after.png) |
 | ![](alpine-ridges/vauclair-before.png) | ![](alpine-ridges/vauclair-after.png) |
+
+## Milestone 2: the original world's own ranges
+
+The crests now stand on the original world's ranges too:
+- the block between the Alpine Valley and Val Verdance
+- the Northern Range beyond the valley's walls
+- the ranges toward the Orvane Plateau
+
+Their high ground is steeper there as well: the median slope went from 1.22 to 1.67.
+
+What stays as it was:
+- **The original valley** (terrain.js `ALPINE.valley`): no crests within 5.7 km of its line, easing in by 8.5 km. Its walls stay bit for bit, as world-regions.test.js still checks.
+- **Every field's finals**: still guarded by `alpineReach`.
+
+Consequences:
+- **Re-recorded baselines**, both deliberately: the original world's checksum (world-scale.test.js) and the core streaming tile's digest, taken from an uninterrupted build.
+- **Higher airway minimums near Azure**, so the IFR missions start higher and brief the new figures:
+  - A2 Azure–Serein: 10,300 ft, starting at 3,200 m
+  - A1 Azure–Orvane: 14,000 ft, starting at 4,300 m
+
+| Before | After |
+| --- | --- |
+| ![](alpine-ridges-2/before.png) | ![](alpine-ridges-2/after.png) |
+| ![](alpine-ridges-2/west-before.png) | ![](alpine-ridges-2/west-after.png) |
