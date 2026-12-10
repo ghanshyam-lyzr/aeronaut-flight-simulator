@@ -1,7 +1,9 @@
 // The towns of the kit (town-kit.js), a spec each: Sorre-Bas at the Ligne de la
 // Côte's western end with a seafront on the Baie de Kervenn, Beaurive in the
-// Lower Verdance with its halt across the river, and Saules on Lac Serein's
-// south shore. Each keeps its old village's square and church.
+// Lower Verdance with its halt across the river, Saules on Lac Serein's south
+// shore, Cendre-Haut with a lakefront on the Cendre shore, Sorre as a market
+// town on its plateau, Lisse-Haut on the plain above the Lisse, and Col-Vert
+// under its pass. Each keeps its old village's square and church.
 import { townPlan, inTown } from './town-kit.js';
 
 const flats = (floors, shops, grand = 0) => Object.freeze({ depth: 14, front: Object.freeze([16, 26]), floors, grand, shops });
@@ -43,6 +45,46 @@ export const TOWNS = Object.freeze([
     ]),
     // The lakefront: for every 12 m of a baseline inland, the shore is found northward.
     front: Object.freeze({ baseline: Object.freeze({ from: Object.freeze([-4900, 30700]), to: Object.freeze([-2200, 30700]) }), scan: Object.freeze([0, -1]), reach: 1500, step: 12, setback: 12, width: 8, lamp: 30, bench: 40, tree: 24, hotels }),
+  }),
+  Object.freeze({
+    key: 'cendre-haut', name: 'Cendre-Haut', x: 23500, z: 45500, village: 21,
+    avenues: Object.freeze([
+      // The Avenue du Lac, from the village square south across the plain to the lakefront; shops on the lake half.
+      avenue([23455, 45547], { towards: [23455, 47400] }, { flats: flats(4, (x, z) => z > 46000, 2) }),
+      // The Boulevard de la Plaine, east to west across it; shops about the crossing.
+      avenue([22300, 46150], { to: [23600, 46150] }, { flats: flats(3, (x, z) => Math.abs(x - 23455) < 300) }),
+    ]),
+    // The lakefront: for every 12 m of a baseline on the plain, the shore is found southward.
+    front: Object.freeze({ baseline: Object.freeze({ from: Object.freeze([22100, 46300]), to: Object.freeze([23700, 46300]) }), scan: Object.freeze([0, 1]), reach: 1500, step: 12, setback: 12, width: 8, lamp: 30, bench: 40, tree: 24, hotels }),
+  }),
+  Object.freeze({
+    key: 'sorre', name: 'Sorre', x: -51500, z: 21000, village: 24,
+    avenues: Object.freeze([
+      // The Grande Rue, from the west into the village square and on from its east side; shops near the square.
+      avenue([-52500, 21050], { to: [-51526, 21050] }, { flats: flats(3, (x, z) => x > -51900) }),
+      avenue([-51470, 21050], { to: [-50500, 21050] }, { flats: flats(3, (x, z) => x < -51100) }),
+      // The Boulevard du Plateau, north to south across the Grande Rue; shops about the crossing.
+      avenue([-51200, 20200], { to: [-51200, 21900] }, { flats: flats(4, (x, z) => Math.abs(z - 21050) < 300) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'lisse-haut', name: 'Lisse-Haut', x: 44000, z: -30500, village: 17,
+    avenues: Object.freeze([
+      // The Avenue de la Plaine, from the west into the village square, and the Avenue de la Lisse from its east side down towards the river.
+      avenue([43000, -30470], { to: [43945, -30459] }, { flats: flats(3, (x, z) => x > 43500) }),
+      avenue([43997, -30459], { to: [44600, -30459] }, { flats: flats(4, () => true, 2) }),
+      // The Boulevard des Champs, north to south across the Avenue de la Plaine.
+      avenue([43600, -31500], { to: [43600, -29500] }, { flats: flats(3, (x, z) => Math.abs(z + 30470) < 300) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'col-vert', name: 'Col-Vert', x: -24600, z: -11000, village: 5, tree: 0, footing: 'any',
+    avenues: Object.freeze([
+      // The Rue du Col, from the west up to the village square; chalet blocks, shops near the square.
+      avenue([-25500, -10970], { to: [-24586, -10970] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 2, shops: (x, z) => x > -24950 }) }),
+      // The Boulevard des Alpages, down the slope across it.
+      avenue([-25000, -11800], { to: [-25000, -10100] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 0, shops: (x, z) => Math.abs(z + 10970) < 300 }) }),
+    ]),
   }),
 ]);
 
