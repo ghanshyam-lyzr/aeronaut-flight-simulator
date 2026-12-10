@@ -20,6 +20,25 @@ export const AUTOROTATION_INFLOW = 6;
  * RPM²): a steady autorotation settles near 8.5 m/s (about 1,700 fpm) instead of falling freely.
  */
 export const AUTOROTATION_DRAG = 0.354;
+/**
+ * With the engine out (state.engineOut), the rotor is a windmill the pilot flies: its RPM is driven by the air through
+ * the disc and spent by blade pitch, and the disc lifts from that air. AUTOROTATION_THRUST is the inflow (m/s) that
+ * holds the aircraft up at flight RPM; FORWARD_INFLOW the share of horizontal airspeed that reaches the disc as fresh
+ * air (why a forward autorotation descends slower than a vertical one).
+ */
+export const AUTOROTATION_THRUST = 8, FORWARD_INFLOW = 0.3;
+export const ROTOR_ENERGY = Object.freeze({ drive: 0.06, load: 0.08, friction: 0.05, max: 1.1 });
+
+/** The air flowing up through a disc (m/s) with axis `up`, for the air velocity (ground velocity minus wind). */
+export function discInflow(airX, airY, airZ, up) {
+  return Math.max(0, -(airX * up.x + airY * up.y + airZ * up.z) + FORWARD_INFLOW * Math.hypot(airX, airZ));
+}
+
+/** Rotor RPM's rate of change (1/s) with the engine out: driven by the inflow, loaded by the collective. */
+export function rotorEnergyRate(inflow, spool, hoverCollective, rpm) {
+  const e = ROTOR_ENERGY;
+  return e.drive * Math.min(1.6, inflow / AUTOROTATION_INFLOW) - e.load * Math.max(0, spool) / hoverCollective * rpm * rpm - e.friction * rpm;
+}
 
 /** The rotor RPM (0–1) a descent at verticalSpeed m/s drives in the air; none on the ground or climbing. */
 export function windmillSpeed(verticalSpeed, grounded) {
@@ -90,9 +109,17 @@ export function stepHelicopter(flight, dt, controls) {
   s.spool = mix(s.spool, s.throttle, f.collectiveResponse, dt);
   // A governed rotor stays at flight RPM above idle. Collective changes blade pitch, not RPM. At idle, a descent
   // still drives the rotor (autorotation), so lowering the collective in flight never strands it without RPM.
-  const rotorTarget = Math.max(s.throttle > 0.02 ? 1 : 0, windmillSpeed(v.y, s.grounded));
-  s.rotorSpeed = mix(s.rotorSpeed, rotorTarget, rotorTarget >= s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown, dt);
   up.set(0, 1, 0).applyQuaternion(s.quaternion);
+  const engineOut = !!s.engineOut;
+  const inflow = engineOut ? discInflow(v.x - w.x, v.y, v.z - w.z, up) : 0;
+  if (engineOut) {
+    // No governor: the rotor keeps what the air gives it and the collective spends.
+    s.rotorSpeed = s.grounded ? Math.max(0, s.rotorSpeed - f.rotorSpinDown * 0.35 * dt)
+      : clamp(s.rotorSpeed + rotorEnergyRate(inflow, s.spool, f.hoverCollective, s.rotorSpeed) * dt, 0, ROTOR_ENERGY.max);
+  } else {
+    const rotorTarget = Math.max(s.throttle > 0.02 ? 1 : 0, windmillSpeed(v.y, s.grounded));
+    s.rotorSpeed = mix(s.rotorSpeed, rotorTarget, rotorTarget >= s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown, dt);
+  }
   // Modest tilt compensation keeps every helicopter accessible while translating.
   // A powered rotor sinking straight down into its own downwash loses lift (vortex ring state).
   const vortexRing = vortexRingLoss(-v.y, Math.hypot(v.x - w.x, v.z - w.z), s.spool, f.hoverCollective);
@@ -120,8 +147,15 @@ export function stepHelicopter(flight, dt, controls) {
   const airX = v.x - w.x, airZ = v.z - w.z, drag = dragRate(airX, airZ);
   v.x += (up.x * lift - airX * drag) * dt;
   v.z += (up.z * lift - airZ * drag) * dt;
-  const parachute = AUTOROTATION_DRAG * s.rotorSpeed ** 2 * autorotationShare(s.spool, f.hoverCollective) * Math.max(0, -v.y);
-  v.y += (up.y * lift + extraLift - g - v.y * 0.8 + parachute) * dt;
+  if (engineOut) {
+    // The windmilling disc lifts along its axis from the air through it; it, not a damping term, brakes the descent.
+    const windmill = g * s.rotorSpeed ** 2 * inflow / AUTOROTATION_THRUST;
+    v.x += up.x * windmill * dt; v.z += up.z * windmill * dt;
+    v.y += (up.y * (lift + windmill) + extraLift - g) * dt;
+  } else {
+    const parachute = AUTOROTATION_DRAG * s.rotorSpeed ** 2 * autorotationShare(s.spool, f.hoverCollective) * Math.max(0, -v.y);
+    v.y += (up.y * lift + extraLift - g - v.y * 0.8 + parachute) * dt;
+  }
   s.position.addScaledVector(v, dt);
   s.distance += Math.hypot(v.x, v.z) * dt;
   s.speed = air.copy(v).sub(w).length(); // true airspeed, including sideways/backwards/vertical flight

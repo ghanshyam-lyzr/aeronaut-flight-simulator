@@ -332,13 +332,24 @@ class Flight {
     if(!s.grounded) s.heading=std::fmod(s.heading+yaw.angle+TAU,TAU);
     setQuaternion(); s.bodyRates_pitch=s.pitchRate; s.bodyRates_roll=s.rollRate; s.bodyRates_yaw=s.yawRate;
     s.spool=damp(s.spool,s.throttle,f.collectiveResponse,dt);
-    // Autorotation, matching src/helicopter-flight.js: a descent drives the rotor to flight RPM from 6 m/s.
-    double rotorTarget=max(s.throttle>0.02 ? 1. : 0.,s.grounded ? 0. : clamp(-vel.y/6.,0,1));
-    s.rotorSpeed=damp(s.rotorSpeed,rotorTarget,rotorTarget>=s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown,dt);
+    V up=q.apply({0,1,0});
+    // Engine out, matching src/helicopter-flight.js: no governor; the air through the disc drives the rotor and the
+    // collective spends it (discInflow, rotorEnergyRate).
+    bool engineOut=s.engineOut>0.5; double inflow=0;
+    if(engineOut) {
+      double ix=vel.x-w.x, iz=vel.z-w.z;
+      inflow=max(0.,-(ix*up.x+vel.y*up.y+iz*up.z)+0.3*std::hypot(ix,iz));
+      if(s.grounded) s.rotorSpeed=max(0.,s.rotorSpeed-f.rotorSpinDown*0.35*dt);
+      else s.rotorSpeed=clamp(s.rotorSpeed+(0.06*min(1.6,inflow/6.)-0.08*max(0.,s.spool)/f.hoverCollective*s.rotorSpeed*s.rotorSpeed-0.05*s.rotorSpeed)*dt,0,1.1);
+    } else {
+      // Autorotation, matching src/helicopter-flight.js: a descent drives the rotor to flight RPM from 6 m/s.
+      double rotorTarget=max(s.throttle>0.02 ? 1. : 0.,s.grounded ? 0. : clamp(-vel.y/6.,0,1));
+      s.rotorSpeed=damp(s.rotorSpeed,rotorTarget,rotorTarget>=s.rotorSpeed ? f.rotorSpinUp : f.rotorSpinDown,dt);
+    }
     // Vortex ring state, matching src/handling.js vortexRingLoss.
     auto smooth=[](double x){ double t=clamp(x,0,1); return t*t*(3-2*t); };
     double vortexRing=0.3*smooth((-vel.y-3)/3)*(1-smooth((std::hypot(vel.x-w.x,vel.z-w.z)-5)/7))*smooth((s.spool/f.hoverCollective-0.3)/0.4);
-    V up=q.apply({0,1,0}); double lift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed/max(0.6,up.y)*(1-vortexRing);
+    double lift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed/max(0.6,up.y)*(1-vortexRing);
     double extraLift=G*s.spool/f.hoverCollective*s.rotorSpeed*s.rotorSpeed*(translation-1);
     if(s.grounded) {
       vel={}; s.speed=s.verticalSpeed=0; s.gForce=1; s.pitch=s.bank=0; s.pitchRate=s.rollRate=s.yawRate=0;
@@ -346,7 +357,13 @@ class Flight {
       if(lift>G+0.15) { s.grounded=0; pos.y+=0.02; } else return;
     }
     double airX=vel.x-w.x, airZ=vel.z-w.z, drag=0.08+std::hypot(airX,airZ)*0.0012;
-    vel.x+=(up.x*lift-airX*drag)*dt; vel.z+=(up.z*lift-airZ*drag)*dt; vel.y+=(up.y*lift+extraLift-G-vel.y*0.8+0.354*s.rotorSpeed*s.rotorSpeed*clamp(1-s.spool/(0.5*f.hoverCollective),0,1)*max(0.,-vel.y))*dt;
+    vel.x+=(up.x*lift-airX*drag)*dt; vel.z+=(up.z*lift-airZ*drag)*dt;
+    if(engineOut) {
+      // The windmilling disc lifts along its axis from the air through it (AUTOROTATION_THRUST 8 m/s).
+      double windmill=G*s.rotorSpeed*s.rotorSpeed*inflow/8.;
+      vel.x+=up.x*windmill*dt; vel.z+=up.z*windmill*dt;
+      vel.y+=(up.y*(lift+windmill)+extraLift-G)*dt;
+    } else vel.y+=(up.y*lift+extraLift-G-vel.y*0.8+0.354*s.rotorSpeed*s.rotorSpeed*clamp(1-s.spool/(0.5*f.hoverCollective),0,1)*max(0.,-vel.y))*dt;
     pos=pos+vel*dt; s.distance+=std::hypot(vel.x,vel.z)*dt; s.speed=(vel-w).length(); s.verticalSpeed=vel.y;
     V acceleration=(vel-previous)*(1/dt); acceleration.y+=G; s.gForce=acceleration.dot(up)/G;
     double surface=ground(pos.x,pos.z)+f.groundClearance;

@@ -148,6 +148,8 @@ export class FlightController {
       // The heading offset (rad) adverse yaw has swung the nose by; it fades back (src/handling.js).
       adverseYaw: 0,
       crashed: false,
+      // A rotorcraft's failed engine (src/systems.js sets it): the rotor windmills (src/helicopter-flight.js).
+      engineOut: false,
       stalled: false,
       grounded: false,
       flightTime: 0,
