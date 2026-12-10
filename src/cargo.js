@@ -4,7 +4,7 @@ import { cargo as type } from './cargo-type.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, gearDoorOpening } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -138,6 +138,8 @@ export function createCargo() {
   for (const x of [-0.32, 0.32]) wheel(x, noseY, 0, D.noseWheel, nose);
   batchStaticMeshes(nose);
   gears.push({ pivot: nose, side: 0 });
+  // Nose-well doors: open first, shut once the leg is home (the mains rise into their sponsons).
+  for (const side of [-1, 1]) kit.gearDoor({ hinge: [-side * 0.4, -1.85, -12.5], length: 1.3, width: 0.4, side, material: materials.paint });
 
   // ── Lights: wingtip position lights with strobes beside them, a white tail light, beacons above and below ───────────
   const rig = createLightRig(group, D.span), tipZ = D.tipLE + 0.6, tipY = D.wingY + 0.12;
@@ -163,6 +165,7 @@ export function createCargo() {
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) gearPosition = target;
       else gearPosition += clamp(target - gearPosition, -dt / 4, dt / 4);
+      for (const { pivot, angle } of kit.doors) pivot.rotation.z = angle * gearDoorOpening(gearPosition);
       for (const g of gears) {
         g.pivot.visible = gearPosition > 0.001;
         if (g.side) g.pivot.position.y = g.y + (1 - gearPosition) * D.gearTravel;

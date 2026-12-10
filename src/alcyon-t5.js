@@ -101,7 +101,9 @@ export function createAlcyonT5() {
   rod([0, 0, 0], noseAxle.toArray(), 0.045, materials.metal, nose);
   part(new THREE.CylinderGeometry(ALCYON.noseWheel, ALCYON.noseWheel, 0.14, 24).rotateZ(Math.PI / 2).translate(0, noseAxle.y, noseAxle.z), materials.rubber, nose, 'tyre');
   legs.push({ pivot: nose, axis: new THREE.Vector3(1, 0, 0), stowAngle: 1.5 });
-  const gear = createRetractableGear(legs);
+  // Nose-well doors: open first, shut once the leg is home.
+  for (const side of [-1, 1]) kit.gearDoor({ hinge: [-side * 0.15, -0.5, -4.6], length: 0.75, width: 0.15, side, material: materials.paint });
+  const gear = createRetractableGear(legs, kit.doors);
 
   // ── Exterior lights: position lights on the tip tanks, strobes, and a beacon on the spine ─────────────────────────────
   const rig = createLightRig(group, ALCYON.span);

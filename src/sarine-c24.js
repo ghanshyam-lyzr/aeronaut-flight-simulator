@@ -123,7 +123,10 @@ export function createSarineC24() {
   rod([0, 0, 0], [0, noseAxle[1] + 0.1, -0.1], 0.07, materials.metal, nose);
   wheel(nose, noseAxle, SARINE.noseWheel, 0.3);
   legs.push({ pivot: nose, axis: new THREE.Vector3(1, 0, 0), stowAngle: -1.5 });
-  const gear = createRetractableGear(legs);
+  // Long nacelle well doors under each engine and a pair under the nose: open first, shut once the legs are home.
+  for (const x0 of [-SARINE.engineX, SARINE.engineX]) for (const side of [-1, 1]) kit.gearDoor({ hinge: [x0 - side * 0.4, -0.3, -4.1], length: 2.5, width: 0.4, side, material: materials.paint });
+  for (const side of [-1, 1]) kit.gearDoor({ hinge: [-side * 0.3, -1.7, -10.15], length: 1.3, width: 0.3, side, material: materials.paint });
+  const gear = createRetractableGear(legs, kit.doors);
   for (const { pivot } of legs) batchStaticMeshes(pivot);
 
   // ── Exterior lights: wingtip position lights and strobes, a white tail light, beacons on the roof and belly ──────────

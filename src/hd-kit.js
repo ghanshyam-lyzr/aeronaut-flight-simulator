@@ -139,6 +139,18 @@ export function createHdKit(group, stations) {
    * A leading-edge slat over [t0, t1] of a lifting surface, back to `chordTo` of the chord. It runs forward and droops
    * with the first flap stage (createSurfaceAnimator's `slats`); kit.slats lists them.
    */
+  /**
+   * A gear door: a panel lying flat under a wheel well, hinged along its edge at `hinge` and running `length` aft
+   * (+z) and `width` toward `side` (+1: +x). Opened, its free edge swings down by `open` radians. kit.doors lists
+   * them; createRetractableGear(legs, kit.doors) opens them as the gear leaves its well.
+   */
+  const doors = [];
+  function gearDoor({ hinge, length, width, side, open = 1.35, material, thick = 0.025, name = 'gear door' }) {
+    const pivot = new THREE.Group(); pivot.name = name; pivot.position.set(...hinge); group.add(pivot);
+    part(new THREE.BoxGeometry(width, thick, length).translate(side * width / 2, -thick / 2, length / 2), material, pivot);
+    doors.push({ pivot, angle: -side * open });
+    return pivot;
+  }
   const slats = [];
   function slat(spec, t0, t1, chordTo, material) {
     const tm = (t0 + t1) / 2, hinge0 = sectionPoint(spec, t0, chordTo, true), hinge1 = sectionPoint(spec, t1, chordTo, true);
@@ -259,7 +271,7 @@ export function createHdKit(group, stations) {
     part(geometry, material, pivot); part(geometry.clone().translate(0, -0.02, 0), wellMaterial, pivot);
     return { pivot, axis };
   }
-  return { surfaces, panels, slats, slat, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
+  return { surfaces, panels, slats, slat, doors, gearDoor, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
 }
 
 /**
@@ -299,15 +311,21 @@ export function createSurfaceAnimator(surfaces, { aerobatic = false, slats = [] 
  * Retractable gear: each leg is a pivot that folds by `stowAngle` about `axis` (smoothstepped) as the gear position runs
  * from 1 (down) to 0 (up) over about four seconds. On the ground or on a fresh flight it is placed at once; stowed legs hide.
  */
-export function createRetractableGear(legs) {
+/** How far a gear door stands open (0 shut, 1 open) at a gear position: it opens first and shuts only once the leg is home. */
+export function gearDoorOpening(position) { return THREE.MathUtils.smoothstep(position, 0, 0.14); }
+
+export function createRetractableGear(legs, doors = []) {
   let position = 0;
   return {
     update(dt, state = {}) {
       const target = state.gearDown ? 1 : 0;
       if (state.grounded || (state.flightTime ?? 1) < 0.05) position = target;
       else position += clamp(target - position, -dt / 4, dt / 4);
-      const fold = 1 - THREE.MathUtils.smoothstep(position, 0, 1);
+      // The legs wait for their doors: they swing through the rest of the cycle once the doors are open.
+      const fold = 1 - THREE.MathUtils.smoothstep(position, doors.length ? 0.1 : 0, 1);
       for (const { pivot, axis, stowAngle } of legs) { pivot.visible = position > 0.001; pivot.quaternion.setFromAxisAngle(axis, stowAngle * fold); }
+      const open = gearDoorOpening(position);
+      for (const { pivot, angle } of doors) pivot.rotation.z = angle * open;
     },
     get position() { return position; },
   };
