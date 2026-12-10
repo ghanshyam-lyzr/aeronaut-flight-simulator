@@ -65,6 +65,8 @@ export function nightGlow(model, lit) {
 export function createAircraft(type = 'jet') {
   const model = buildAircraft(type), scheme = FACTORY_LIVERIES[type in FLEET ? type : 'jet'];
   if (scheme && model.paint) model.livery = applyLivery(model, scheme);
+  // A theme may pick another scheme ('plain' for none); without one the type's factory scheme returns.
+  if (model.livery) model.paint.listen(theme => model.livery.set(theme.scheme === 'plain' ? null : theme.scheme ?? scheme));
   return model;
 }
 

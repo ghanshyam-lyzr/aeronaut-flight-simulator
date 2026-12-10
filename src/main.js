@@ -23,6 +23,7 @@ import { loadFlights, saveFlights as storeFlights, recordFlight, flightTotals, f
 import { clockText, PRESET_HOURS } from './time-of-day.js';
 import { createLandingLight } from './landing-lights.js';
 import { createCrashEffects } from './crash-effects.js';
+import { rivalScheme } from './livery-schemes.js';
 import { createBloom } from './bloom.js';
 import { LIT } from './lighting.js';
 import { browserStorage, loadSettings, saveSettings as storeSettings, resetSettings, CUSTOMIZATION_KEYS, anyDisplayHidden, toggleDisplay, flightPathShown, RESPONSE, CHASE_DISTANCE, VOLUME, percent } from './settings.js';
@@ -257,7 +258,7 @@ let emergencyDivert=null;
 // The race field (src/race-field.js): three AI rivals fly every race's gates, each a pre-flown line placed at the mission clock.
 let raceRivals=null,rivalMeshes=[],raceStandings=null,raceLineHtml='';const rivalAt={};
 function setRaceField(field){for(const m of rivalMeshes){scene.remove(m.group);m.dispose?.();}rivalMeshes=[];raceRivals=field;raceStandings=null;if(!field)return;
- for(const r of field){const a=createAircraft(r.aircraft);a.paint.apply({preset:'custom',colors:r.livery});a.group.name=`rival-${r.callsign}`;a.group.visible=false;a.group.traverse(o=>{if(o.isLight)o.visible=false;});scene.add(a.group);rivalMeshes.push(a);}}
+ for(const r of field){const a=createAircraft(r.aircraft);a.paint.apply({preset:'custom',colors:r.livery,scheme:rivalScheme(r.callsign)});a.group.name=`rival-${r.callsign}`;a.group.visible=false;a.group.traverse(o=>{if(o.isLight)o.visible=false;});scene.add(a.group);rivalMeshes.push(a);}}
 function updateRaceField(g){const el=$('mission-race');if(!raceRivals||!missionRun.mission){if(!el.hidden)el.hidden=true;return;}
  const t=missionRun.elapsed;raceRivals.forEach((r,i)=>{const m=rivalMeshes[i];if(!m)return;const at=ghostAt(r.samples,t,rivalAt);if(!at||at.ended||!missionRun.active){m.group.visible=false;return;}m.group.position.set(at.x,at.y,at.z);m.group.quaternion.set(at.qx,at.qy,at.qz,at.qw);m.group.visible=true;});
  raceStandings=standings(raceRivals,missionRun,g&&Number.isFinite(g.distance)?g.distance:null);const v=standingsView(raceStandings);if(!v){el.hidden=true;return;}

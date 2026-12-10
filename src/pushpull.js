@@ -36,6 +36,7 @@ function section(z) {
 export function createPushpull() {
   const group = new THREE.Group();
   group.name = `${type.name} — ${type.registration}`;
+  group.userData.fuselage = { z0: STATIONS[0][0], z1: STATIONS.at(-1)[0], at: z => { const [w, r, y] = section(z); return { y, top: r, bottom: r, w }; } };
   const standard = (color, roughness = 0.35, metalness = 0.2) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
   const materials = {
     paint: new THREE.MeshPhysicalMaterial({ color: 'hsl(48, 22%, 91%)', roughness: 0.28, metalness: 0.12, clearcoat: 0.85, side: THREE.DoubleSide }),

@@ -18,6 +18,7 @@ export function createAircraftPaint(bindings) {
   }
   Object.freeze(materials);
   let current = factoryAircraftTheme();
+  const listeners = [];
   const apply = value => {
     const theme = normalizeAircraftTheme(value), factory = theme.preset === 'factory';
     for (const { role, material, color, vertexColors } of snapshots) {
@@ -29,6 +30,7 @@ export function createAircraftPaint(bindings) {
       if (material.vertexColors !== next) { material.vertexColors = next; material.needsUpdate = true; }
     }
     current = theme;
+    for (const listener of listeners) listener(normalizeAircraftTheme(current));
     return normalizeAircraftTheme(current);
   };
   return Object.freeze({
@@ -36,5 +38,7 @@ export function createAircraftPaint(bindings) {
     get theme() { return normalizeAircraftTheme(current); },
     apply,
     restore() { return apply('factory'); },
+    /** Calls `listener(theme)` after every apply (src/livery-schemes.js follows the theme's scheme this way). */
+    listen(listener) { listeners.push(listener); },
   });
 }
