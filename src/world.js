@@ -59,6 +59,7 @@ import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
 import { buildSkiResort, onPiste } from './ski.js';
 import { buildAlpineLife } from './alpine-life.js';
+import { buildSteamers } from './steamers.js';
 import { carGeometry, vanGeometry, busGeometry, lorryGeometry, tractorGeometry, TRACTORS, tractorCell, tractorPose } from './vehicles.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
@@ -2757,6 +2758,8 @@ export function createWorld(scene, renderer, workers = null) {
   let skiReach = null, furniture = null;
   // Paragliders off the slopes, balloons down Val Verdance and skiers on the pistes (alpine-life.js).
   const life = buildAlpineLife(); scene.add(life);
+  // Paddle steamers on the lakes and ferries to the islands, pier to pier on their timetables (steamers.js).
+  const steamers = buildSteamers(); scene.add(steamers);
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
@@ -3193,6 +3196,7 @@ export function createWorld(scene, renderer, workers = null) {
     if (!ski) { /* built behind the menu */ } else if (!skiReach) { ski.userData.update(time); skiReach = new THREE.Box3().setFromObject(ski).getBoundingSphere(new THREE.Sphere()); }
     else if (!position || position.distanceTo(skiReach.center) < skiReach.radius + 4000) ski.userData.update(time);
     life.userData.update(time);
+    steamers.userData.update(time);
     turbines?.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
