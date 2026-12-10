@@ -9,6 +9,7 @@ import { formatMoney, careerView } from './career.js';
 import { region } from './regions.js';
 import { fitRoute, cardDate } from './share-card.js';
 import { splitText } from './ghost.js';
+import { ordinal } from './race-field.js';
 
 export const RESULT_CARD = Object.freeze({ width: 1200, height: 675 });
 const IVORY = '#f5f5ef', SIGNAL = '#c9f461', EMBER = '#f59a7a', MUTED = 'rgba(245, 245, 239, .62)';
@@ -33,6 +34,7 @@ export function resultCardInfo(run, type, { settlement = null, career = null, pr
       { label: 'Precision', value: String(r.precision), unit: r.onTrack === null ? 'of 500' : `${Math.round(r.onTrack * 100)}% on track` },
       { label: 'Penalties', value: r.penalties ? `−${r.penalties}` : '0', unit: r.rough || r.stalls ? [r.rough ? `${r.rough} hard` : '', r.stalls ? `${r.stalls} stall${r.stalls === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') : 'clean' },
       ...(pay ? [{ label: 'Pay', value: pay, unit: settlement.homeBonus ? 'home +10%' : '' }] : []),
+      ...(r.race ? [{ label: 'Finish', value: ordinal(r.race.position), unit: `of ${r.race.of}` }] : []),
       ...(r.payload && Number.isFinite(r.payload.comfort) ? [r.payload.kind === 'cargo' ? { label: 'Cargo', value: `${r.payload.comfort}%`, unit: r.payload.comfort >= 100 ? 'intact' : r.payload.comfort >= 80 ? 'riding well' : r.payload.comfort >= 50 ? 'shaken' : 'damaged' } : { label: 'Passengers', value: '★'.repeat(r.payload.rating) + '☆'.repeat(5 - r.payload.rating), unit: `comfort ${r.payload.comfort}%` }] : []),
       ...(r.vsBest !== null && r.vsBest !== undefined ? [{ label: 'Vs ghost', value: splitText(r.vsBest), unit: r.ghostSaved ? 'now the ghost' : 'your best run' }] : [])]
     : [{ label: 'Objectives', value: `${run.next}`, unit: `of ${run.total}` }, { label: 'Time', value: formatMissionTime(run.elapsed), unit: `par ${formatMissionTime(m.par)}` },
