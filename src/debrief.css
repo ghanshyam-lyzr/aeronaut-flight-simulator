@@ -1,0 +1,87 @@
+/* The mission debrief (src/debrief.js): the flight's panels step away and the end of the flight fills the screen.
+   The verdict, name, score and readings sit on the left over a dark wash, the map of the route on the right, and
+   the ways on along the bottom. */
+body.debrief-open:not(.replay-mode):not(.photo-mode) .topbar{display:none!important}
+body.debrief-open:not(.replay-mode):not(.photo-mode) .flight-stage{height:100%!important}
+body.debrief-open:not(.replay-mode):not(.photo-mode) .flight-stage>:not(#world):not(.debrief-root):not(.scene-vignette){visibility:hidden!important}
+.debrief-root{position:absolute;inset:0;z-index:20;color:var(--foreground);font-family:var(--font);display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,520px);grid-template-rows:minmax(0,1fr) auto;column-gap:48px;padding:48px 56px 32px;overflow:hidden}
+.debrief-root[hidden]{display:none}
+.debrief-root svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.debrief-root button{font-family:inherit;color:inherit;cursor:pointer}
+.db-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,hsl(210 22% 5% / .94) 0,hsl(210 22% 5% / .82) 42%,hsl(210 22% 5% / .35) 72%,hsl(210 22% 5% / .55) 100%),linear-gradient(0deg,hsl(210 22% 5% / .9) 0,transparent 26%)}
+
+/* Entrance: the column rises in, then the side. Transitions (they run headless; keyframes did not). */
+.db-main,.db-side,.db-actions{opacity:0;transform:translateY(14px);transition:opacity .5s ease-out,transform .5s ease-out}
+.debrief-root.in .db-main,.debrief-root.in .db-side,.debrief-root.in .db-actions{opacity:1;transform:none}
+.debrief-root.in .db-side{transition-delay:.15s}.debrief-root.in .db-actions{transition-delay:.3s}
+@media(prefers-reduced-motion:reduce){.db-main,.db-side,.db-actions{transition:none}}
+
+/* The verdict, the name and the score. */
+.db-main{min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;align-items:flex-start}
+.db-verdict{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:2.2px;text-transform:uppercase;color:var(--accent)}
+.db-verdict.perfect{color:hsl(44 92% 66%)}.db-verdict.ended{color:var(--danger)}
+.db-badge{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--kind);color:hsl(210 20% 6%);font-family:var(--numbers);font-size:13px;letter-spacing:0;border:2px solid hsl(210 20% 6%)}
+.debrief-root h1{margin:0;font-size:clamp(34px,5.2vw,60px);font-weight:500;letter-spacing:-1.6px;line-height:1.02;text-shadow:0 4px 30px hsl(210 30% 2% / .6)}
+.db-subtitle{margin:8px 0 18px;font-size:14px;color:hsl(60 9% 96% / .7)}
+.db-score{display:flex;align-items:flex-end;gap:14px;margin:0 0 4px}
+.db-score>strong{font-family:var(--numbers);font-weight:400;font-size:clamp(64px,8.6vw,108px);line-height:.9;letter-spacing:-1px;font-variant-numeric:tabular-nums;min-width:3.2ch}
+.db-score>strong small{font-size:.38em;color:var(--muted);margin-left:6px}
+.db-score>span{padding-bottom:10px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+.db-stars{display:flex;gap:8px;padding:0 0 6px 10px}
+.db-stars i{width:44px;height:44px;display:block}
+.db-stars svg{width:100%;height:100%;fill:hsl(0 0% 100% / .14);stroke:none;transition:transform .45s cubic-bezier(.2,1.6,.4,1),fill .2s}
+.db-stars i.earned svg{transform:scale(.4)}
+.db-stars i.earned.in svg{fill:hsl(44 92% 62%);transform:scale(1);filter:drop-shadow(0 0 14px hsl(44 92% 62% / .55))}
+.db-headline{margin:4px 0 18px;font-size:15px;color:hsl(60 9% 96% / .82)}
+.db-promotion{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:hsl(44 92% 62% / .12);border:1px solid hsl(44 92% 62% / .4);font-size:13px}
+.db-promotion :is(h3,p){margin:0}
+
+/* Readings and the objectives. */
+.db-metrics{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+.db-metrics div{min-width:110px;padding:10px 14px;border-radius:12px;background:hsl(210 14% 10% / .7);border:1px solid hsl(0 0% 100% / .09);backdrop-filter:blur(10px)}
+.db-metrics dt{font-size:11px;color:var(--muted);letter-spacing:.4px}
+.db-metrics dd{margin:3px 0 0;font-family:var(--numbers);font-size:22px;white-space:nowrap}
+.db-metrics dd small{margin-left:6px;font-size:12px;color:var(--muted)}
+.db-metrics .good dd{color:var(--accent)}.db-metrics .gold dd{color:hsl(44 92% 66%)}.db-metrics .warn dd{color:var(--danger)}
+.db-steps{display:flex;flex-wrap:wrap;gap:6px 0;margin:0;padding:0;list-style:none;counter-reset:s}
+.db-steps li{position:relative;display:grid;grid-template-columns:auto;justify-items:start;gap:2px;padding:0 22px 0 0;font-size:12.5px;max-width:190px}
+.db-steps li:not(:last-child):after{content:"";position:absolute;left:30px;right:8px;top:12px;height:2px;background:var(--kind);opacity:.55}
+.db-steps li.missed:after,.db-steps li.failed:after{background:hsl(0 0% 100% / .15)}
+.db-steps i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--kind);color:hsl(210 20% 6%);font-family:var(--numbers);font-style:normal;font-size:12px}
+.db-steps i svg{width:14px;height:14px;stroke-width:2.6}
+.db-steps li.failed i{background:var(--danger)}.db-steps li.missed i{background:none;border:1.5px solid hsl(0 0% 100% / .3);color:var(--muted)}
+.db-steps span{margin-top:4px;line-height:1.3}.db-steps small{font-family:var(--numbers);font-size:12px;color:var(--muted)}
+.db-steps li.missed span{color:var(--muted)}
+
+/* The map, the passengers and the pilot. */
+.db-side{min-height:0;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.db-map{margin:0;border-radius:16px;overflow:hidden;background:#1b2227;border:1px solid hsl(0 0% 100% / .12);box-shadow:0 24px 60px hsl(210 30% 2% / .55)}
+.db-map canvas{display:block;width:100%;height:auto;aspect-ratio:16/10;opacity:.0;transition:opacity .4s}.db-map canvas.painted{opacity:1}
+.db-map figcaption{display:flex;align-items:center;gap:16px;padding:9px 14px;font-size:12px;color:var(--muted);background:hsl(210 14% 8% / .9)}
+.db-map figcaption span{display:flex;align-items:center;gap:7px}
+.db-map i{width:18px;height:3px;border-radius:2px}.db-map i.planned{background:repeating-linear-gradient(90deg,var(--kind) 0 6px,transparent 6px 10px)}.db-map i.flown{background:#f6f6f1}
+.db-dist{margin-left:auto;font-family:var(--numbers);font-size:13px;color:var(--foreground)}
+.db-reviews{padding:12px 14px;border-radius:12px;background:hsl(210 14% 10% / .72);border:1px solid hsl(0 0% 100% / .09);backdrop-filter:blur(10px)}
+.db-reviews p{display:flex;justify-content:space-between;margin:0 0 6px;font-size:13px}.db-reviews b{color:hsl(44 92% 62%);font-weight:400;letter-spacing:1px}
+.db-reviews blockquote{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:hsl(60 9% 96% / .82)}.db-reviews cite{margin-left:8px;font-style:normal;color:var(--muted)}
+.db-pilot{margin:0;font-size:12px;color:var(--muted)}
+
+/* The ways on. */
+.db-actions{grid-column:1 / -1;display:flex;align-items:center;gap:10px;padding-top:18px;border-top:1px solid hsl(0 0% 100% / .1)}
+.db-actions button{display:flex;align-items:center;gap:9px;height:46px;padding:0 18px;border-radius:12px;border:1px solid hsl(0 0% 100% / .16);background:hsl(210 14% 10% / .7);font-size:14px;white-space:nowrap;backdrop-filter:blur(10px)}
+.db-actions button:hover{border-color:var(--accent)}
+.db-actions .db-primary{background:var(--foreground);border-color:var(--foreground);color:var(--background)!important;font-weight:600}.db-actions .db-primary:hover{background:var(--accent)}
+.db-actions .db-next{border-color:hsl(77 88% 67% / .5);color:var(--accent)!important;text-align:left}
+.db-next span{display:flex;flex-direction:column;line-height:1.15}.db-next small{font-size:11px;color:var(--muted)}
+.db-actions .db-exit{margin-left:auto;background:none}
+
+/* Laptops: tighter; phones and portrait tablets: one scrolling column, the map under the readings. */
+@media(max-height:760px) and (min-width:801px){.debrief-root{padding:34px 44px 24px}.db-subtitle{margin-bottom:12px}.db-headline{margin-bottom:12px}.db-metrics{margin-bottom:12px}.db-metrics dd{font-size:19px}.db-metrics div{padding:8px 12px;min-width:96px}.db-stars i{width:38px;height:38px}}
+@media(max-width:1100px){.db-actions button:not(.db-primary):not(.db-next){padding:0 13px;font-size:13px}}
+@media(max-width:800px),(orientation:portrait) and (max-width:1100px){
+  .debrief-root{display:flex;flex-direction:column;gap:16px;padding:22px 18px 16px;overflow:auto}
+  .debrief-root>*{flex:none}.db-main{overflow:visible;min-height:auto}.db-side{justify-content:flex-start;min-height:auto}
+  .db-shade{position:fixed;background:hsl(210 22% 5% / .86)}
+  .db-actions{flex-wrap:wrap;padding-top:14px}.db-actions button{flex:1 1 auto;justify-content:center}.db-actions .db-exit{margin-left:0}
+  .db-stars i{width:34px;height:34px}
+}

@@ -400,3 +400,18 @@ The menu's Missions choice (or N on the menu) opens a full-screen board of every
 - **Up next (All, no search, Suggested order):** three unflown missions, those written for the selected aircraft first, then the easiest. No lessons or charters. They sit in a softly tinted chartreuse row under the featured cards, headed "Up next · written for your Vela J8", and the grid below is titled "Every mission".
 - **Pay and charters:** every card the career pays for shows its pay in gold at the thumbnail's bottom right (`cardPayText`). Today's six charters are cards under a "Today's charters" chip (J, warm orange), with their pay and today's stars. Their briefs open like any mission's.
 - **The aircraft on the route:** in the 3D view a white dart edged in the route's colour flies the route on a loop (9–24 s by length), lifted just above the tube, nose along the path. It is still under reduced motion.
+
+## Mission debrief
+When a mission ends, the flight's panels step away and the debrief fills the screen over the live world (`src/debrief.js`, `.css`, data in `src/debrief-data.js`). It stands in for the result panel (#landing-result): its buttons press the panel's own, it closes when the panel hides, and replay or photo mode hides it until they close.
+- **Left, over a dark wash:**
+  - the verdict, letter-spaced, with the kind's badge: chartreuse for complete, gold for three stars, ember for ended;
+  - the mission name at up to 60 px, and kind · difficulty · region;
+  - the score counting up over 1.4 s (eased out) at up to 108 px, then the three stars landing one after another in gold with a glow (a failed run shows "n of N objectives" instead);
+  - the time against par, then the readings as glass tiles: chartreuse for good, gold for pay or a win, ember for penalties;
+  - the objectives as a timeline: ticked in the kind's colour, crossed in ember, or hollow if never reached, each with its time.
+- **Right:**
+  - a 16:10 map on the world's relief with the planned route dashed in the kind's colour, your track in white, the objectives ticked, and the distance flown;
+  - the passengers' reviews, and the pilot, rank and aircraft.
+- **Bottom bar:** Retry (white, primary), Next mission (chartreuse outline), Watch the replay, Save & share the card, and Back to free flight on the right.
+- **Portrait tablets and phones:** one scrolling column.
+- **Motion:** entrances and stars use transitions (headless-safe). Reduced motion shows the final state at once.

@@ -54,6 +54,7 @@ import { resultCardInfo, drawResultCard, resultCardFileName, resultShareText, RE
 import { createShareSheet } from './share-sheet.js';
 import { createShowroom } from './showroom.js';
 import { createMissionHub } from './mission-hub.js';
+import { createDebrief, debriefData } from './debrief.js';
 import { createWelcome } from './welcome.js';
 import { createWhatsNew } from './whats-new.js';
 import { shouldShowWhatsNew, markWhatsNewSeen } from './whats-new-data.js';
@@ -704,7 +705,11 @@ function updateMissionUI(){
  $('landing-result-retry').innerHTML=`${r.retryLabel} <i data-lucide="rotate-ccw"></i>`;refreshIcons();
  showResultCard();
  $('landing-result').hidden=false;$('landing-result-retry').focus();sceneDirty=true;
+ if(resultInfo)debrief.show(debriefData({info:resultInfo,mission:missionRun.mission,report:r.debrief??[],total:missionRun.snapshot().total??(r.debrief??[]).length,next:r.next&&{label:r.next.label,lesson:r.next.kind==='Flight school lesson'},retryLabel:r.retryLabel,promotion:prHtml||'',reviews:pv||null,replay:replay.available()}),$('landing-result'));
 }
+// The mission debrief (src/debrief.js): the end of a mission fills the screen in place of the result panel, whose
+// buttons it presses and whose hiding closes it.
+const debrief=createDebrief(document.querySelector('.flight-stage'),{retry:()=>$('landing-result-retry').click(),next:()=>$('landing-result-next').click(),replay:()=>$('landing-result-replay').click(),share:()=>$('landing-result-share').click(),exit:()=>$('landing-result-exit').click()});
 // The result card (src/result-card.js): the flight's last frame is kept the moment the mission ends, the card is painted on the
 // panel's canvas, and Save & share bakes the same drawing into a 1200 × 675 PNG for the share sheet (src/share-sheet.js).
 let resultFrame=null,resultInfo=null;
