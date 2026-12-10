@@ -11,6 +11,8 @@
 // Autothrottle:   SPD  holds the selected airspeed with the throttle.
 // Units inside: metres, m/s and radians. The panel (src/autopilot-panel.js) shows feet, ft/min and knots.
 
+import { climbCapacity } from './performance.js';
+
 export const FEET = 0.3048;
 export const KNOT = 1852 / 3600;
 export const FPM = FEET / 60;
@@ -202,7 +204,8 @@ export class Autopilot {
         this.disengage('minimums');
         return pilot;
       }
-      const speed = Math.max(s.speed, 20), wanted = this.verticalTarget(s, wheel, s.speed * Math.cos(s.pitch));
+      // Never ask for more climb than the type can sustain (src/performance.js): a trainer climbs 730 ft/min, not 1,500.
+      const speed = Math.max(s.speed, 20), wanted = Math.min(this.verticalTarget(s, wheel, s.speed * Math.cos(s.pitch)), climbCapacity(flight.type, s.spool));
       this.pitchIntegral = clamp(this.pitchIntegral + (wanted - s.verticalSpeed) / speed * 0.5 * dt, -0.12, 0.12);
       const pitchTarget = clamp(Math.asin(clamp(wanted / speed, -0.4, 0.4)) + this.pitchIntegral, -0.2, 0.25);
       const pitchRate = clamp((pitchTarget - s.pitch) * 1.5 + (wanted - s.verticalSpeed) / speed * 0.6, -0.1, 0.1);

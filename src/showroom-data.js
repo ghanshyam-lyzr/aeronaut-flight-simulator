@@ -4,6 +4,7 @@ import { aircraftFamily, ROSTER_FILTERS, matchesFilter } from './fleet-filter.js
 import { RUNWAY_NEEDS } from './airports.js';
 import { priceOf, normalizeCareer, formatMoney } from './career.js';
 import { measure, unitLabel } from './units.js';
+import { bestClimb, calibrated, PUBLISHED } from './performance.js';
 
 const FAMILY = { jet: 'Jet', prop: 'Propeller', rotor: 'Rotorcraft' };
 export const familyName = type => type.flight?.aerobatic ? `Aerobatic ${FAMILY[aircraftFamily(type)].toLowerCase()}` : FAMILY[aircraftFamily(type)];
@@ -13,12 +14,15 @@ export const SPECS = Object.freeze([
   Object.freeze({ key: 'cruise', label: 'Cruise speed', kind: 'speed', read: t => t.flight.rotorcraft ? null : t.flight.cruiseSpeed, higher: true }),
   Object.freeze({ key: 'top', label: 'Top speed', kind: 'speed', read: t => t.flight.rotorcraft ? null : t.flight.maxSpeed, higher: true }),
   Object.freeze({ key: 'stall', label: 'Stall speed', kind: 'speed', read: t => t.flight.rotorcraft ? null : t.flight.stallSpeed, higher: false }),
+  // Best rate of climb as the model flies it (src/performance.js: the class's published figure in realistic mode).
+  Object.freeze({ key: 'climb', label: 'Climb rate', kind: 'climb', read: t => calibrated(t) ? Math.round(bestClimb(t).rate / 0.00508 / 10) * 10 : null, higher: true }),
   Object.freeze({ key: 'runway', label: 'Runway needed', kind: 'length', read: t => RUNWAY_NEEDS[t.id]?.length ?? null, higher: false }),
 ]);
 
 /** A spec's value for display: "195 kt", "1,100 m"; rotorcraft read "Hover" and "Vertical". */
 export function specText(spec, value, units = 'aviation') {
-  if (value === null) return spec.kind === 'length' ? 'Vertical' : spec.key === 'stall' ? 'None' : 'Hover';
+  if (value === null) return spec.kind === 'length' ? 'Vertical' : spec.key === 'stall' ? 'None' : spec.kind === 'climb' ? '—' : 'Hover';
+  if (spec.kind === 'climb') return `${value.toLocaleString('en')} ft/min`;
   if (spec.kind === 'length') return value === 0 ? 'Vertical' : `${value.toLocaleString('en')} m`;
   return `${measure('speed', value, units).toLocaleString('en')} ${unitLabel('speed', units)}`;
 }
