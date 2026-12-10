@@ -1,0 +1,8 @@
+/* The NAV1 instrument (src/nav-radio.js): a round card with the station's ident, frequency and DME beneath. */
+.nav-radio{position:fixed;left:24px;bottom:82px;z-index:6;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.nav-radio[hidden]{display:none}
+.nav-radio canvas{display:block;filter:drop-shadow(0 4px 14px rgba(0,0,0,.35))}
+.nav-radio-text{display:flex;align-items:baseline;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(14,17,20,.78);color:var(--foreground,#f4f4ee);font:500 12px 'Barlow Condensed',sans-serif;letter-spacing:.02em;white-space:nowrap}
+.nav-radio-text strong{font-size:14px;color:hsl(300 70% 78%)}
+.nav-radio-label{color:var(--muted,#a6aaae)}
+@media(max-width:760px){.nav-radio{left:12px;bottom:150px;transform:scale(.8);transform-origin:left bottom}}
