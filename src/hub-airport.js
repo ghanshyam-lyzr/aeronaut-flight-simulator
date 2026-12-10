@@ -17,6 +17,7 @@ import { litAtNight, floodPools } from './airport-night.js';
 import { aircraftLights } from './nav-lights.js';
 import { createAircraft } from './aircraft.js';
 import { impostorCards } from './parked-aircraft.js';
+import { makePaved } from './pavement.js';
 
 /** The hub's plan, in runway-local metres (see the header). */
 export const HUB = Object.freeze({
@@ -123,35 +124,12 @@ function designatorMaterial(text) {
   const canvas = document.createElement('canvas'); canvas.width = 208; canvas.height = 192;
   const c = canvas.getContext('2d'); c.fillStyle = '#f2f2df'; c.textAlign = 'center';
   c.font = 'bold 92px Arial'; c.fillText(text.slice(0, 2), 104, 86); c.font = 'bold 84px Arial'; c.fillText(text.slice(2), 104, 182);
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+  return makePaved(new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false, roughness: .9 }), 'paint');
 }
 
-// Paving textures, drawn once: concrete slabs 5 m square with dark joints, a little
-// grain and the odd stain, and fine-grained asphalt. One texture covers PAVE metres.
+// One texture tile of the old paving covered PAVE metres; pavedBox keeps its top faces' uv in those units.
 export const PAVE = 20;
-export function pavingTexture(kind) {
-  if (typeof document === 'undefined') return null;
-  const size = 256, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d'), rand = (() => { let s = kind === 'concrete' ? 7 : 11; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; })();
-  c.fillStyle = kind === 'concrete' ? '#a3a69e' : '#3a3f41'; c.fillRect(0, 0, size, size);
-  for (let i = 0; i < 9000; i++) { const g = rand() * 40 - 20; c.fillStyle = `rgba(${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${g > 0 ? 255 : 0},${Math.abs(g) / 400})`; c.fillRect(rand() * size, rand() * size, 2, 2); }
-  if (kind === 'concrete') {
-    // Slightly different shades per slab, then the joints and a few oil and rubber stains.
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = `rgba(0,0,0,${rand() * .06})`; c.fillRect(x * 64, y * 64, 64, 64); }
-    c.fillStyle = 'rgba(40,40,38,.55)';
-    for (let k = 0; k <= 4; k++) { c.fillRect(k * 64 - 1, 0, 2, size); c.fillRect(0, k * 64 - 1, size, 2); }
-    for (let i = 0; i < 7; i++) { const r = 6 + rand() * 18; const grad = c.createRadialGradient(0, 0, 0, 0, 0, r); grad.addColorStop(0, 'rgba(30,28,24,.28)'); grad.addColorStop(1, 'rgba(30,28,24,0)');
-      c.save(); c.translate(rand() * size, rand() * size); c.scale(1, .5 + rand()); c.fillStyle = grad; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore(); }
-  } else {
-    // Rubber and wear down the middle of the lane.
-    const grad = c.createLinearGradient(0, 0, size, 0); grad.addColorStop(.3, 'rgba(0,0,0,0)'); grad.addColorStop(.5, 'rgba(10,10,10,.22)'); grad.addColorStop(.7, 'rgba(0,0,0,0)');
-    c.fillStyle = grad; c.fillRect(0, 0, size, size);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
-  return texture;
-}
 
 /** A box whose top face tiles a paving texture every PAVE metres (its other faces are too thin to matter). */
 export function pavedBox(w, h, d) {
@@ -177,7 +155,7 @@ function signTexture(parts) {
 function hubMaterials() {
   const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra });
   return {
-    taxi: m(0xffffff, { roughness: .95, map: pavingTexture('asphalt') }), apron: m(0xffffff, { roughness: .97, map: pavingTexture('concrete') }), yellow: m(0xe8c13a, { roughness: .8 }),
+    taxi: makePaved(m(0x3a3f41, { roughness: .95 }), 'asphalt'), apron: makePaved(m(0xa3a69e, { roughness: .97 }), 'concrete'), yellow: makePaved(m(0xe8c13a, { roughness: .8 }), 'paint'),
     shoulder: m(0x5d6558, { roughness: 1 }), terminalWall: m(0xd9dcd6, { roughness: .6 }), glass: litAtNight(m(0x3d6273, { roughness: .12, metalness: .45 })),
     roof: m(0x7c8589, { roughness: .5, metalness: .3 }), concrete: m(0xb4b2a8), red: m(0xb2302a), bridge: m(0xc9ccc8, { roughness: .5, metalness: .25 }),
     signRed: m(0xc0281f, { emissive: 0x3a0806 }), signYellow: m(0xe7bf2c, { emissive: 0x2a2205 }), dark: m(0x24282a),
