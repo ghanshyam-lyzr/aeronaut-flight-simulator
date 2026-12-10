@@ -5,6 +5,8 @@ import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
+import { addCockpitExterior } from './cockpit-exterior.js';
+import { addCabinInterior } from './cabin-interior.js';
 
 // The Vela J8 glass flight deck, seen from between the two seats: a primary flight display and navigation
 // display per pilot's side, an engine display, a mode control panel on the glareshield, a standby horizon, an
@@ -148,6 +150,9 @@ export function createGlassCockpit(id = 'jet') {
 
   // The panel: a tilted group whose origin is the centre of the glareshield's front edge, face at z = 0.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
+  // Nothing of a jet shows from its seat, but the flight deck around it does: sidewalls, sliding windows, seats, the door.
+  const exterior = addCockpitExterior(root, { kind: 'none', C });
+  addCabinInterior(root, exterior.group, { style: 'flightdeck', C, halfWidth: L.halfWidth, post: L.post, seats: L.yokeX });
   const shape = new THREE.Shape();
   const W = L.halfWidth;
   shape.moveTo(-W, -1.2); shape.lineTo(-W, -0.08); shape.quadraticCurveTo(-W, 0, -W + 0.08, 0);

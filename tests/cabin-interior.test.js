@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3, Box3 } from 'three';
-import { createCockpit, DIAL_DECK_TYPES } from '../src/aircraft.js';
+import { createCockpit, DIAL_DECK_TYPES, GLASS_DECK_TYPES, ROTORCRAFT_DECK_TYPES } from '../src/aircraft.js';
 import { nearestPoint } from '../src/cockpit-exterior.js';
-import { CABIN, ROCKER_LABELS } from '../src/cabin-interior.js';
+import { CABIN, ROCKER_LABELS, pruneNearEye } from '../src/cabin-interior.js';
 import { TRAINER_STYLES } from '../src/trainer-cockpit.js';
 import { disposeObject } from '../src/helicopter.js';
 
@@ -36,5 +36,39 @@ test('the panel carries placards under the switches, the registration and the li
   for (const o of [...named(panel, 'switch labels'), ...named(panel, 'screw')]) { o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); assert.ok(box.max.z < -1, `${o.name} at z=${box.max.z.toFixed(2)}`); }
   const labels = named(panel, 'switch labels')[0], rocker = named(panel, 'rocker switch')[0];
   assert.ok(labels.position.y < rocker.position.y, 'the labels sit under the rockers');
+  disposeObject(deck);
+});
+
+test('the airliners get a flight deck around the seats: sidewalls with sliding windows, the tiller, breakers, both seats, the jump seat and the door', () => {
+  for (const id of GLASS_DECK_TYPES) {
+    const deck = createCockpit(id), cabin = deck.userData.cabin;
+    assert.ok(cabin?.group && cabin.group.parent === deck.userData.exterior.group, `${id}: the flight deck rides beside the deck`);
+    deck.userData.update(state, {}, {});
+    assert.ok(nearestPoint(cabin.group) > CABIN.minEye - 0.05, `${id}: clear of the eye (${nearestPoint(cabin.group).toFixed(2)} m)`);
+    assert.equal(named(cabin.group, 'sidewall').length, 2); assert.equal(named(cabin.group, 'sliding window').length, 2); assert.equal(named(cabin.group, 'breaker panel').length, 2);
+    assert.equal(named(cabin.group, 'tiller').length, 1, `${id}: the tiller on the captain's side`); assert.equal(named(cabin.group, 'flight deck door').length, 1); assert.equal(named(cabin.group, 'jump seat').length, 1);
+    assert.ok(named(cabin.group, 'seat cushion').length >= 1, `${id}: at least the seat cushions show (backs at the eye are pruned when the eye sits between the seats)`);
+    assert.equal(named(cabin.group, 'floor').length, 1); assert.equal(named(cabin.group, 'headliner').length, 1);
+    disposeObject(deck); disposeObject(deck.userData.exterior.group);
+  }
+});
+
+test('the rotorcraft get doors with windows, both seats, the bench behind, the firewall with its extinguisher, floor and headliner', () => {
+  for (const id of ROTORCRAFT_DECK_TYPES) {
+    const deck = createCockpit(id), cabin = deck.userData.cabin;
+    assert.ok(cabin?.group && cabin.group.parent === deck.userData.exterior.group, `${id}: the cabin rides beside the deck`);
+    deck.userData.update({ ...state, rotorSpeed: 1 }, {}, {});
+    assert.ok(nearestPoint(cabin.group) > CABIN.minEye - 0.05, `${id}: clear of the eye (${nearestPoint(cabin.group).toFixed(2)} m)`);
+    assert.equal(named(cabin.group, 'door skin').length, 2); assert.equal(named(cabin.group, 'door window').length, 2); assert.equal(named(cabin.group, 'rear bench').length, 1);
+    assert.equal(named(cabin.group, 'fire extinguisher').length, 1); assert.equal(named(cabin.group, 'rear bulkhead').length, 1); assert.equal(named(cabin.group, 'floor').length, 1); assert.equal(named(cabin.group, 'headliner').length, 1);
+    assert.ok(named(cabin.group, 'seat cushion').length >= 1, `${id}: the seat cushions show`);
+    disposeObject(deck); disposeObject(deck.userData.exterior.group);
+  }
+});
+
+test('anything that would come within reach of the near plane is pruned from a cabin', () => {
+  const deck = createCockpit('jet'), cabin = deck.userData.cabin;
+  assert.ok(cabin.pruned > 0, 'the jet\'s eye sits between the seats, so the parts at the eye went');
+  assert.equal(pruneNearEye(cabin.group), 0, 'and nothing else is left within reach');
   disposeObject(deck);
 });

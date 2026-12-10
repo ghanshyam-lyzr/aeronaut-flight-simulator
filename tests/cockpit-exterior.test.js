@@ -17,7 +17,7 @@ test('every modelled deck but the jets shows its own aircraft from the seat, bes
     assert.ok(nearestPoint(exterior.group) > 1.05, `${id}: nothing of the aircraft comes within the near plane (${nearestPoint(exterior.group).toFixed(2)} m)`);
     disposeObject(deck); disposeObject(exterior.group);
   }
-  for (const id of GLASS_DECK_TYPES) { const deck = createCockpit(id); assert.equal(deck.userData.exterior, undefined, `${id}: the airliners see nothing of themselves from the flight deck`); disposeObject(deck); }
+  for (const id of GLASS_DECK_TYPES) { const deck = createCockpit(id), exterior = deck.userData.exterior; assert.ok(exterior && exterior.props.length === 0 && exterior.rotors.length === 0 && named(exterior.group, 'wing').length === 0 && named(exterior.group, 'nose').length === 0, `${id}: the airliners see nothing of themselves from the flight deck`); disposeObject(deck); }
 });
 
 test('the piston types have a cowling and a propeller that spins up with the throttle and blurs into a disc; gliders and jets do not', () => {

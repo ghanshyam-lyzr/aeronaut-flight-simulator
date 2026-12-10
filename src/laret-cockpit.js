@@ -4,6 +4,7 @@ import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
 import { addCockpitExterior } from './cockpit-exterior.js';
+import { addCabinInterior } from './cabin-interior.js';
 
 // The Laret H4's bubble cabin from the pilot's seat: a narrow centre console of round instruments (airspeed, attitude,
 // altimeter, dual tachometer, torque, vertical speed) and an engine strip drawn to a canvas from the flight state,
@@ -96,6 +97,7 @@ export function createLaretCockpit(id = 'helicopter') {
   const floor = part(new THREE.BoxGeometry(2.6, 0.04, 0.72), charcoal, root, 'cabin floor'); floor.position.set(C, -1.85, -1.4); // the chin glass is forward of it
   const glass = addCockpitGlass(root, { width: 2.5, topWidth: 1.0, height: 3.1, y: -1.8, z: -1.62, tilt: -0.12, centre: C }, [{ x: 0.34, y: -0.95, z: -1.92, length: 0.72, rest: 0.35 }]);
   const exterior = addCockpitExterior(root, { kind: 'rotorcraft', C });
+  addCabinInterior(root, exterior.group, { style: 'rotorcraft', C });
   for (const side of [-1, 1]) { const cushion = part(new THREE.BoxGeometry(0.5, 0.08, 0.3), seat, root, 'seat cushion'); cushion.position.set(C + side * 0.55, -1.62, -1.2); }
 
   // Roof console: a small switch panel hanging from the roof beam, read by looking up.
