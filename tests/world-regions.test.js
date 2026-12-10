@@ -29,7 +29,7 @@ function glslAsJs() {
     .replace(/^float groundHash[^\n]*\n/m, '')
     .replace(/\bfloat (\w+)\(([^)]*)\)\s*\{/g, (_, name, args) => `function ${name}(${args.replace(/\bfloat /g, '')}) {`)
     .replace(/\bfloat /g, 'let ');
-  const prelude = `const {abs,min,max,sin,exp,floor,sqrt}=Math; const clamp=(x,a,b)=>min(b,max(a,x)), mix=(a,b,t)=>a+(b-a)*t, vec2=(a,b)=>[a,b], length=v=>sqrt(v[0]*v[0]+v[1]*v[1]);`;
+  const prelude = `const {abs,min,max,sin,exp,floor,sqrt,pow}=Math; const clamp=(x,a,b)=>min(b,max(a,x)), mix=(a,b,t)=>a+(b-a)*t, vec2=(a,b)=>[a,b], length=v=>sqrt(v[0]*v[0]+v[1]*v[1]);`;
   return new Function('groundHash', `${prelude}\n${body}\nreturn groundHeight;`)(hash);
 }
 
@@ -159,7 +159,9 @@ test('regions, landmarks, villages and airfield sites agree with the terrain', (
     assert.ok(inWorld(l.x, l.z, 2000), l.name);
     assert.equal(regionAt(l.x, l.z).id, l.region, l.name);
     const h = groundHeight(l.x, l.z);
-    if (l.type === 'lake') assert.ok(h < WATER_LEVEL - 20, l.name);
+    // The meltwater lakes at La Calotte's snouts lie high up, below their own level.
+    const tarn = SHAPES.icecap.lakes.find(k => k.name === l.name);
+    if (l.type === 'lake') assert.ok(tarn ? h < tarn.level - 10 : h < WATER_LEVEL - 20, l.name);
     if (l.type === 'village' || l.type === 'airport' || l.type === 'island') assert.ok(h > WATER_LEVEL + 15, l.name);
     if (l.y !== undefined) assert.ok(l.y > h + 150, `${l.name} is ${l.y - h} m above ground`);
     if (l.type === 'peak') assert.ok(h > 1400, l.name);

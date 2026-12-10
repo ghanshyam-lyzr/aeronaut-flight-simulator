@@ -16,6 +16,8 @@ const I = SHAPES.icecap;
 export const GLACIER = Object.freeze({
   edge: Object.freeze([.6, .8]), firn: 2050, firnBlend: 160, crevasse: 7, steep: Object.freeze([.008, .05]), icefall: Object.freeze([.05, .11]),
   medial: Object.freeze([.26, -.17]),
+  // The cap's crevassed margins, from this far out in its ellipse.
+  margin: Object.freeze([.6, .8]),
 });
 
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -69,7 +71,24 @@ ${SEGMENTS.map(s => `  {
 float glacierLines(float f, float width) { float c = abs(fract(f) - .5), fw = max(fwidth(f), 1e-3); return (1. - smoothstep(width - fw, width + fw, c)) * min(1., width / fw); }
 // How much of the pixel glacierSurface painted as ice, for the normal's bend to follow.
 float glacierIce = 0.;
+// The cap's own margins, where it steepens toward its walls and spills into the outlets: crevassed, and scoured by
+// the wind to bare blue ice in patches.
+vec3 capMargin(vec3 ground, vec3 p, float slope) {
+  float e = length((p.xz - vec2(${g(I.x)}, ${g(I.z)})) / vec2(${g(I.rx)}, ${g(I.rz)}));
+  float margin = smoothstep(${g(GLACIER.margin[0])}, ${g(GLACIER.margin[1])}, e) * (1. - smoothstep(.98, 1.08, e)) * smoothstep(${g(GLACIER.firn + 100)}, ${g(GLACIER.firn + 350)}, p.y);
+  if (margin <= 0.) return ground;
+  float blue = smoothstep(.58, .72, farmNoise(p.xz * .0011 + vec2(5., 2.)) * .8 + farmNoise(p.xz * .006) * .2) * margin;
+  ground = mix(ground, vec3(.5, .66, .78) * (.9 + farmNoise(p.xz * vec2(.003, .03)) * .2), blue * .75);
+  // Crevasse fields here and there where it steepens, not everywhere: short, narrow, wandering cracks.
+  float field = smoothstep(.55, .68, farmNoise(p.xz * .0016 + vec2(9., 4.)));
+  float steep = smoothstep(${g(GLACIER.steep[0] * 2)}, ${g(GLACIER.steep[1] * 1.5)}, slope) * field;
+  if (steep <= 0.) return ground;
+  float f = p.y / ${g(GLACIER.crevasse * 1.3)} + farmNoise(p.xz * .015) * 1.4 + farmNoise(p.xz * .08) * .25;
+  float crevasse = glacierLines(f, .06) * step(.5, farmNoise(p.xz * .03 + vec2(f * .4, 3.)));
+  return mix(ground, vec3(.2, .36, .5), crevasse * steep * margin * .8);
+}
 vec3 glacierSurface(vec3 ground, vec3 p, float slope, float grain, float detail, vec3 snowColor) {
+  ground = capMargin(ground, p, slope);
   vec4 gl = glacierAt(p.xz);
   if (gl.x <= 0.) return ground;
   glacierIce = gl.x;
@@ -91,7 +110,7 @@ vec3 glacierSurface(vec3 ground, vec3 p, float slope, float grain, float detail,
   // up-glacier from them as chevrons, broken into lengths; deep blue in their shade.
   float steep = smoothstep(${g(GLACIER.steep[0])}, ${g(GLACIER.steep[1])}, slope) * (1. - smoothstep(.45, .6, side));
   float f = p.y / ${g(GLACIER.crevasse)} + side * side * 2.2 + farmNoise(p.xz * .02) * .7;
-  float crevasse = glacierLines(f, .16) * step(.32, farmNoise(p.xz * .035 + vec2(f * .5, 0.)));
+  float crevasse = glacierLines(f + farmNoise(p.xz * .08) * .25, .1) * step(.36, farmNoise(p.xz * .035 + vec2(f * .5, 0.)));
   // Icefalls: seracs, blocks of ice standing among the gaps, where it is steepest.
   float icefall = smoothstep(${g(GLACIER.icefall[0])}, ${g(GLACIER.icefall[1])}, slope) * (1. - smoothstep(.5, .62, side));
   vec2 cell = floor(p.xz / 22. + vec2(farmNoise(p.xz * .05), farmNoise(p.xz * .05 + 7.)) * .6);
