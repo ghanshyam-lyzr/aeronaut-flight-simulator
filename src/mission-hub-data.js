@@ -10,7 +10,7 @@ import { region } from './regions.js';
 /** The filter row's order; a kind the catalog adds later is appended after these. */
 export const HUB_KIND_ORDER = Object.freeze(['lesson', 'cargo', 'tour', 'race', 'landing', 'rescue', 'aerobatic', 'ifr', 'emergency', 'charter']);
 export const HUB_KIND_LABEL = Object.freeze({ lesson: 'Flight school', cargo: 'Cargo', tour: 'Tours', race: 'Races', landing: 'Landings', rescue: 'Rescue',
-  aerobatic: 'Aerobatics', ifr: 'Instrument', emergency: 'Emergencies', charter: 'Charters' });
+  aerobatic: 'Aerobatics', ifr: 'Instrument', emergency: 'Emergencies', charter: "Today's charters" });
 export const kindLabel = kind => HUB_KIND_LABEL[kind] ?? MISSION_KINDS[kind]?.label ?? kind;
 
 /** The filter chips: All, then each kind the missions use, with its count and colour. */
@@ -107,4 +107,14 @@ export function sortCards(cards, sort = 'catalog', aircraft = null) {
   }[sort];
   if (!by) return cards;
   return cards.map((c, i) => [by(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+
+/**
+ * Up next: `n` missions not flown yet, for the board's first row. Missions written for the selected aircraft come
+ * first, then the easiest; flight school lessons (the school card leads to them) and charters stay out.
+ */
+export function upNext(cards, aircraft = null, n = 3) {
+  return cards.map((c, i) => [c, i]).filter(([c]) => !c.best && c.kind !== 'lesson' && c.kind !== 'charter')
+    .sort(([a, i], [b, j]) => (a.aircraftId === aircraft ? 0 : 1) - (b.aircraftId === aircraft ? 0 : 1) || a.difficulty - b.difficulty || i - j)
+    .slice(0, n).map(([c]) => c);
 }
