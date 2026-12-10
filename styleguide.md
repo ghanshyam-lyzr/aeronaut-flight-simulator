@@ -375,3 +375,18 @@ A layout of their own between the phone and the desktop (`src/tablet.css`, loade
   - on every glass layout the variometer strip starts at 166 px, just below the autopilot bar.
 - **Every screen at 768×1024:** see docs/tablet-3/every-screen-768x1024.png. The overlap audit (now also covering the radio and the variometer strip) is clean at all seven sizes.
 - **Overlap audit:** no fixed panel overlaps another at 768×1024, 1024×768, 820×1180, 1180×820, 1280×720, 1440×900 and 390×844. That covers the mission pill, the fuel panel, the map and its buttons, the camera chip, the tapes, the heading tape, the systems bar, the autopilot bar and the header.
+
+## Missions hub
+The menu's Missions choice (or N on the menu) opens a full-screen board of every catalog mission (`src/mission-hub.js`, `.css`, data in `src/mission-hub-data.js`). It replaces the side panel, which remains only as a fallback.
+- **Header:** the Hangar button, "Missions / Choose a mission", the flown and stars totals, and a pill for "Jobs, charters and the full list" (the old catalog dialog).
+- **Kind chips:** All, then Flight school, Cargo, Tours, Races, Landings, Rescue, Aerobatics, Instrument and Emergencies. Each has its map colour (`kindStyle`) and a count; the row scrolls, and `[` and `]` step through it.
+- **Featured row (All):** today's challenge on an amber-to-violet gradient with a white "Fly today's challenge" pill, and the flight school on blue with a progress bar. Quick practice (landing, course, crosswind, stall recovery) closes the board.
+- **Cards:** the route over painted relief from the world map's worker, 16:9, with dashes in the kind's colour, a white ring at the start and a filled disc at the end. Then the kind letter badge, stars once flown, the kind and region in the kind's colour, the name, a two-line tagline, difficulty bars, length and aircraft. The chosen card is ringed in its colour.
+- **Panel (424 px; 350 px up to 1180 px):**
+  - the route large, framed into the top 64% above the title fade, with contours on short routes;
+  - kind, name, then route, par, difficulty and aircraft, and the record once flown;
+  - the briefing, and numbered objectives (gates and figures folded into one line);
+  - "Open the brief" (Enter) and "On the map".
+  - Arrows walk the grid and Esc goes back.
+- **Portrait tablets:** the panel is a bottom sheet (clamp 380–520 px), with the route on the left over the buttons and the brief on the right.
+- **Phones:** two columns of cards without taglines, and a sheet with the brief and no picture.
