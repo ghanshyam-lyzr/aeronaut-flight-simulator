@@ -11,7 +11,7 @@ import { mapPlaces } from './navigation.js';
 import { measure, unitLabel } from './units.js';
 import { WORLD_BOUNDS, project, unproject, fitBounds, clampView, zoomAbout, blendView, mapAirports, mapRegions,
   regionBounds, previewBounds, airportDiagram, AIR_START_HEIGHTS, headingToward, airStartHeight, nearestPlace, compassWord, headingText,
-  missionRoutes, searchMap, MAP_WEATHER, CLOUD_TILE, cloudField, fanOut } from './world-map.js';
+  missionRoutes, searchMap, MAP_WEATHER, CLOUD_TILE, cloudField, fanOut, kindStyle } from './world-map.js';
 import { airportById } from './airports.js';
 import { regionAt, inWorld } from './regions.js';
 import { MISSIONS, MISSION_KINDS, DIFFICULTY, missionLength } from './mission-catalog.js';
@@ -28,9 +28,6 @@ const ICONS = {
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>', plane: '<path d="M10.5 21 12 17l1.5 4M12 3c.8 0 1.3 1 1.3 2.2V10l7.7 4.5v2L13.3 14v3.2M12 3c-.8 0-1.3 1-1.3 2.2V10L3 14.5v2l7.7-2.5v3.2"/>',
 };
 const FIT_LABEL = { recommended: 'Good fit', suitable: 'Tight fit', unsuitable: 'Cannot land' };
-// Mission kinds on the map: a colour and a one-letter badge each.
-const KIND_STYLE = { cargo: ['hsl(38 92% 62%)', 'C'], tour: ['hsl(178 60% 58%)', 'T'], race: ['hsl(8 88% 66%)', 'R'], landing: ['hsl(77 88% 67%)', 'L'],
-  rescue: ['hsl(352 85% 68%)', 'H'], aerobatic: ['hsl(268 75% 76%)', 'A'] };
 const routes = missionRoutes(MISSIONS), routeById = new Map(routes.map(r => [r.id, r]));
 // Cloud textures per weather: white cloud tops and their dark shadows, built once.
 const cloudCache = new Map();
@@ -245,8 +242,8 @@ export function createWorldMap(root, api) {
       if (!layers.missions && !on) continue;
       ctx.beginPath(); r.points.forEach(([x, z], i) => { const [px, py] = project(view, width, height, x, z); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
       ctx.setLineDash(on ? [] : [5, 5]); ctx.lineWidth = on ? 3.2 : 1.6; ctx.strokeStyle = 'hsl(210 20% 6% / .55)'; ctx.lineWidth += 2; ctx.stroke();
-      ctx.lineWidth -= 2; ctx.strokeStyle = KIND_STYLE[r.kind][0]; ctx.globalAlpha = on ? 1 : .75; ctx.stroke(); ctx.globalAlpha = 1;
-      if (on) for (const [x, z] of r.points.slice(1)) { const [px, py] = project(view, width, height, x, z); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fillStyle = KIND_STYLE[r.kind][0]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'hsl(210 20% 6%)'; ctx.stroke(); }
+      ctx.lineWidth -= 2; ctx.strokeStyle = kindStyle(r.kind)[0]; ctx.globalAlpha = on ? 1 : .75; ctx.stroke(); ctx.globalAlpha = 1;
+      if (on) for (const [x, z] of r.points.slice(1)) { const [px, py] = project(view, width, height, x, z); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fillStyle = kindStyle(r.kind)[0]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'hsl(210 20% 6%)'; ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -327,9 +324,9 @@ export function createWorldMap(root, api) {
   function buildBadges() {
     $('wm-missions').innerHTML = ''; missionBadges.clear();
     for (const r of routes) {
-      const b = document.createElement('button'), [colour, letter] = KIND_STYLE[r.kind], best = api.missionBest?.(r.id);
+      const b = document.createElement('button'), [colour, letter] = kindStyle(r.kind), best = api.missionBest?.(r.id);
       b.className = `wm-badge${best ? ' done' : ''}`; b.dataset.mission = r.id; b.style.setProperty('--kind', colour); b.textContent = letter;
-      b.setAttribute('aria-label', `${r.name}: ${MISSION_KINDS[r.kind].label.toLowerCase()} mission${best ? ', flown' : ''}`);
+      b.setAttribute('aria-label', `${r.name}: ${(MISSION_KINDS[r.kind]?.label ?? r.kind).toLowerCase()} mission${best ? ', flown' : ''}`);
       b.onclick = () => showMission(r.id);
       $('wm-missions').append(b); missionBadges.set(r.id, b);
     }
@@ -484,7 +481,7 @@ export function createWorldMap(root, api) {
         c.closePath(); c.stroke(); c.fill(); c.restore();
       } else { c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fillStyle = 'hsl(77 88% 67%)'; c.fill(); }
     } else {
-      const rt = routeById.get(m.id), colour = KIND_STYLE[m.kind][0];
+      const rt = routeById.get(m.id), colour = kindStyle(m.kind)[0];
       c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); i ? c.lineTo(px, py) : c.moveTo(px, py); });
       c.lineWidth = 5; c.strokeStyle = 'hsl(210 20% 6% / .55)'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = colour; c.stroke();
       rt.points.forEach(([x, z], i) => { const [px, py] = to(x, z); c.beginPath(); c.arc(px, py, i ? 5 : 7, 0, Math.PI * 2); c.fillStyle = i ? colour : 'hsl(60 9% 96%)'; c.fill(); c.lineWidth = 2; c.strokeStyle = 'hsl(210 20% 6%)'; c.stroke(); });

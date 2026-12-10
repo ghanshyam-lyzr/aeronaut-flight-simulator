@@ -1,0 +1,44 @@
+/* The first-run welcome (src/welcome.js): the valley turning under a golden sky, the title and three ways in. */
+.welcome{position:fixed;inset:0;z-index:40;overflow:hidden;color:var(--foreground);font-family:var(--font);background:linear-gradient(#6f6c9c,#f3b47c 78%);animation:welcome-in .8s ease-out}
+.welcome[hidden]{display:none}
+@keyframes welcome-in{from{opacity:0}to{opacity:1}}
+.welcome-world{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s ease-out}
+.welcome.ready .welcome-world{opacity:1}
+/* The legibility scrim: dark from the left (from the bottom on phones), clear over the valley. */
+.welcome-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,hsl(220 30% 6% / .92) 0%,hsl(220 30% 6% / .78) 32%,hsl(220 30% 6% / .12) 58%,transparent 70%)}
+.welcome-main{position:absolute;left:clamp(28px,6vw,96px);top:50%;transform:translateY(-50%);width:min(500px,calc(100% - 56px));max-height:calc(100% - 40px);overflow:auto;scrollbar-width:none}
+.welcome-kicker{display:flex;align-items:center;gap:10px;margin:0 0 2px;font-size:15px;color:var(--accent);letter-spacing:.4px}
+.welcome-kicker svg{width:26px;height:26px}
+.welcome h1{margin:0;font-size:clamp(56px,7vw,96px);font-weight:500;line-height:.95;letter-spacing:-3px}
+.welcome-lead{margin:14px 0 22px;font-size:16px;line-height:1.55;color:hsl(60 9% 96% / .86);max-width:460px}
+.welcome-name{display:flex;flex-direction:column;gap:6px;margin-bottom:22px;max-width:280px}
+.welcome-name span{font-size:12px;color:var(--muted)}
+.welcome-name input{height:42px;padding:0 14px;border-radius:10px;border:1px solid hsl(0 0% 100% / .2);background:hsl(220 25% 8% / .6);color:var(--foreground);font:inherit;font-size:16px;outline:none}
+.welcome-name input:focus{border-color:var(--accent)}
+.welcome h2{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--muted)}
+.welcome-paths{display:flex;flex-direction:column;gap:8px}
+.welcome-path{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:13px 16px;border-radius:14px;border:1px solid hsl(0 0% 100% / .14);background:hsl(220 25% 8% / .55);backdrop-filter:blur(10px);color:var(--foreground);font:inherit;text-align:left;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
+.welcome-path:hover,.welcome-path:focus-visible{border-color:var(--accent);background:hsl(220 25% 10% / .75);transform:translateX(4px);outline:none}
+.welcome-path i{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:hsl(0 0% 100% / .08);color:var(--accent)}
+.welcome-path svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.welcome-path span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.welcome-path strong{font-size:18px;font-weight:600}
+.welcome-path small{font-size:13px;line-height:1.4;color:hsl(60 9% 96% / .72)}
+.welcome-path em{font-style:normal;font-family:var(--numbers);font-size:13px;color:var(--accent);margin-top:2px}
+.welcome-path kbd{font-family:var(--numbers);font-size:12px;padding:2px 7px;border-radius:5px;border:1px solid hsl(0 0% 100% / .25);color:var(--muted)}
+.welcome-path.first{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.welcome-path.first i{background:hsl(210 8% 9% / .1);color:hsl(77 65% 22%)}.welcome-path.first small{color:hsl(210 8% 9% / .68)}.welcome-path.first em{color:hsl(77 65% 26%)}.welcome-path.first kbd{color:hsl(210 8% 30%);border-color:hsl(210 8% 9% / .25)}
+.welcome-path.first:hover,.welcome-path.first:focus-visible{background:var(--accent);border-color:var(--accent)}
+.welcome-skip{display:flex;align-items:center;gap:8px;margin-top:16px;padding:6px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.welcome-skip:hover{color:var(--foreground)}.welcome-skip kbd{font-family:var(--numbers);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid hsl(0 0% 100% / .22)}
+.welcome-place{position:absolute;right:32px;bottom:26px;margin:0;font-size:13px;color:hsl(60 9% 96% / .85);text-shadow:0 1px 6px hsl(220 30% 6% / .7)}
+.welcome-place span{color:hsl(60 9% 96% / .6)}
+@media(max-height:760px) and (min-width:761px){.welcome-lead{margin:10px 0 14px;font-size:14px}.welcome-name{margin-bottom:14px}.welcome-path{padding:10px 14px}.welcome-path i{width:38px;height:38px}.welcome-path strong{font-size:16px}.welcome h1{font-size:72px}}
+@media(max-width:760px){
+  .welcome-shade{background:linear-gradient(0deg,hsl(220 30% 6% / .95) 0%,hsl(220 30% 6% / .8) 58%,transparent 78%)}
+  .welcome-main{top:auto;bottom:16px;transform:none;left:16px;width:calc(100% - 32px);max-height:76%}
+  .welcome h1{font-size:52px;letter-spacing:-2px}.welcome-lead{font-size:14px;margin:8px 0 14px}.welcome-name{margin-bottom:14px}
+  .welcome-path{padding:10px 12px;gap:10px}.welcome-path i{width:36px;height:36px}.welcome-path strong{font-size:16px}.welcome-path small{font-size:12px}.welcome-path kbd{display:none}
+  .welcome-place{display:none}
+}
+@media(prefers-reduced-motion:reduce){.welcome,.welcome-world{animation:none;transition:none}}
