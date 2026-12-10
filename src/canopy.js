@@ -6,6 +6,7 @@
 // The stands follow the same noise as the forest (see buildForest): its two
 // broad octaves, the valley's own in the core box and the regions' elsewhere.
 import { noise } from './terrain.js';
+import { BOREAL, borealAt, graniteAt } from './boreal.js';
 
 export const CANOPY = Object.freeze({
   core: [.5, .6],         // the valley's forest noise: no canopy below, full above
@@ -23,12 +24,17 @@ export function canopyAt(x, z, height, slope = 0) {
   const core = Math.abs(x) < CANOPY.box[0] && Math.abs(z) < CANOPY.box[1];
   const n = core ? broad(x * .001, z * .001) : broad(x * .0011 + 3, z * .0011 + 7), [lo, hi] = core ? CANOPY.core : CANOPY.regions;
   const [beach, thin, line] = CANOPY.altitude;
-  return smooth(lo, hi, n) * smooth(beach, beach + 12, height) * (1 - smooth(thin, line, height)) * (1 - smooth(CANOPY.slope[0], CANOPY.slope[1], slope));
+  const cover = smooth(lo, hi, n) * smooth(beach, beach + 12, height) * (1 - smooth(thin, line, height)) * (1 - smooth(CANOPY.slope[0], CANOPY.slope[1], slope));
+  // The Mille Lacs (boreal.js): closed forest down to the water, but for its bare granite.
+  const w = core ? 0 : borealAt(x, z);
+  if (w <= 0) return cover;
+  const boreal = smooth(BOREAL.forest[0], BOREAL.forest[1], n) * smooth(BOREAL.floor, BOREAL.floor + 4, height) * (1 - smooth(CANOPY.slope[0], CANOPY.slope[1], slope)) * (1 - graniteAt(x, z, height));
+  return cover + (boreal - cover) * w;
 }
 
 const g = n => Number.isInteger(n) ? `${n}.` : String(n);
 
-// The GLSL twin; it needs farmNoise from farmland.js's shader, spliced in before it.
+// The GLSL twin; it needs farmNoise from farmland.js's shader and boreal.js's shaders, spliced in before it.
 // canopy() paints the woodland floor over the ground colour it is given.
 export const canopyShader = /* glsl */`
 float canopyBroad(vec2 p) { return (farmNoise(p) * .55 + farmNoise(p * 2.03 + vec2(17., 31.)) * .27) / .82; }
@@ -37,14 +43,23 @@ float canopyCover(vec2 p, float height, float slope) {
   // One noise call on whichever coordinates apply: shader compilers may run both sides of a ternary of calls.
   float n = canopyBroad(core ? p * .001 : p * .0011 + vec2(3., 7.));
   vec2 band = core ? vec2(${g(CANOPY.core[0])}, ${g(CANOPY.core[1])}) : vec2(${g(CANOPY.regions[0])}, ${g(CANOPY.regions[1])});
-  return smoothstep(band.x, band.y, n) * smoothstep(${g(CANOPY.altitude[0])}, ${g(CANOPY.altitude[0] + 12)}, height)
+  float cover = smoothstep(band.x, band.y, n) * smoothstep(${g(CANOPY.altitude[0])}, ${g(CANOPY.altitude[0] + 12)}, height)
     * (1. - smoothstep(${g(CANOPY.altitude[1])}, ${g(CANOPY.altitude[2])}, height)) * (1. - smoothstep(${g(CANOPY.slope[0])}, ${g(CANOPY.slope[1])}, slope));
+  // The Mille Lacs (boreal.js): closed forest down to the water, but for its bare granite.
+  float w = core ? 0. : borealAt(p);
+  if (w <= 0.) return cover;
+  float boreal = smoothstep(${g(BOREAL.forest[0])}, ${g(BOREAL.forest[1])}, n) * smoothstep(${g(BOREAL.floor)}, ${g(BOREAL.floor + 4)}, height)
+    * (1. - smoothstep(${g(CANOPY.slope[0])}, ${g(CANOPY.slope[1])}, slope)) * (1. - borealGranite(p, height));
+  return mix(cover, boreal, w);
 }
 // cover is canopyCover(p, height, slope), worked out once per pixel for the vineyards too.
 vec3 canopy(vec3 ground, vec2 p, float height, float slope, float grain, float broad, float pasture, float cover) {
   if (cover <= 0.) return ground;
   // Fresher, yellower broadleaf greens low down; dark conifer greens higher up; patches of each mixed in.
-  vec3 leaf = mix(vec3(.085, .14, .045), vec3(.045, .088, .04), clamp(smoothstep(420., 1150., height) + (broad - .5) * .9, 0., 1.));
+  // In the Mille Lacs, the dark blue-green of spruce and pine at any height.
+  float bw = borealAt(p);
+  vec3 leaf = mix(vec3(.085, .14, .045), vec3(.045, .088, .04), clamp(smoothstep(420., 1150., height) + (broad - .5) * .9 + bw * 1.2, 0., 1.));
+  leaf = mix(leaf, vec3(.036, .07, .045), bw * .6);
   // Clumps of crowns some thirty metres across, lit on top and dark in the gaps between,
   // then single crowns a tree across (both above Performance); each fades out before it shimmers.
   leaf *= .82 + grain * .26;

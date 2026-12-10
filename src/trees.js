@@ -6,6 +6,7 @@
 // The vertex shader picks each tree's species from its position, so a stand is
 // a mix and every tree keeps its species on every visit.
 import * as THREE from 'three';
+import { borealMaskShader } from './boreal.js';
 
 export const ATLAS = Object.freeze({
   width: 2048, height: 1280,
@@ -295,7 +296,7 @@ export function speciesShader(shader) {
   shader.fragmentShader = 'varying float vTreeTop;\n' + shader.fragmentShader.replace('#include <alphatest_fragment>', `
     if (vTreeTop > .5) diffuseColor.a *= smoothstep(.22, .45, abs(dot(normalize(vNormal), normalize(vViewPosition))));
     #include <alphatest_fragment>`);
-  shader.vertexShader = 'attribute float card;\nvarying float vTreeTop;\n' + shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+  shader.vertexShader = 'attribute float card;\nvarying float vTreeTop;\n' + borealMaskShader + shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     vTreeTop = step(1.5, card);
     #if defined(USE_MAP) && defined(USE_INSTANCING)
       vec3 treeAt = instanceMatrix[3].xyz;
@@ -304,8 +305,12 @@ export function speciesShader(shader) {
       // Conifers: 0 fir, 1 spruce, 2 larch, 3 pine. Broadleaves: 0 oak, 1 beech, 2 birch, 3 lime.
       float conifer = treeAt.y < 700. ? (treeRoll < .45 ? 3. : treeRoll < .85 ? 0. : 1.)
         : treeAt.y < 1150. ? (treeRoll < .5 ? 1. : treeRoll < .8 ? 0. : 2.) : (treeRoll < .55 ? 2. : 1.);
+      // The Mille Lacs (boreal.js): spruce first, then fir and a few pines; their broadleaves are birches.
+      bool boreal = borealAt(treeAt.xz) > .5;
+      if (boreal) conifer = treeRoll < .55 ? 1. : treeRoll < .82 ? 0. : 3.;
       float broad = treeAt.y < 350. ? (treeRoll < .4 ? 0. : treeRoll < .75 ? 3. : treeRoll < .9 ? 1. : 2.)
         : treeAt.y < 800. ? (treeRoll < .45 ? 1. : treeRoll < .65 ? 0. : treeRoll < .8 ? 3. : 2.) : (treeRoll < .6 ? 2. : 1.);
+      if (boreal) broad = 2.;
       float treeCell = card < .5 ? conifer + 4. * treeVariant : card < 1.5 ? broad : card < 2.5 ? conifer : 4. + broad;
       vMapUv.x = (uv.x + treeCell) / (card > .5 && card < 1.5 ? 4. : 8.);
       if (card > 1.5) vMapUv.y = uv.y * ${V.tops[1]};

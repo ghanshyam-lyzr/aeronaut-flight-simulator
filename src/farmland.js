@@ -11,6 +11,7 @@
 // between the woods. fieldAt() is the shader's twin, used to keep trees out of
 // the fields.
 import { noise, hash } from './terrain.js';
+import { borealAt } from './boreal.js';
 
 export const FIELD = Object.freeze({
   angle: .42,             // radians: the blocks' axis, from east
@@ -56,7 +57,7 @@ export function fieldAt(x, z) {
   const cx = COS * ac - SIN * bc, cz = SIN * ac + COS * bc;
   const fv = v / width - strip, fa = along - field;
   return {
-    block: [bi, bj], strip, field, crop, tint, x: cx, z: cz, farmed: openness(cx, cz) < FIELD.open,
+    block: [bi, bj], strip, field, crop, tint, x: cx, z: cz, farmed: openness(cx, cz) < FIELD.open && borealAt(cx, cz) < .5,
     lane: FIELD.block / 2 - Math.max(Math.abs(lx), Math.abs(lz)), side: Math.min(fv, 1 - fv) * width, end: Math.min(fa, 1 - fa) * length,
     sideHedge: hash(sx, sz + 7) >= .35, endHedge: tint >= .45,
   };
@@ -201,7 +202,7 @@ export function farmsteadSites(minX, minZ, maxX, maxZ) {
 
 const g = n => Number.isInteger(n) ? `${n}.` : String(n);
 
-// The GLSL twin of fieldAt and farmable; farmHash is terrain.js's hash, bit for
+// The GLSL twin of fieldAt and farmable (it needs boreal.js's mask before it); farmHash is terrain.js's hash, bit for
 // bit. farmland() paints the point's field over the meadow colour.
 export const farmlandShader = /* glsl */`
 float farmHash(float x, float z) { uint h = uint(int(x)) * 374761393u + uint(int(z)) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u; return float(h) / 4294967295.; }
@@ -294,7 +295,8 @@ vec3 farmland(vec3 meadow, vec2 p, float slope, float height, float grain) {
   float uc = (field + .5 - offset) * len, vc = (strip + .5) * width;
   float ac = (bi + .5 - shift) * BLOCK + ct * uc - st * vc, bc = (bj + .5) * BLOCK + st * uc + ct * vc;
   vec2 centre = vec2(${g(COS)} * ac - ${g(SIN)} * bc, ${g(SIN)} * ac + ${g(COS)} * bc);
-  if (farmNoise(centre * .0011 + vec2(3., 7.)) >= ${g(FIELD.open)}) return meadow;
+  // The Mille Lacs are left to the forest (boreal.js).
+  if (farmNoise(centre * .0011 + vec2(3., 7.)) >= ${g(FIELD.open)} || borealAt(centre) >= .5) return meadow;
   float crop = farmHash(bi * 1009. + field, bj * 1013. + strip), tint = farmHash(bi * 1009. + field + 59., bj * 1013. + strip + 887.);
   vec3 col = crop < .16 ? meadow * vec3(1.1, 1.16, 1.04)                // pasture
     : crop < .32 ? vec3(.40, .33, .15)                                  // ripe wheat

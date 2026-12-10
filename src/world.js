@@ -50,6 +50,7 @@ import { rangedInstances, streetFurniture } from './instance-range.js';
 import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
+import { borealMaskShader, graniteShader, borealAt, graniteAt, borealBirch, BOREAL } from './boreal.js';
 import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
@@ -185,7 +186,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
-    shader.fragmentShader = terrainShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -199,6 +200,9 @@ function makeTerrainMaterial() {
       vec3 meadow=mix(vec3(.112,.19,.074),vec3(.25,.31,.125),broad);
       meadow=mix(meadow,vec3(.33,.33,.16),smoothstep(.55,.9,pasture)*.45);
       meadow*=.86+grain*.25+detail*.055;
+      // The Mille Lacs (boreal.js): heath and bog between the woods, not pasture.
+      float borealW=borealAt(p.xz);
+      meadow=mix(meadow,vec3(${BOREAL.heath.join(',')})*(.8+grain*.3+detail*.1),borealW*.8);
       // Under the forest stands, the dappled floor of the woods; the open lowland is farmed in a patchwork of fields and hedgerows.
       // Vineyards on the sunny low slopes, under the woods and fields; the woods' cover is worked out once for both.
       float cover=canopyCover(p.xz,p.y,slope);
@@ -219,6 +223,8 @@ function makeTerrainMaterial() {
       // would not hold against the waves.
       float shoreRock=smoothstep(.1,.26,slope)*(1.-smoothstep(70.,170.,p.y+(broad-.5)*60.));
       cliff=max(cliff,shoreRock);
+      // The Mille Lacs (boreal.js): ice-smoothed granite round every shore and on the knolls, warmer than the mountains' rock.
+      cliff=max(cliff,borealGranite(p.xz,p.y));
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
       float gully=0.,band=0.;
       #ifdef TERRAIN_TEXTURES
@@ -243,9 +249,11 @@ function makeTerrainMaterial() {
         // Crops carry their own rows and tramlines (farmland.js), so the grass texture stands back from them.
         meadow*=mix(pow(mix(surfaceAlbedo(GRASS_LAYER,p.xz,${SURFACE_TILE.grass}.)*GRASS_DETAIL,surfaceAlbedo(DRY_LAYER,p.xz,${SURFACE_TILE.dry}.)*DRY_DETAIL,dryW),vec3(1.6))*.9,vec3(1.),farmCrop*.8);
         if(cliff>.01)rock=rockAlbedo(p,rockW)*(.92+strata*.16)*(1.-gully*.3)*(1.-band*.12);
+        rock*=mix(vec3(1.),vec3(${BOREAL.granite.join(',')}),borealW);
         vec3 ground=mix(meadow,rock,cliff);
         if(scree>.01)ground=mix(ground,surfaceAlbedo(SCREE_LAYER,p.xz,${SURFACE_TILE.scree}.),scree);
       #else
+        rock*=mix(vec3(1.),vec3(${BOREAL.granite.join(',')}),borealW);
         vec3 ground=mix(meadow,rock,cliff);
         ground=mix(ground,rock,scree);
       #endif
@@ -259,7 +267,7 @@ function makeTerrainMaterial() {
       snow*=1.-smoothstep(.40,.77,slope);
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
       // Sand and shingle only where the shore is gentle, and only in some coves, not round every lake and island.
-      float beach=(1.-smoothstep(12.,38.,p.y))*(1.-smoothstep(.05,.14,slope))*smoothstep(.22,.48,broad);
+      float beach=(1.-smoothstep(12.,38.,p.y))*(1.-smoothstep(.05,.14,slope))*smoothstep(.22,.48,broad)*(1.-borealW);
       #ifdef TERRAIN_TEXTURES
         // Steep faces shed their snow: dark rock walls stand between the snowfields.
         snow*=1.-smoothstep(.26,.52,slope)*.88;
@@ -939,7 +947,7 @@ function thinStand(mesh, density) {
 // camera resident. Woods gather in stands; the lava tableland keeps to groves and
 // the lowland farms to hedgerow woods.
 const OUTER_OPEN = { 'western-highlands': .6, 'eastern-lowlands': .6, 'southern-coast': .57 };
-export const OUTER_CELL = { attempts: 16000, trees: 2600 };
+export const OUTER_CELL = { attempts: 16000, trees: 2600, boreal: 2.2 };
 /** True for the tiles beyond CORE, which plant their forest as the camera nears. */
 export const outerCell = (i, j) => {
   const x = WORLD.minX + (i + .5) * WORLD.tileSize, z = WORLD.minZ + (j + .5) * WORLD.tileSize;
@@ -957,16 +965,21 @@ function* plantCell(i, j) {
   let seed = (Math.imul(i + 1, 73856093) ^ Math.imul(j + 1, 19349663)) | 0;
   const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
   const x0 = WORLD.minX + i * WORLD.tileSize, z0 = WORLD.minZ + j * WORLD.tileSize, trees = [];
-  for (let attempts = 0; attempts < OUTER_CELL.attempts && trees.length < OUTER_CELL.trees; attempts++) {
+  // The Mille Lacs' cells (boreal.js) are closed forest: more trees, down to the water, nearly all spruce and pine.
+  const boreal = borealAt(x0 + WORLD.tileSize / 2, z0 + WORLD.tileSize / 2) > 0 || borealAt(x0, z0) > 0 || borealAt(x0 + WORLD.tileSize, z0 + WORLD.tileSize) > 0 || borealAt(x0 + WORLD.tileSize, z0) > 0 || borealAt(x0, z0 + WORLD.tileSize) > 0;
+  const scale = boreal ? OUTER_CELL.boreal : 1;
+  for (let attempts = 0; attempts < OUTER_CELL.attempts * scale && trees.length < OUTER_CELL.trees * scale; attempts++) {
     if (attempts % 500 === 499) yield;
     const x = x0 + rand() * WORLD.tileSize, z = z0 + rand() * WORLD.tileSize, chance = rand(), tone = rand(), size = rand();
-    if (fbm(x * .0011 + 3, z * .0011 + 7) < (OUTER_OPEN[regionIdAt(x, z)] ?? .55) || chance > .9) continue;
+    const w = boreal ? borealAt(x, z) : 0, open = OUTER_OPEN[regionIdAt(x, z)] ?? .55;
+    if (fbm(x * .0011 + 3, z * .0011 + 7) < open + (BOREAL.forest[0] - open) * w || chance > .9) continue;
     const h = groundHeight(x, z);
-    if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
+    if (h < (w > .5 ? BOREAL.floor : 30) || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
+    if (w > 0 && graniteAt(x, z, h) > .45) continue;
     if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || inVauclair(x, z) || inPortSerein(x, z) || inAirportTown(x, z) || inVerdance(x, z) || inBellarive(x, z) || inSaintAubry(x, z)) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
     if (slope > 1.32 || inFarmedField(x, z, h) || nearFarmstead(x, z) || inVineyard(x, z, h) || inRiver(x, z)) continue;
-    trees.push([x, h - 2, z, .6 + size, tone]);
+    trees.push(w > .5 ? [x, h - 2, z, .6 + size, tone, borealBirch(x, z)] : [x, h - 2, z, .6 + size, tone]);
   }
   return trees;
 }
@@ -1029,7 +1042,9 @@ export function* plantGroves(i, j) {
       if (canopyAt(x, z, h, slope) < .55 || nearRoad(x, z) || nearFarmstead(x, z) || inFarmedField(x, z, h) || inRiver(x, z)) continue;
       if (nearAirport(x, z, inProtectedArea) || nearSite(x, z, inProtectedArea) || onLandmark(x, z) || nearChurch(x, z) || inCity(x, z) || onShoreHamlet(x, z) || inAurin(x, z) || inVauclair(x, z) || inPortSerein(x, z) || inAirportTown(x, z) || inVerdance(x, z) || inBellarive(x, z) || inSaintAubry(x, z)) continue;
       if (VILLAGES.some(([cx, cz, spread]) => Math.abs(x - cx) < spread * .6 && Math.abs(z - cz) < spread * .6)) continue;
-      trees.push([x, h - 2, z, .6 + hash(gi + 11, gj + 13) * .8, hash(gi + 17, gj + 19)]);
+      const tree = [x, h - 2, z, .6 + hash(gi + 11, gj + 13) * .8, hash(gi + 17, gj + 19)];
+      if (borealAt(x, z) > .5) tree.push(borealBirch(x, z));
+      trees.push(tree);
     }
     if (b % 4 === 3) yield;
   }
