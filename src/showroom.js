@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import './showroom.css';
 import { showroomEntries, showroomFilters, filterEntries, studioFraming, WALKAROUND, walkaroundPose, walkaroundCaption, modelDims, pairLayout, compareSpecs, buyState, RUN_UP, runUp } from './showroom-data.js';
 import { AIRCRAFT_THEME_PRESETS, normalizeAircraftTheme } from './aircraft-themes.js';
+import { flightTestCard } from './performance.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -241,7 +242,9 @@ export function createShowroom(root, api) {
     } else if (tab === 'notes') {
       $('sr-specs').innerHTML = '';
     } else {
-      $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('');
+      $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('')
+        + flightTestMarkup(api.fleet?.[e.id]);
+      drawFlightTest(api.fleet?.[e.id]);
     }
     renderNotes(e, !b && !compareMode && tab === 'notes');
     const buy = buyState(e, api.career().balance ?? 0);
@@ -250,6 +253,46 @@ export function createShowroom(root, api) {
     $('sr-compare').setAttribute('aria-pressed', String(compareMode)); $('sr-compare').lastChild.textContent = compareMode ? 'Done comparing' : 'Compare';
     $('sr-fly-note').textContent = e.owned || e.price === 0 ? 'Free flight, and missions pay in it' : 'Free flight · missions pay once it is in your hangar';
     renderLiveries();
+  }
+  // Flight model 2.0 (src/performance.js): for an aircraft flown from forces, its flight-test card — the airframe, the
+  // figures the forces give and the thrust-against-drag chart they come from.
+  const KT = 0.514444, FT = 0.3048;
+  function flightTestMarkup(type) {
+    const c = type && flightTestCard(type);
+    if (!c) return '';
+    const cell = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
+    return `<section class="sr-ft" aria-label="Flight test">
+      <p class="sr-ft-head"><span class="sr-ft-badge">Forces</span>Flight test · flies like a ${esc(c.analogue)}</p>
+      <canvas class="sr-ft-chart" id="sr-ft-chart" width="640" height="220" aria-label="Thrust available and drag against airspeed"></canvas>
+      <div class="sr-ft-grid">${cell('Weight', `${c.mass.toLocaleString('en')} kg`)}${cell('Wing loading', `${Math.round(c.wingLoading)} kg/m²`)}${cell('Engine', c.engine)}${cell('Best L/D', c.ldMax.toFixed(1))}
+        ${cell('Vx · steepest', `${Math.round(c.vx / KT)} kt`)}${cell('Vy · fastest', `${Math.round(c.vy / KT)} kt`)}${cell('Climb', `${Math.round(c.climb).toLocaleString('en')} ft/min`)}${cell('Ceiling', `${(Math.round(c.ceiling / FT / 100) * 100).toLocaleString('en')} ft`)}</div>
+    </section>`;
+  }
+  function drawFlightTest(type) {
+    const canvas = $('sr-ft-chart'), c = type && flightTestCard(type);
+    if (!canvas || !c) return;
+    const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height, pad = { l: 18, r: 14, t: 16, b: 34 };
+    const vMax = c.curve.at(-1).v, fMax = Math.max(...c.curve.map(p => Math.min(p.drag, p.thrust * 2.2)), ...c.curve.map(p => p.thrust)) * 1.05;
+    const x = v => pad.l + (v - c.curve[0].v) / (vMax - c.curve[0].v) * (W - pad.l - pad.r), y = f => H - pad.b - f / fMax * (H - pad.t - pad.b);
+    g.clearRect(0, 0, W, H);
+    g.save(); g.beginPath(); g.rect(0, pad.t - 6, W, H - pad.b - pad.t + 6); g.clip();
+    g.font = '600 28px "Barlow Condensed", sans-serif'; g.textBaseline = 'middle';
+    // The excess thrust between the curves is the climb: shade it.
+    g.beginPath(); c.curve.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](x(p.v), y(p.thrust)));
+    [...c.curve].reverse().forEach(p => g.lineTo(x(p.v), y(Math.min(p.drag, p.thrust))));
+    g.closePath(); g.fillStyle = 'hsla(77, 88%, 67%, .16)'; g.fill();
+    const line = (key, color) => { g.beginPath(); c.curve.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](x(p.v), y(p[key]))); g.strokeStyle = color; g.lineWidth = 3.5; g.stroke(); };
+    line('drag', 'hsl(20, 95%, 62%)'); line('thrust', 'hsl(77, 88%, 67%)');
+    g.restore();
+    g.font = '600 28px "Barlow Condensed", sans-serif'; g.textBaseline = 'middle';
+    const mark = (v, label, dash = true) => { if (dash) { g.strokeStyle = 'hsla(60, 9%, 96%, .55)'; g.lineWidth = 1.5; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(x(v), pad.t); g.lineTo(x(v), H - pad.b); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = 'hsl(60, 9%, 96%)'; g.textAlign = 'center'; g.fillText(label, Math.max(60, Math.min(W - 60, x(v))), H - pad.b + 22); };
+    const vx = Math.round(c.vx / KT), vy = Math.round(c.vy / KT);
+    // Vx and Vy close together (a trainer's are 2 kt apart) share one label.
+    if (Math.abs(x(c.vy) - x(c.vx)) < 90) { mark(c.vx, '', true); mark(c.vy, `Vx ${vx} · Vy ${vy}`, true); } else { mark(c.vx, `Vx ${vx}`); mark(c.vy, `Vy ${vy}`); }
+    if (c.top < vMax) mark(c.top, `Top ${Math.round(c.top / KT)} kt`);
+    g.textAlign = 'right'; g.fillStyle = 'hsl(77, 88%, 67%)'; g.fillText('Thrust', W - pad.r - 80, pad.t + 12);
+    g.fillStyle = 'hsl(20, 95%, 62%)'; g.fillText('Drag', W - pad.r, pad.t + 12);
   }
   // Pilot's notes: how to fly it, approach speed and gear, the fields it suits, and the missions built for it.
   const KIND_LETTER = { cargo: 'C', tour: 'T', race: 'R', landing: 'L', rescue: 'H', aerobatic: 'A', lesson: 'S' };

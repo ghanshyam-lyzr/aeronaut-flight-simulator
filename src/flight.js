@@ -91,6 +91,32 @@ export function hasHeadingSelect(type) {
  *   a level disc drifts with the wind, and hover hold leans into it to keep its ground-fixed point.
  * setWind(config) changes the wind smoothly and returns the previous configuration (see Wind.set).
  */
+/** Air density (kg/m³) at an altitude (m): the standard atmosphere's exponential fit. */
+export const airDensity = altitude => 1.225 * Math.exp(-Math.max(0, altitude) / 8500);
+
+/**
+ * The force model's drag and thrust (N) at an airspeed: drag from the lift the weight and bank demand (induced) plus
+ * the airframe's parasite drag, flaps, gear and speedbrake; a propeller's thrust is its power over speed (up to its
+ * static thrust), a jet's is constant at a setting (plus afterburner), both thinning with the air.
+ */
+export function forces(f, s, altitude, speed, burnerShare = 0) {
+  const rho = airDensity(altitude), v = Math.max(speed, 1), q = 0.5 * rho * v * v;
+  const cl = f.mass * 9.81 / Math.max(1, q * f.wingArea) / Math.max(0.2, Math.cos(s.bank));
+  // Past the critical Mach number the shock waves add drag fast (wave drag): the transonic wall.
+  const wave = Math.max(0, v / 340 - (f.mcrit || 0.7));
+  const cd = f.cd0 + f.inducedK * cl * cl + s.flaps * 0.012 + (s.gearDown ? f.gearCd : 0) + (s.speedbrake ?? 0) * 0.03 + wave * wave;
+  const drag = q * f.wingArea * cd, thin = rho / 1.225;
+  const thrust = f.maxPower > 0 ? Math.min(f.maxThrust * s.spool, f.propEfficiency * f.maxPower * s.spool / v) * thin
+    : (f.maxThrust * s.spool + f.afterburnerThrust * burnerShare) * thin;
+  return { thrust, drag, cl };
+}
+
+/** One slice of the force model: dV/dt = (thrust − drag) / mass − g·sinθ. */
+export function forceSpeed(f, s, altitude, burnerShare, dt) {
+  const { thrust, drag } = forces(f, s, altitude, s.speed, burnerShare);
+  return Math.max(0, s.speed + ((thrust - drag) / f.mass - 9.81 * Math.sin(s.pitch)) * dt);
+}
+
 export class FlightController {
   constructor(heightAt = () => 0, aircraft = DEFAULT_AIRCRAFT, { engine = 'auto' } = {}) {
     this.engine = engine;
@@ -485,7 +511,9 @@ export class FlightController {
     const thrust = f.idleSpeed + s.spool * f.thrustSpeed + burner;
     const brakeDrag = s.speedbrake * (f.speedbrakeDrag ?? 0);
     const desiredSpeed = clamp(thrust - flapDrag - gearDrag - bankDrag - climbDrag + diveGain - brakeDrag, f.minSpeed, f.maxSpeed);
-    const nextSpeed = mix(s.speed, desiredSpeed, f.speedRate, dt);
+    // Flight model 2.0 (f.forceModel, Realistic performance): airspeed from forces, not a speed law.
+    const nextSpeed = f.forceModel ? forceSpeed(f, s, s.position.y, f.afterburnerSpeed ? burner / f.afterburnerSpeed : 0, dt)
+      : mix(s.speed, desiredSpeed, f.speedRate, dt);
     // A jet's acceleration is thrust-limited, so leaving the runway does not jump to the airborne target.
     s.speed = f.maxAcceleration ? Math.min(nextSpeed, s.speed + f.maxAcceleration * dt) : nextSpeed;
     // A spinning wing stays stalled: the spin holds the airspeed below the stall until it is recovered.

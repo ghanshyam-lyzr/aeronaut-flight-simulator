@@ -5,7 +5,51 @@
 // fly its class's climb. "Realistic performance" (Settings, on by default) calibrates the fleet in place and "classic"
 // restores the original, livelier values; the parameters cross the WASM bridge, so both engines fly whichever is set.
 
+import { forces } from './flight.js';
+
 const FPM = 0.00508;
+
+/**
+ * Flight model 2.0: the real airframe each force-modelled type flies like. Mass (kg), wing area (m²), parasite drag,
+ * aspect ratio and span efficiency (induced drag k = 1 / πAe), gear drag, and a propeller's power (W) and static thrust
+ * or a jet's thrust (N). A propeller's efficiency, or a jet's thrust, is solved so the type climbs its class's
+ * published rate (solveForce), as the speed law's climbDrag was.
+ */
+export const FORCE_TYPES = Object.freeze({
+  trainer: Object.freeze({ mass: 1157, wingArea: 16.2, cd0: 0.031, aspect: 7.32, e: 0.75, gearCd: 0, maxPower: 134000, maxThrust: 2600, mcrit: 0.6 }),
+  jet: Object.freeze({ mass: 6300, wingArea: 27.3, cd0: 0.023, aspect: 8.8, e: 0.8, gearCd: 0.02, maxThrust: 25200, mcrit: 0.72 }),
+  airliner: Object.freeze({ mass: 65000, wingArea: 124.6, cd0: 0.024, aspect: 9.45, e: 0.8, gearCd: 0.02, maxThrust: 214000, mcrit: 0.78 }),
+  fighter: Object.freeze({ mass: 12000, wingArea: 27.9, cd0: 0.021, aspect: 3.2, e: 0.85, gearCd: 0.02, maxThrust: 76300, afterburnerThrust: 51000, mcrit: 0.9 }),
+});
+const FORCE_KEYS = ['forceModel', 'mass', 'wingArea', 'cd0', 'inducedK', 'gearCd', 'maxThrust', 'maxPower', 'propEfficiency', 'afterburnerThrust', 'mcrit'];
+
+/** The force model's best steady climb (m/s) at an altitude (sea level by default), and the speed and pitch that fly it (excess power / weight). */
+export function bestForceClimb(f, spool = 1, gearDown = false, altitude = 0) {
+  let best = { rate: 0, speed: f.stallSpeed * 1.2, pitch: 0 };
+  const state = { bank: 0, flaps: 0, gearDown, speedbrake: 0, spool };
+  for (let v = f.stallSpeed * 1.2; v < f.stallSpeed * 6; v += 0.25) {
+    const { thrust, drag } = forces(f, state, altitude, v, spool >= 1 && f.afterburnerThrust ? 1 : 0);
+    const rate = (thrust - drag) * v / (f.mass * 9.81);
+    if (rate > best.rate) best = { rate, speed: v, pitch: Math.asin(Math.min(1, rate / v)) };
+  }
+  return best;
+}
+
+/** The force parameters a type flies with in realistic mode, its propeller efficiency or thrust solved to its climb. */
+export function forceParams(type) {
+  const data = FORCE_TYPES[type.id];
+  if (!data) return null;
+  const base = { ...type.flight, forceModel: 1, mass: data.mass, wingArea: data.wingArea, cd0: data.cd0, inducedK: 1 / (Math.PI * data.aspect * data.e),
+    gearCd: data.gearCd, maxThrust: data.maxThrust, maxPower: data.maxPower ?? 0, propEfficiency: 0.8, afterburnerThrust: data.afterburnerThrust ?? 0, mcrit: data.mcrit };
+  const published = PUBLISHED[type.id];
+  if (!published || published.calibrate === false) return base;
+  const target = published.climb * FPM, gear = !!type.fixedGear;
+  // Climb grows with the efficiency or thrust: bisect the factor.
+  const tune = k => data.maxPower ? { ...base, propEfficiency: k } : { ...base, maxThrust: data.maxThrust * k };
+  let lo = 0.05, hi = data.maxPower ? 1 : 3;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (bestForceClimb(tune(mid), 1, gear).rate > target) hi = mid; else lo = mid; }
+  return tune((lo + hi) / 2);
+}
 
 /**
  * Published best rate of climb (ft/min, sea level, typical weight) and maximum roll rate (°/s, cruise) of the class each
@@ -52,6 +96,7 @@ const pitchCeiling = type => clean(type).aerobatic ? Math.PI / 2 : clean(type).p
  * sinθ·V peaks at sinθ = T / 2C, unless the climb floor or the pitch limit comes first.
  */
 export function bestClimb(type, climbDrag = clean(type).climbDrag, spool = 1) {
+  if (clean(type).forceModel) return bestForceClimb(clean(type), spool, !!type.fixedGear);
   const T = fullThrust(type, spool), floor = climbFloor(type), C = Math.max(1e-6, climbDrag);
   const sin = Math.max(0, Math.min(T / (2 * C), (T - floor) / C, Math.sin(pitchCeiling(type))));
   const speed = T - C * sin;
@@ -95,8 +140,17 @@ export function calibrateFleet(fleet) {
 
 /** Realistic (published climb) or classic performance for a fleet; returns whether it is realistic. */
 export function setPerformance(fleet, realistic) {
-  if (realistic) calibrateFleet(fleet);
-  else for (const type of Object.values(fleet)) if (ORIGINAL.has(type)) Object.assign(type.flight, ORIGINAL.get(type));
+  if (realistic) {
+    calibrateFleet(fleet);
+    // Flight model 2.0: the force-modelled types fly from forces in realistic mode.
+    for (const type of Object.values(fleet)) {
+      const params = forceParams(type);
+      if (params) for (const key of FORCE_KEYS) type.flight[key] = params[key];
+    }
+  } else for (const type of Object.values(fleet)) {
+    if (ORIGINAL.has(type)) Object.assign(type.flight, ORIGINAL.get(type));
+    for (const key of FORCE_KEYS) delete type.flight[key];
+  }
   return !!realistic;
 }
 
@@ -112,6 +166,33 @@ export function performanceCard(type) {
   const best = bestClimb(type), published = PUBLISHED[type.id];
   return Object.freeze({ id: type.id, analogue: published.analogue, publishedClimb: published.climb, climb: Math.round(best.rate / FPM),
     climbSpeed: best.speed, climbPitch: best.pitch, stall: clean(type).stallSpeed, top: clean(type).maxSpeed,
-    classic: Math.round(bestClimb(type, original(type)).rate / FPM), roll: Math.round(clean(type).rollRate / DEG), publishedRoll: published.roll ?? null,
+    classic: Math.round(bestClimb({ ...type, flight: { ...type.flight, forceModel: 0 } }, original(type)).rate / FPM), forceModel: !!clean(type).forceModel, roll: Math.round(clean(type).rollRate / DEG), publishedRoll: published.roll ?? null,
     classicRoll: Math.round((ORIGINAL.get(type)?.rollRate ?? clean(type).rollRate) / DEG) });
+}
+
+/**
+ * The flight-test card of a force-modelled type (realistic mode): its airframe, the figures the forces give at sea level
+ * (best lift/drag, Vx for the steepest climb, Vy for the fastest, top speed, the service ceiling where the best climb
+ * falls to 100 ft/min) against its class's published climb, and the thrust and drag curves across its speed range.
+ */
+export function flightTestCard(type) {
+  const f = clean(type);
+  if (!f.forceModel) return null;
+  const gear = !!type.fixedGear, state = { bank: 0, flaps: 0, gearDown: gear, speedbrake: 0, spool: 1 };
+  const burner = f.afterburnerThrust ? 1 : 0, weight = f.mass * 9.81;
+  const curve = [];
+  let vx = 0, steepest = -Infinity, top = 0;
+  for (let v = f.stallSpeed; v <= f.stallSpeed * 6; v += f.stallSpeed / 40) {
+    const { thrust, drag } = forces(f, state, 0, v, burner);
+    curve.push({ v, thrust, drag });
+    if ((thrust - drag) / weight > steepest) { steepest = (thrust - drag) / weight; vx = v; }
+    if (thrust >= drag) top = v;
+  }
+  const vy = bestForceClimb(f, 1, gear);
+  let lo = 0, hi = 25000;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (bestForceClimb(f, 1, gear, mid).rate > 100 * FPM) lo = mid; else hi = mid; }
+  const published = PUBLISHED[type.id];
+  return Object.freeze({ id: type.id, analogue: published?.analogue ?? '', mass: f.mass, wingArea: f.wingArea, wingLoading: f.mass / f.wingArea,
+    ldMax: 1 / (2 * Math.sqrt(f.cd0 * f.inducedK)), vx, vy: vy.speed, climb: vy.rate / FPM, publishedClimb: published?.climb ?? null,
+    top, ceiling: lo, stall: f.stallSpeed, engine: f.maxPower > 0 ? `${Math.round(f.maxPower / 745.7)} hp` : `${Math.round((f.maxThrust + (f.afterburnerThrust || 0)) / 1000)} kN`, curve });
 }

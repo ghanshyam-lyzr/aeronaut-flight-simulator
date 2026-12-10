@@ -33,6 +33,8 @@ export const PARAMS = [
   'maxTouchdownSpeed', 'groundClearance', 'brakeDeceleration', 'levelRate', 'hoverCollective',
   'collectiveResponse', 'rotorSpinUp', 'rotorSpinDown', 'footprintX', 'footprintZ', 'groundTurnRate', 'wingspan', 'weathervane', 'propTorque', 'translationalLift',
   'amphibian', 'speedbrakeDrag',
+  // Flight model 2.0 (src/performance.js FORCE_TYPES; zero for the speed-law types).
+  'forceModel', 'mass', 'wingArea', 'cd0', 'inducedK', 'gearCd', 'maxThrust', 'maxPower', 'propEfficiency', 'afterburnerThrust', 'mcrit',
 ];
 export const CONTROLS = ['pitch', 'roll', 'yaw', 'throttle', 'brake', 'trim'];
 export const WIND = ['time', 'direction', 'speed', 'gust', 'veer', 'seed', 'blending', 'fromX', 'fromZ', 'start'];

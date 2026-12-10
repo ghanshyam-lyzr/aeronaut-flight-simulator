@@ -251,7 +251,18 @@ class Flight {
     if(s.grounded) { s.stalled=0; stepGround(dt,burner); setQuaternion(); return; }
     double thrust=f.idleSpeed+s.spool*f.thrustSpeed+burner;
     double target=clamp(thrust-s.flaps*f.flapDrag-(s.gearDown?f.gearDrag:0)-abs(sin(s.bank))*f.bankDrag-max(0.,sin(s.pitch))*f.climbDrag+max(0.,-sin(s.pitch))*f.diveGain-s.speedbrake*f.speedbrakeDrag,f.minSpeed,f.maxSpeed);
-    double next=damp(s.speed,target,f.speedRate,dt); s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
+    double next;
+    if(f.forceModel>0.5) {
+      // Flight model 2.0, matching src/flight.js forces/forceSpeed: dV/dt = (thrust - drag) / mass - g sin(pitch).
+      double rho=1.225*exp(-max(0.,pos.y)/8500), v=max(s.speed,1.), q=0.5*rho*v*v;
+      double cl=f.mass*9.81/max(1.,q*f.wingArea)/max(0.2,cos(s.bank));
+      double wave=max(0.,v/340-(f.mcrit ? f.mcrit : 0.7));
+      double cd=f.cd0+f.inducedK*cl*cl+s.flaps*0.012+(s.gearDown ? f.gearCd : 0)+s.speedbrake*0.03+wave*wave;
+      double drag=q*f.wingArea*cd, thin=rho/1.225, burnerShare=f.afterburnerSpeed ? burner/f.afterburnerSpeed : 0;
+      double force=f.maxPower>0 ? min(f.maxThrust*s.spool,f.propEfficiency*f.maxPower*s.spool/v)*thin : (f.maxThrust*s.spool+f.afterburnerThrust*burnerShare)*thin;
+      next=max(0.,s.speed+((force-drag)/f.mass-9.81*sin(s.pitch))*dt);
+    } else next=damp(s.speed,target,f.speedRate,dt);
+    s.speed=f.maxAcceleration ? min(next,s.speed+f.maxAcceleration*dt) : next;
     if(s.spin) s.speed=damp(s.speed,stallSpeed()*0.85,3*abs(s.spin)/2.2,dt);
     double stall=stallSpeed();
     s.stalled=s.speed<stall; double amount=clamp((stall+4-s.speed)/12,0,1);

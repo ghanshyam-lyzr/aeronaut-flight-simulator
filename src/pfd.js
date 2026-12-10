@@ -24,7 +24,7 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
   // Further displays (the navigation display) stack under the PFD in the same bezel.
   for (const extra of extras) root.append(extra.element);
   const ctx = canvas.getContext('2d');
-  let dpr = 0, userChoice = null, wasEngaged = false, wasShear = false;
+  let dpr = 0, userChoice = null, wasEngaged = false, wasShear = false, trend = 0, lastSpeed = null, lastTime = 0;
 
   function size() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -175,10 +175,22 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     if (systems) text(`FUEL ${Math.round(systems.fuel * 100)}%`, 12, 239, { size: 12, align: 'left', color: systems.lowFuel ? AMBER : 'rgba(244,244,238,.75)', weight: 600 });
     // The type's own speeds (src/stall.js, src/performance.js): red below the stall at this flap setting, amber to 1.2×,
     // and a green Vy at the best-climb speed.
+    // Speed trend: where the airspeed will be in 10 s at its present rate of change (smoothed), as a green arrow.
+    // Sim time, not wall time: the trend is the aircraft's, whatever the frame rate.
+    const now = s.flightTime ?? 0, speedKt = (s.airspeed ?? s.speed) / KNOT;
+    if (now < lastTime) trend = 0;
+    if (lastSpeed !== null && now > lastTime) trend += ((speedKt - lastSpeed) / (now - lastTime) * 10 - trend) * Math.min(1, (now - lastTime) / 1.5);
+    lastSpeed = speedKt; lastTime = now;
     const stallKt = stallSpeed(f.type, s.flaps, s) / KNOT, climbKt = bestClimb(f.type).speed / KNOT;
     tape(14, 50, 62, 180, (s.airspeed ?? s.speed) / KNOT, 10, 26, 'KT', { bug: a.autothrottle ? a.targets.speed / KNOT : null, align: 'left',
       bands: [{ from: 0, to: stallKt, color: '#e0362c' }, { from: stallKt, to: stallKt * 1.2, color: AMBER }],
       marks: s.flaps || f.type.noEngine ? [] : [{ value: climbKt, label: 'Vy', color: GREEN }] });
+    if (Math.abs(trend) > 2 && !s.grounded) {
+      const tip = 140 - Math.max(-88, Math.min(88, trend * 2.6)), x = 14 + 62 + 4;
+      ctx.strokeStyle = GREEN; ctx.fillStyle = GREEN; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x, trend > 0 ? 125 : 155); ctx.lineTo(x, tip); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - 5, tip + (trend > 0 ? 8 : -8)); ctx.lineTo(x + 5, tip + (trend > 0 ? 8 : -8)); ctx.closePath(); ctx.fill();
+    }
     tape(W - 92, 50, 70, 180, s.position.y / FEET, 100, 26, 'FT', { bug: a.engaged ? a.targets.altitude / FEET : null, align: 'right', format: v => String(Math.round(v / 10) * 10) });
     // Vertical speed: a needle on a ±2,000 ft/min scale beside the altitude tape.
     const vx = W - 14, vy = 140, vs = Math.max(-2000, Math.min(2000, s.verticalSpeed / FPM));

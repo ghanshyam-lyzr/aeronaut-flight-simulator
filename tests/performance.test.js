@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import { FlightController } from '../src/flight.js';
 import { FLEET } from '../src/fleet.js';
 import { Autopilot, FPM } from '../src/autopilot.js';
-import { PUBLISHED, bestClimb, setPerformance, calibrated, performanceCard, solveClimbDrag, climbCapacity } from '../src/performance.js';
+import { PUBLISHED, bestClimb, bestForceClimb, setPerformance, calibrated, performanceCard, solveClimbDrag, climbCapacity } from '../src/performance.js';
 import { showroomEntries } from '../src/showroom-data.js';
 
 const dt = 1 / 120, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const calibratedIds = Object.keys(PUBLISHED).filter(id => PUBLISHED[id].calibrate !== false && calibrated(FLEET[id]));
 
-// Flies a type at full power holding a pitch, and returns the climb rate (m/s) once it has settled.
-function flownClimb(id, pitch) {
+// Flies a type at full power, pitching to hold its best-climb speed, and returns the climb rate (m/s) once settled.
+function flownClimb(id, pitch, speed) {
   const flight = new FlightController(() => -5000, id), s = flight.state, f = flight.type.flight;
   s.autopilot = false;
-  for (let i = 0; i < 120 * 70; i++) {
-    const p = clamp((pitch - s.pitch) * 2 - (flight.pitchRate ?? 0) * 0.3, -1, 1) / f.pitchRate;
+  for (let i = 0; i < 120 * 90; i++) {
+    const want = clamp(pitch + (s.speed - speed) * 0.03, pitch - 0.2, pitch + 0.25);
+    const p = clamp((want - s.pitch) * 2 - (flight.pitchRate ?? 0) * 0.3, -1, 1) / f.pitchRate;
     const r = clamp(-s.bank * 2 - (flight.rollRate ?? 0) * 0.3, -1, 1) / f.rollRate;
     flight.update(dt, { pitch: clamp(p, -1, 1), roll: clamp(r, -1, 1), throttle: clamp((1 - s.throttle) * 5, -1, 1) });
   }
@@ -28,8 +29,10 @@ test('realistic performance: every powered fixed-wing type climbs like its publi
     for (const id of calibratedIds) {
       const best = bestClimb(FLEET[id]), published = PUBLISHED[id].climb * FPM;
       assert.ok(Math.abs(best.rate - published) / published < 0.01, `${id} solved`);
-      const flown = flownClimb(id, best.pitch);
-      assert.ok(Math.abs(flown - published) / published < 0.15, `${id} flies ${Math.round(flown / FPM)} ft/min against ${PUBLISHED[id].climb} (${PUBLISHED[id].analogue})`);
+      const flown = flownClimb(id, best.pitch, best.speed);
+      // The force-modelled types feel the thinner air of the start's 620–1,000 m: compare with their best there.
+      const expected = FLEET[id].flight.forceModel ? bestForceClimb(FLEET[id].flight, 1, !!FLEET[id].fixedGear, 800).rate : published;
+      assert.ok(Math.abs(flown - expected) / expected < 0.15, `${id} flies ${Math.round(flown / FPM)} ft/min against ${PUBLISHED[id].climb} (${PUBLISHED[id].analogue})`);
       assert.ok(best.speed > FLEET[id].flight.stallSpeed * 1.19, `${id} climbs above its stall`);
     }
     // The spread that was missing: a trainer, a 737 and a business jet no longer climb alike.
