@@ -138,7 +138,7 @@ export class Atmosphere {
   thermalMarks() {
     const sun = WEATHER_LIFT[this.weather()] ?? 1;
     if (!(sun > 0)) return [];
-    return this.thermals().filter(c => THERMAL[c.kind]).map(c => ({ x: c.x, z: c.z, radius: c.width * THERMAL[c.kind].radius, strength: THERMAL[c.kind].strength * sun }));
+    return this.thermals().filter(c => THERMAL[c.kind]).map(c => ({ x: c.x, z: c.z, base: c.base, radius: c.width * THERMAL[c.kind].radius, strength: THERMAL[c.kind].strength * sun }));
   }
 
   snapshot() { return Object.freeze({ enabled: this.enabled, ...this.last, label: turbulenceLabel(this.last.turbulence) }); }
