@@ -23,7 +23,7 @@ test('without a DOM there are no decals (and no change to any airframe)', () => 
   }
 });
 
-for (const [id, marks] of Object.entries(LIVERIED)) test(`${id}: registration${marks > 1 ? ' and title' : ''} on both flanks, inside the airframe, unpainted by themes`, t => {
+for (const [id, marks] of Object.entries(LIVERIED)) test(`${id}: registration${marks > 1 ? ' and title' : ''} on both flanks, panel seams, inside the airframe, unpainted by themes`, t => {
   const drawn = withCanvas(t), a = createAircraft(id);
   a.update(0.01, 0, { flightTime: 0, grounded: true, gearDown: true, speed: 0 });
   const decals = a.group.getObjectByName('livery decals');
@@ -32,8 +32,15 @@ for (const [id, marks] of Object.entries(LIVERIED)) test(`${id}: registration${m
   const p = decals.geometry.attributes.position, uv = decals.geometry.attributes.uv, point = new Vector3();
   decals.updateWorldMatrix(true, false);
   let left = 0, right = 0;
-  for (let i = 0; i < p.count; i++) { point.fromBufferAttribute(p, i).applyMatrix4(decals.matrixWorld); if (point.x < -0.01) left++; if (point.x > 0.01) right++; }
+  // Markings sample the atlas' text rows; the panel seams sample one dark texel in its last corner (u near 1).
+  let seams = 0;
+  for (let i = 0; i < p.count; i++) {
+    if (uv.getX(i) > 0.97) { seams++; continue; }
+    point.fromBufferAttribute(p, i).applyMatrix4(decals.matrixWorld); if (point.x < -0.01) left++; if (point.x > 0.01) right++;
+  }
   assert.ok(left > 0 && left === right, `both flanks (${left} / ${right})`);
+  // The airship's fabric envelope keeps its own gore seams and takes no metal panel lines.
+  if (id === 'airship') assert.equal(seams, 0); else assert.ok(seams > 200, `panel seams drawn (${seams} vertices)`);
   for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1); }
   assert.equal(p.count / (marks * 2) > 3, true, 'a patch per mark and side');
   // The marks sit on the airframe: within its bounds grown by a few centimetres.

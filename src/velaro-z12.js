@@ -35,6 +35,7 @@ export function createVelaroZ12() {
 
   // ── Envelope: white loft with faint gore seams, a blue sweep with a gold edge, a metal nose cone ─────────────────────
   kit.fuselage(materials.paint, 80, 48);
+  kit.panels.length = 0; // a fabric envelope has gore seams (below), not the kit's metal frame rings
   const seam = new THREE.MeshStandardMaterial({ color: 'hsl(210, 12%, 82%)', roughness: 0.6, side: THREE.DoubleSide });
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; part(skin(-29.5, 30, a - 0.006, a + 0.006, 0.015, 40, 1), seam); }
   const sweep = z => -0.55 + smooth(z, -26, 26) * 0.95;
