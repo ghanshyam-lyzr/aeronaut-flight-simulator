@@ -6,7 +6,8 @@ import { buildTile, SEGMENTS } from '../src/world.js';
 // Recorded from b6c1584 before adding vertex-assembly checkpoints: positions,
 // normals, triangle indices (including skirts), and the exact bounding sphere.
 const expected = {
-  full: '4da0b4db0471bfe366ce1d4ce629e8e4e9826a5fa2114182ecabff8db23070a2', // (8, 7), step 1
+  // (8, 7), step 1: re-recorded from an uninterrupted build when the original world's ranges gained their alpine crests.
+  full: 'df429fa24d2ef8d89e4969eb814346e59b25f924c23fe521abab6b8cdda3cc59',
   // (0, 0), step 4: re-recorded when La Calotte's ice cap covered the north-west corner, and again when the
   // outer ranges gained their alpine crests, each time from an uninterrupted build of the same tile.
   coarse: '93e340222b2f467518cca7f72f09e87fc4c2918c00d1304f2ff444b1f706f481',

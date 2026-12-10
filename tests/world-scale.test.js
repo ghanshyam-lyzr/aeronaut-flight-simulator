@@ -41,17 +41,18 @@ test('the world is 140.8 km square, four times the original, with the original a
   assert.ok(Number.isFinite(low) && low > -100 && high < 7000, `${low}..${high}`);
 });
 
-test('the original 70.4 km world is unchanged, bit for bit, outside the new passes and the Vérane', () => {
-  // Recorded from the height function before the expansion over the same 200 m grid, leaving out the
-  // Vérane's channel and lake (nearRiver), which were cut into Val Verdance later.
+test('the original 70.4 km world matches its recorded heights, bit for bit, outside the new passes and the Vérane', () => {
+  // Recorded from the height function over the same 200 m grid, leaving out the Vérane's channel and lake
+  // (nearRiver), which were cut into Val Verdance later. Re-recorded once, deliberately, when the original
+  // world's ranges gained their alpine crests (terrain.js ALPINE); its valley is pinned on its own below.
   let sum = 0, sq = 0, n = 0;
   grid(CORE.minX, CORE.maxX, CORE.minZ, CORE.maxZ, 200, (x, z) => {
     if (outerBoxes.some(([a, b, c, d]) => x >= a && x <= c && z >= b && z <= d) || nearRiver(x, z)) return;
     const h = groundHeight(x, z); sum += h; sq += h * h * 1e-3; n++;
   });
   assert.equal(n, 117020);
-  assert.equal(sum, 250367817.89488518);
-  assert.equal(sq, 732171545.2870913);
+  assert.equal(sum, 258811541.98984024);
+  assert.equal(sq, 787634983.8874476);
   // Every field keeps its graded runway; the five original fields keep their positions and elevations.
   for (const a of AIRPORTS) for (let along = 0; along <= a.runwayLength; along += 50) for (const cross of [-a.runwayWidth / 2, 0, a.runwayWidth / 2]) {
     const p = runwayPoint(along, cross, a);
