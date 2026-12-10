@@ -38,6 +38,23 @@ and use. This is `src/atmosphere.js`.
   the ground about a kilometre from the nearest thermal and heading for it. Fly into the column, watch the variometer
   turn green, and circle in the lift.
 
+## Microbursts and the windshear warning
+
+![A 737 flying into a microburst: WINDSHEAR on the PFD with the 15° pitch cue, a red variometer and the grey rain shaft ahead](windshear/after.png)
+
+- A **microburst** is a downdraft under a storm cell (8 m/s in its core) that spreads out along the ground (16 m/s at
+  its 900 m radius, fading above 700 m). An aircraft flying through it at low level first meets a headwind, so its
+  airspeed rises. Then it meets the downdraft, and then a tailwind that takes the airspeed away: the classic accident
+  on approach. In the test, a 737 on autopilot gains 4 m/s and then falls more than 6 m/s below where it started,
+  sinking at 1,100 ft/min.
+- **Windshear warning:** below 1,500 ft, when the smoothed F-factor (the tailwind's growth over g, plus the downdraft
+  over the airspeed) passes 0.105, the PFD opens by itself. It flashes a red **WINDSHEAR**, draws a magenta pitch cue at
+  15° with `TOGA · PITCH 15°`, and the variometer pill turns red. The warning holds for 5 s after the shear eases. It
+  does not fire in a thermal, a ridge or high above a burst (tested).
+- **You can see it:** a dark storm cloud sits over a grey rain shaft whose streaks fall, in any aircraft.
+- **Windshear start:** `?start=windshear` (or `aeronaut.windshearStart()`) flies the air start toward the field with a
+  microburst on the path ahead. `aeronaut.addMicroburst({ x, z, radius, outflow, down })` places one anywhere.
+
 ## How it works
 
 Between physics updates, the atmosphere writes into the flight state the way the wind's own gusts do:

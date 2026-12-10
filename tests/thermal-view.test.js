@@ -53,3 +53,15 @@ test('no thermals under overcast: no birds, no columns', () => {
   view.update(1 / 60, camera, { id: 'glider' });
   assert.deepEqual([view.snapshot().birds, view.snapshot().shown], [0, 0]);
 });
+
+test('a microburst shows as a storm cloud over a falling rain shaft, in any aircraft', () => {
+  const { view, camera, scene, atmosphere } = setup('overcast');
+  atmosphere.addMicroburst({ x: 1000, z: -3000 });
+  view.update(1 / 60, camera, { id: 'airliner' });
+  assert.equal(view.snapshot().bursts, 1);
+  const shaft = scene.getObjectByName('thermals').children.find(c => c.visible && c.material?.uniforms?.uDown?.value === 1);
+  assert.ok(shaft && shaft.position.x === 1000 && shaft.position.y === 100 && shaft.scale.y === 1700);
+  atmosphere.clearMicrobursts();
+  view.update(1 / 60, camera, { id: 'airliner' });
+  assert.equal(view.snapshot().bursts, 0);
+});

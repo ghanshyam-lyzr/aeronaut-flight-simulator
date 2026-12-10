@@ -11,7 +11,7 @@ const SKY = '#2f6fb6', SKY_TOP = '#1f4f8c', GROUND = '#7a5230', GROUND_LOW = '#5
 const RED = '#ff5a4f', WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
 const PX_PER_DEG = 4.2;
 
-export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null }) {
+export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null, atmosphere = null }) {
   const root = document.createElement('section');
   root.className = 'pfd';
   root.setAttribute('aria-label', 'Primary flight display');
@@ -21,7 +21,7 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
   // Further displays (the navigation display) stack under the PFD in the same bezel.
   for (const extra of extras) root.append(extra.element);
   const ctx = canvas.getContext('2d');
-  let dpr = 0, userChoice = null, wasEngaged = false;
+  let dpr = 0, userChoice = null, wasEngaged = false, wasShear = false;
 
   function size() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -197,8 +197,23 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
       diamond(W / 2 + 126, 140 + gs * 40);
       text(rw.name || 'ILS', W / 2 - 104, 232, { size: 12, color: a.lateral === 'LOC' && a.engaged ? GREEN : CYAN });
     }
+    // WINDSHEAR (src/atmosphere.js): a red warning across the attitude display, and the recovery's pitch target: full
+    // power and 15° nose up, held until the shear is flown out of.
+    if (atmosphere?.windshear) {
+      const flash = Math.floor(performance.now() / 400) % 2 === 0;
+      ctx.fillStyle = flash ? 'rgba(170,20,20,.92)' : 'rgba(11,13,16,.85)'; ctx.strokeStyle = RED; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(W / 2 - 80, 176, 160, 32, 6); ctx.fill(); ctx.stroke();
+      text('WINDSHEAR', W / 2, 193, { size: 25, color: flash ? WHITE : RED, weight: 700 });
+      const shownPitch = systems ? systems.indicatedAttitude(s).pitch : s.pitch;
+      const ty = 140 - (15 * DEG - shownPitch) / DEG * PX_PER_DEG;
+      if (ty > 46 && ty < 172) {
+        ctx.strokeStyle = MAGENTA; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(W / 2 - 58, ty); ctx.lineTo(W / 2 - 22, ty); ctx.lineTo(W / 2 - 14, ty + 8); ctx.moveTo(W / 2 + 58, ty); ctx.lineTo(W / 2 + 22, ty); ctx.lineTo(W / 2 + 14, ty + 8); ctx.stroke();
+      }
+      text('TOGA · PITCH 15°', W / 2, 222, { size: 14, color: MAGENTA, weight: 600 });
+    }
     // MINIMUMS: below decision height on the approach, a big amber callout across the attitude display.
-    if (g && g.along < 0 && g.height < APR_MINIMUMS && g.height > 3 && !s.grounded && Math.abs(g.localizer) < 0.3) {
+    if (!atmosphere?.windshear && g && g.along < 0 && g.height < APR_MINIMUMS && g.height > 3 && !s.grounded && Math.abs(g.localizer) < 0.3) {
       ctx.fillStyle = 'rgba(11,13,16,.75)'; ctx.beginPath(); ctx.roundRect(W / 2 - 74, 66, 148, 30, 6); ctx.fill();
       text('MINIMUMS', W / 2, 81, { size: 24, color: AMBER, weight: 600 });
     }
@@ -208,6 +223,9 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     const f = flight(), available = autopilotAvailable(f.type);
     // Opens by itself when the autopilot engages (unless the pilot closed it), and follows the pilot's I key otherwise.
     if (autopilot.engaged && !wasEngaged && userChoice !== false) userChoice = true;
+    // A windshear warning opens it too: the recovery is flown on its pitch cue.
+    if (atmosphere?.windshear && !wasShear && userChoice !== false) userChoice = true;
+    wasShear = !!atmosphere?.windshear;
     wasEngaged = autopilot.engaged;
     root.hidden = !available || !userChoice;
     document.body.classList.toggle('pfd-open', !root.hidden);

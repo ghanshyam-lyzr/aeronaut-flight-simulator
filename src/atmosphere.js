@@ -16,6 +16,14 @@ export const THERMAL_FLOOR = 120;
 export const WAVE_WIND = 6, LEE_DROP = 220;
 /** Shear: below this height above the ground the wind falls off towards the surface. */
 export const SHEAR_HEIGHT = 150, SHEAR_SURFACE = 0.55;
+/**
+ * A microburst: a downdraft under a storm cell that spreads out along the ground. Flying through it at low level the
+ * aircraft meets a headwind (airspeed rises), then the downdraft, then a tailwind (airspeed falls): the classic
+ * approach accident. Outflow peaks at the burst's radius and fades above OUTFLOW_TOP.
+ */
+export const MICROBURST = Object.freeze({ radius: 900, outflow: 16, down: 8, outflowTop: 700 });
+/** Reactive windshear warning: the F-factor (loss of climb performance, in g) above this, below WINDSHEAR_HEIGHT. */
+export const WINDSHEAR_F = 0.105, WINDSHEAR_HEIGHT = 1500 * 0.3048;
 /** Turbulence labels by intensity (0–1). */
 export const TURBULENCE_LEVELS = Object.freeze([[0.12, 'Smooth'], [0.35, 'Light'], [0.65, 'Moderate'], [Infinity, 'Severe']]);
 
@@ -50,7 +58,21 @@ export class Atmosphere {
     this.time = 0;
     this.last = Atmosphere.still();
     this.profile = null;
+    this.bursts = [];
+    this.burstAlong = null;
+    this.fFactor = 0;
+    this.windshear = false;
+    this.windshearHold = 0;
   }
+
+  /** Places a microburst ({ x, z } and optionally radius, outflow, down) and returns it. */
+  addMicroburst(burst) {
+    const b = { ...MICROBURST, ...burst };
+    this.bursts.push(b);
+    return b;
+  }
+
+  clearMicrobursts() { this.bursts.length = 0; this.burstAlong = null; this.fFactor = 0; this.windshear = false; this.windshearHold = 0; }
 
   static still() { return Object.freeze({ lift: 0, turbulence: 0, kind: 'still', shear: 0, thermal: null }); }
 
@@ -102,10 +124,22 @@ export class Atmosphere {
       // Mechanical turbulence in a strong wind near the ground.
       turbulence += speed / 28 * (1 - smooth(100, 450, height));
     }
+    // Microbursts: a downdraft core and a radial outflow near the ground.
+    const outflow = { x: 0, z: 0 };
+    for (const b of this.bursts) {
+      const dx = position.x - b.x, dz = position.z - b.z, r = Math.hypot(dx, dz), q = r / b.radius;
+      if (q > 3) continue;
+      const down = -b.down * Math.exp(-q * q) * smooth(0, 120, height);
+      const u = b.outflow * q * Math.exp(0.5 * (1 - q * q)) * (1 - smooth(b.outflowTop * 0.4, b.outflowTop, height));
+      if (r > 1) { outflow.x += u * dx / r; outflow.z += u * dz / r; }
+      lift += down;
+      turbulence += 0.3 * Math.exp(-q * q) + 0.15 * Math.min(1, Math.abs(u) / b.outflow);
+      if (Math.abs(down) > 1 || Math.abs(u) > 3) kind = 'microburst';
+    }
     // Shear: how fast the headwind changes with height (m/s per m), felt when climbing or descending through it.
     const shear = speed * (windProfile(height + 1) - windProfile(height));
     if (shear > 0.012 && kind === 'still') kind = 'shear';
-    return { lift, turbulence: clamp(turbulence, 0, 1), kind, shear, height, thermal };
+    return { lift, turbulence: clamp(turbulence, 0, 1), kind, shear, height, thermal, outflow };
   }
 
   /**
@@ -115,7 +149,7 @@ export class Atmosphere {
    */
   apply(flight, dt) {
     const s = flight.state;
-    if (!this.enabled || s.crashed || s.grounded || !(dt > 0)) { this.profile = null; this.last = Atmosphere.still(); return this.last; }
+    if (!this.enabled || s.crashed || s.grounded || !(dt > 0)) { this.profile = null; this.burstAlong = null; this.fFactor = 0; this.windshear = false; this.windshearHold = 0; this.last = Atmosphere.still(); return this.last; }
     this.time += dt;
     const w = s.windVelocity ?? { x: 0, z: 0 }, sample = this.sample(s.position, w);
     const bumps = sample.turbulence;
@@ -126,6 +160,17 @@ export class Atmosphere {
     const factor = windProfile(sample.height), along = w.x * Math.sin(s.heading) - w.z * Math.cos(s.heading);
     if (this.profile !== null) s.speed = Math.max(0, s.speed - along * (factor - this.profile));
     this.profile = factor;
+    // Microburst outflow: a growing tailwind costs airspeed, a growing headwind adds it (the wind the model does not
+    // carry). The F-factor (tailwind growth over g, plus downdraft over airspeed) drives the windshear warning.
+    const out = sample.outflow ?? { x: 0, z: 0 }, burst = out.x * Math.sin(s.heading) - out.z * Math.cos(s.heading);
+    const change = this.burstAlong === null ? 0 : burst - this.burstAlong;
+    this.burstAlong = burst;
+    s.speed = Math.max(0, s.speed - change);
+    const f = change / dt / 9.81 - Math.min(0, sample.lift) / Math.max(30, s.speed);
+    this.fFactor += (f - this.fFactor) * Math.min(1, dt / 1.2);
+    const alert = this.fFactor > WINDSHEAR_F && sample.height < WINDSHEAR_HEIGHT;
+    this.windshearHold = alert ? 5 : Math.max(0, this.windshearHold - dt);
+    this.windshear = this.windshearHold > 0;
     if (bumps > 0.02 && !flight.type.flight.rotorcraft) {
       flight.rollRate = (flight.rollRate ?? 0) + bumps * 0.9 * noise(this.time, 2.1) * dt * 6;
       flight.pitchRate = (flight.pitchRate ?? 0) + bumps * 0.25 * noise(this.time, 4.4) * dt * 6;
@@ -141,5 +186,8 @@ export class Atmosphere {
     return this.thermals().filter(c => THERMAL[c.kind]).map(c => ({ x: c.x, z: c.z, base: c.base, radius: c.width * THERMAL[c.kind].radius, strength: THERMAL[c.kind].strength * sun }));
   }
 
-  snapshot() { return Object.freeze({ enabled: this.enabled, ...this.last, label: turbulenceLabel(this.last.turbulence) }); }
+  snapshot() {
+    return Object.freeze({ enabled: this.enabled, ...this.last, label: turbulenceLabel(this.last.turbulence), fFactor: this.fFactor, windshear: this.windshear,
+      bursts: this.bursts.map(b => ({ ...b })) });
+  }
 }

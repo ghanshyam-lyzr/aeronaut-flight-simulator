@@ -3,7 +3,7 @@
 import './air-panel.css';
 import { turbulenceLabel } from './atmosphere.js';
 
-const NAMES = { still: 'Still air', thermal: 'Thermal', sink: 'Sink', ridge: 'Ridge lift', wave: 'Mountain wave', rotor: 'Rotor', shear: 'Wind shear' };
+const NAMES = { still: 'Still air', thermal: 'Thermal', sink: 'Sink', ridge: 'Ridge lift', wave: 'Mountain wave', rotor: 'Rotor', shear: 'Wind shear', microburst: 'Microburst' };
 const RANGE = 5;
 
 export function createAirPanel({ atmosphere }) {
@@ -27,8 +27,8 @@ export function createAirPanel({ atmosphere }) {
     fill.style.width = `${Math.abs(v) / RANGE * 50}%`;
     fill.className = v >= 0 ? 'up' : 'down';
     q('value').textContent = `${shown >= 0 ? '+' : '−'}${Math.abs(shown).toFixed(1)} m/s`;
-    q('kind').textContent = NAMES[air.kind] ?? 'Still air';
-    root.dataset.kind = air.kind;
+    q('kind').textContent = atmosphere.windshear ? 'WINDSHEAR' : NAMES[air.kind] ?? 'Still air';
+    root.dataset.kind = atmosphere.windshear ? 'windshear' : air.kind;
     const label = turbulenceLabel(air.turbulence ?? 0);
     q('turb').textContent = label === 'Smooth' ? 'Smooth' : `${label} turbulence`;
     q('turb').dataset.level = label.toLowerCase();
