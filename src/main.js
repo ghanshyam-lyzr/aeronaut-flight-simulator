@@ -30,6 +30,9 @@ import { Systems } from './systems.js';
 import { createSystemsPanel } from './systems-panel.js';
 import { createGlassHud } from './glass-hud.js';
 import { createPhotoMode } from './photo-mode.js';
+import { placeLine } from './share-card.js';
+import { mapPlaces } from './navigation.js';
+import { regionAt as regionOf } from './regions.js';
 import { createReplayMode } from './replay-mode.js';
 import { FlightRecorder } from './flight-recorder.js';
 import { nextHudMode } from './hud-ladder.js';
@@ -735,9 +738,14 @@ const photoMode=createPhotoMode(document.querySelector('.flight-stage'),{canvas:
  // The shutter draws one frame at least at the screen's own resolution (up to 2×), then hands the quality's ratio back.
  render:()=>{renderer.setPixelRatio(Math.max(qualityRatio(settings.quality),Math.min(2,devicePixelRatio||1),1));updateCamera(0);renderer.render(scene,camera);},
  shot:()=>{resolution.setBase(qualityRatio(settings.quality),settings.quality);sceneDirty=true;},
- radius:()=>aircraftRadius(),baseExposure:()=>photoExposure,setExposure:v=>{renderer.toneMappingExposure=v;sceneDirty=true;},heightAt:world.heightAt,changed:()=>{sceneDirty=true;},
+ radius:()=>aircraftRadius(),baseExposure:()=>photoExposure,info:()=>photoInfo(),setExposure:v=>{renderer.toneMappingExposure=v;sceneDirty=true;},heightAt:world.heightAt,changed:()=>{sceneDirty=true;},
  enter:()=>{photoPaused=paused;photoExposure=renderer.toneMappingExposure;paused=true;clearControls();closeHeadingSelect();altitudeControls?.close();$('pause-overlay').hidden=true;document.body.classList.add('photo-mode');resize();sceneDirty=true;},
  exit:()=>{document.body.classList.remove('photo-mode');if(replay.active)paused=true;else{paused=false;if(photoPaused)setPaused(true);}initialCamera=true;resize();sceneDirty=true;}});
+// What the share card says (src/share-card.js): the aircraft, where and when, its readings, and the route so far.
+let cardPlaces=null;
+function photoInfo(){const s=flight.state,p=s.position,w=weatherData[settings.weather];cardPlaces??=mapPlaces().filter(x=>x.kind!=='region'&&x.kind!=='station');
+ return{aircraft:flight.type.name,type:flight.type.type,place:placeLine(cardPlaces,regionOf(p.x,p.z)?.name??'',p.x,p.z),date:new Date(),weather:w?`${w.label} · ${w.time}`:'',
+  altitude:p.y,speed:s.airspeed??s.speed??0,heading:s.heading??0,units:settings.units,route:recorder.route(2).filter(r=>!replay.active||r.t<=replay.time+.01).map(r=>({x:r.x,z:r.z})),here:{x:p.x,z:p.z}};}
 function openPhotoMode(){if(menuState.open||dialog.open||flight.state.crashed||activities.finished)return;photoMode.open();}
 $('photo-btn').onclick=openPhotoMode;
 // Replays (src/replay-mode.js): the recorder keeps the last five minutes of flying (src/flight-recorder.js); L, the

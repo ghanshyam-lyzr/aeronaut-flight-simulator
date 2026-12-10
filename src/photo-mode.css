@@ -50,13 +50,30 @@ body.photo-mode .scene-vignette{opacity:0}
 .photo-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .photo-flash.on{animation:photo-flash .5s ease-out}
 @keyframes photo-flash{0%{opacity:.75}100%{opacity:0}}
-.photo-saved{position:absolute;left:24px;bottom:22px;margin:0;width:220px;padding:6px;border-radius:12px;pointer-events:auto;background:hsl(210 18% 8% / .7);border:1px solid hsl(0 0% 100% / .14);backdrop-filter:blur(14px);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s}
-.photo-saved[hidden]{display:none}.photo-saved.show{opacity:1;transform:none}
-.photo-saved img{display:block;width:100%;border-radius:8px}
-.photo-saved figcaption{padding:6px 4px 2px;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-saved b{color:var(--accent);font-weight:600}
 @media(prefers-reduced-motion:reduce){.photo-flash.on{animation:none}}
 @media(max-width:640px){
   .photo-panel{top:auto;left:10px;right:10px;bottom:96px;width:auto;max-height:42%}
   .photo-bar{bottom:12px;gap:6px}.photo-bar kbd{display:none}.photo-shutter{width:56px;height:56px}.photo-shutter i{width:42px;height:42px}
-  .photo-hint{display:none}.photo-saved{left:10px;bottom:auto;top:12px;width:150px}
-}
+  .photo-hint{display:none}}
+
+/* The share card's live preview fills the frame; the share sheet after the shutter. */
+.photo-card{position:absolute;inset:0;pointer-events:none}
+.photo-sheet{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:28px;padding:40px;pointer-events:auto;background:hsl(210 30% 3% / .72);backdrop-filter:blur(6px);animation:photo-sheet .3s ease-out}
+.photo-sheet[hidden]{display:none}
+@keyframes photo-sheet{from{opacity:0}to{opacity:1}}
+.photo-sheet img{max-width:min(62vw,900px);max-height:78vh;border-radius:12px;box-shadow:0 24px 70px hsl(210 30% 2% / .7);outline:1px solid hsl(0 0% 100% / .15)}
+.photo-sheet-side{display:flex;flex-direction:column;gap:9px;width:250px}
+.photo-sheet-side h2{margin:0;font-size:26px;font-weight:500;letter-spacing:-.5px}
+.photo-sheet-meta{margin:0 0 8px;font-family:var(--numbers);font-size:14px;color:var(--muted)}
+.photo-sheet-side button{display:flex;align-items:center;gap:9px;height:42px;padding:0 16px;border-radius:10px;border:1px solid hsl(0 0% 100% / .16);background:hsl(0 0% 100% / .05);color:var(--foreground);font:inherit;font-size:14px;cursor:pointer}
+.photo-sheet-side button:hover{border-color:var(--accent)}
+.photo-sheet-side .photo-sheet-primary{background:var(--foreground);color:var(--background);border-color:var(--foreground);font-weight:600}.photo-sheet-primary:hover{background:var(--accent)!important}
+.photo-sheet-side button[hidden]{display:none}
+.photo-sheet-note{min-height:18px;margin:2px 0;font-size:12px;color:var(--accent)}
+.photo-sheet-side .photo-sheet-close{background:none;border-color:transparent;color:var(--muted);justify-content:space-between}
+.photo-sheet-side kbd{font-family:var(--numbers);font-size:11px;padding:0 6px;border-radius:4px;border:1px solid hsl(0 0% 100% / .25)}
+.photo-mode-root.sheet-open .photo-panel,.photo-mode-root.sheet-open .photo-bar,.photo-mode-root.sheet-open .photo-hint{visibility:hidden}
+.photo-slider[hidden]{display:none}
+@media(max-width:640px){.photo-sheet{flex-direction:column;padding:16px;gap:14px}.photo-sheet img{max-width:100%;max-height:50vh}.photo-sheet-side{width:100%}}
+.photo-mode-root.card-postcard .photo-bar{top:20px;bottom:auto}.photo-mode-root.card-postcard .photo-hint{top:auto;bottom:20px;left:auto;right:330px}
+.photo-mode-root.card-postcard .photo-panel{bottom:20px}
