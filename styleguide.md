@@ -295,3 +295,12 @@ A "Showroom 28" pill at the end of the menu's kicker line, or S, opens the showr
 - **Buying** (an unowned aircraft):
   - a chartreuse-outlined "Buy · ₣ price" button with the balance after it, or disabled with "₣ … short · balance ₣ …", through career.js `buyAircraft` (its rules unchanged);
   - a purchase shows a solid chartreuse pill at the top for 3 s ("✓ Vela J8 delivered to your hangar") and turns every tag to "In hangar".
+
+### Showroom: pilot's notes and the engine run-up
+- **Specs / Pilot's notes** tabs on the card (N toggles). The selected tab is a soft pill. Pilot's notes, from the game's own data (`pilotNotes`):
+  - how to fly it (the type's handling note);
+  - Approach speed, Undercarriage (Retractable gear, Fixed gear, Skids) and Airfields ("8 of 15");
+  - "Lands well at" as small chips (six, then "+n more");
+  - "Built for": the missions recommended for it, each with a coloured kind letter (cargo amber, tour teal, race coral, landing chartreuse, rescue rose, aerobatic violet).
+- **Hear the engine** (E), a pill at the end of the tab row. It plays a nine-second run-up through the game's own engine sounds (start, idle, full power, back to idle): it turns the sound on for the run-up if it was off, then off again. A row shows the phase, a chartreuse-to-amber power bar and the percentage. The pill reads "Stop" while it plays.
+- The card scrolls when its content is taller than the screen. Its Fly / Paint row stays pinned at the foot on a fade.

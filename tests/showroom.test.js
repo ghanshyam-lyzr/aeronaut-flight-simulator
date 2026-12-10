@@ -83,3 +83,32 @@ test('buying: owned, affordable or short, with the balance after', () => {
   const can = buyState(e, 120000); assert.ok(can.can); assert.match(can.note, /16,000/); assert.match(can.label, /104,000/);
   const short = buyState(e, 4000); assert.equal(short.can, false); assert.match(short.note, /100,000 short/);
 });
+
+import { pilotNotes, runUp, RUN_UP } from '../src/showroom-data.js';
+import { AIRPORTS, suitability } from '../src/airports.js';
+import { MISSIONS } from '../src/mission-catalog.js';
+
+test('pilot notes read the flight data, the airfields that suit the type and the missions built for it', () => {
+  for (const type of Object.values(FLEET)) {
+    const n = pilotNotes(type, { airports: AIRPORTS, missions: MISSIONS, suit: suitability });
+    assert.equal(n.airportCount, AIRPORTS.length);
+    assert.equal(n.fieldCount, n.fields.length + n.tight.length);
+    assert.ok(n.missions.every(m => MISSIONS.find(x => x.id === m.id).aircraft.recommended === type.id), `${type.id} missions are its own`);
+    if (type.flight.rotorcraft) assert.equal(n.gear, 'Skids');
+  }
+  const bush = pilotNotes(FLEET.bush, { airports: AIRPORTS, missions: MISSIONS, suit: suitability });
+  assert.equal(bush.approach, '52 kt'); assert.equal(bush.gear, 'Fixed gear'); assert.ok(bush.fields.includes('Verdance Meadow'), 'a bush plane lands on grass');
+  const widebody = pilotNotes(FLEET.widebody, { airports: AIRPORTS, missions: MISSIONS, suit: suitability });
+  assert.ok(!widebody.fields.includes('Verdance Meadow') && widebody.fieldCount < bush.fieldCount, 'the widebody needs long paved runways');
+  assert.equal(pilotNotes(FLEET.bush, { airports: AIRPORTS, missions: MISSIONS, suit: suitability }, 'metric').approach, '97 km/h');
+});
+
+test('the engine run-up starts, idles, runs to full power and settles back', () => {
+  assert.equal(runUp(-1), null); assert.equal(runUp(RUN_UP.length), null);
+  assert.equal(runUp(0).spool, 0); assert.equal(runUp(0).phase, 'Start');
+  assert.equal(runUp(3).phase, 'Idle'); assert.equal(runUp(3).spool, .3);
+  assert.equal(runUp(6).phase, 'Full power'); assert.equal(runUp(6).spool, 1); assert.equal(runUp(6).throttle, 1);
+  assert.equal(runUp(8.6).phase, 'Back to idle'); assert.ok(runUp(8.6).spool < 1 && runUp(8.6).fade < 1);
+  let last = -1; for (let t = 0; t < 6; t += .1) { const s = runUp(t).spool; assert.ok(s >= last - 1e-9, `spool never drops on the way up (${t.toFixed(1)} s)`); last = s; }
+  assert.equal(runUp(4).rotorSpeed, 1, 'rotors are up to speed before full power');
+});

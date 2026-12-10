@@ -122,6 +122,37 @@ export function compareSpecs(a, b) {
 export function buyState(entry, balance) {
   if (entry.owned) return { owned: true, can: false, label: 'In your hangar', note: 'Missions pay when you fly it' };
   const short = entry.price - balance;
-  return short > 0 ? { owned: false, can: false, label: `Buy · ${entry.priceText}`, note: `${formatMoney(short)} short · balance ${formatMoney(balance)}` }
+  return short > 0 ? { owned: false, can: false, label: `Buy · ${entry.priceText}`, note: `${formatMoney(short)} short` }
     : { owned: false, can: true, label: `Buy · ${entry.priceText}`, note: `Balance after: ${formatMoney(balance - entry.price)}` };
+}
+
+// ---- Pilot's notes ------------------------------------------------------------------------------------------------
+
+/**
+ * What a pilot should know about a type, from the game's own data: how to fly it (fleet help), the approach speed,
+ * the airfields it suits best (airports.js suitability) and the missions built for it (mission-catalog.js).
+ */
+export function pilotNotes(type, { airports = [], missions = [], suit = () => ({ rating: 'recommended' }) }, units = 'aviation') {
+  const rated = airports.map(a => ({ id: a.id, name: a.name, rating: suit(a, type.id).rating }));
+  const best = rated.filter(a => a.rating === 'recommended'), tight = rated.filter(a => a.rating === 'suitable');
+  const approach = type.landing?.speed ? `${measure('speed', type.landing.speed, units).toLocaleString('en')} ${unitLabel('speed', units)}` : null;
+  return {
+    flying: type.help ?? '', approach, gear: type.flight.rotorcraft ? 'Skids' : type.fixedGear ? 'Fixed gear' : 'Retractable gear',
+    fields: best.map(a => a.name), tight: tight.map(a => a.name), fieldCount: best.length + tight.length, airportCount: airports.length,
+    missions: missions.filter(m => m.aircraft?.recommended === type.id).map(m => ({ id: m.id, name: m.name, kind: m.kind })),
+  };
+}
+
+// ---- Engine run-up ------------------------------------------------------------------------------------------------
+
+/** The engine preview: start, idle, full power and back, `RUN_UP.length` seconds long. */
+export const RUN_UP = Object.freeze({ length: 9, phases: Object.freeze([[0, 'Start'], [1.6, 'Idle'], [4, 'Full power'], [7, 'Back to idle']]) });
+/** Throttle, spool and rotor speed at `t` seconds into the run-up, and the phase's name (null once it has ended). */
+export function runUp(t) {
+  if (t < 0 || t >= RUN_UP.length) return null;
+  const ease = (a, b, x) => a + (b - a) * (x * x * (3 - 2 * x)), clamp01 = x => Math.max(0, Math.min(1, x));
+  const throttle = t < 4 ? .3 : t < 7 ? 1 : .3;
+  const spool = t < 1.6 ? ease(0, .3, clamp01(t / 1.6)) : t < 4 ? .3 : t < 7 ? ease(.3, 1, clamp01((t - 4) / 1.4)) : ease(1, .3, clamp01((t - 7) / 1.4));
+  const fade = t > RUN_UP.length - .8 ? (RUN_UP.length - t) / .8 : 1;
+  return { throttle, spool, rotorSpeed: Math.min(1, t / 2.5), fade, phase: [...RUN_UP.phases].reverse().find(([at]) => t >= at)[1] };
 }
