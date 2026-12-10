@@ -11,7 +11,8 @@
 // Static parts go into the group for world.js to batch; instanced parts (parked
 // and flying aircraft, and lights) are returned for it to add afterwards.
 import * as THREE from 'three';
-import { pavingTexture, pavedBox } from './hub-airport.js';
+import { pavedBox } from './hub-airport.js';
+import { makePaved } from './pavement.js';
 import { parkAircraft } from './parked-aircraft.js';
 import { circuitRoute, flyCircuit } from './circuit-traffic.js';
 import { floodPools } from './airport-night.js';
@@ -68,9 +69,9 @@ export function parkingSpots(airport) {
 
 let paving = null;
 const surfaces = () => paving ??= {
-  apron: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .97, map: pavingTexture('concrete') }),
-  taxi: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, map: pavingTexture('asphalt') }),
-  yellow: new THREE.MeshStandardMaterial({ color: 0xe8c13a, roughness: .8 }),
+  apron: makePaved(new THREE.MeshStandardMaterial({ color: 0xa3a69e, roughness: .97 }), 'concrete'),
+  taxi: makePaved(new THREE.MeshStandardMaterial({ color: 0x3a3f41, roughness: .95 }), 'asphalt'),
+  yellow: makePaved(new THREE.MeshStandardMaterial({ color: 0xe8c13a, roughness: .8 }), 'paint'),
   white: new THREE.MeshStandardMaterial({ color: 0xf0efe8, roughness: .8 }),
   tank: new THREE.MeshStandardMaterial({ color: 0xe6e4dc, roughness: .5, metalness: .3 }),
   red: new THREE.MeshStandardMaterial({ color: 0xb2302a, roughness: .7 }),

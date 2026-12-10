@@ -75,6 +75,7 @@ import { createObjectShadows, CASTER_LAYER } from './object-shadows.js';
 import { createTerrainOcclusion, TERRAIN_OCCLUSION } from './terrain-occlusion.js';
 import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
 import { createNightSky, MOON } from './night-sky.js';
+import { makePaved, runwayUv } from './pavement.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -1659,9 +1660,10 @@ function worldPositionShader(shader) {
 // coordinates: x is right of the primary runway's centreline, -z points down it.
 function airportMaterials() {
   return {
-    runway: new THREE.MeshStandardMaterial({ color: 0x343b3d, roughness: .94 }),
-    concrete: new THREE.MeshStandardMaterial({ color: 0x8b938d, roughness: .96 }),
-    stripe: new THREE.MeshStandardMaterial({ color: 0xe3e4d9, roughness: .9 }),
+    // Runways and taxiways, aprons and markings wear real surfaces (pavement.js).
+    runway: makePaved(new THREE.MeshStandardMaterial({ color: 0x343b3d, roughness: .94 }), 'asphalt'),
+    concrete: makePaved(new THREE.MeshStandardMaterial({ color: 0x8b938d, roughness: .96 }), 'concrete'),
+    stripe: makePaved(new THREE.MeshStandardMaterial({ color: 0xe3e4d9, roughness: .9 }), 'paint'),
     wall: new THREE.MeshStandardMaterial({ color: 0xd5c9af, roughness: .85 }),
     roof: new THREE.MeshStandardMaterial({ color: 0x45545a, roughness: .75 }),
     // Terminal, tower and hangar glazing, lit warm from inside at night (airport-night.js).
@@ -1692,14 +1694,19 @@ export function vaultGeometry(w, d, rise = w / 2 * .3, segments = 14) {
 }
 
 // Batch a field's static parts by material: paint marks and runway lights cost
-// one draw each instead of a draw for every small stripe and lamp.
-function batchStatic(group) {
+// one draw each instead of a draw for every small stripe and lamp. Asphalt and paint
+// lying on one of `runways` ({ x, z, length, width } in the group's frame) carry its
+// frame in their uv, for the rubber in its touchdown zones (pavement.js).
+function batchStatic(group, runways = []) {
   const batches = new Map();
   for (const child of [...group.children]) {
     if (!child.isMesh) continue;
     child.updateMatrix();
     if (!batches.has(child.material)) batches.set(child.material, []);
-    batches.get(child.material).push(child.geometry.clone().applyMatrix4(child.matrix));
+    const geometry = child.geometry.clone().applyMatrix4(child.matrix);
+    // (Not the painted numbers: their uv maps their texture.)
+    if (['asphalt', 'paint'].includes(child.material.userData?.paved) && !child.material.map) runways.some(r => runwayUv(geometry, r));
+    batches.get(child.material).push(geometry);
     group.remove(child); child.geometry.dispose();
   }
   for (const [material, geometries] of batches) {
@@ -1737,8 +1744,9 @@ function windsock(group, x, z, materials) {
 function numberMaterial(text) {
   const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
   const context = canvas.getContext('2d'); context.fillStyle = '#f2f2df'; context.font = 'bold 90px Arial'; context.textAlign = 'center'; context.fillText(text, 64, 100);
-  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  // Lit paint like the other markings (it glowed unlit at night and under the landing light), worn the same way.
+  return makePaved(new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .9 }), 'paint');
 }
 
 function alpineField(scene, materials, later = null) {
@@ -1772,7 +1780,7 @@ function alpineField(scene, materials, later = null) {
   const dressing = dressField(group, ALPINE_FIELD, materials, later);
   // The runway's halos, with the dressing's taxiway, beacon and floodlight ones: one points draw.
   group.add(runwayGlow({ edges, half: AIRFIELD.runwayLength / 2, width: AIRFIELD.runwayWidth, length: AIRFIELD.runwayLength }, materials.glow, localGround(group), dressing.lights));
-  batchStatic(group);
+  batchStatic(group, [{ x: 0, z: 0, length: AIRFIELD.runwayLength, width: AIRFIELD.runwayWidth }]);
   if (dressing.parts.length) group.add(...dressing.parts);
   return circuitTraffic(withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group), dressing.update);
 }
@@ -1982,7 +1990,7 @@ function networkField(scene, airport, materials) {
   const dressing = dressField(group, airport, materials);
   // A lit field's halos: its runway's, with the dressing's taxiway, beacon and floodlight ones, in one points draw.
   if (edges) group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group), dressing.lights));
-  batchStatic(group);
+  batchStatic(group, paved ? [{ x: 0, z: 0, length: L, width: W }] : []);
   if (dressing.parts.length) group.add(...dressing.parts);
   return circuitTraffic(withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group), dressing.update);
 }
@@ -2000,7 +2008,8 @@ function hubField(group, airport, materials) {
   const { parts: extra, update } = buildHub(group, airport, { materials, localGround, vaultGeometry });
   const sock = windsock(group, -(W / 2 + 25), half - 160, materials);
   sock.rotation.y = airport.heading;
-  batchStatic(group);
+  const { cross, along: [from, to] } = airport.parallel;
+  batchStatic(group, [{ x: 0, z: 0, length: L, width: W }, { x: cross, z: half - (from + to) / 2, length: to - from, width: W }]);
   group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group)));
   for (const { parent, object } of extra) parent.add(object);
   const field = withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group);
