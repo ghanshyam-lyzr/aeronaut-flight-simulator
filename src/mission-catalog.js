@@ -22,6 +22,7 @@ export const MISSION_KINDS = Object.freeze({
   aerobatic: Object.freeze({ label: 'Aerobatic routine', icon: 'rotate-cw', summary: 'Figures flown and judged in the air.' }),
   ifr: Object.freeze({ label: 'Instrument flight', icon: 'radio-tower', summary: 'Airways between the VORs, flown on the needles and scored on the centreline.' }),
   lesson: Object.freeze({ label: 'Flight school lesson', icon: 'graduation-cap', summary: 'Graded lessons, one unlocking the next.' }),
+  emergency: Object.freeze({ label: 'Emergency', icon: 'siren', summary: 'Something fails in flight: declare Mayday, take the vector, and land it.' }),
 });
 
 export const DIFFICULTY = Object.freeze(['', 'Easy', 'Moderate', 'Demanding']);
@@ -83,6 +84,12 @@ const apronHover = (airportId, name, opts = {}) => { const a = airportById(airpo
 const figure = (name, figureId) => ({ kind: 'figure', name, figure: figureId });
 
 const runwayStart = (airport, runway = null) => ({ kind: 'runway', airport, runway });
+/** Declare Mayday on the radio: judged by the radio's flag once the call is transmitted. */
+const mayday = (tip = 'Press X when the Mayday call is offered') => ({ kind: 'mayday', name: 'Declare Mayday', tip });
+/** Land at whichever of these fields is nearest when the emergency begins (ATC names it); judged as a landing there. */
+const divert = (airportIds, name = 'Land at the nearest field') => ({ kind: 'divert', name, airports: Object.freeze([...airportIds]) });
+/** What fails and when: `after` seconds into the run, or `atObjective` once that objective is the next; `failure` is a systems id. */
+const emergency = (failure, { after = null, atObjective = null, cause = 'failure', label, warning } = {}) => Object.freeze({ failure, after, atObjective, cause, label, warning });
 const approachStart = (airport, runway = null) => ({ kind: 'approach', airport, runway });
 const airStart = (x, z, headingDegrees, agl = 400) => ({ kind: 'air', x, z, y: Math.round(surfaceHeight(x, z) + agl), heading: degrees(headingDegrees) });
 const hoverStart = airport => ({ kind: 'hover', airport });
@@ -514,6 +521,49 @@ export const MISSIONS = Object.freeze([
       'The F12 lands fast: gear and flaps early, and a long straight final.'],
     aircraft: aerobatic('interceptor'), start: airStart(0, 5000, 0, 950), par: 420, limits: { floor: 300 },
     objectives: [altitude('Climb to 4,000 m', 4000), figure('Loop', 'loop'), land('alpine-field')] }),
+  // ---- Emergencies ------------------------------------------------------------------------------------------------
+  mission({ id: 'emergency-narrows-engine', kind: 'emergency', name: 'Engine failure over the Narrows', region: 'the-narrows', difficulty: 2,
+    tagline: 'The engine quits between two fields: declare, pick the one you can reach, and glide it in.',
+    briefing: ['You are at 600 m over the Narrows, southbound for Serein Lakeside with a passenger. Twenty seconds in, the engine stops. Pitch for best glide, declare Mayday on the radio (press X when the call is offered) and ATC will name the nearest field and clear you to land on any runway.',
+      'There is no restart. Serein Lakeside lies ahead, Alpine Field behind: a glide ratio decides which, and the radio tells you. Land on the runway, not the lake.'],
+    aircraft: fixedWing('trainer'), start: airStart(1200, 7000, 170, 600), par: 240, limits: { time: 600 },
+    emergency: emergency('engine', { after: 20, label: 'engine failure', warning: 'The engine has stopped. Pitch for best glide.' }),
+    objectives: [mayday(), divert(['serein-lakeside', 'alpine-field'])] }),
+  mission({ id: 'emergency-impossible-turn', kind: 'emergency', name: 'The impossible turn', region: 'central-valley', difficulty: 3,
+    tagline: 'Engine failure right after take-off from Alpine Field: land ahead or turn back, with the runway behind you.',
+    briefing: ['Take off from runway 36 and climb. At 250 m above the field the engine fails. Lower the nose at once, declare Mayday, and decide: the valley ahead, or a tight turn back to the runway you just left. Tower clears you to land on any runway.',
+      'Turning back costs height you may not have. Keep the speed up through the turn, and never stretch the glide.'],
+    aircraft: fixedWing('trainer'), start: runwayStart('alpine-field', '36'), par: 200, limits: { time: 600 },
+    emergency: emergency('engine', { atObjective: 2, label: 'engine failure', warning: 'The engine has failed. Nose down, best glide, and decide.' }),
+    objectives: [takeoff(), altitude('Climb to 250 m above the field', 78 + 250, 'Climb straight ahead at the best climb speed'), mayday(), divert(['alpine-field'])] }),
+  mission({ id: 'emergency-plateau-electrical', kind: 'emergency', name: 'Lights out over the plateau', region: 'eastern-plateau', difficulty: 2,
+    tagline: 'A total electrical failure in the twin: two minutes of battery, then the panel goes dark.',
+    briefing: ['Cruising the eastern plateau in the Merla D4 with passengers. Half a minute in, the electrical system fails: the battery carries the radio and the panel for two minutes. Declare Mayday while you still can, and take the vector to the nearest field.',
+      'Orvane Regional is the big runway; Brume Col is shorter and higher. Fly the aircraft first, then the radio.'],
+    aircraft: fixedWing('twin'), start: airStart(14000, -4000, 120, 900), par: 300, limits: { time: 900 },
+    emergency: emergency('electrical', { after: 30, label: 'electrical failure', warning: 'Electrical failure: two minutes of battery.' }),
+    objectives: [mayday(), divert(['orvane-regional', 'brume-col'])] }),
+  mission({ id: 'emergency-lakes-engine', kind: 'emergency', name: 'Dead stick over the lakes', region: 'lake-district', difficulty: 3,
+    tagline: 'The bush plane loses its engine over Les Mille Lacs: one strip within gliding range, and water everywhere else.',
+    briefing: ['Low over the lake district in the Brenta B6, sightseeing with two passengers, when the engine seizes. Declare Mayday, find the Mille Lacs strip and arrive with height to spare: there is water under every other line.',
+      'The strip is short and the approach is over the lake. Carry a little extra speed and do not stretch the glide.'],
+    aircraft: fixedWing('bush'), start: airStart(49500, -52000, 100, 700), par: 240, limits: { time: 600 },
+    emergency: emergency('engine', { after: 15, label: 'engine failure', warning: 'The engine has seized. Best glide, and find the strip.' }),
+    objectives: [mayday(), divert(['mille-lacs'])] }),
+  mission({ id: 'emergency-airliner-flaps', kind: 'emergency', name: 'Flaps jammed at Calmeterre', region: 'eastern-lowlands', difficulty: 3,
+    tagline: 'The 737 arrives at Calmeterre with the flaps stuck up: a fast, flat approach onto the long runway.',
+    briefing: ['Inbound to Calmeterre International in the airliner with a full cabin. On the descent the flaps jam: declare the emergency, take the vector, and fly a flapless approach onto runway 01, fast and flat, with the full length ahead of you.',
+      'Approach speed will be high and the flare long. Touch down in the first third and brake firmly.'],
+    aircraft: fixedWing('airliner'), start: airStart(56000, 24000, 355, 1500), par: 300, limits: { time: 900 },
+    emergency: emergency('flaps', { after: 20, label: 'flaps jammed', warning: 'The flaps are jammed up. Plan a fast, flat approach.' }),
+    objectives: [mayday('Press X: declare the emergency and take the vector'), divert(['calmeterre-international'])] }),
+  mission({ id: 'emergency-isles-engine', kind: 'emergency', name: 'Engine failure over the isles', region: 'western-isles', difficulty: 3,
+    tagline: 'Between the Western Isles the engine quits: two island strips, one within reach.',
+    briefing: ['Island-hopping in the Brenta B6 between Île Haute and Île aux Phoques when the engine stops over the water. Declare Mayday; ATC names the nearer strip. Glide to it with the sea under you all the way.',
+      'Île aux Phoques is short and narrow; Île Haute is long. Whichever is named, arrive high and bleed it off over the threshold.'],
+    aircraft: fixedWing('bush'), start: airStart(-47000, 54000, 250, 800), par: 240, limits: { time: 600 },
+    emergency: emergency('engine', { after: 15, label: 'engine failure', warning: 'The engine has stopped over the sea. Best glide.' }),
+    objectives: [mayday(), divert(['ile-haute', 'ile-aux-phoques'])] }),
 ]);
 
 export const missionById = id => MISSIONS.find(m => m.id === id);
@@ -538,9 +588,11 @@ export function missionAvailability(mission, type) {
 
 /** The destination field of a mission's last landing objective, or null. */
 export function missionDestination(mission) {
-  const last = [...mission.objectives].reverse().find(o => o.kind === 'land');
-  return last ? airportById(last.airport) : null;
+  const last = [...mission.objectives].reverse().find(o => o.kind === 'land' || o.kind === 'divert');
+  return last ? airportById(last.kind === 'divert' ? last.airports[0] : last.airport) : null;
 }
+/** The fields a mission may end at: the landing's, or every candidate of a divert. */
+export const missionFields = mission => mission.objectives.flatMap(o => o.kind === 'land' ? [airportById(o.airport)] : o.kind === 'divert' ? o.airports.map(airportById) : []);
 
 /** Straight-line route length in metres through the start and every positioned objective. */
 export function missionLength(mission) {

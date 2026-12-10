@@ -4,6 +4,7 @@
 import { GhostTrace } from './ghost.js';
 import { runwayCoordinates, runwayPoint } from './airfield.js';
 import { resolveAirport } from './airport-selection.js';
+import { airportById } from './airports.js';
 import { LandingMission, landingProfile } from './landing-mission.js';
 import { gateCrossing, MAX_TRAVEL_SPEED, formatCourseTime } from './checkpoint-course.js';
 import { missionAvailability } from './mission-catalog.js';
@@ -44,6 +45,8 @@ export const formatMissionTime = formatCourseTime;
 /** A flight-time driven, single-attempt mission run. */
 /** The flown track kept for the result card (src/result-card.js): a point every TRACK_STEP metres, thinned past TRACK_POINTS. */
 export const TRACK_STEP = 120, TRACK_POINTS = 800;
+/** Of these airport ids, the one nearest to { x, z }. */
+export function nearestAirport(ids, pos) { let best = null, d2 = Infinity; for (const id of ids) { const a = airportById(id); if (!a) continue; const d = (a.x - pos.x) ** 2 + (a.z - pos.z) ** 2; if (d < d2) { d2 = d; best = id; } } return best; }
 export class MissionRun {
   constructor() { this.best = {}; this.cancel(); }
 
@@ -51,7 +54,7 @@ export class MissionRun {
     this.status = 'idle'; this.mission = null; this.next = 0; this.elapsed = 0; this.reason = ''; this.aircraft = null;
     this.lastTime = 0; this.previous = null; this.event = null; this.progress = null; this.rough = 0; this.stalls = 0; this.missed = 0;
     this.touchdown = null; this.profile = null; this.result = null; this.splits = []; this.ceilingTime = 0; this.floorTime = 0;
-    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = []; this.track = []; this.trace = new GhostTrace(); this.ghost = null;
+    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = []; this.track = []; this.trace = new GhostTrace(); this.ghost = null; this.emergency = null;
     this.tracking = { on: 0, total: 0 };
   }
 
@@ -101,6 +104,7 @@ export class MissionRun {
   freshProgress(o) {
     if (!o) return null;
     if (o.kind === 'land') return { phase: 'approach', field: resolveAirport(o.airport, o.runway ?? undefined).field, stableTime: 0 };
+    if (o.kind === 'divert') { const chosen = this.context?.divertField, id = chosen && o.airports.includes(chosen) ? chosen : nearestAirport(o.airports, this.previous ?? { x: 0, z: 0 }); return { phase: 'approach', field: resolveAirport(id).field, stableTime: 0 }; }
     if (o.kind === 'hover') return { held: 0 };
     if (o.kind === 'setdown') return { settled: 0 };
     if (o.kind === 'figure') return { step: 0, since: 0 };
@@ -138,6 +142,11 @@ export class MissionRun {
     if (jumped) this.event = { type: 'jump' };
     const m = this.mission, rotor = !!this.profile.helicopter, agl = here.y - this.groundAt(here.x, here.z);
     if (state.crashed) return this.fail(state.crashReason || 'Aircraft crashed');
+    const em = m.emergency;
+    if (em && !this.emergency && ((em.after !== null && this.elapsed >= em.after) || (em.atObjective !== null && this.next >= em.atObjective))) {
+      this.emergency = { time: this.elapsed, failure: em.failure, cause: em.cause, label: em.label ?? em.failure, warning: em.warning ?? '' };
+      this.event = { type: 'emergency', time: this.elapsed, failure: em.failure, cause: em.cause, label: this.emergency.label, warning: this.emergency.warning };
+    }
     // Roughness: hard pulls and stalls count against the score, never against the attempt.
     this.roughCooldown = Math.max(0, this.roughCooldown - dt);
     if (!rotor && Math.abs(state.gForce ?? 1) > 3.2 && this.roughCooldown === 0) { this.rough++; this.roughCooldown = 1.5; }
@@ -150,7 +159,7 @@ export class MissionRun {
     if (this.elapsed > (limit.time ?? m.par * 3)) return this.fail('Out of time');
     const o = this.objective;
     if (!o) return;
-    if (!rotor && state.grounded && this.airborne && !['land', 'takeoff'].includes(o.kind)) return this.fail('Landed before the objective');
+    if (!rotor && state.grounded && this.airborne && !['land', 'divert', 'takeoff'].includes(o.kind)) return this.fail('Landed before the objective');
     if (this.judge(o, state, dt, from, here, agl, jumped)) this.advance();
   }
 
@@ -165,6 +174,8 @@ export class MissionRun {
       case 'altitude': return here.y >= o.above;
       case 'descend': return here.y <= o.below;
       case 'clearance': return !!this.context?.[o.flag];
+      case 'mayday': return !!this.context?.mayday;
+      case 'divert': return this.judgeLanding(o, s, dt, here);
       case 'steady': {
         if (p.altitude === null) { p.altitude = here.y; p.heading = s.heading; }
         const off = Math.abs(here.y - p.altitude) > o.altitude || degrees(s.heading - p.heading) > o.heading;
@@ -272,11 +283,12 @@ export class MissionRun {
       case 'altitude': return { ...base, height: pos.y - o.above, above: o.above };
       case 'descend': return { ...base, height: pos.y - o.below, below: o.below };
       case 'clearance': return { ...base, flag: o.flag, given: !!this.context?.[o.flag] };
+      case 'mayday': return { ...base, given: !!this.context?.mayday, tip: o.tip ?? null };
       case 'steady': return { ...base, held: p.held, seconds: o.seconds, altError: p.altitude === null ? 0 : pos.y - p.altitude, headingError: p.heading === null ? 0 : angle(state.heading - p.heading) * 180 / Math.PI, tolerance: { altitude: o.altitude, heading: o.heading } };
       case 'turn': return { ...base, turned: p.turned, degrees: o.degrees, direction: o.direction, bank: state.bank * 180 / Math.PI, bankMin: o.bankMin, bankMax: o.bankMax };
       case 'slow': return { ...base, held: p.held, seconds: o.seconds, below: o.below, speed: state.airspeed ?? state.speed };
       case 'figure': { const fig = FIGURES[o.figure]; return { ...base, step: p.step, steps: fig.steps, window: fig.window, since: p.since }; }
-      case 'land': { const f = p.field, at = runwayCoordinates(pos, f), t = toward(f.x, f.z);
+      case 'land': case 'divert': { const f = p.field, at = runwayCoordinates(pos, f), t = toward(f.x, f.z);
         return { ...base, ...t, field: f, phase: p.phase, along: at.along, cross: at.cross, alignment: Math.min(degrees(state.heading - f.heading), degrees(state.heading - f.heading - Math.PI)), stableTime: p.stableTime, offField: !!p.offField }; }
       default: return base;
     }
@@ -288,6 +300,6 @@ export class MissionRun {
   snapshot() {
     return { status: this.status, mission: this.mission?.id ?? null, next: this.next, total: this.total, elapsed: this.elapsed, splits: [...this.splits],
       reason: this.reason, aircraft: this.aircraft, rough: this.rough, stalls: this.stalls, missed: this.missed, result: this.result && { ...this.result },
-      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })), tracking: { ...this.tracking }, track: this.track.length, trace: this.trace.samples.length, ghost: this.ghost && { score: this.ghost.score, time: this.ghost.time } };
+      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })), tracking: { ...this.tracking }, track: this.track.length, trace: this.trace.samples.length, emergency: this.emergency && { ...this.emergency }, ghost: this.ghost && { score: this.ghost.score, time: this.ghost.time } };
   }
 }

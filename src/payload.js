@@ -32,6 +32,7 @@ export function payloadFor(mission) {
     case 'tour': { const n = 2 + Math.floor(r() * 3); return { kind: 'passengers', people: unique(Array.from({ length: n }, () => person(TOUR_LINES))), count: n, sights: true }; }
     case 'rescue': return { kind: 'passengers', people: unique([{ ...person(['needs a gentle ride to the hospital'], 'steady'), role: 'patient' }, { ...person(['is the paramedic, watching the patient'], 'normal'), role: 'paramedic' }]), count: 2, sights: false };
     case 'ifr': { const count = 12 + Math.floor(r() * 60); return { kind: 'passengers', people: unique(Array.from({ length: 3 }, () => person(IFR_LINES))), count, sights: false }; }
+    case 'emergency': { const n = 1 + Math.floor(r() * 2); return { kind: 'passengers', people: unique(Array.from({ length: n }, () => person(['is gripping the seat', 'keeps asking what the noise was', 'is very quiet'], 'steady'))), count: n, sights: false }; }
     case 'cargo': { const load = pick(r, LOADS); return { kind: 'cargo', title: load.title, fragile: load.fragile, line: load.fragile ? 'fragile: no hard pulls, and a soft landing' : 'well packed: a firm landing is fine, a hard one is not' }; }
     default: return null;
   }

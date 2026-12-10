@@ -24,6 +24,7 @@ const PHONETIC = { A: 'Alpha', B: 'Bravo', C: 'Charlie', D: 'Delta', E: 'Echo', 
 export const phonetic = text => [...String(text).toUpperCase()].map(ch => PHONETIC[ch] ?? ch).join(' ');
 
 /** A callsign from the aircraft: its name's first word and the last three characters of its registration, spoken. */
+const towerName = f => `${f.name.replace(/ (Regional|International|Lakeside|Meadow|Field|Côte|Estuary)$/, '')} Tower`;
 export function callsign(type) {
   const tail = (type.registration ?? 'A-AAA').replace(/^A-/, ''), short = tail.slice(-3);
   return { full: `${type.name.split(' ')[0]} ${phonetic(short)}`, short: phonetic(short), tail };
@@ -100,7 +101,7 @@ export class AirTraffic {
     this.auto = false; this.prompt = null; this.holding = null; this.taxi = null; this.clearedTakeoff = false; this.clearedLand = false; this.warned = new Set();
   }
 
-  reset() { this.phase = 'none'; this.field = null; this.still = 0; this.calledReady = false; this.landed = false; this.pending = []; this.lowest = Infinity; this.noFinalUntil = 0; this.leftField = null;
+  reset() { this.mayday = false; this.emergency = null; this.phase = 'none'; this.field = null; this.still = 0; this.calledReady = false; this.landed = false; this.pending = []; this.lowest = Infinity; this.noFinalUntil = 0; this.leftField = null;
     this.prompt = null; this.holding = null; this.taxi = null; this.clearedTakeoff = false; this.clearedLand = false; this.warned = new Set(); }
 
   /** The pilot is parked at a stand of `field` with a taxi route: the first call is for taxi, and the route is kept for the guide. */
@@ -146,7 +147,7 @@ export class AirTraffic {
   update(state, { time, dt = 0, type, wind = 'calm', traffic = [] } = {}) {
     if (!type || !state?.position) return [];
     const cs = callsign(type), pos = state.position, near = this.nearest(pos), agl = pos.y - Math.max(10, this.heightAt(pos.x, pos.z));
-    const tower = f => `${f.name.replace(/ (Regional|International|Lakeside|Meadow|Field|Côte|Estuary)$/, '')} Tower`;
+    const tower = towerName;
     // An external reset or an aircraft change starts the radio afresh.
     if (state.flightTime < (this.lastTime ?? 0) || (this.aircraft !== undefined && state.aircraft !== this.aircraft)) this.reset();
     this.lastTime = state.flightTime; this.aircraft = state.aircraft;
@@ -234,6 +235,10 @@ export class AirTraffic {
         if (agl > this.lowest + 60 && state.verticalSpeed > 1.5) { this.phase = 'arrival'; this.noFinalUntil = time + 45; this.prompt = null; this.clearedLand = false;
           this.say('pilot', tower(this.field), `${cs.full}, going around.`, time); this.say('tower', tower(this.field), `${cs.short}, roger, climb runway heading, report downwind.`, time, 2); }
         break; }
+      case 'emergency': {
+        if (state.grounded) { this.phase = 'landed'; this.landed = true; this.prompt = null; this.say('tower', tower(this.field), `${cs.short}, you are down. The fire service is with you; stop where you are, and well done.`, time, 1); break; }
+        if (this.mayday && !this.vectored && this.field) { const d = Math.hypot(pos.x - this.field.x, pos.z - this.field.z); if (d < 3000) { this.vectored = true; this.say('tower', tower(this.field), `${cs.short}, field at your twelve o'clock, ${Math.max(1, Math.round(d / 100) / 10)} kilometres. Any runway. You are cleared to land.`, time); } }
+        break; }
       case 'landed':
         if (!state.grounded && agl > 40) { this.phase = 'departure'; this.calledReady = true; this.say('tower', tower(this.field), `${cs.short}, airborne again, contact Departure ${frequencies(this.field).departure}.`, time, 1); break; }
         if (stationary && this.still > 1.5) { this.phase = 'parked'; this.calledReady = false; this.clearedTakeoff = false; }
@@ -261,7 +266,22 @@ export class AirTraffic {
     return this.flush(time);
   }
 
-  snapshot() { return { phase: this.phase, field: this.field?.id ?? null, station: this.station ? { ...this.station } : null, log: this.log.map(m => ({ ...m })),
+  /**
+   * Declare an emergency: the Mayday call is offered (or sent, on auto), the field is the one named, and the radio
+   * stays with it until the aircraft is down. `info`: { field, failure (words), pob, type, state, wind }.
+   */
+  declare({ field, failure, pob = 1, type, state, wind = 'calm' }, time) {
+    if (!field || !type || !state?.position) return false;
+    const cs = callsign(type), pos = state.position, report = positionReport(field, pos), fq = frequencies(field), rwy = runwayFor(field, Math.atan2(field.x - pos.x, -(field.z - pos.z)));
+    const km = Math.max(1, Math.round(Math.hypot(pos.x - field.x, pos.z - field.z) / 100) / 10), hdg = String(Math.round((((Math.atan2(field.x - pos.x, -(field.z - pos.z)) * 180 / Math.PI) % 360) + 360) % 360) || 360).padStart(3, '0');
+    this.phase = 'emergency'; this.field = field; this.emergency = { failure, field: field.id }; this.mayday = false; this.vectored = false; this.holding = null; this.taxi = null; this.clearedTakeoff = false;
+    this.station = { field: field.id, name: towerName(field), freq: fq.tower };
+    this.offer('mayday', towerName(field), `Mayday, Mayday, Mayday, ${towerName(field)}, ${cs.full}, ${failure}, ${report.miles} mile${report.miles === 1 ? '' : 's'} ${report.direction} of ${field.name}, ${feet(pos.y)}, ${pob} on board.`, time,
+      [['tower', towerName(field), `${cs.full}, ${towerName(field)}, roger Mayday. Nearest field ${field.name}, ${km} kilometres, heading ${hdg}. Runway ${rwy.designator}, or any runway you need, ${windCall(wind)}. Traffic is clear, you are cleared to land. Squawk 7700.`, 2.5]],
+      () => { this.mayday = true; this.clearedLand = true; this.calledInbound = true; });
+    return true;
+  }
+  snapshot() { return { phase: this.phase, mayday: this.mayday, emergency: this.emergency && { ...this.emergency }, field: this.field?.id ?? null, station: this.station ? { ...this.station } : null, log: this.log.map(m => ({ ...m })),
     prompt: this.prompt ? { id: this.prompt.id, station: this.prompt.station, text: this.prompt.text } : null, holding: !!this.holding, clearedTakeoff: this.clearedTakeoff, clearedLand: this.clearedLand,
     taxi: this.taxi ? { runway: this.taxi.runway, hold: { ...this.taxi.hold } } : null, auto: this.auto }; }
 }
