@@ -6,6 +6,7 @@
 import { surfaceHeight, riverX } from './terrain.js';
 import { airportById } from './airports.js';
 import { runwayPoint } from './airfield.js';
+import { airwayLegs, vorByIdent } from './navaids.js';
 
 const bearing = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -19,6 +20,7 @@ export const MISSION_KINDS = Object.freeze({
   landing: Object.freeze({ label: 'Landing challenge', icon: 'plane-landing', summary: 'A short final onto the hardest strips.' }),
   rescue: Object.freeze({ label: 'Helicopter rescue', icon: 'life-buoy', summary: 'Hover over the casualty, then bring them home.' }),
   aerobatic: Object.freeze({ label: 'Aerobatic routine', icon: 'rotate-cw', summary: 'Figures flown and judged in the air.' }),
+  ifr: Object.freeze({ label: 'Instrument flight', icon: 'radio-tower', summary: 'Airways between the VORs, flown on the needles and scored on the centreline.' }),
   lesson: Object.freeze({ label: 'Flight school lesson', icon: 'graduation-cap', summary: 'Graded lessons, one unlocking the next.' }),
 });
 
@@ -58,6 +60,19 @@ const clearance = (name, flag, tip = null) => ({ kind: 'clearance', name, flag, 
 /** A circuit waypoint in a field's runway frame: `along` from the primary threshold, `cross` to its right. */
 const circuitPoint = (name, airportId, along, cross, agl = 300, radius = 400) => { const a = airportById(airportId), p = runwayPoint(along, cross, a); return waypoint(name, Math.round(p.x), Math.round(p.z), { agl, radius }); };
 const standStart = airport => ({ kind: 'stand', airport });
+/**
+ * An airway leg between two VORs, flown on the centreline: complete within `radius` of the `to` VOR; the time within
+ * `corridor` metres of the centreline at or above the leg's minimum en-route altitude is the precision score.
+ */
+const airway = (fromIdent, toIdent, { corridor = 1500, radius = 2500 } = {}) => {
+  const leg = airwayLegs().find(l => (l.from.ident === fromIdent && l.to.ident === toIdent) || (l.from.ident === toIdent && l.to.ident === fromIdent));
+  if (!leg) throw new Error(`No airway between ${fromIdent} and ${toIdent}`);
+  const from = vorByIdent(fromIdent), to = vorByIdent(toIdent), reverse = leg.from.ident !== fromIdent;
+  return { kind: 'airway', name: `${leg.airway} to ${to.ident}`, airway: leg.airway, from: from.ident, to: to.ident, fx: from.x, fz: from.z, x: to.x, z: to.z,
+    y: Math.round(surfaceHeight(to.x, to.z) + 400), radius, corridor, course: Math.round((reverse ? leg.reverse : leg.course) * 180 / Math.PI) % 360 || 360, mea: leg.mea, distance: Math.round(leg.distance * 10) / 10 };
+};
+/** An air start over a VOR, at `altitude` metres above sea level. */
+const vorStart = (ident, headingDegrees, altitude) => { const v = vorByIdent(ident); return { kind: 'air', x: v.x, z: v.z, y: altitude, heading: degrees(headingDegrees) }; };
 const imcStart = airport => ({ kind: 'imc', airport });
 /** A hover objective over a field's apron. */
 /** A hover objective over a point of a field's runway frame. */
@@ -373,6 +388,50 @@ export const MISSIONS = Object.freeze([
     aircraft: fixedWing('racer'), start: airStart(Math.round(riverX(-17000)), -17000, 180, 180),
     par: 170,
     objectives: gates([-15000, -12000, -9000, -6000, -3000, 0, 3000, 6000].map(z => [Math.round(riverX(z)), z]), { agl: 130, width: 130, height: 75, from: { x: Math.round(riverX(-17000)), z: -17000 } }) }),
+
+  // ---- Instrument flights: the airways between the VORs --------------------------------------------------------------------------
+  mission({ id: 'ifr-b6-les-lacs', kind: 'ifr', name: 'B6 to Les Lacs', region: 'lake-district', difficulty: 2,
+    tagline: 'Calmeterre VOR north on airway B6 to the Les Lacs VOR, then down through cloud to Mille Lacs.',
+    briefing: ['You start over the Calmeterre VOR at 1,600 m on course 356. Hold the B6 centreline to the Les Lacs VOR: the chart draws the airway and your cross-track error is on the card; stay at or above the minimum en-route altitude of 4,600 ft.',
+      'Mille Lacs lies under an overcast: descend into the cloud at the VOR and break out for the field.'],
+    aircraft: fixedWing('commuter'), start: vorStart('CAL', 356, 1600), par: 900, imc: true,
+    objectives: [airway('CAL', 'LCS'), overhead('mille-lacs', { agl: 350, radius: 700 }), land('mille-lacs')] }),
+  mission({ id: 'ifr-a2-serein', kind: 'ifr', name: 'A2 down to Serein', region: 'southern-basin', difficulty: 2,
+    tagline: 'Azure VOR south on A2 to the Serein VOR, and the ILS into Serein Lakeside under a low deck.',
+    briefing: ['You start over the Azure VOR at 3,000 m on course 184. Hold the A2 centreline over the Narrows to the Serein VOR at or above 9,700 ft, then turn for the shore runway.',
+      'Serein Lakeside is under a 400 ft overcast: fly the ILS for runway 16 and land when you break out.'],
+    aircraft: fixedWing('regional'), start: vorStart('AZR', 184, 3000), par: 720, imc: true,
+    objectives: [airway('AZR', 'SER'), land('serein-lakeside')] }),
+  mission({ id: 'ifr-a1-orvane', kind: 'ifr', name: 'A1 to Orvane', region: 'eastern-plateau', difficulty: 2,
+    tagline: 'Azure VOR east on A1 over the Three Sisters to the Orvane VOR, and down to Orvane Regional.',
+    briefing: ['You start over the Azure VOR at 3,900 m on course 090 in the 737. The Three Sisters stand under the airway: the minimum en-route altitude is 12,500 ft, and the card says when you are below it.',
+      'Past the Orvane VOR, descend onto the plateau and land on runway 14.'],
+    aircraft: fixedWing('airliner'), start: vorStart('AZR', 90, 3900), par: 720,
+    objectives: [airway('AZR', 'ORV'), overhead('orvane-regional', { agl: 400, radius: 800 }), land('orvane-regional')] }),
+  mission({ id: 'ifr-b4-kervenn', kind: 'ifr', name: 'B4 over the bay', region: 'western-isles', difficulty: 3,
+    tagline: 'Aurin VOR west on B4, 29 miles over the sea to the Kervenn VOR, and an approach into Île Haute in cloud.',
+    briefing: ['You start over the Aurin VOR at 3,500 m on course 251. The long leg crosses the Mer d\'Aurin to the Kervenn VOR on the Grande Île shore: hold the centreline at or above 11,300 ft with nothing below but water.',
+      'Île Haute is under an overcast: descend at the VOR and find the plateau runway on the ILS.'],
+    aircraft: fixedWing('regional'), start: vorStart('AUR', 251, 3500), par: 1080, imc: true,
+    objectives: [airway('AUR', 'KRV'), overhead('ile-haute', { agl: 350, radius: 700 }), land('ile-haute')] }),
+  mission({ id: 'ifr-a2-aurin', kind: 'ifr', name: 'A2 to the coast', region: 'southern-coast', difficulty: 2,
+    tagline: 'Serein VOR south on A2 to the Aurin VOR, then the long runway at Aurin Côte.',
+    briefing: ['You start over the Serein VOR at 3,300 m on course 158. Hold the A2 centreline over the Gorges d\'Aurin to the Aurin VOR at or above 10,500 ft, then join for runway 10 at Aurin Côte.',
+      'The Divide rises close north of the field: descend over the sea.'],
+    aircraft: fixedWing('airliner'), start: vorStart('SER', 158, 3300), par: 840,
+    objectives: [airway('SER', 'AUR'), land('aurin-cote')] }),
+  mission({ id: 'ifr-a2-divide', kind: 'ifr', name: 'A2 over the Divide', region: 'northern-range', difficulty: 3,
+    tagline: 'Vauclair VOR south on A2 across the Northern Range to the Azure VOR, at 16,100 ft in the Arolla F7.',
+    briefing: ['You start over the Vauclair VOR at 5,000 m on course 191. The airway crosses the Divide, the highest ground in the world: the minimum en-route altitude is 16,100 ft, and the fighter is the aircraft for it.',
+      'At the Azure VOR, descend into the valley and land on runway 36 at Alpine Field.'],
+    aircraft: fixedWing('fighter'), start: vorStart('VCL', 191, 5000), par: 600,
+    objectives: [airway('VCL', 'AZR'), land('alpine-field')] }),
+  mission({ id: 'ifr-a1-end-to-end', kind: 'ifr', name: 'A1 end to end', region: 'eastern-lowlands', difficulty: 3,
+    tagline: 'The whole of airway A1: Verdance, Brume, Azure and Orvane VORs to Calmeterre, four legs in the 737.',
+    briefing: ['You start over the Verdance VOR at 4,100 m on course 129. Four legs: to Brume, to Azure, to Orvane and down the Rampe to the Calmeterre VOR, each with its own course and minimum altitude; the card turns you onto each as the VOR passes.',
+      'Then the long runway at Calmeterre International. Forty-eight miles on the needles.'],
+    aircraft: fixedWing('airliner'), start: vorStart('VDN', 129, 4100), par: 2400,
+    objectives: [airway('VDN', 'BRU'), airway('BRU', 'AZR'), airway('AZR', 'ORV'), airway('ORV', 'CAL'), land('calmeterre-international')] }),
 
   // ---- Flight school -----------------------------------------------------------------------------------------------------
   mission({ id: 'lesson-1-taxi-and-take-off', kind: 'lesson', lesson: 1, name: 'Taxi and take-off', region: 'central-valley', difficulty: 1,

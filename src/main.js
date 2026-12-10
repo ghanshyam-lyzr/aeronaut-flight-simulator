@@ -6,7 +6,7 @@ import '@fontsource/dm-sans/600.css';
 import '@fontsource/barlow-condensed/400.css';
 import '@fontsource/barlow-condensed/500.css';
 import * as THREE from 'three';
-import { createIcons, Clapperboard, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText, House, Package, Flag, PlaneLanding, LifeBuoy, RotateCw, Award, Badge, BadgeCheck, Coins, IdCard, CalendarCheck, Radio, GraduationCap, Lock, CircleCheck } from 'lucide';
+import { createIcons, Clapperboard, Plane, SlidersHorizontal, Maximize, Minimize, VolumeX, Volume2, MapPin, ArrowUpRight, Sun, CloudSun, Cloud, ChevronDown, ChevronUp, ChevronsUpDown, Navigation, Video, Camera, Map, Scan, Minus, Plus, CircleDot, RotateCcw, Pause, Play, Keyboard, Move, TriangleAlert, X, Check, Mountain, Compass, Wind, Menu, Maximize2, NotebookText, House, Package, Flag, PlaneLanding, LifeBuoy, RotateCw, Award, Badge, BadgeCheck, Coins, IdCard, CalendarCheck, Radio, GraduationCap, Lock, CircleCheck, RadioTower } from 'lucide';
 import { createWorld } from './world.js';
 import { worldWorkers } from './world-workers.js';
 import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
@@ -106,7 +106,7 @@ await loadingStep('Starting the flight engine',25);
 try { await initNumerics(); }
 catch (error) { console.warn('Using JavaScript flight engine:', error); }
 
-const icons = {Clapperboard,Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2,NotebookText,House,Package,Flag,PlaneLanding,LifeBuoy,RotateCw,Award,Badge,BadgeCheck,Coins,IdCard,CalendarCheck,Radio,GraduationCap,Lock,CircleCheck};
+const icons = {Clapperboard,Plane,SlidersHorizontal,Maximize,Minimize,VolumeX,Volume2,MapPin,ArrowUpRight,Sun,CloudSun,Cloud,ChevronDown,ChevronUp,ChevronsUpDown,Navigation,Video,Camera,Map,Scan,Minus,Plus,CircleDot,RotateCcw,Pause,Play,Keyboard,Move,TriangleAlert,X,Check,Mountain,Compass,Wind,Menu,Maximize2,NotebookText,House,Package,Flag,PlaneLanding,LifeBuoy,RotateCw,Award,Badge,BadgeCheck,Coins,IdCard,CalendarCheck,Radio,GraduationCap,Lock,CircleCheck,RadioTower};
 const refreshIcons = () => createIcons({icons,attrs:{'stroke-width':1.6}});
 refreshIcons();
 const $ = id => document.getElementById(id);
@@ -384,7 +384,7 @@ function startLanding(field=landing.field){
 }
 // Ends whichever scored activity is underway; every caller wants free flight next.
 function cancelLanding(fresh=false){
- resetAltitudeReminder();activities.cancel();restoreMissionWind();missionResultShown=false;$('landing-result').hidden=true;landingCues.show(false);
+ resetAltitudeReminder();activities.cancel();restoreMissionWind();if(cloudDeck.active)cloudDeck.set(null);missionResultShown=false;$('landing-result').hidden=true;landingCues.show(false);
  updateLandingUI();announceAirport();if(fresh){restart(false);toast('Free flight · a fresh start in the air');}
 }
 // Starts (or retries) the checkpoint course in the current aircraft; an aircraft the course is not built for gets the brief.
@@ -451,6 +451,7 @@ function startMission(id=missionRun.mission?.id){
  resetAltitudeReminder();saveFlight();activities.startMission(flight,mm);if(missionRun.assist)flight.toggleAutopilot();resetTouchdown();
  systems.reset();atmosphere.profile=null;autopilot.reset();cloudDeck.set(null);for(const f of mm.failures??[])systems.fail(f,'failure');
  if(mm.wind){if(missionWindPrevious===null)missionWindPrevious=settings.wind;setWind(mm.wind,false);}else restoreMissionWind();
+ if(mm.imc){const d=missionDestination(mm);if(d)cloudDeck.set(d);}
  if(mm.start.kind==='stand')placeAtStand(resolveAirport(mm.start.airport).field);
  if(mm.start.kind==='imc')placeImc(resolveAirport(mm.start.airport).field);
  if(mm.kind==='lesson'){const o=mm.objectives[0];instruct(`Lesson ${mm.lesson}, ${mm.name}. ${o.tip?o.tip+'.':o.name+'.'}`);}

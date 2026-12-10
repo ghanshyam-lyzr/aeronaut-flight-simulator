@@ -35,5 +35,5 @@ export function missionNavTarget(run) {
   const o = ahead.find(x => x.kind === 'land' || positioned(x)) ?? null;
   if (!o) return null;
   if (o.kind === 'land') return navigationDestination({ mission: describeField(resolveAirport(o.airport, o.runway ?? undefined).field) });
-  return { id: `objective-${o.index}`, ident: `${OBJECTIVE_IDENT[o.kind] ?? 'OBJ'} ${o.index + 1}`, name: o.name, x: o.x, z: o.z, heading: null, runway: null, threshold: null, mission: true, objective: true };
+  return { id: `objective-${o.index}`, ident: o.kind === 'airway' ? o.to : `${OBJECTIVE_IDENT[o.kind] ?? 'OBJ'} ${o.index + 1}`, name: o.name, x: o.x, z: o.z, heading: null, runway: null, threshold: null, mission: true, objective: true };
 }

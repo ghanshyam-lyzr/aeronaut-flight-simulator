@@ -26,15 +26,16 @@ export function scoreRun(mission, run) {
   const par = mission.par, elapsed = run.elapsed;
   const timeBonus = Math.round(SCORING.time * clamp(1 - Math.max(0, elapsed - par) / par, 0, 1));
   let precision;
-  const t = run.touchdown;
-  if (t) {
-    const p = run.profile;
-    precision = Math.round(SCORING.precision * (0.6 * clamp(1 - t.sink / p.maxSink, 0, 1) + 0.2 * clamp(1 - Math.abs(t.cross) / (t.halfWidth || 15), 0, 1) + 0.2 * clamp(1 - t.alignment / 15, 0, 1)));
-  } else precision = Math.max(0, SCORING.precision - run.missed * SCORING.missed);
+  const t = run.touchdown, tracked = run.tracking?.total > 0;
+  const landing = t ? (0.6 * clamp(1 - t.sink / run.profile.maxSink, 0, 1) + 0.2 * clamp(1 - Math.abs(t.cross) / (t.halfWidth || 15), 0, 1) + 0.2 * clamp(1 - t.alignment / 15, 0, 1)) : null;
+  // Instrument flights are scored on the airway centreline first, then the landing.
+  if (tracked) precision = Math.round(SCORING.precision * (0.6 * clamp(run.tracking.on / run.tracking.total, 0, 1) + 0.4 * (landing ?? 1)));
+  else if (t) precision = Math.round(SCORING.precision * landing);
+  else precision = Math.max(0, SCORING.precision - run.missed * SCORING.missed);
   const penalties = Math.min(SCORING.maxPenalty, run.rough * SCORING.rough + run.stalls * SCORING.stall);
   const score = Math.max(0, SCORING.completion + timeBonus + precision - penalties);
   const stars = score >= SCORING.stars[3] ? 3 : score >= SCORING.stars[2] ? 2 : 1;
-  return { score, stars, time: elapsed, par, timeBonus, precision, penalties, rough: run.rough, stalls: run.stalls, missed: run.missed };
+  return { score, stars, time: elapsed, par, timeBonus, precision, penalties, rough: run.rough, stalls: run.stalls, missed: run.missed, onTrack: tracked ? run.tracking.on / run.tracking.total : null };
 }
 
 export const formatMissionTime = formatCourseTime;
@@ -48,6 +49,7 @@ export class MissionRun {
     this.lastTime = 0; this.previous = null; this.event = null; this.progress = null; this.rough = 0; this.stalls = 0; this.missed = 0;
     this.touchdown = null; this.profile = null; this.result = null; this.splits = []; this.ceilingTime = 0; this.floorTime = 0;
     this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = [];
+    this.tracking = { on: 0, total: 0 };
   }
 
   get active() { return this.status === 'flying'; }
@@ -102,6 +104,7 @@ export class MissionRun {
     if (o.kind === 'steady') return { held: 0, altitude: null, heading: null, resets: 0 };
     if (o.kind === 'turn') return { turned: 0, heading: null, slack: 0, resets: 0 };
     if (o.kind === 'slow') return { held: 0 };
+    if (o.kind === 'airway') return { on: 0, total: 0, off: false, cross: 0, belowMea: false };
     return {};
   }
 
@@ -176,6 +179,17 @@ export class MissionRun {
         p.held = speed < o.below && !s.stalled && !s.grounded ? p.held + dt : 0;
         return p.held >= o.seconds;
       }
+      case 'airway': {
+        // Cross-track error from the leg's centreline (positive right of the course), and the minimum altitude.
+        const dx = o.x - o.fx, dz = o.z - o.fz, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+        p.cross = (here.x - o.fx) * -uz + (here.z - o.fz) * ux;
+        p.belowMea = here.y < o.mea * 0.3048 - 30;
+        const onTrack = Math.abs(p.cross) <= o.corridor && !p.belowMea;
+        if (!jumped) { p.total += dt; this.tracking.total += dt; if (onTrack) { p.on += dt; this.tracking.on += dt; } }
+        if (!onTrack && !p.off) { p.off = true; this.event = { type: 'offtrack', index: o.index, name: o.name, below: p.belowMea }; }
+        if (onTrack) p.off = false;
+        return !jumped && planar() <= o.radius;
+      }
       case 'waypoint': return !jumped && planar() <= o.radius;
       case 'gate': {
         if (jumped) return false;
@@ -246,6 +260,7 @@ export class MissionRun {
     const toward = (x, z, y) => { const dx = x - pos.x, dz = z - pos.z; return { distance: Math.hypot(dx, dz), relative: angle(Math.atan2(dx, -dz) - state.heading), height: y === undefined ? null : pos.y - y }; };
     switch (o.kind) {
       case 'waypoint': case 'gate': return { ...base, ...toward(o.x, o.z, o.y), radius: o.radius ?? null };
+      case 'airway': return { ...base, ...toward(o.x, o.z), airway: o.airway, from: o.from, to: o.to, course: o.course, mea: o.mea, corridor: o.corridor, cross: p.cross, belowMea: p.belowMea, on: p.on, total: p.total, altitude: pos.y };
       case 'hover': return { ...base, ...toward(o.x, o.z), held: p.held, seconds: o.seconds, maxAgl: o.maxAgl, radius: o.radius };
       case 'setdown': return { ...base, ...toward(o.x, o.z), settled: p.settled, radius: o.radius };
       case 'altitude': return { ...base, height: pos.y - o.above, above: o.above };
@@ -267,6 +282,6 @@ export class MissionRun {
   snapshot() {
     return { status: this.status, mission: this.mission?.id ?? null, next: this.next, total: this.total, elapsed: this.elapsed, splits: [...this.splits],
       reason: this.reason, aircraft: this.aircraft, rough: this.rough, stalls: this.stalls, missed: this.missed, result: this.result && { ...this.result },
-      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })) };
+      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })), tracking: { ...this.tracking } };
   }
 }

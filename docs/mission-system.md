@@ -1,6 +1,6 @@
 # Mission system
 
-Free flight alone gets old. The mission system gives every flight a goal: a catalog of 46 scored missions of six
+Free flight alone gets old. The mission system gives every flight a goal: a catalog of 53 scored missions of seven
 kinds across the whole world (and twelve flight-school lessons, docs/flight-school.md), each with a briefing, objectives shown on the card and in the world, a score out of
 1,500 with stars, and a result card. Bests are kept on this browser.
 
@@ -36,6 +36,21 @@ kinds across the whole world (and twelve flight-school lessons, docs/flight-scho
   Mont Argent, the Northern Pass refuge, Lighthouse supply, Gorge extraction, Three Sisters tiltrotor, Pic Ferrand airlift.
 - **Aerobatic routines** (3): figures judged from attitude (roll: past 75°, through inverted, level; loop: past 60°
   nose up, over the top, down the back, level), a climb, and a landing. Silex routine, Victory roll, Interceptor climb.
+
+## Instrument flights (December 2026)
+
+A seventh kind, **Instrument flight**, rides on the radio navigation of the chart: each mission is one or more
+`airway` objectives between VORs (a real leg of A1, A2, B4 or B6, with its course and minimum en-route altitude)
+and a landing. The run measures the cross-track error from the leg's centreline every slice; the time within the
+corridor (0.8 NM) at or above the MEA is the precision score (60%), blended with the landing (40%). The card shows
+*Off track · 1.1 NM R* and the course to the next VOR, says when you are below the MEA, and the result names the
+share of the flight on track. The chart draws the airway with the mission's beacons at its VORs. Some end in cloud:
+`imc: true` sets the overcast deck at the destination, for the ILS. Seven of them: B6 to Les Lacs, A2 down to
+Serein, A1 to Orvane, B4 over the bay, A2 to the coast, A2 over the Divide (the fighter, at 16,100 ft) and A1 end to
+end (four legs in the 737). They pay the most of any kind.
+
+![An instrument flight on the chart: A1 from the Azure VOR to Orvane](mission-system/after-ifr-chart-1280.png)
+![The card on the airway: on track, course 090 to ORV](mission-system/after-ifr-card-1280.png)
 
 ## The new world (December 2026)
 
