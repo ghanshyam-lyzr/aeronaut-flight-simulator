@@ -12,7 +12,7 @@ import { worldWorkers } from './world-workers.js';
 import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
 import { createAircraft, createCockpit } from './aircraft.js';
 import { Aerotow, createTowView } from './aerotow.js';
-import { loadAircraftTheme } from './aircraft-theme-storage.js';
+import { loadAircraftTheme, saveAircraftTheme } from './aircraft-theme-storage.js';
 import { createAircraftThemeEditor } from './aircraft-theme-editor.js';
 import { FlightController, FlightAudio, FollowFrame, hasPitchTrim, hasHeadingSelect } from './flight.js';
 import { FLEET, aircraftType } from './fleet.js';
@@ -38,6 +38,7 @@ import { placeLine } from './share-card.js';
 import { mapPlaces } from './navigation.js';
 import { regionAt as regionOf } from './regions.js';
 import { createReplayMode } from './replay-mode.js';
+import { createShowroom } from './showroom.js';
 import { FlightRecorder } from './flight-recorder.js';
 import { nextHudMode } from './hud-ladder.js';
 import { AIRPORTS, suitability, airportById } from './airports.js';
@@ -1025,7 +1026,7 @@ window.addEventListener('keydown',e=>{
  if(photoMode.active&&!dialog.open){if(photoMode.key(e))e.preventDefault();return;}
  if(replay.active&&!dialog.open){if(replay.key(e))e.preventDefault();return;}
  if(dialog.open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
- if(worldMap.isOpen())return;
+ if(worldMap.isOpen()||showroom.isOpen())return;
  if(menuState.open){if(!e.repeat&&!e.target.closest?.('.main-menu button')&&mainMenu.key(e))e.preventDefault();else if(e.key==='Enter'&&e.target.closest?.('.main-menu button'))return;return;}
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
@@ -1245,7 +1246,7 @@ const mainMenu=createMainMenu($('menu-root'),{fleet:FLEET,aircraft:()=>flight.ty
  units:()=>settings.units,flights:()=>savedFlights,records:()=>landingRecords,formatTime,
  selectAircraft:id=>{menuState.parking=true;setAircraft(id);menuState.parking=false;parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();},weather:()=>`${weatherData[settings.weather].label} · ${weatherData[settings.weather].time}`,environment:()=>showDialog('environment'),
  takeOff:()=>{closeMainMenu();runwayStart(selection.field);},airStart:()=>{closeMainMenu();restart(false);},
- mission:kind=>{closeMainMenu();showDialog(kind);},school:()=>{const s=schoolSummary(missionProgress);return{passed:s.passed,total:s.total,graduated:s.graduated,next:s.next?`Lesson ${s.next.lesson} · ${s.next.name}`:null};},openSchool:()=>{closeMainMenu();showDialog('school');},daily:()=>{const v=dailyView(dailyRecords,daily.key);return{title:v.title,mission:v.mission.name,kind:MISSION_KINDS[v.kind].label,aircraft:aircraftType(v.aircraft).name,best:v.best?v.best.score:null,stars:v.best?.stars??0,streak:v.streak};},dailyStart:()=>{closeMainMenu();startDaily();},career:()=>{const v=careerView(career,missionProgress);return{name:v.name,rank:v.rank.title,balance:formatMoney(v.balance),points:v.points,ratings:v.ratingsEarned,ratingsTotal:v.ratings.length,owned:v.owned,fleetSize:v.fleetSize,missions:v.missions,missionsTotal:v.missionsTotal};},careerScreen:()=>{closeMainMenu();showDialog('career');},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore'),worldMap:()=>worldMap.open()});
+ mission:kind=>{closeMainMenu();showDialog(kind);},school:()=>{const s=schoolSummary(missionProgress);return{passed:s.passed,total:s.total,graduated:s.graduated,next:s.next?`Lesson ${s.next.lesson} · ${s.next.name}`:null};},openSchool:()=>{closeMainMenu();showDialog('school');},daily:()=>{const v=dailyView(dailyRecords,daily.key);return{title:v.title,mission:v.mission.name,kind:MISSION_KINDS[v.kind].label,aircraft:aircraftType(v.aircraft).name,best:v.best?v.best.score:null,stars:v.best?.stars??0,streak:v.streak};},dailyStart:()=>{closeMainMenu();startDaily();},career:()=>{const v=careerView(career,missionProgress);return{name:v.name,rank:v.rank.title,balance:formatMoney(v.balance),points:v.points,ratings:v.ratingsEarned,ratingsTotal:v.ratings.length,owned:v.owned,fleetSize:v.fleetSize,missions:v.missions,missionsTotal:v.missionsTotal};},careerScreen:()=>{closeMainMenu();showDialog('career');},catalog:()=>({count:MISSIONS.length,kinds:Object.values(MISSION_KINDS).map(k=>`${k.label.toLowerCase()}s`)}),missions:()=>{closeMainMenu();showDialog('missions');},settings:()=>showDialog('settings'),log:()=>showDialog('logbook'),explore:()=>showDialog('explore'),worldMap:()=>worldMap.open(),showroom:()=>showroom.open()});
 // The world map selector (src/world-map-screen.js), opened from the menu: choose a field and runway, the time of day and weather.
 // The hangar is not drawn while it covers the screen; choosing a field reparks the aircraft there.
 const worldMap=createWorldMap($('menu-root'),{selected:()=>({id:selection.id,runway:selection.runway}),aircraft:()=>({id:flight.type.id,name:flight.type.name}),units:()=>settings.units,
@@ -1255,6 +1256,12 @@ const worldMap=createWorldMap($('menu-root'),{selected:()=>({id:selection.id,run
  heightAt:world.heightAt,rotorcraft:()=>!!flight.type.flight.rotorcraft,aircraftName:id=>FLEET[id]?.name??id,missionBest:id=>missionProgress[id]??null,
  mission:id=>{closeMainMenu();briefMission=id;showDialog('mission');},airStart:(x,y,z,heading)=>airStartAt(x,y,z,heading),
  closed:()=>{sceneDirty=true;mainMenu.refresh();$('menu-airport').focus({preventScroll:true});}});
+// The aircraft showroom (src/showroom.js), from the main menu: the fleet in a studio, its specs, liveries and price.
+function menuAircraft(id){if(id===flight.type.id)return;menuState.parking=true;setAircraft(id);menuState.parking=false;if(menuState.open){parkForMenu();menuState.shot=0;menuState.shotStart=frameTime;mainMenu.cut();}}
+const showroom=createShowroom($('menu-root'),{fleet:FLEET,create:id=>createAircraft(id),theme:id=>loadAircraftTheme(id),
+ saveTheme:(id,theme)=>{saveAircraftTheme(id,theme);if(id===flight.type.id){aircraft.paint.apply(theme);sceneDirty=true;}},career:()=>career,units:()=>settings.units,current:()=>flight.type.id,
+ choose:id=>{menuAircraft(id);mainMenu.refresh();sceneDirty=true;$('menu-takeoff').focus({preventScroll:true});},
+ paint:id=>{menuAircraft(id);mainMenu.refresh();showDialog('appearance');},closed:()=>{sceneDirty=true;mainMenu.refresh();}});
 // A free-flight start in the air anywhere (the world map's air start): at cruise (hovering in a rotorcraft), flight assist on.
 function airStartAt(x,y,z,heading){closeMainMenu();cancelLanding(false);restart(false);const f=flight.type.flight,rotor=!!f.rotorcraft,s=flight.state,speed=rotor?0:f.cruiseSpeed;
  s.position.set(x,y,z);Object.assign(s,{heading,pitch:0,bank:0,verticalSpeed:0,speed,throttle:rotor?f.hoverCollective:f.cruiseThrottle,spool:rotor?f.hoverCollective:f.cruiseThrottle,gearDown:rotor||!!flight.type.fixedGear,flaps:0,rotorSpeed:rotor?1:0});
@@ -1341,7 +1348,7 @@ const clock=new THREE.Clock();
 function tick(){
  requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.25);frameTime+=dt;
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
- if(menuState.open&&!document.hidden&&!worldMap.isOpen())sceneDirty=true;
+ if(menuState.open&&!document.hidden&&!worldMap.isOpen()&&!showroom.isOpen())sceneDirty=true;
  if(canFly){
   controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;if(!systems.powered&&(autopilot.engaged||autopilot.autothrottle))autopilot.disengage('power');aerotow.sync(flight);atmosphere.apply(flight,step);flight.update(step,aerotow.control(flight.state,systems.step(flight.state,flight.type,step,autopilot.command(flight,step,inputs))));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   recorder.record(flight.state);
@@ -1373,5 +1380,5 @@ if(query.has('lesson')){const l=LESSONS.find(m=>String(m.lesson)===query.get('le
 if(menuFirst)openMainMenu();
 // Under the menu the rest of the world is built a piece a frame (world.finish); a flight straight from the URL needs it all now.
 if(!menuState.open)world.finish();
-Object.assign(window.aeronaut,{replay:{open:openReplay,close:()=>replay.close(),active:()=>replay.active,camera:id=>replay.setCamera(id),seek:t=>replay.seek(t),play:on=>replay.setPlaying(on),duration:()=>recorder.duration,time:()=>replay.time},openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),dropOnMap:(x,z,heading)=>worldMap.dropAt(x,z,heading),missionOnMap:id=>worldMap.showMission(id),mapLayer:(name,on)=>worldMap.layer(name,on),mapMode:()=>worldMap.mode(),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
+Object.assign(window.aeronaut,{showroom:{open:id=>{if(menuState.open)showroom.open(id);return showroom.isOpen();},select:id=>showroom.select(id),close:()=>showroom.close(),photographed:()=>showroom.photographed()},replay:{open:openReplay,close:()=>replay.close(),active:()=>replay.active,camera:id=>replay.setCamera(id),seek:t=>replay.seek(t),play:on=>replay.setPlaying(on),duration:()=>recorder.duration,time:()=>replay.time},openWorldMap:()=>{if(menuState.open)worldMap.open();return worldMap.isOpen();},worldMap:()=>worldMap.isOpen()&&{view:worldMap.view()},selectOnMap:(id,runway)=>worldMap.select(id,runway),dropOnMap:(x,z,heading)=>worldMap.dropAt(x,z,heading),missionOnMap:id=>worldMap.showMission(id),mapLayer:(name,on)=>worldMap.layer(name,on),mapMode:()=>worldMap.mode(),openMenu:openMainMenu,closeMenu:closeMainMenu,menuOpen:()=>menuState.open,menuShot:i=>{if(i!==undefined){menuState.shot=i;menuState.shotStart=frameTime;sceneDirty=true;}return MENU_SHOTS[menuState.shot].id;}});
 $('pause-menu').onclick=()=>openMainMenu();document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();openMainMenu();});

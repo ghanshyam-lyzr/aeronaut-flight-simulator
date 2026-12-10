@@ -41,7 +41,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /**
  * Builds the menu into `root` and returns { open, close, refresh, isOpen }. `api` supplies state and actions:
  * fleet, aircraft(), airport(), units(), flights(), records(), formatTime(t), selectAircraft(id), takeOff(), airStart(),
- * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), catalog() ({ count, kinds }) and missions() for the mission catalog,
+ * mission(kind), settings(), log(), explore(); optionally worldMap() (the airfield pill and M open it instead of Explore), showroom() (the Showroom item), catalog() ({ count, kinds }) and missions() for the mission catalog,
  * and career() ({ name, rank, balance, points, ratings, ratingsTotal, owned, fleetSize, missions, missionsTotal }) with careerScreen(),
  * and daily() ({ title, mission, kind, aircraft, best, stars, streak }) with dailyStart().
  */
@@ -51,7 +51,7 @@ export function createMainMenu(root, api) {
   <div class="menu-fade" id="menu-fade" aria-hidden="true"></div>
   <header class="menu-brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="m6 29 13-22h4L12 29H6Zm13 0 9-15 8 15H19Z" fill="currentColor"/></svg><span>AERONAUT</span></header>
   <div class="menu-main">
-    <p class="menu-kicker" id="menu-kicker"></p>
+    <div class="menu-kicker-row"><p class="menu-kicker" id="menu-kicker"></p><button class="menu-showroom" id="menu-showroom" title="Showroom (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Showroom <b id="menu-showroom-count"></b></button></div>
     <div class="menu-aircraft">
       <button class="menu-arrow" id="menu-prev" aria-label="Previous aircraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
       <h1 id="menu-aircraft-name"></h1>
@@ -69,7 +69,7 @@ export function createMainMenu(root, api) {
     </nav>
   </div>
   <aside class="menu-panel" id="menu-panel" hidden><button class="menu-panel-close" id="menu-panel-close" aria-label="Close panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="menu-panel-body"></div></aside>
-  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>World map</em></button><button id="menu-weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="menu-weather-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · M world map · Enter to fly</span></footer>
+  <footer class="menu-foot"><button id="menu-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg><span id="menu-airport-label"></span><em>World map</em></button><button id="menu-weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span id="menu-weather-label"></span><em>Change</em></button><span class="menu-hint">← → aircraft · S showroom · M world map · Enter to fly</span></footer>
 </section>`;
   const $ = id => root.querySelector(`#${id}`), menu = $('main-menu');
   let panel = null;
@@ -78,6 +78,7 @@ export function createMainMenu(root, api) {
     const t = api.aircraft(), a = api.airport(), u = api.units();
     $('menu-kicker').textContent = `${familyLabel(t)} · ${t.type}`;
     $('menu-aircraft-name').textContent = t.name;
+    $('menu-showroom-count').textContent = Object.keys(api.fleet).length;
     $('menu-choice').textContent = t.choice;
     $('menu-specs').innerHTML = aircraftSpecs(t, u).map(s => `<div><dt>${s.label}</dt><dd>${esc(s.value)}${s.unit ? `<small>${s.unit}</small>` : ''}</dd></div>`).join('');
     $('menu-takeoff-detail').textContent = `Take off from ${a.name} · runway ${a.runway}`;
@@ -125,6 +126,7 @@ export function createMainMenu(root, api) {
   $('menu-takeoff').onclick = () => api.takeOff();
   $('menu-air').onclick = () => api.airStart();
   $('menu-settings').onclick = () => api.settings();
+  $('menu-showroom').onclick = () => api.showroom ? api.showroom() : api.explore();
   if (api.school) $('menu-school').onclick = () => api.openSchool();
   const worldMap = () => api.worldMap ? api.worldMap() : api.explore();
   $('menu-airport').onclick = worldMap;
@@ -135,6 +137,7 @@ export function createMainMenu(root, api) {
     if (e.target.closest('.menu-panel')) { if (e.key === 'Escape') { e.preventDefault(); hidePanel(); } return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
     else if ((e.key === 'm' || e.key === 'M') && !e.repeat) { e.preventDefault(); worldMap(); }
+    else if ((e.key === 's' || e.key === 'S') && !e.repeat && api.showroom) { e.preventDefault(); api.showroom(); }
   });
 
   return {
@@ -149,6 +152,7 @@ export function createMainMenu(root, api) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { step(e.key === 'ArrowLeft' ? -1 : 1); return true; }
       if (e.key === 'Enter') { api.takeOff(); return true; }
       if (e.key === 'm' || e.key === 'M') { worldMap(); return true; }
+      if ((e.key === 's' || e.key === 'S') && api.showroom) { api.showroom(); return true; }
       if (e.key === 'Escape' && panel) { hidePanel(); return true; }
       return false;
     },

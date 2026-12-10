@@ -265,3 +265,18 @@ The last five minutes of flying are always recorded (`src/flight-recorder.js`: 1
   - drag to look; W A S D to fly; Q E for down and up; Shift for faster (35 → 160 m/s); scroll to glide; Shift + scroll for the lens;
   - kept within 3 km of the aircraft and above the ground;
   - the Distance slider hides and the hint names the keys.
+
+## Aircraft showroom
+A "Showroom 28" pill at the end of the menu's kicker line, or S, opens the showroom (`src/showroom.js`, `src/showroom.css`, data in `src/showroom-data.js`): the fleet in a studio.
+- **The studio.** A soft radial backdrop (graphite fading to near-black). The selected aircraft stands on a polished floor that fades into the backdrop, with a contact shadow. It is lit by a room environment and a warm key light, turns slowly by itself, and can be dragged to turn or scrolled to look closer. The camera centres it in the space the panels leave, sized from its bounding sphere.
+- **The card** (left, frosted):
+  - the family in chartreuse, and a tag: "In your hangar" (chartreuse) or "₣ price to buy";
+  - the name in DM Sans 40, the type and registration in Barlow Condensed, and the aircraft's line;
+  - four specs with bars against the fleet: cruise and top speed in chartreuse (more is better), stall speed and runway needed in pale blue (less is better). Rotorcraft read Hover, None and Vertical.
+- **Livery swatches** on the card: round conic chips of each preset's three colours, ringed chartreuse when worn. Choosing one saves it for that aircraft and repaints the turntable, its photo and, if it is the selected aircraft, the hangar.
+- **Actions** on the card: ivory "Fly this aircraft" (Enter; free flight, with a note on whether missions pay) and "Paint Hangar".
+- **The fleet** (right, frosted; a bottom strip on phones):
+  - filter chips with counts (All, Jets, Props, Rotorcraft, Aerobatic, In my hangar);
+  - a two-column grid of studio photographs, each rendered once by a second small renderer at a three-quarter angle, with a spinner until it is ready;
+  - each card has the name and type, and a price or "In hangar" tag.
+  - Arrow keys step through the grid; Esc returns to the hangar.

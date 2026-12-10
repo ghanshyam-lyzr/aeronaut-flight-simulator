@@ -1,0 +1,223 @@
+// The aircraft showroom: the whole fleet as studio photographs in a filterable grid, the chosen aircraft large on a
+// turntable in a softly lit studio (drag to turn it, scroll to come closer), its specs as bars against the fleet,
+// its liveries, and whether the career owns it. Two small WebGL renderers of its own: one for the turntable, one that
+// photographs each aircraft once for the grid. It draws only while open. Data in src/showroom-data.js.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import './showroom.css';
+import { showroomEntries, showroomFilters, filterEntries, studioFraming } from './showroom-data.js';
+import { AIRCRAFT_THEME_PRESETS, normalizeAircraftTheme } from './aircraft-themes.js';
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// A still, gear-down, rotors-at-rest state for models that read one when they pose.
+const POSE = () => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(), gearDown: true, flaps: 0, grounded: true,
+  speed: 0, airspeed: 0, throttle: .3, spool: .3, time: 0, bank: 0, pitch: 0, heading: 0, rotorSpeed: .4, bodyRates: { pitch: 0, roll: 0, yaw: 0 }, verticalSpeed: 0 });
+
+/** A studio: environment lighting, a key light, a soft floor and a contact shadow, for `renderer`. */
+function studio(renderer) {
+  const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer), env = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+  scene.environment = env; pmrem.dispose();
+  const key = new THREE.DirectionalLight(0xfff4e6, 1.6); key.position.set(-6, 10, 7); scene.add(key, new THREE.HemisphereLight(0xdde8f0, 0x2a2f35, .5));
+  const glow = document.createElement('canvas'); glow.width = glow.height = 256;
+  const g = glow.getContext('2d'), grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(0,0,0,.55)'); grad.addColorStop(.55, 'rgba(0,0,0,.18)'); grad.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  const shadowTexture = new THREE.CanvasTexture(glow), shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = .01; scene.add(shadow);
+  // A polished floor that fades into the backdrop at its edge, so no horizon line shows.
+  const fade = document.createElement('canvas'); fade.width = fade.height = 256;
+  const f = fade.getContext('2d'), ramp = f.createRadialGradient(128, 128, 0, 128, 128, 128);
+  ramp.addColorStop(0, '#fff'); ramp.addColorStop(.45, '#bbb'); ramp.addColorStop(1, '#000'); f.fillStyle = ramp; f.fillRect(0, 0, 256, 256);
+  const fadeTexture = new THREE.CanvasTexture(fade);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshStandardMaterial({ color: 0x2b3138, roughness: .32, metalness: .25, transparent: true, alphaMap: fadeTexture, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  return { scene, shadow, floor, dispose() { env.dispose(); shadowTexture.dispose(); fadeTexture.dispose(); shadow.geometry.dispose(); shadow.material.dispose(); floor.geometry.dispose(); floor.material.dispose(); } };
+}
+
+/** Build an aircraft for the studio: posed, painted, standing on the floor. Returns { model, radius }. */
+function buildModel(api, id) {
+  const model = api.create(id);
+  try { model.paint?.apply(api.theme(id)); } catch { /* factory paint */ }
+  try { model.update?.(0, .3, POSE()); } catch { /* some models pose without a state */ }
+  const box = new THREE.Box3().setFromObject(model.group), sphere = box.getBoundingSphere(new THREE.Sphere());
+  model.group.position.y = -box.min.y; model.group.position.x = -sphere.center.x; model.group.position.z = -sphere.center.z;
+  return { model, radius: Math.max(2, sphere.radius), height: box.max.y - box.min.y };
+}
+function disposeModel(model) {
+  if (!model) return;
+  model.group.removeFromParent();
+  if (model.dispose) { model.dispose(); return; }
+  model.group.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.dispose?.(); });
+}
+
+/**
+ * Builds the showroom into `root`. `api`: fleet, create(id) (createAircraft), theme(id) / saveTheme(id, theme),
+ * career(), units(), current() (the selected aircraft's id), choose(id) (fly it), paint(id) (open the Paint Hangar
+ * for it), closed(). Returns { open(id), close(), isOpen(), select(id) }.
+ */
+export function createShowroom(root, api) {
+  const el = document.createElement('section');
+  el.className = 'showroom'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Aircraft showroom');
+  el.innerHTML = `<canvas class="sr-stage" id="sr-stage"></canvas>
+    <header class="sr-head"><button class="sr-back" id="sr-back">${icon('<path d="m15 5-7 7 7 7"/>')}<span>Hangar</span></button><div><p class="sr-kicker">Showroom</p><h1 id="sr-count">The fleet</h1></div></header>
+    <div class="sr-detail" id="sr-detail" aria-live="polite">
+      <p class="sr-family" id="sr-family"></p><h2 id="sr-name"></h2><p class="sr-type" id="sr-type"></p>
+      <p class="sr-choice" id="sr-choice"></p>
+      <dl class="sr-specs" id="sr-specs"></dl>
+      <h3>Livery</h3><div class="sr-liveries" id="sr-liveries" role="radiogroup" aria-label="Livery"></div>
+      <div class="sr-actions"><button class="sr-fly" id="sr-fly"><span><strong>Fly this aircraft</strong><small id="sr-fly-note"></small></span><kbd>Enter</kbd></button><button class="sr-paint" id="sr-paint">${icon('<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 9 15l.2-3Z"/><path d="M8 16c-2.5 0-4 1.5-4 4 2 0 4-.5 5-2"/>')}Paint Hangar</button></div>
+    </div>
+    <p class="sr-hint" id="sr-hint">Drag to turn · scroll to look closer</p>
+    <aside class="sr-roster" aria-label="Fleet">
+      <div class="sr-filters" id="sr-filters" role="radiogroup" aria-label="Filter the fleet"></div>
+      <div class="sr-grid" id="sr-grid" role="listbox" aria-label="Aircraft"></div>
+    </aside>`;
+  root.append(el);
+  const $ = id => el.querySelector(`#${id}`);
+  let open = false, entries = [], filter = 'all', selected = null, frame = 0, spin = { yaw: .9, pitch: 0, zoom: 1, drag: null, idle: 0 }, last = 0;
+
+  // ---- The turntable ---------------------------------------------------------------------------------------------
+  let renderer = null, set = null, camera = null, current = null;
+  function ensureRenderer() {
+    if (renderer) return true;
+    try { renderer = new THREE.WebGLRenderer({ canvas: $('sr-stage'), antialias: true, alpha: true }); } catch { return false; }
+    renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+    set = studio(renderer); camera = new THREE.PerspectiveCamera(30, 1, .1, 5000);
+    return true;
+  }
+  function show(id) {
+    if (!ensureRenderer()) return;
+    if (current) { disposeModel(current.model); current = null; }
+    current = buildModel(api, id); set.scene.add(current.model.group);
+    const r = current.radius; set.shadow.scale.set(r * 2.6, r * 2.6, 1); set.floor.scale.setScalar(r * 7);
+    spin.zoom = 1; frameLoop();
+  }
+  function frameLoop() {
+    cancelAnimationFrame(frame);
+    if (!open || !current) return;
+    const now = performance.now() / 1000, dt = Math.min(.1, now - (last || now)); last = now;
+    const c = $('sr-stage'), w = c.clientWidth, h = c.clientHeight;
+    if (w && h) {
+      const ratio = Math.min(devicePixelRatio || 1, 1.5);
+      if (c.width !== Math.round(w * ratio) || c.height !== Math.round(h * ratio)) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); }
+      // The aircraft stands left of the detail panel on wide screens, above it on phones.
+      const phone = w < 700, f = studioFraming(current.radius, w / h), d = f.distance * spin.zoom;
+      if (!spin.drag && !reducedMotion() && (spin.idle += dt) > 1.2) spin.yaw += dt * .22;
+      camera.fov = f.fov; camera.aspect = w / h;
+      // Centre the aircraft in the space the panels leave: between the card (left) and the roster (right) on wide
+      // screens, above the card on phones.
+      const card = $('sr-detail').getBoundingClientRect(), roster = el.querySelector('.sr-roster').getBoundingClientRect();
+      const freeX = phone ? w / 2 : (card.right + roster.left) / 2, freeY = phone ? card.top * .5 : h * .46;
+      camera.setViewOffset(w, h, w / 2 - freeX, h / 2 - freeY, w, h); camera.updateProjectionMatrix();
+      const e = f.elevation + spin.pitch, y = current.height * .45;
+      camera.position.set(Math.sin(spin.yaw) * Math.cos(e) * d, y + Math.sin(e) * d, Math.cos(spin.yaw) * Math.cos(e) * d);
+      camera.lookAt(0, y, 0);
+      renderer.render(set.scene, camera);
+    }
+    if (!reducedMotion() || spin.drag) frame = requestAnimationFrame(frameLoop);
+  }
+  const stage = $('sr-stage');
+  stage.addEventListener('pointerdown', e => { spin.drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture?.(e.pointerId); frameLoop(); });
+  stage.addEventListener('pointermove', e => {
+    if (!spin.drag) return;
+    spin.yaw -= (e.clientX - spin.drag.x) * .008; spin.pitch = Math.max(-.15, Math.min(1.1, spin.pitch + (e.clientY - spin.drag.y) * .005));
+    spin.drag = { x: e.clientX, y: e.clientY }; spin.idle = 0;
+  });
+  const endDrag = () => { spin.drag = null; spin.idle = 0; };
+  stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('wheel', e => { e.preventDefault(); spin.zoom = Math.max(.45, Math.min(1.6, spin.zoom * Math.exp(e.deltaY * .001))); spin.idle = 0; frameLoop(); }, { passive: false });
+
+  // ---- Photographs for the grid -------------------------------------------------------------------------------------
+  const photos = new Map();
+  let photoRenderer = null, photoSet = null, photoQueue = [], photoTimer = 0;
+  function photograph(id) {
+    if (!photoRenderer) {
+      try { photoRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return null; }
+      photoRenderer.setSize(320, 200, false); photoRenderer.setPixelRatio(1); photoRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      photoRenderer.toneMapping = THREE.ACESFilmicToneMapping; photoRenderer.toneMappingExposure = 1.1; photoSet = studio(photoRenderer); photoSet.floor.visible = false;
+    }
+    const built = buildModel(api, id), r = built.radius, cam = new THREE.PerspectiveCamera(28, 1.6, .1, 5000), d = r / Math.sin(14 * Math.PI / 180) * .58, yaw = .75, e = .2;
+    photoSet.scene.add(built.model.group); photoSet.shadow.scale.set(r * 2.6, r * 2.6, 1);
+    cam.position.set(Math.sin(yaw) * Math.cos(e) * d, built.height * .45 + Math.sin(e) * d, Math.cos(yaw) * Math.cos(e) * d); cam.lookAt(0, built.height * .45, 0);
+    photoRenderer.render(photoSet.scene, cam);
+    const url = photoRenderer.domElement.toDataURL('image/webp', .85);
+    disposeModel(built.model);
+    return url;
+  }
+  function queuePhotos(ids) {
+    photoQueue = ids.filter(id => !photos.has(id)); clearTimeout(photoTimer);
+    const next = () => {
+      if (!open || !photoQueue.length) return;
+      const id = photoQueue.shift(), url = photograph(id);
+      if (url) { photos.set(id, url); const img = el.querySelector(`[data-aircraft="${id}"] img`); if (img) { img.src = url; img.closest('button').classList.add('photographed'); } }
+      photoTimer = setTimeout(next, 30);
+    };
+    photoTimer = setTimeout(next, 200);
+  }
+
+  // ---- Roster and detail -----------------------------------------------------------------------------------------
+  function renderFilters() {
+    $('sr-filters').innerHTML = showroomFilters(api.fleet).map(f => `<button role="radio" data-filter="${f.id}" aria-checked="${f.id === filter}">${esc(f.label)}${f.count === null ? '' : ` <small>${f.count}</small>`}</button>`).join('');
+    $('sr-filters').querySelectorAll('button').forEach(b => { b.onclick = () => { filter = b.dataset.filter; renderFilters(); renderGrid(); }; });
+  }
+  function renderGrid() {
+    const list = filterEntries(entries, api.fleet, filter);
+    $('sr-grid').innerHTML = list.map(e => `<button role="option" data-aircraft="${e.id}" aria-selected="${e.id === selected}" class="${photos.has(e.id) ? 'photographed' : ''}">
+      <img alt="" src="${photos.get(e.id) ?? 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}"><span class="sr-card-text"><strong>${esc(e.name)}</strong><small>${esc(e.type)}</small></span>
+      <span class="sr-tag ${e.owned ? 'owned' : ''}">${e.owned ? 'In hangar' : esc(e.priceText)}</span></button>`).join('') || '<p class="sr-empty">No aircraft here yet: missions earn the money to buy them.</p>';
+    $('sr-grid').querySelectorAll('[data-aircraft]').forEach(b => { b.onclick = () => select(b.dataset.aircraft); });
+    queuePhotos(list.map(e => e.id));
+  }
+  function select(id) {
+    const e = entries.find(x => x.id === id) ?? entries[0]; selected = e.id;
+    el.querySelectorAll('[data-aircraft]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.aircraft === e.id)));
+    $('sr-family').innerHTML = `${esc(e.familyName)} <span class="sr-tag ${e.owned ? 'owned' : ''}">${e.owned ? 'In your hangar' : e.price === 0 ? 'Starter' : `${esc(e.priceText)} to buy`}</span>`;
+    $('sr-name').textContent = e.name; $('sr-type').textContent = `${e.type} · ${e.registration}`; $('sr-choice').textContent = e.choice;
+    $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('');
+    renderLiveries();
+    $('sr-fly-note').textContent = e.owned || e.price === 0 ? 'Free flight, and missions pay in it' : 'Free flight · missions pay once it is in your hangar';
+    $('sr-count').textContent = e.name;
+    show(e.id);
+    el.querySelector(`[data-aircraft="${e.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+  function renderLiveries() {
+    const theme = normalizeAircraftTheme(api.theme(selected)), all = [...AIRCRAFT_THEME_PRESETS, ...(theme.preset === 'custom' ? [{ id: 'custom', label: 'Custom', colors: theme.colors }] : [])];
+    $('sr-liveries').innerHTML = all.map(p => `<button role="radio" data-livery="${p.id}" aria-checked="${p.id === theme.preset}" title="${esc(p.label)}"><i style="${p.colors ? `--a:${p.colors.body};--b:${p.colors.accent};--c:${p.colors.stripe}` : ''}" class="${p.colors ? '' : 'factory'}"></i><span>${esc(p.label)}</span></button>`).join('');
+    $('sr-liveries').querySelectorAll('button').forEach(b => { b.onclick = () => {
+      const theme = b.dataset.livery === 'custom' ? normalizeAircraftTheme(api.theme(selected)) : normalizeAircraftTheme(b.dataset.livery);
+      api.saveTheme(selected, theme); photos.delete(selected); renderLiveries(); show(selected);
+      const img = el.querySelector(`[data-aircraft="${selected}"] img`); if (img) { const url = photograph(selected); if (url) { photos.set(selected, url); img.src = url; } }
+    }; });
+  }
+
+  $('sr-back').onclick = () => close();
+  $('sr-fly').onclick = () => { const id = selected; close(false); api.choose(id); };
+  $('sr-paint').onclick = () => { const id = selected; close(false); api.paint(id); };
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('sr-fly').click(); return; }
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('.sr-grid, .sr-stage, .showroom')) {
+      const list = filterEntries(entries, api.fleet, filter), i = list.findIndex(x => x.id === selected), step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+      if (!list.length) return; e.preventDefault(); select(list[(i + step + list.length) % list.length].id); el.querySelector(`[data-aircraft="${selected}"]`)?.focus({ preventScroll: true });
+    }
+  });
+
+  function close(notify = true) {
+    if (!open) return;
+    open = false; el.hidden = true; cancelAnimationFrame(frame); clearTimeout(photoTimer);
+    if (current) { disposeModel(current.model); current = null; }
+    if (notify) api.closed?.();
+  }
+  return {
+    open(id) {
+      if (open) return;
+      open = true; el.hidden = false; entries = showroomEntries(api.fleet, api.career(), api.units()); last = 0;
+      renderFilters(); renderGrid(); select(id ?? api.current());
+      el.querySelector(`[data-aircraft="${selected}"]`)?.focus({ preventScroll: true });
+    },
+    close, isOpen: () => open, select: id => { if (open) select(id); },
+    photographed: () => photos.size,
+  };
+}
