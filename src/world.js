@@ -2675,7 +2675,9 @@ export function createWorld(scene, renderer, workers = null) {
     scene.traverse(o => { if (o.isInstancedMesh && o.material?.userData?.windows && o.geometry.attributes.facade) walls.push(o); });
     const windows = buildingLights(walls), near = litPlaces(windows.positions);
     const streets = streetLights(chartRoads().roads.map(r => r.points), near, surfaceHeight);
-    nightLights = createNightLights(scene, { positions: [...windows.positions, ...streets.positions], tints: [...windows.tints, ...streets.tints], sizes: [...windows.sizes, ...streets.sizes] }, LIT);
+    // Argent 2000's floodlit runs and lift stations light up with the towns (ski.js).
+    const pistes = ski.userData.lights;
+    nightLights = createNightLights(scene, { positions: [...windows.positions, ...streets.positions, ...pistes.positions], tints: [...windows.tints, ...streets.tints, ...pistes.tints], sizes: [...windows.sizes, ...streets.sizes, ...pistes.sizes] }, LIT);
     nightLights.update();
   }
   let weather = 'clear', quality = 'high', hours = null, environmentKey = null, skyState = null;

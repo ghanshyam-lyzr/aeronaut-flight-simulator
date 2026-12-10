@@ -50,3 +50,23 @@ test('two pistes run down from each lift\'s top to the village, cleared of trees
   }
   assert.ok(!onPiste(0, 0) && !onPiste(bx + 2000, bz + 2000));
 });
+
+test('a ski jump stands on the slope above the village, its inrun clear of the hill, falling steeply to the takeoff', async () => {
+  const { skiJump } = await import('../src/ski.js');
+  const { drawnHeight } = await import('../src/rivers.js');
+  const j = skiJump(), drop = j.start.y - j.takeoff.y;
+  assert.ok(drop > 60 && drop < 130, `${drop}`);
+  for (const p of j.inrun) assert.ok(p.y > Math.max(groundHeight(p.x, p.z), drawnHeight(p.x, p.z)) + 2, 'trestled above the slope');
+  // The landing hill runs on down towards the village.
+  const end = j.hill.at(-1);
+  assert.ok(Math.hypot(end.x - bx, end.z - bz) < Math.hypot(j.takeoff.x - bx, j.takeoff.z - bz));
+  assert.ok(groundHeight(j.hill[0].x, j.hill[0].z) > groundHeight(end.x, end.z));
+});
+
+test('the floodlit runs and the lift stations give the night lights their lamps', async () => {
+  const { skiLights } = await import('../src/ski.js');
+  const { positions, tints, sizes } = skiLights(), n = positions.length / 3;
+  assert.ok(n > 30);
+  assert.equal(tints.length, n * 3); assert.equal(sizes.length, n);
+  for (let i = 0; i < n; i++) assert.ok(Math.hypot(positions[i * 3] - bx, positions[i * 3 + 2] - bz) < 2600);
+});

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, hash } from './terrain.js';
 import { cableRoute, gondolaPositions } from './landmarks.js';
 import { drawnHeight } from './rivers.js';
+import { LIT } from './lighting.js';
 
 export const RESORT = Object.freeze({
   name: 'Argent 2000',
@@ -24,6 +25,10 @@ export const RESORT = Object.freeze({
   cable: Object.freeze({ station: 7, sag: .012, clearance: 9, pylon: 13, maxSpan: 210, hang: 2.6, gauge: 5, cabins: 70, speed: 2.4 }),
   piste: Object.freeze({ width: 46, step: 10, across: 5, lift: .15, arrive: 90 }),
   village: Object.freeze({ chalets: 60, radius: [60, 320], hotels: 2 }),
+  // The ski jump on the slope above the village: its inrun's start (the hill's top) and the way it faces.
+  jump: Object.freeze({ top: [-5600, -5670], tower: 26, inrun: 105, landing: 130, outrun: 70, width: 5, hill: 34 }),
+  // Floodlights along the two blue runs for night skiing, and lamps at the lift stations.
+  lights: Object.freeze({ spacing: 55, height: 9, pistes: [1, 7] }),
 });
 
 /** A lift's bottom station: a little way out from the village towards its top, so the four do not stand together. */
@@ -85,12 +90,12 @@ export function onPiste(x, z) {
 }
 
 /** A piste's snow: RESORT.piste.across vertices a step, each on the drawn ground, its colour's alpha fading at the edges. */
-export function pisteGeometry(path) {
+export function pisteGeometry(path, width = RESORT.piste.width) {
   const P = RESORT.piste, positions = [], colors = [], index = [], n = P.across - 1, cache = new Map();
   path.forEach((p, i) => {
     const q = path[Math.min(path.length - 1, i + 1)], o = path[Math.max(0, i - 1)], tx = q.x - o.x, tz = q.z - o.z, t = Math.hypot(tx, tz) || 1;
     // Wider where the run is wide open, narrower in the woods: a slow wobble.
-    const w = P.width / 2 * (.85 + .3 * Math.sin(i * .05 + p.x * .01));
+    const w = width / 2 * (.85 + .3 * Math.sin(i * .05 + p.x * .01));
     for (let k = 0; k < P.across; k++) {
       const s = (k / n * 2 - 1) * w, x = p.x - tz / t * s, z = p.z + tx / t * s;
       positions.push(x, drawnHeight(x, z, cache) + P.lift, z);
@@ -124,6 +129,44 @@ export function skiVillage() {
   return out;
 }
 
+/**
+ * The ski jump: { start, takeoff, judges } points ({ x, y, z, ground }), the inrun's
+ * trestle points, and the snow path of its landing hill and outrun, down the slope
+ * from RESORT.jump.top towards the village.
+ */
+export function skiJump() {
+  const J = RESORT.jump, [tx, tz] = J.top, [bx, bz] = RESORT.base, d = Math.hypot(bx - tx, bz - tz), ux = (bx - tx) / d, uz = (bz - tz) / d;
+  // On the drawn ground where that stands higher than the true ground, so no part is buried in the coarse slope.
+  const point = (along, lift) => { const x = tx + ux * along, z = tz + uz * along, ground = Math.max(groundHeight(x, z), drawnHeight(x, z)); return { x, y: ground + lift, z, ground }; };
+  const start = point(0, J.tower), takeoff = point(J.inrun, 3.5);
+  const inrun = Array.from({ length: 9 }, (_, k) => { const p = point(J.inrun * (k + 1) / 10, 0); return { ...p, y: start.y + (takeoff.y - start.y) * (k + 1) / 10 }; });
+  const hill = [];
+  for (let a = J.inrun + 4; a <= J.inrun + J.landing + J.outrun; a += 8) hill.push({ x: tx + ux * a, z: tz + uz * a });
+  // The judges' tower beside the landing hill, a third of the way down.
+  const judges = { ...point(J.inrun + J.landing * .35, 0) };
+  judges.x += -uz * 32; judges.z += ux * 32; judges.ground = Math.max(groundHeight(judges.x, judges.z), drawnHeight(judges.x, judges.z));
+  return { start, takeoff, inrun, hill, judges };
+}
+
+/** Night lights: { positions, tints, sizes } for night-lights.js: floodlights along the blue runs and lamps at the lift stations. */
+export function skiLights() {
+  const L = RESORT.lights, positions = [], tints = [], sizes = [], pistes = skiPistes();
+  for (const index of L.pistes) {
+    const path = pistes[index].path;
+    let since = L.spacing;
+    for (let i = 1; i < path.length; i++) {
+      since += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+      if (since < L.spacing) continue;
+      since = 0;
+      const tx = path[i].x - path[i - 1].x, tz = path[i].z - path[i - 1].z, t = Math.hypot(tx, tz) || 1, side = i % 2 ? 1 : -1, off = RESORT.piste.width / 2 + 3;
+      const x = path[i].x - tz / t * off * side, z = path[i].z + tx / t * off * side;
+      positions.push(x, drawnHeight(x, z) + L.height, z); tints.push(.95, .97, 1); sizes.push(8);
+    }
+  }
+  for (const { route } of skiLifts()) for (const p of [route.supports[0], route.supports.at(-1)]) { positions.push(p.x, p.ground + 8, p.z); tints.push(1, .85, .6); sizes.push(4); }
+  return { positions, tints, sizes };
+}
+
 /** A gable roof over a unit box (1 by 1 in plan, from y 0 up to 1), its ridge along x, its eaves overhanging. */
 function roofGeometry() {
   const e = .14, shape = new THREE.Shape([new THREE.Vector2(-.5 - e, 0), new THREE.Vector2(.5 + e, 0), new THREE.Vector2(0, .55)]);
@@ -141,14 +184,24 @@ export function buildSkiResort() {
   const dummy = new THREE.Object3D(), color = new THREE.Color();
   // The pistes.
   const snow = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: .75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
-  const pistes = new THREE.Mesh(mergeGeometries(skiPistes().map(p => pisteGeometry(p.path))), snow); pistes.name = 'pistes'; pistes.renderOrder = 1;
-  group.add(pistes);
+  const all = skiPistes(), floodlit = RESORT.lights.pistes;
+  const pistes = new THREE.Mesh(mergeGeometries(all.filter((_, i) => !floodlit.includes(i)).map(p => pisteGeometry(p.path))), snow); pistes.name = 'pistes'; pistes.renderOrder = 1;
+  // The floodlit runs glow under their lamps after dark (LIT: lighting.js, 0 by day, 1 at night).
+  const lit = snow.clone(); lit.emissive.set(0xdde6ff);
+  const night = new THREE.Mesh(mergeGeometries(floodlit.map(i => pisteGeometry(all[i].path))), lit); night.name = 'floodlit pistes'; night.renderOrder = 1;
+  night.onBeforeRender = () => { lit.emissiveIntensity = LIT.value * .75; };
+  group.add(pistes, night);
   // The village: timber chalets on stone plinths under snowy roofs, and two big hotels; a restaurant at each lift's top.
   const houses = [...skiVillage(), ...RESORT.lifts.map((l, i) => {
     const [x, z] = l.to, d = Math.hypot(x - RESORT.base[0], z - RESORT.base[1]);
     return { x: x + (x - RESORT.base[0]) / d * 40, z: z + (z - RESORT.base[1]) / d * 40, w: 18, d: 11, h: 6, turn: i, tone: .5 };
   })];
-  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), new THREE.MeshStandardMaterial({ roughness: .85 }), houses.length);
+  const bodyMaterial = new THREE.MeshStandardMaterial({ roughness: .85 });
+  // Lit windows at night: night-lights.js lights the instanced boxes marked as having windows (facade, unused by day here).
+  bodyMaterial.userData.windows = true;
+  const bodyGeometry = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+  bodyGeometry.setAttribute('facade', new THREE.InstancedBufferAttribute(new Float32Array(houses.length * 3), 3));
+  const body = new THREE.InstancedMesh(bodyGeometry, bodyMaterial, houses.length);
   const roof = new THREE.InstancedMesh(roofGeometry(), new THREE.MeshStandardMaterial({ roughness: .7 }), houses.length);
   houses.forEach((c, i) => {
     // On a slope a chalet stands on its lowest corner, its stone plinth going into the hill.
@@ -164,6 +217,32 @@ export function buildSkiResort() {
     roof.setMatrixAt(i, dummy.matrix); roof.setColorAt(i, color.setRGB(.9, .92, .95));
   });
   group.add(body, roof);
+  // The ski jump: start tower, inrun on its trestles, takeoff and judges' tower; its landing hill and outrun in snow.
+  const jump = skiJump(), J = RESORT.jump, concrete = [], snowHill = [];
+  const beam = (a, b, w, h, list = concrete) => {
+    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), g = new THREE.BoxGeometry(w, h, len);
+    dummy.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); dummy.scale.set(1, 1, 1); dummy.lookAt(b.x, b.y, b.z); dummy.updateMatrix();
+    list.push(g.applyMatrix4(dummy.matrix).toNonIndexed());
+  };
+  beam(jump.start, jump.takeoff, J.width, .8);
+  for (const [k, p] of jump.inrun.entries()) if (k % 2 === 0) beam({ x: p.x, y: p.ground - 2, z: p.z }, { x: p.x, y: p.y - .4, z: p.z }, .9, .9);
+  beam({ x: jump.start.x, y: jump.start.ground - 2, z: jump.start.z }, { x: jump.start.x, y: jump.start.y + 6, z: jump.start.z }, 8, 8);
+  beam({ x: jump.judges.x, y: jump.judges.ground - 1, z: jump.judges.z }, { x: jump.judges.x, y: jump.judges.ground + 14, z: jump.judges.z }, 5, 6);
+  const tower = new THREE.Mesh(mergeGeometries(concrete.map(g => { g.deleteAttribute('uv'); return g; })), new THREE.MeshStandardMaterial({ color: 0x6f747c, roughness: .75, metalness: .2 }));
+  tower.name = 'ski jump'; group.add(tower);
+  const hill = new THREE.Mesh(pisteGeometry(jump.hill, J.hill), snow); hill.renderOrder = 1; group.add(hill);
+  // The snowpark at the foot of a blue run: kickers and rails.
+  const park = [], parkPath = skiPistes()[3].path, at = Math.max(2, parkPath.length - 22);
+  for (let k = 0; k < 6; k++) {
+    const p = parkPath[at + k * 3] ?? parkPath.at(-2), q = parkPath[Math.min(parkPath.length - 1, at + k * 3 + 1)], y = drawnHeight(p.x, p.z);
+    const kicker = k % 2 ? new THREE.BoxGeometry(.3, .6, 12).translate((k % 4 - 1.5) * 6, 1, 0) : new THREE.CylinderGeometry(0, 1, 1, 4, 1).scale(7, 2.6, 7).rotateY(Math.PI / 4).translate((k % 4 - 1.5) * 6, 1.1, 0);
+    dummy.position.set(p.x, y, p.z); dummy.scale.set(1, 1, 1); dummy.lookAt(q.x, y, q.z); dummy.updateMatrix();
+    park.push(kicker.applyMatrix4(dummy.matrix).toNonIndexed());
+  }
+  const parkMesh = new THREE.Mesh(mergeGeometries(park.map(g => { g.deleteAttribute('uv'); return g; })), new THREE.MeshStandardMaterial({ color: 0xf2f5f9, roughness: .7 }));
+  parkMesh.name = 'snowpark'; group.add(parkMesh);
+  // The lights for night-lights.js (world.js lights the resort with the towns).
+  group.userData.lights = skiLights();
   // The lifts: a station at each end, pylons, two cables, and the chairs going round.
   dummy.scale.set(1, 1, 1);
   const lifts = skiLifts(), C = RESORT.cable, metal = new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: .5, roughness: .45 });
