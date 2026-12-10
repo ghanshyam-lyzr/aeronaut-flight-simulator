@@ -35,6 +35,18 @@ export function pieceOf(p, frame) {
   return u < 0.33 ? 0 : 1;
 }
 
+/**
+ * How far (m) a point of piece `piece` lies from the cut that tore it off (0 on the tear): torn edges char first.
+ * Pieces 0–4 as pieceOf; at level 1 the nose and cabin are one fuselage (piece 1) torn only at the tail and wings.
+ */
+export function cutDistance(p, piece, frame, level = 2) {
+  const length = frame.z1 - frame.z0, u = (p.z - frame.z0) / length;
+  const wing = Math.abs(p.x) - (frame.width(Math.min(frame.z1, Math.max(frame.z0, p.z))) * 1.25 + 0.15);
+  const d = piece === 4 ? (u - 0.76) * length : piece === 0 ? (0.33 - u) * length : piece >= 2 ? wing
+    : Math.min((0.76 - u) * length, -wing, level >= 2 ? (u - 0.33) * length : Infinity);
+  return Math.max(0, d);
+}
+
 function profileFrame(root) {
   let owner = null;
   root.traverse(o => { if (!owner && o.userData?.fuselage) owner = o; });
@@ -47,6 +59,64 @@ function profileFrame(root) {
   box.applyMatrix4(inverse);
   const half = Math.max(0.3, 0.1 * Math.max(-box.min.x, box.max.x));
   return { owner: root, frame: { z0: box.min.z, z1: box.max.z, width: () => half } };
+}
+
+/** Scorch: the tear's charred band (m, at a 30 m airframe), its ragged extra, blotches spreading over `spread` s, burn (s). */
+export const SCORCH = Object.freeze({ edge: 0.8, ragged: 2.0, spread: 12, burn: 30 });
+
+const WRECK_FRAGMENT = /* glsl */`
+uniform vec4 wreckState;   // seconds since the crash, fire heat 0–1, scorch strength 0–1, airframe scale
+varying float vWreck;
+varying vec3 vWreckPos;
+float wreckHash(vec3 p) { p = fract(p * 0.3183099 + 0.1) * 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float wreckNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(wreckHash(i), wreckHash(i + vec3(1, 0, 0)), f.x), mix(wreckHash(i + vec3(0, 1, 0)), wreckHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(wreckHash(i + vec3(0, 0, 1)), wreckHash(i + vec3(1, 0, 1)), f.x), mix(wreckHash(i + vec3(0, 1, 1)), wreckHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// Charred along the ragged tear, then in blotches that spread over the wreck while it burns.
+float wreckChar() {
+  float n = wreckNoise(vWreckPos * 0.45), fine = wreckNoise(vWreckPos * 1.7);
+  float edge = 1.0 - smoothstep(0.0, (${SCORCH.edge.toFixed(2)} + ${SCORCH.ragged.toFixed(2)} * n) * wreckState.w, vWreck);
+  float spread = smoothstep(0.0, ${SCORCH.spread.toFixed(1)}, wreckState.x);
+  float blotch = smoothstep(0.68 - 0.12 * spread, 0.73 - 0.12 * spread, n * 0.75 + fine * 0.25) * spread;
+  return clamp(max(edge, blotch), 0.0, 1.0) * wreckState.z;
+}
+float wreckEmber(float charred) {
+  float e = smoothstep(0.8, 0.95, wreckNoise(vWreckPos * 2.5 + vec3(0.0, wreckState.x * 0.4, 0.0)));
+  return e * charred * wreckState.y * (0.75 + 0.25 * sin(wreckState.x * 8.0 + vWreckPos.x * 3.0));
+}
+`;
+const wreckApply = embers => /* glsl */`
+  float charred = wreckChar();
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.03, 0.027), charred * 0.94);
+  #ifdef STANDARD
+    roughnessFactor = mix(roughnessFactor, 1.0, charred);
+    metalnessFactor = mix(metalnessFactor, 0.0, charred);
+  #endif
+  ${embers ? 'totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * 3.5 * wreckEmber(charred);' : ''}`;
+// Soot takes the gloss off: no clearcoat where the paint has burnt.
+const WRECK_CLEARCOAT = '\n  #ifdef USE_CLEARCOAT\n    material.clearcoat *= 1.0 - charred;\n  #endif';
+
+/**
+ * A scorched copy of `original` for the wreck: same look (its own shader hooks, such as the livery, still run), charred
+ * by the `wreckState` uniform in `uniforms` and the pieces' `wreck` attribute (cutAirframe).
+ */
+export function wreckMaterial(original, uniforms) {
+  const saved = original.userData; original.userData = {};
+  const material = original.clone(); original.userData = saved;
+  const previous = Object.hasOwn(original, 'onBeforeCompile') ? original.onBeforeCompile : null, key = original.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    previous?.call(original, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = 'attribute float wreck;\nvarying float vWreck;\nvarying vec3 vWreckPos;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWreck = wreck; vWreckPos = position;');
+    const emissive = shader.fragmentShader.includes('#include <emissivemap_fragment>'), hook = emissive ? '#include <emissivemap_fragment>' : '#include <color_fragment>';
+    shader.fragmentShader = WRECK_FRAGMENT + shader.fragmentShader.replace(hook, hook + wreckApply(emissive))
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + (emissive ? WRECK_CLEARCOAT : ''));
+  };
+  material.customProgramCacheKey = () => `wreck|${key}`;
+  material.userData = { wreckOf: original };
+  return material;
 }
 
 const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
@@ -81,7 +151,11 @@ export function cutAirframe(model, level) {
         list.forEach((t, k) => out.set(src.array.subarray(t * 3 * size, (t + 1) * 3 * size), k * 3 * size));
         part.setAttribute(name, new THREE.BufferAttribute(out, size, src.normalized));
       }
-      const key = `${piece}|${o.material.uuid}|${names.join(',')}`;
+      // Distance from the tear, for the scorch shader (wreckMaterial).
+      const cut = new Float32Array(list.length * 3), at = part.attributes.position;
+      for (let i = 0; i < cut.length; i++) cut[i] = cutDistance(a.fromBufferAttribute(at, i).applyMatrix4(rootToOwner), piece, frame, level);
+      part.setAttribute('wreck', new THREE.BufferAttribute(cut, 1));
+      const key = `${piece}|${o.material.uuid}|${names.join(',')},wreck`;
       if (!buckets.has(key)) buckets.set(key, { piece, material: o.material, list: [] });
       buckets.get(key).list.push(part);
     }
@@ -114,7 +188,8 @@ export function cutAirframe(model, level) {
  * frame it crashes, flies the pieces and puts the aircraft back together when a new flight starts.
  */
 export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.random) {
-  let pieces = [], hidden = null, level = 0, armed = true;
+  let pieces = [], hidden = null, level = 0, armed = true, scorched = new Map(), onWater = false;
+  const uniforms = { wreckState: { value: new THREE.Vector4() } };
   const lastPosition = new THREE.Vector3(), velocity = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const q = new THREE.Quaternion(), spin = new THREE.Quaternion(), axis = new THREE.Vector3(), tmp = new THREE.Vector3();
   let tracking = false;
@@ -122,6 +197,8 @@ export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.r
 
   function clear() {
     for (const p of pieces) { scene.remove(p.group); for (const mesh of p.group.children) mesh.geometry.dispose(); }
+    for (const material of scorched.values()) material.dispose();
+    scorched = new Map();
     pieces = []; level = 0;
     if (hidden) { hidden.visible = true; hidden = null; }
   }
@@ -143,6 +220,15 @@ export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.r
       scene.add(piece.group);
       return { ...piece, velocity: v, spin: w, resting: false, time: 0 };
     });
+    // The wreck burns: every piece wears a scorched copy of its materials (one per original), charring as it burns.
+    for (const p of pieces) for (const mesh of p.group.children) {
+      if (!scorched.has(mesh.material)) scorched.set(mesh.material, wreckMaterial(mesh.material, uniforms));
+      mesh.material = scorched.get(mesh.material);
+    }
+    const at = model.group.position;
+    onWater = (heightAt(at.x, at.z) ?? 0) <= BREAKUP.water;
+    const box = new THREE.Box3().setFromObject(model.group);
+    uniforms.wreckState.value.set(0, onWater ? 0 : 1, onWater ? 0.45 : 1, THREE.MathUtils.clamp(box.getSize(tmp).length() / 40, 0.35, 1.6));
     hidden = model.group; hidden.visible = false;
   }
 
@@ -179,6 +265,8 @@ export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.r
     get level() { return level; },
     get pieces() { return pieces; },
     get active() { return pieces.length > 0; },
+    /** The scorch uniform: x seconds since the crash, y fire heat, z scorch strength, w airframe scale. */
+    get scorch() { return uniforms.wreckState.value; },
     /** Where the main wreckage (the cabin, or the fuselage) is, for the fire to follow; null while whole. */
     get centre() { return (pieces.find(p => p.name === 'cabin' || p.name === 'fuselage') ?? pieces[0])?.group.position ?? null; },
     /** Watches the flight; `model` is the aircraft being flown (its group is hidden while the wreck is out). */
@@ -193,6 +281,10 @@ export function createAirframeBreakup(scene, heightAt = () => 0, random = Math.r
         return;
       }
       if (armed) { armed = false; trigger(state, model); }
+      if (dt > 0 && pieces.length) {
+        const w = uniforms.wreckState.value;
+        w.x += dt; w.y = onWater ? 0 : 1 - THREE.MathUtils.smoothstep(w.x, SCORCH.burn * 0.66, SCORCH.burn);
+      }
       if (dt > 0) for (const p of pieces) fly(p, dt);
     },
     clear,
