@@ -304,3 +304,14 @@ A "Showroom 28" pill at the end of the menu's kicker line, or S, opens the showr
   - "Built for": the missions recommended for it, each with a coloured kind letter (cargo amber, tour teal, race coral, landing chartreuse, rescue rose, aerobatic violet).
 - **Hear the engine** (E), a pill at the end of the tab row. It plays a nine-second run-up through the game's own engine sounds (start, idle, full power, back to idle): it turns the sound on for the run-up if it was off, then off again. A row shows the phase, a chartreuse-to-amber power bar and the percentage. The pill reads "Stop" while it plays.
 - The card scrolls when its content is taller than the screen. Its Fly / Paint row stays pinned at the foot on a fade.
+
+## First-run welcome
+On a first visit (or with `?welcome`) the game opens on a welcome over the main menu (`src/welcome.js`, `src/welcome.css`, data in `src/welcome-data.js`). It never shows when the URL starts a flight, and it is marked done (`aeronaut-welcome`) once a way in is chosen.
+- **Backdrop.** The Alpine Valley as a floating block of real terrain (the world map's diorama renderer and worker): Lake Azure and Alpine Field, 21 km across. It turns once every two and a half minutes under the golden-hour sky gradient (violet to amber) and fades in over 1.6 s once it is painted. A dark scrim runs from the left (from the bottom on phones). A quiet caption sits at the bottom right: "Lake Azure and Alpine Field · the world, as you will fly it".
+- **Type.** A chartreuse brandmark and "Welcome to", "Aeronaut" in DM Sans 500 at up to 96 px (−3 px tracking), and a one-paragraph lead.
+- **Pilot name** field (saved through career.js `renamePilot`).
+- **Three ways in** as large glass rows with an icon tile, title, line, a chartreuse tag in Barlow Condensed and the key:
+  1. **Learn to fly**: ivory, the primary. It switches to the lesson's aircraft and opens the flight school's lesson 1 brief.
+  2. **Just fly**: the showroom, then the world map once an aircraft is chosen.
+  3. **Explore the world**: the world map.
+- "Skip to the hangar · Esc" leaves for the main menu.

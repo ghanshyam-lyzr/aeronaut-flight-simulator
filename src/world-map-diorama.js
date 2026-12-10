@@ -66,9 +66,10 @@ export function orbitPose(t, subject, distance, still = false, elevation = Math.
 /**
  * A diorama on `canvas` (sized by CSS). show(scene) builds it: { heights, n, bounds, texture (a canvas painted over
  * the bounds), subject { x, z }, extent (metres across the subject), marker { x, y, z, heading } or null, weather }.
- * It draws while shown; hide() stops it, dispose() frees it. Returns null when WebGL is not available.
+ * It draws while shown; hide() stops it, dispose() frees it. Returns null when WebGL is not available. Options: `offset(w, h)`
+ * shifts the framing ([x, y] pixels, the card's default lifts it 14%), `minutes` is one orbit's length.
  */
-export function createDiorama(canvas, { reducedMotion = () => false } = {}) {
+export function createDiorama(canvas, { reducedMotion = () => false, offset = (w, h) => [0, h * .14], minutes = 1 } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -122,8 +123,8 @@ export function createDiorama(canvas, { reducedMotion = () => false } = {}) {
       const ratio = Math.min(devicePixelRatio || 1, 1.5);
       if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); }
       // The card's title fades over the bottom of the preview: frame the subject a little above the middle.
-      camera.aspect = w / h; camera.setViewOffset(w, h, 0, h * .14, w, h); camera.updateProjectionMatrix();
-      const still = reducedMotion(), pose = orbitPose((performance.now() - start) / 1000, shown.target, shown.distance, still, shown.elevation);
+      camera.aspect = w / h; const [ox, oy] = offset(w, h); camera.setViewOffset(w, h, ox, oy, w, h); camera.updateProjectionMatrix();
+      const still = reducedMotion(), pose = orbitPose((performance.now() - start) / 1000 / minutes, shown.target, shown.distance, still, shown.elevation);
       camera.position.set(pose.position.x, pose.position.y, pose.position.z); camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
       renderer.render(scene, camera);
       if (still) return;
