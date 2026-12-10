@@ -88,3 +88,18 @@ test('the flying aircraft is an instance of each part of its model, placed where
   assert.ok(position.distanceTo(new Vector3(p.cross, .2 + p.y, half - p.along)) < 1e-6);
   meshes[0].geometry.dispose(); meshes[0].material.dispose();
 });
+
+test('with a glow material the circuit aircraft carries its lights, moved by the same update', async () => {
+  const { createGlowMaterial } = await import('../src/runway-glow.js');
+  const route = routes.get(ALPINE_FIELD.id), half = ALPINE_FIELD.runwayLength / 2;
+  const model = () => { const group = new Group(); group.add(new Mesh(new BoxGeometry(10, 2, 8), new MeshStandardMaterial())); return { group }; };
+  const { meshes, update } = flyCircuit({ ...route, type: 'test-lit-box' }, half, model, createGlowMaterial());
+  const lights = meshes.find(m => m.isPoints);
+  assert.ok(lights, 'lights come with the model');
+  const t = 300, p = circuitPose(route, t);
+  update(t); update(t + 1);
+  // Every light within the aircraft's reach of where the pose puts it.
+  const pos = lights.geometry.attributes.position, at = new Vector3(), centre = new Vector3();
+  update(t); centre.set(p.cross, .2 + p.y, half - p.along);
+  for (let k = 0; k < pos.count; k++) { at.fromBufferAttribute(pos, k); assert.ok(at.distanceTo(centre) < 12, `light ${k} on the aircraft`); }
+});
