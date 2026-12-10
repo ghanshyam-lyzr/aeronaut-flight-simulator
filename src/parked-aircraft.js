@@ -22,7 +22,8 @@ export function bakedAircraft(type, create = () => createAircraft(type)) {
     for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
     const textured = !!o.material.map;
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && !(textured && name === 'uv')) g.deleteAttribute(name);
+    // Keep the livery coordinates (src/livery-schemes.js): the body paint's shader reads them to paint the scheme.
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'livery' && !(textured && name === 'uv')) g.deleteAttribute(name);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (textured && !g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (g.index) g = g.toNonIndexed();

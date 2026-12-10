@@ -75,7 +75,7 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
  * rule without the antialiasing, for tests and probes. Later bands paint over earlier ones, as in the shader.
  */
 export function liverySlot(scheme, [u, h, r, s]) {
-  if (r >= OFF) return 0;
+  if (r >= OFF || (r === 0 && s === 1)) return 0;
   const v = liveryUniformValues(scheme), body = r < 1.18, aft = smooth(0.45, 1, u);
   let slot = 0;
   if (v.belly.x && body && h < v.belly.y + v.belly.z * aft && u > v.belly.w) slot = v.belly.x;
@@ -88,22 +88,52 @@ export function liverySlot(scheme, [u, h, r, s]) {
   return slot;
 }
 
+/** Wear: panel bays (m) along the fuselage, strakes per half-height, wing bays (m) and chords (m), tone spread. */
+export const PANEL = Object.freeze({ bay: 1.8, strakes: 2.5, wingBay: 1.5, chord: 2.5, tone: 0.22 });
+/** Belly grime: streaks across the belly, how dark at full wear, tail-cone soot. */
+export const GRIME = Object.freeze({ streaks: 28, depth: 0.9, soot: 0.75 });
+/** How much wear each choice puts on (src/aircraft-themes.js LIVERY_WEAR_CHOICES); a theme without one is 'used'. */
+export const WEAR = Object.freeze({ new: 0, used: 0.35, weathered: 1 });
+
+/** How strongly grime (belly) and soot (tail cone) are mixed in at livery coordinates (u, h, r) under `wear`: the shader's rule. */
+export function liveryWeathering(wear, [u, h, r]) {
+  if (!(wear > 0) || r >= OFF) return { grime: 0, soot: 0 };
+  const body = 1 - smooth(1.1, 1.25, r), streak = 0.35 + 0.65 * (((Math.sin(Math.floor(r * GRIME.streaks) * 127.1 + 7 * 311.7) * 43758.5453) % 1 + 1) % 1);
+  return { grime: body * (1 - smooth(-0.7, 0.05, h)) * smooth(0.15, 0.4, u) * streak * (0.6 + 0.4 * u) * GRIME.depth * wear,
+    soot: body * smooth(0.93, 1, u) * GRIME.soot * wear };
+}
+
 const VERTEX = /* glsl */`
 attribute vec4 livery;
 varying vec4 vLivery;`;
 const FRAGMENT = /* glsl */`
 varying vec4 vLivery;
 uniform vec3 liveryColors[4];
-uniform vec4 liveryBelly, liveryCheat, liveryLine, liveryTail, liveryTips, liveryNose;
+uniform vec4 liveryBelly, liveryCheat, liveryLine, liveryTail, liveryTips, liveryNose, liveryWear;
 // 1 inside (d > 0), 0 outside, blended over about a pixel so band edges stay crisp but never jagged.
 float liveryEdge(float d) { return clamp(d / max(fwidth(d), 1e-4) + 0.5, 0.0, 1.0); }
 vec3 liveryPick(vec3 c, float slot, float amount) {
   int i = int(slot + 0.5);
   return i == 1 ? mix(c, liveryColors[1], amount) : i == 2 ? mix(c, liveryColors[2], amount) : i == 3 ? mix(c, liveryColors[3], amount) : c;
 }
+float liveryHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Wear (liveryWear: amount, fuselage length m, semispan m): every skin panel a shade apart, grime streaked aft along
+// the belly, soot on the tail cone. The same rule as liveryWeathering() in JS.
+vec3 liveryWeather(vec3 c, float u, float h, float r, float s, float body) {
+  float wear = liveryWear.x;
+  if (wear <= 0.0) return c;
+  vec2 cell = body > 0.5 ? vec2(floor(u * liveryWear.y / ${PANEL.bay.toFixed(1)}), floor((h + 1.0) * ${PANEL.strakes.toFixed(1)}))
+                         : vec2(floor(s * liveryWear.z / ${PANEL.wingBay.toFixed(1)}) + 40.0, floor(u * liveryWear.y / ${PANEL.chord.toFixed(1)}));
+  c *= 1.0 + (liveryHash(cell) - 0.5) * ${PANEL.tone.toFixed(2)} * wear;
+  float streak = liveryHash(vec2(floor(r * ${GRIME.streaks.toFixed(1)}), 7.0));
+  float grime = body * (1.0 - smoothstep(-0.7, 0.05, h)) * smoothstep(0.15, 0.4, u) * (0.35 + 0.65 * streak) * (0.6 + 0.4 * u);
+  c = mix(c, c * vec3(0.42, 0.38, 0.33), grime * ${GRIME.depth.toFixed(2)} * wear);
+  return mix(c, c * 0.45, body * smoothstep(0.93, 1.0, u) * ${GRIME.soot.toFixed(2)} * wear);
+}
 vec3 liveryPaint(vec3 c) {
   float u = vLivery.x, h = vLivery.y, r = vLivery.z, s = vLivery.w;
-  if (r > 90.0) return c;
+  // r > 90 marks unbaked vertices; a mesh without the attribute reads WebGL's default (0, 0, 0, 1) and stays plain too.
+  if (r > 90.0 || (r == 0.0 && s == 1.0)) return c;
   float body = 1.0 - smoothstep(1.1, 1.25, r), aft = smoothstep(0.45, 1.0, u);
   c = liveryPick(c, liveryBelly.x, body * liveryEdge(liveryBelly.y + liveryBelly.z * aft - h) * liveryEdge(u - liveryBelly.w));
   float mid = liveryCheat.y + liveryCheat.w * aft, band = liveryCheat.z * (1.0 + liveryLine.w * aft);
@@ -112,7 +142,7 @@ vec3 liveryPaint(vec3 c) {
   c = liveryPick(c, liveryTail.x, liveryEdge(h - liveryTail.y) * liveryEdge(u - liveryTail.z) * liveryEdge(liveryTail.w - s));
   c = liveryPick(c, liveryTips.x, liveryEdge(s - liveryTips.y));
   c = liveryPick(c, liveryNose.x, body * liveryEdge(liveryNose.y - u) * liveryEdge(h - liveryNose.z));
-  return c;
+  return liveryWeather(c, u, h, r, s, body);
 }`;
 
 /** Finds the object whose space the fuselage profile is in (the first one carrying userData.fuselage). */
@@ -153,6 +183,7 @@ export function bakeLiveryCoordinates(root, materials) {
     }
     mesh.geometry.setAttribute('livery', new THREE.BufferAttribute(data, 4));
   });
+  meshes.span = span;
   return meshes;
 }
 
@@ -170,6 +201,8 @@ export function applyLivery(model, scheme) {
     liveryColors: { value: [new THREE.Color(), role('accent') ?? new THREE.Color(LIVERY_INK), role('stripe') ?? role('accent') ?? new THREE.Color(LIVERY_INK), new THREE.Color(LIVERY_INK)] },
   };
   for (const band of BANDS) uniforms[`livery${band[0].toUpperCase()}${band.slice(1)}`] = { value: new THREE.Vector4() };
+  const { z0, z1 } = profileOwner(model.group).userData.fuselage;
+  uniforms.liveryWear = { value: new THREE.Vector4(WEAR.used, z1 - z0, meshes.span, 0) };
   const set = next => {
     const resolved = typeof next === 'string' ? LIVERY_SCHEMES[next] : next;
     const values = liveryUniformValues(resolved ?? {});
@@ -188,7 +221,10 @@ export function applyLivery(model, scheme) {
     material.userData.livery = uniforms;
     material.needsUpdate = true;
   }
-  const handle = { meshes, uniforms, scheme: null, spec: null, set, slotAt: (mesh, i) => liverySlot(handle.spec ?? {}, mesh.geometry.attributes.livery.array.subarray(i * 4, i * 4 + 4)) };
+  const handle = { meshes, uniforms, scheme: null, spec: null, set, wear: 'used',
+    /** 'new', 'used' or 'weathered' (WEAR). */
+    setWear(name) { handle.wear = name in WEAR ? name : 'used'; uniforms.liveryWear.value.x = WEAR[handle.wear]; },
+    slotAt: (mesh, i) => liverySlot(handle.spec ?? {}, mesh.geometry.attributes.livery.array.subarray(i * 4, i * 4 + 4)) };
   set(scheme);
   return handle;
 }

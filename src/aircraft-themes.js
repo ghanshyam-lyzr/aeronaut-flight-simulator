@@ -17,9 +17,16 @@ export const LIVERY_SCHEME_CHOICES = Object.freeze([
   Object.freeze({ id: 'workhorse', label: 'High-vis', note: 'Bold belly and tail' }),
   Object.freeze({ id: 'plain', label: 'Plain', note: 'Body colour only' }),
 ]);
+// How worn the paint looks: panel-to-panel shading, belly grime and tail soot. A theme without `wear` is 'used'.
+export const LIVERY_WEAR_CHOICES = Object.freeze([
+  Object.freeze({ id: 'new', label: 'Factory fresh' }),
+  Object.freeze({ id: 'used', label: 'In service' }),
+  Object.freeze({ id: 'weathered', label: 'Weathered' }),
+]);
 const withScheme = (theme, value) => {
-  const scheme = isObject(value) ? value.scheme : undefined;
-  return LIVERY_SCHEME_CHOICES.some(c => c.id === scheme) ? { ...theme, scheme } : theme;
+  const scheme = isObject(value) ? value.scheme : undefined, wear = isObject(value) ? value.wear : undefined;
+  const out = LIVERY_SCHEME_CHOICES.some(c => c.id === scheme) ? { ...theme, scheme } : theme;
+  return LIVERY_WEAR_CHOICES.some(c => c.id === wear) && wear !== 'used' ? { ...out, wear } : out;
 };
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
