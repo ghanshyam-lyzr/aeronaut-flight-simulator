@@ -1,0 +1,18 @@
+/* Variometer pill: centred under the autopilot strip, graphite like the rest of the deck. */
+.air-panel{position:absolute;top:158px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;border-radius:17px;background:hsl(210 8% 9% / .82);border:1px solid hsl(210 5% 26%);font-family:var(--font);color:hsl(60 9% 96%);box-shadow:0 6px 18px hsl(0 0% 0% / .3);pointer-events:none;white-space:nowrap}
+.air-panel[hidden]{display:none}
+.air-kind{font:600 12px var(--font);letter-spacing:.5px;text-transform:uppercase;min-width:96px;color:hsl(210 5% 76%)}
+.air-panel[data-kind="thermal"] .air-kind,.air-panel[data-kind="ridge"] .air-kind,.air-panel[data-kind="wave"] .air-kind{color:hsl(77 88% 67%)}
+.air-panel[data-kind="sink"] .air-kind,.air-panel[data-kind="rotor"] .air-kind,.air-panel[data-kind="shear"] .air-kind{color:hsl(20 95% 66%)}
+.air-bar{position:relative;width:120px;height:8px;border-radius:4px;background:hsl(210 5% 22%)}
+.air-bar b{position:absolute;left:50%;top:-3px;width:1.5px;height:14px;background:hsl(60 9% 96% / .7)}
+.air-bar i{position:absolute;top:0;height:100%;border-radius:4px;transition:none}
+.air-bar i.up{background:hsl(77 88% 67%)}
+.air-bar i.down{background:hsl(20 95% 62%)}
+.air-value{font:500 17px 'Barlow Condensed',sans-serif;min-width:62px;text-align:right}
+.air-turb{font-size:12px;color:hsl(210 5% 68%)}
+.air-turb[data-level="moderate"]{color:hsl(38 95% 62%)}
+.air-turb[data-level="severe"]{color:hsl(0 85% 66%)}
+@media(max-width:800px){.air-panel{display:none}}
+/* With the PFD bezel open on the left and the systems card on the right, sit between them under the AP strip. */
+body.pfd-open .air-panel{left:auto;right:276px;transform:none}

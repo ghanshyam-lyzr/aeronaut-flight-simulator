@@ -13,7 +13,9 @@ const RANGES = [5, 10, 20, 40];
 /** Signed angle (rad, −π..π) from a to b. */
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-export function createNd({ flight, autopilot, airports = () => [], systems = null, groundAt = () => 0 }) {
+const AIR_NAMES = { thermal: 'THERMAL', sink: 'SINK', ridge: 'RIDGE', wave: 'WAVE', rotor: 'ROTOR', shear: 'SHEAR' };
+
+export function createNd({ flight, autopilot, airports = () => [], systems = null, groundAt = () => 0, atmosphere = null }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'nd';
   const ctx = canvas.getContext('2d');
@@ -70,6 +72,16 @@ export function createNd({ flight, autopilot, airports = () => [], systems = nul
       ctx.strokeStyle = GREEN; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
       ctx.beginPath(); ctx.arc(cx, cy, Math.min(glide * scale, r * 1.4), Math.PI, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
       text('GLIDE', cx + Math.min(glide * scale, r * 1.4) * 0.7 + 4, cy - Math.min(glide * scale, r * 1.4) * 0.72, { size: 11, color: GREEN, align: 'left', weight: 600 });
+    }
+    // Thermals (src/atmosphere.js): a green ring the size of each core under the clouds, with its climb in m/s.
+    if (atmosphere?.enabled) {
+      for (const t of atmosphere.thermalMarks()) {
+        const [x, y] = project(t.x, t.z), rad = Math.max(5, t.radius * scale);
+        if (Math.hypot(x - cx, y - cy) > r + rad || y > cy + rad) continue;
+        ctx.strokeStyle = 'rgba(184,241,90,.75)'; ctx.fillStyle = 'rgba(184,241,90,.12)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+        text(`↑${t.strength.toFixed(1)}`, x, y, { size: 11, color: GREEN, weight: 600 });
+      }
     }
     // Nearby airfields (cyan; green when they are inside the glide ring) and the destination (magenta).
     for (const ap of airports()) {
@@ -140,6 +152,10 @@ export function createNd({ flight, autopilot, airports = () => [], systems = nul
     }
     text(`${range} NM`, W - 10, H - 12, { size: 11, color: DIM, align: 'right' });
     if (runway && a.engaged && a.lateral === 'LOC') text('LOC', 10, H - 12, { size: 12, color: GREEN, align: 'left', weight: 600 });
+    else if (atmosphere?.enabled && atmosphere.last.kind !== 'still') {
+      const air = atmosphere.last;
+      text(`${AIR_NAMES[air.kind] ?? ''} ${air.lift >= 0 ? '+' : '−'}${Math.abs(air.lift).toFixed(1)} m/s`, 10, H - 12, { size: 12, color: air.lift >= 0 ? GREEN : '#ff8a5c', align: 'left', weight: 600 });
+    }
   }
 
   return { element: canvas, draw };
