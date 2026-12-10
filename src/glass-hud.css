@@ -3,7 +3,7 @@
    systems bar, the weather card and the scene label go, and the remaining panels turn to frosted glass. The classic
    strip stays in the page, invisible, so its selectors (altitude reminder, selected heading) still open from the tapes. */
 .ghud{display:none}
-@media(min-width:801px){
+@media(min-width:551px){
   body.glass-hud .topbar{position:absolute;inset:0 0 auto;z-index:20;height:64px;background:linear-gradient(hsl(210 25% 4% / .5),transparent);border:0;box-shadow:none}
   body.glass-hud .topbar nav,body.glass-hud .live-label,body.glass-hud .header-divider,body.glass-hud .brand-sub{display:none}
   body.glass-hud .brand>span{font-size:15px;letter-spacing:3px}
