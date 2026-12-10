@@ -41,3 +41,20 @@ test('they are one mesh, from below the sea bed to their tops above the water', 
     assert.ok(mesh.geometry.attributes.color && mesh.material.flatShading);
   } finally { mesh.geometry.dispose(); mesh.material.dispose(); }
 });
+
+test('sea arches join a few stacks to their cliffs: one foot by the stack, the other on dry ground, clear of the approaches', async () => {
+  const { seaArchSpots, ARCHES } = await import('../src/sea-stacks.js');
+  const arches = seaArchSpots(spots);
+  assert.ok(arches.length >= 5 && arches.length <= ARCHES.max, `${arches.length} arches`);
+  for (const a of arches) {
+    assert.ok(a.half * 2 >= ARCHES.span[0] - 1e-9 && a.half * 2 <= ARCHES.span[1] + 1e-9);
+    const ends = [-1, 1].map(k => [a.x + Math.cos(a.yaw) * a.half * k, a.z + Math.sin(a.yaw) * a.half * k]);
+    // One end at a stack, the other on the land the arch reaches.
+    assert.ok(spots.some(s => Math.hypot(s.x - ends[0][0], s.z - ends[0][1]) < 1), 'from a stack');
+    assert.ok(groundHeight(...ends[1]) > WATER_LEVEL + 12, 'to the cliff');
+    for (const f of AIRPORTS) {
+      const { along, cross } = localCoordinates(f, a.x, a.z);
+      assert.ok(!(along > -5000 && along < f.runwayLength + 5000 && Math.abs(cross) < 600));
+    }
+  }
+});
