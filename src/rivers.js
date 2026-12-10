@@ -94,6 +94,7 @@ export function riverShaderMaterial() {
     fragmentShader: /* glsl */`
       uniform float time;
       uniform vec3 waterColor, skyColor, sunColor, sunDirection;
+      uniform float waterLight;
       varying vec3 vRiverPosition;
       varying vec2 vRiverUv;
       varying float vFall;
@@ -119,7 +120,7 @@ export function riverShaderMaterial() {
         // Clear water over the stones at the edges, deeper and darker down the middle.
         // A valley river is greener and greyer than the glacial lake: its colour, muted with silt and the green of the meadows;
         // at its edges, shallow water over the same stones as the bank, so the water fades into the shingle.
-        vec3 deep = mix(waterColor * vec3(.42, .58, .68), vec3(.07, .11, .09), .45), shallow = mix(waterColor * vec3(1.1, 1.2, 1.05), vec3(.33, .31, .26), .55);
+        vec3 deep = mix(waterColor * vec3(.42, .58, .68), vec3(.07, .11, .09) * waterLight, .45), shallow = mix(waterColor * vec3(1.1, 1.2, 1.05), vec3(.33, .31, .26) * waterLight, .55);
         vec3 body = mix(shallow, deep, smoothstep(.0, .45, edge)) * (.82 + .18 * max(sunDirection.y, 0.));
         float clear = 1. - smoothstep(.0, .14, edge);
         vec3 reflected = reflect(-eye, n);
@@ -132,7 +133,7 @@ export function riverShaderMaterial() {
         // Broken water in patches over the falls, carried down with the current, and a thin lap along the banks.
         float churn = riverNoise(vec2(a * .22 - flow * .45, across * 5.)) * .65 + riverNoise(vec2(a * .8 - flow * 1.5, across * 13.)) * .35;
         float foam = rapid * smoothstep(.56, .82, churn) * .85 + (1. - smoothstep(.0, .06, edge)) * .2 * (1. - smoothstep(150., 700., range));
-        color = mix(color, vec3(.9, .93, .92), clamp(foam, 0., .85) * (1. - smoothstep(1500., 5000., range)));
+        color = mix(color, vec3(.9, .93, .92) * waterLight, clamp(foam, 0., .85) * (1. - smoothstep(1500., 5000., range)));
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -149,7 +150,7 @@ export function riverShaderMaterial() {
 export function buildRiver(lakeUniforms) {
   const geometry = riverGeometry();
   const material = riverShaderMaterial();
-  for (const key of ['time', 'waterColor', 'skyColor', 'sunColor', 'sunDirection']) material.uniforms[key] = lakeUniforms[key];
+  for (const key of ['time', 'waterColor', 'skyColor', 'sunColor', 'sunDirection', 'waterLight']) material.uniforms[key] = lakeUniforms[key] ?? { value: 1 };
   if (lakeUniforms.fogColor) for (const key of ['fogColor', 'fogNear', 'fogFar', 'fogDensity']) if (lakeUniforms[key]) material.uniforms[key] = lakeUniforms[key];
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Vérane';
