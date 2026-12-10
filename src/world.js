@@ -61,7 +61,7 @@ import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
 import { BIRDS, tileFlocks, birdPose } from './birds.js';
-import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
+import { cardTree, treeAtlasTexture, treeAtlasPixels, speciesShader, clearTreeAtlas, fillTreeAtlas } from './trees.js';
 import { createGroundCover } from './groundcover.js';
 import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
 import { createTerrainShadows, TERRAIN_SHADOW } from './terrain-shadows.js';
@@ -884,18 +884,38 @@ function plantForestAsync(start, done) {
   worker.postMessage(null);
 }
 
+/**
+ * The trees' atlas texture. With a worker (world-workers.js) it is painted there while
+ * the world is built and starts clear, every tree cut out, until it arrives; `paint()`
+ * paints it here at once if it has not (world finish() calls it before any flight).
+ */
+function treeAtlas(worker) {
+  let texture = null, painted = true;
+  try { if (worker && typeof OffscreenCanvas !== 'undefined') { texture = treeAtlasTexture(undefined, clearTreeAtlas()); painted = false; } } catch { texture = null; }
+  if (!texture) return { texture: treeAtlasTexture(), paint() {} };
+  let painter = null;
+  const settle = pixels => { if (painted) return; painted = true; painter?.terminate(); fillTreeAtlas(texture, pixels ?? treeAtlasPixels()); };
+  try {
+    painter = worker();
+    painter.onmessage = ({ data }) => settle(data);
+    painter.onerror = event => { event.preventDefault?.(); settle(null); };
+    painter.postMessage(null);
+  } catch { settle(null); }
+  return { texture, paint: () => settle(null) };
+}
+
 /** The forest's shared geometries and material, its stands added as they are planted (see addStands). */
-function buildForest(scene) {
-  const geometries = treeGeometries();
+function buildForest(scene, atlasWorker) {
+  const geometries = treeGeometries(), atlas = treeAtlas(atlasWorker);
   // Painted foliage, cut out by its alpha; with multisampling its edges are smoothed rather than jagged.
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, vertexColors: true, map: treeAtlasTexture(), alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .95, vertexColors: true, map: atlas.texture, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide });
   const meshes = [];
   const addStands = stands => {
     const added = stands.map(trees => stand(geometries, material, trees));
     for (const mesh of added) { meshes.push(mesh); scene.add(mesh); }
     return added;
   };
-  return { meshes, geometries, material, addStands };
+  return { meshes, geometries, material, addStands, paintAtlas: atlas.paint };
 }
 
 /**
@@ -1612,7 +1632,7 @@ function numberMaterial(text) {
   return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
 }
 
-function alpineField(scene, materials) {
+function alpineField(scene, materials, later = null) {
   const group = new THREE.Group(); group.position.set(airportX, airportY + .7, airportZ); scene.add(group);
   function box(w, h, d, x, y, z, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); group.add(m); return m; }
   box(AIRFIELD.runwayWidth, .45, AIRFIELD.runwayLength, 0, 0, 0, materials.runway);
@@ -1639,7 +1659,8 @@ function alpineField(scene, materials) {
   box(16, 1.2, 16, 145, 28.6, -65, materials.roof);
   const sock = windsock(group, -60, 335, materials);
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
-  const dressing = dressField(group, ALPINE_FIELD, materials);
+  // Its parked aircraft wait behind the main menu with the other fields, when there is a `later`.
+  const dressing = dressField(group, ALPINE_FIELD, materials, later);
   // The runway's halos, with the dressing's taxiway, beacon and floodlight ones: one points draw.
   group.add(runwayGlow({ edges, half: AIRFIELD.runwayLength / 2, width: AIRFIELD.runwayWidth, length: AIRFIELD.runwayLength }, materials.glow, localGround(group), dressing.lights));
   batchStatic(group);
@@ -1875,15 +1896,15 @@ function airportDetail(field, position) {
 }
 
 /**
- * Every field: Alpine Field built at once, the others as their data now (position
- * included) and their scene later, by the functions in `later`, one field each,
+ * Every field: Alpine Field built at once (but for its parked aircraft, given `later`),
+ * the others as their data now (position included) and their scene later, by the functions in `later`, one field each,
  * which give the field its group, windsock and (the hub) its traffic.
  */
 function airports(scene, glow, prepare = () => {}, later = null) {
   const materials = { ...airportMaterials(), glow };
   prepare(materials);
   return AIRPORTS.map(a => {
-    if (a === ALPINE_FIELD) return alpineField(scene, materials);
+    if (a === ALPINE_FIELD) return alpineField(scene, materials, later);
     if (!later) return networkField(scene, a, materials);
     const field = { ...a, position: new THREE.Vector3(a.x, a.elevation, a.z), windsock: null };
     later.push(() => {
@@ -2731,7 +2752,7 @@ export function createWorld(scene, renderer, workers = null) {
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
   lake.onBeforeRender = (r, s, camera) => { if (lake.material.defines.WATER_REFLECTION) reflection.render(camera, lake); };
-  const forest = buildForest(scene), forestMeshes = forest.meshes, outerStands = new Map();
+  const forest = buildForest(scene, workers?.atlas), forestMeshes = forest.meshes, outerStands = new Map();
   // The forest grows in a worker while the rest of the world is built and the first
   // frames draw; its stands join hidden, and the next update() sets their detail and shows them.
   plantForestAsync(workers?.forest, (stands, now) => {
@@ -2791,6 +2812,7 @@ export function createWorld(scene, renderer, workers = null) {
   // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
   const finish = () => {
     while (behind.length) behind.shift()();
+    forest.paintAtlas();
     if (!nightLights) lightTowns();
     objectShadows?.changed();
     grow(Infinity);

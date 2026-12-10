@@ -82,8 +82,11 @@ const surfaces = () => paving ??= {
  * Dresses a field's `group` (its runway `airport` in the group's frame). Returns
  * { parts } to add after batching, `update(time)` (null if nothing moves) and, at a
  * lit field, `lights`: its taxiway, beacon and floodlight halos for runway-glow.js.
+ * Given a `later` list, its parked aircraft (models baked and impostors drawn, the
+ * dearest part of a field) are not among the parts: a function pushed onto `later`
+ * builds them and adds them to `group` when called.
  */
-export function dressField(group, airport, materials) {
+export function dressField(group, airport, materials, later = null) {
   const m = surfaces(), L = airport.runwayLength, W = airport.runwayWidth, half = L / 2, paved = airport.surface === 'asphalt';
   const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [], green = [], stops = [], night = [];
   const box = (w, h, d, x, y, zz, mat, geometry) => { const mesh = new THREE.Mesh(geometry ?? new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, zz); group.add(mesh); return mesh; };
@@ -176,8 +179,14 @@ export function dressField(group, airport, materials) {
     if (!byType.has(s.type)) byType.set(s.type, []);
     byType.get(s.type).push([s.cross, .2, z(s.along), s.yaw]);
   }
-  for (const [type, spots] of byType) {
-    try { extra.push(...parkAircraft(type, spots)); } catch (error) { console.warn(`No parked ${type}:`, error); }
-  }
+  const park = () => {
+    const parked = [];
+    for (const [type, spots] of byType) {
+      try { parked.push(...parkAircraft(type, spots)); } catch (error) { console.warn(`No parked ${type}:`, error); }
+    }
+    return parked;
+  };
+  if (later) later.push(() => { const parked = park(); if (parked.length) group.add(...parked); });
+  else extra.push(...park());
   return { parts: extra, update, lights: night };
 }
