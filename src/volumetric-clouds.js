@@ -476,7 +476,9 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     place(camera);
     // The water's mirror draws them again at a fraction of the resolution: fewer steps there.
-    const mirrored = (drawingFor !== undefined ? drawingFor : renderer.getRenderTarget()) !== null;
+    // The main view may draw into a target of its own (bloom.js's HDR view marks it `mainView`): that is no mirror.
+    const drawingTo = drawingFor !== undefined ? drawingFor : renderer.getRenderTarget();
+    const mirrored = drawingTo !== null && !drawingTo.mainView;
     uniforms.steps.value = Math.round(settings.steps * (mirrored ? .5 : 1)); uniforms.lightSteps.value = mirrored ? 2 : settings.light;
     uniforms.sunDirection.value.copy(sunDirection); uniforms.cloudProjection.value.copy(camera.projectionMatrix);
     uniforms.sunLight.value.copy(sunColor).multiplyScalar(light.sun * daylight.sun);
