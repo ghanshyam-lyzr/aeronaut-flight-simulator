@@ -20,6 +20,8 @@ import { FLEET, aircraftType } from './fleet.js';
 import { FlightInputs } from './controls.js';
 import { loadFlights, saveFlights as storeFlights, recordFlight, flightTotals, formatFlightDate, flightOutcome, logHighlights, sketchRoute, routeSketch, routeFraming } from './flight-log.js';
 import { clockText, PRESET_HOURS } from './time-of-day.js';
+import { createLandingLight } from './landing-lights.js';
+import { LIT } from './lighting.js';
 import { browserStorage, loadSettings, saveSettings as storeSettings, resetSettings, CUSTOMIZATION_KEYS, anyDisplayHidden, toggleDisplay, flightPathShown, RESPONSE, CHASE_DISTANCE, VOLUME, percent } from './settings.js';
 import { disposeObject } from './helicopter.js';
 import { LandingMission, landingProfile } from './landing-mission.js';
@@ -189,6 +191,8 @@ await loadingStep(`Rolling out the ${aircraftType(settings.aircraft).name}`,80);
 let aircraft = createAircraft(settings.aircraft);
 aircraft.paint.apply(loadAircraftTheme(settings.aircraft));
 scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);
+// The landing light (src/landing-lights.js): on with the gear after dark, a pool of light on the runway ahead.
+const landingLight=createLandingLight(scene);
 // Engineless sailplanes start on an aerotow behind a tug; Y lets go of the rope (src/aerotow.js).
 const aerotow=new Aerotow(),towView=createTowView(scene,createAircraft,id=>aircraftType(id).groundClearance);
 // Raptors circling in the thermals, and the columns of rising air in a sailplane (U toggles them).
@@ -299,7 +303,7 @@ function setWind(value,notify=true){
  settings.wind=value;flight.setWind(value);sceneDirty=true;updateWeatherPanel();saveSettings();
  if(notify)toast(value==='calm'?'Calm air selected':`${windChoices[value].label} selected · ${windText(WIND_PRESETS[value])}`);return true;
 }
-function setQuality(value){settings.quality=value;contrails.setEnabled(value!=='low');resolution.setBase(qualityRatio(value),value);renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
+function setQuality(value){settings.quality=value;landingLight.setEnabled(value!=='low');contrails.setEnabled(value!=='low');resolution.setBase(qualityRatio(value),value);renderer.shadowMap.enabled=value!=='low';world.setQuality?.(value);miniMap?.setQuality(value);chartMap?.setQuality(value);sceneDirty=true;$('quality-label').textContent=value.charAt(0).toUpperCase()+value.slice(1);saveSettings();}
 world.setTime(settings.time);setWeather(weatherData[settings.weather]?settings.weather:'clear',false);setQuality(settings.quality);
 applyDisplay();
 function toast(message,tone='',detail=''){if(menuState.open)return;$('toast').textContent=message;if(detail){const d=document.createElement('small');d.textContent=detail;$('toast').append(d);}$('toast').dataset.tone=tone;$('toast').classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').classList.remove('visible'),3000);}
@@ -1384,7 +1388,7 @@ function tick(){
  if(replay.active)replay.step(dt);else updateTouchdown();aerotow.sync(flight);
  aircraft.group.position.copy(flight.state.position);aircraft.group.quaternion.copy(flight.state.quaternion);cockpit.userData.update?.(flight.state,controls.value,view==='cockpit'?{autopilot:autopilot.snapshot(flight.state),systems:systems.snapshot(),director:autopilot.director,sky:world.getTime(),wetness:WETNESS[settings.weather]??0,time:frameTime}:undefined);aircraft.update(canFly?dt:flight.type.flight.rotorcraft?0:dt*.15,flight.state.throttle,{...flight.state,time:frameTime});contrails.update(flight.state,flight.type,aircraft.group,canFly);
  thermalView.update(canFly?dt:0,camera,flight.type);towView.update(canFly?dt:0,menuState.open||replay.active?{phase:'off'}:aerotow,flight.state,aircraft);for(const e of aerotow.drain())if(e.reason!=='crash')toast(e.reason==='height'?'The tug waves you off: released. Glide!':'Tow rope released');
- if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});cloudDeck.update(camera);renderer.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;if(canFly)resolution.frame(dt*1000);}audio.update({...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
+ if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());landingLight.update(flight.state,LIT.value,dt);updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});cloudDeck.update(camera);renderer.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;if(canFly)resolution.frame(dt*1000);}audio.update({...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
  if(dialogType==='appearance'&&dialog.open)paintEditor.render();
  if(frameTime-lastUi>.12){lastUi=frameTime;updateUI(frameTime);}const now=performance.now();if(now-lastFps>1500){if(canFly)$('fps-label').textContent=`${Math.round(fpsFrames/((now-lastFps)/1000))} FPS${resolution.scale<1?` · ${Math.round(resolution.scale*100)}% res`:''}`;fpsFrames=0;lastFps=now;}
 }
