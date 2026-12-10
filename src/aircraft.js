@@ -31,6 +31,7 @@ import { createStraleW4 } from './strale-w4.js';
 import { createAlcyonT5 } from './alcyon-t5.js';
 import { createMerlaD4 } from './merla-d4.js';
 import { createSarineC24 } from './sarine-c24.js';
+import { createSylphS15 } from './sylph-s15.js';
 import { createOrsinoR70 } from './orsino-r70.js';
 import { createAvenW280 } from './aven-w280.js';
 import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
@@ -53,6 +54,7 @@ export function createAircraft(type = 'jet') {
   if (type === 'jettrainer') return createAlcyonT5();
   if (type === 'twin') return createMerlaD4();
   if (type === 'commuter') return createSarineC24();
+  if (type === 'glider') return createSylphS15();
   if (type === 'regional') return createOrsinoR70();
   if (type === 'widebody') return createAvenW280();
   if (type === 'tiltrotor') return createTiltrotor();
@@ -490,7 +492,7 @@ export function createCockpit(type = 'jet') {
   if (type === 'canard') return createCanardCockpit();
   if (type === 'utility') return createUtilityCockpit();
   if (type === 'cargo') return createCargoCockpit();
-  if (type === 'motorglider') return createMotorgliderCockpit();
+  if (type === 'motorglider' || type === 'glider') return createMotorgliderCockpit(type);
   if (type === 'biplane') return createBiplaneCockpit();
   if (type === 'cityliner') return createCitylinerCockpit();
   if (type === 'racer') return createRacerCockpit();

@@ -11,7 +11,7 @@ import { bankedTurn } from '../scripts/measure-banked-stall.js';
 import { setup, flyApproach } from './crosswind-pilot.js';
 
 const DEG = Math.PI / 180;
-const CONVENTIONAL = Object.values(FLEET).filter(t => !t.flight.rotorcraft && !t.flight.aerobatic);
+const CONVENTIONAL = Object.values(FLEET).filter(t => !t.flight.rotorcraft && !t.flight.aerobatic && !t.noEngine);
 const FREE = Object.values(FLEET).filter(t => t.flight.aerobatic);
 const ROTORCRAFT = Object.values(FLEET).filter(t => t.flight.rotorcraft);
 const stages = t => t.noFlaps ? [0] : [0, 1, 2];

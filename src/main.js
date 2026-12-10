@@ -11,6 +11,7 @@ import { createWorld } from './world.js';
 import { worldWorkers } from './world-workers.js';
 import { createDynamicResolution, softwareRenderer } from './dynamic-resolution.js';
 import { createAircraft, createCockpit } from './aircraft.js';
+import { Aerotow, createTowView } from './aerotow.js';
 import { loadAircraftTheme } from './aircraft-theme-storage.js';
 import { createAircraftThemeEditor } from './aircraft-theme-editor.js';
 import { FlightController, FlightAudio, FollowFrame, hasPitchTrim, hasHeadingSelect } from './flight.js';
@@ -170,6 +171,8 @@ await loadingStep(`Rolling out the ${aircraftType(settings.aircraft).name}`,80);
 let aircraft = createAircraft(settings.aircraft);
 aircraft.paint.apply(loadAircraftTheme(settings.aircraft));
 scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);
+// Engineless sailplanes start on an aerotow behind a tug; Y lets go of the rope (src/aerotow.js).
+const aerotow=new Aerotow(),towView=createTowView(scene,createAircraft,id=>aircraftType(id).groundClearance);
 const flight = new FlightController(world.heightAt, settings.aircraft);
 const altitudeReminder = new AltitudeReminder();
 let altitudeControls = null;
@@ -1008,7 +1011,7 @@ function showDialog(type){
 document.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>showDialog(b.dataset.dialog));
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 function formatTime(t){const h=Math.floor(t/3600);return`${h?String(h).padStart(2,'0')+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(Math.floor(t)%60).padStart(2,'0')}`;}
-const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyO','KeyL','KeyR','KeyN','KeyJ','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI'];
+const handledKeys=['KeyB','BracketLeft','BracketRight','KeyT','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','KeyP','KeyC','KeyG','KeyF','KeyM','KeyH','KeyO','KeyL','KeyR','KeyN','KeyJ','KeyV','Minus','Equal','NumpadSubtract','NumpadAdd','KeyZ','KeyI','KeyY'];
 window.addEventListener('keydown',e=>{
  if(photoMode.active&&!dialog.open){if(photoMode.key(e))e.preventDefault();return;}
  if(replay.active&&!dialog.open){if(replay.key(e))e.preventDefault();return;}
@@ -1018,7 +1021,7 @@ window.addEventListener('keydown',e=>{
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyY:()=>aerotow.release(flight.state),KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
@@ -1331,12 +1334,13 @@ function tick(){
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;
  if(menuState.open&&!document.hidden&&!worldMap.isOpen())sceneDirty=true;
  if(canFly){
-  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;if(!systems.powered&&(autopilot.engaged||autopilot.autothrottle))autopilot.disengage('power');flight.update(step,systems.step(flight.state,flight.type,step,autopilot.command(flight,step,inputs)));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
+  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;if(!systems.powered&&(autopilot.engaged||autopilot.autothrottle))autopilot.disengage('power');aerotow.sync(flight);flight.update(step,aerotow.control(flight.state,systems.step(flight.state,flight.type,step,autopilot.command(flight,step,inputs))));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   recorder.record(flight.state);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
  }else controls.reset(performance.now()/1000);
- if(replay.active)replay.step(dt);else updateTouchdown();
+ if(replay.active)replay.step(dt);else updateTouchdown();aerotow.sync(flight);
  aircraft.group.position.copy(flight.state.position);aircraft.group.quaternion.copy(flight.state.quaternion);cockpit.userData.update?.(flight.state,controls.value,view==='cockpit'?{autopilot:autopilot.snapshot(flight.state),systems:systems.snapshot(),director:autopilot.director}:undefined);aircraft.update(canFly?dt:flight.type.flight.rotorcraft?0:dt*.15,flight.state.throttle,{...flight.state,time:frameTime});contrails.update(flight.state,flight.type,aircraft.group,canFly);
+ towView.update(canFly?dt:0,menuState.open||replay.active?{phase:'off'}:aerotow,flight.state,aircraft);for(const e of aerotow.drain())if(e.reason!=='crash')toast(e.reason==='height'?'The tug waves you off: released. Glide!':'Tow rope released');
  if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});cloudDeck.update(camera);renderer.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;if(canFly)resolution.frame(dt*1000);}audio.update({...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
  if(dialogType==='appearance'&&dialog.open)paintEditor.render();
  if(frameTime-lastUi>.12){lastUi=frameTime;updateUI(frameTime);}const now=performance.now();if(now-lastFps>1500){if(canFly)$('fps-label').textContent=`${Math.round(fpsFrames/((now-lastFps)/1000))} FPS${resolution.scale<1?` · ${Math.round(resolution.scale*100)}% res`:''}`;fpsFrames=0;lastFps=now;}
