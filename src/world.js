@@ -55,6 +55,7 @@ import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { borealMaskShader, graniteShader, borealAt, graniteAt, borealBirch, BOREAL } from './boreal.js';
 import { glacierShader, glacierAt } from './glaciers.js';
+import { cirqueShader } from './cirques.js';
 import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
@@ -192,7 +193,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'attribute float relief; varying float vAlpineRelief; varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal; vAlpineRelief=relief;');
-    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + glacierShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + glacierShader + cirqueShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -232,6 +233,8 @@ function makeTerrainMaterial() {
       // The Mille Lacs (boreal.js): ice-smoothed granite round every shore and on the knolls, warmer than the mountains' rock.
       cliff=max(cliff,borealGranite(p.xz,p.y));
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
+      // Scree fans where the steep ground meets the hollow at its foot (cirques.js).
+      scree=max(scree,cirqueScree(p,slope,clamp(vAlpineRelief/30.,-1.,1.))*.85);
       float gully=0.,band=0.;
       #ifdef TERRAIN_TEXTURES
         // Real surfaces: grass and dry-grass detail over the meadow colour (which carries the fields, woods and
@@ -301,6 +304,8 @@ function makeTerrainMaterial() {
       #endif
       // La Calotte's outlet glaciers (glaciers.js): firn, bare blue ice, crevasses, seracs and moraines.
       ground=glacierSurface(ground,p,slope,grain,detail,snowColor);
+      // The cirque glaciers in the high bowls of every range (cirques.js).
+      ground=cirqueGlacier(ground,p,slope,hollow,grain,detail);
       diffuseColor.rgb*=ground;
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`

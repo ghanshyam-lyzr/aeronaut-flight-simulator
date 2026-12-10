@@ -32,3 +32,15 @@ test('the terrain shader lays the snow by relief and by aspect to the sun', () =
   const worker = readFileSync(new URL('../src/terrain-worker.js', import.meta.url), 'utf8');
   assert.ok(worker.includes('relief'), 'the worker sends the relief too');
 });
+
+test('cirque glaciers and scree fans are in the terrain shader, and their GLSL is well formed', async () => {
+  const { cirqueShader, CIRQUES } = await import('../src/cirques.js');
+  for (const fn of ['float cirqueIce(vec3 p, float slope, float hollow)', 'vec3 cirqueGlacier(vec3 ground, vec3 p, float slope, float hollow, float grain, float detail)', 'float cirqueScree(vec3 p, float slope, float hollow)']) assert.ok(cirqueShader.includes(fn), fn);
+  assert.doesNotMatch(cirqueShader, /undefined|NaN/);
+  assert.equal(cirqueShader.split('{').length, cirqueShader.split('}').length);
+  const words = new Set(cirqueShader.replace(/\/\/.*$/gm, '').match(/[A-Za-z_]\w*/g));
+  for (const reserved of ['patch', 'half', 'sample', 'filter', 'input', 'output', 'active']) assert.ok(!words.has(reserved), reserved);
+  assert.ok(CIRQUES.height[0] < CIRQUES.height[1] && CIRQUES.firn[0] > CIRQUES.height[0]);
+  const src = readFileSync(new URL('../src/world.js', import.meta.url), 'utf8');
+  for (const part of ['cirqueShader', 'cirqueGlacier(ground,p,slope,hollow,grain,detail)', 'cirqueScree(p,slope']) assert.ok(src.includes(part), part);
+});
