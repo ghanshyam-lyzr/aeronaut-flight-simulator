@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, Vector3 } from 'three';
+import { Scene, ShaderLib, Vector3 } from 'three';
 import { createAircraft } from '../src/aircraft.js';
-import { BREAKUP, breakupLevel, createAirframeBreakup, cutAirframe, impactSeverity, pieceOf } from '../src/airframe-breakup.js';
+import { BREAKUP, SCORCH, breakupLevel, createAirframeBreakup, cutAirframe, cutDistance, impactSeverity, pieceOf, wreckMaterial } from '../src/airframe-breakup.js';
 
 const triangles = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return n; };
 const seeded = () => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
@@ -85,4 +85,52 @@ test('on a lake the wreck floats and slowly settles', () => {
     assert.ok(p.resting, p.name);
     assert.ok(Math.abs(p.group.position.y - BREAKUP.water) < Math.max(p.size.x, p.size.y, p.size.z), `${p.name} at the surface`);
   }
+});
+
+test('the tear: every piece knows how far each point lies from where it was torn off', () => {
+  const frame = { z0: -20, z1: 20, width: () => 2 };
+  assert.equal(cutDistance(new Vector3(0, 0, 10.4), 4, frame), 0, 'tail at its tear');
+  assert.ok(Math.abs(cutDistance(new Vector3(0, 0, 18), 4, frame) - 7.6) < 1e-9, 'tail tip 7.6 m aft of it');
+  assert.ok(Math.abs(cutDistance(new Vector3(-12, 0, 0), 2, frame) - 9.35) < 1e-9, 'wingtip 9.35 m outboard of the root tear');
+  assert.equal(cutDistance(new Vector3(0, 0, -6.8), 1, frame), 0, 'cabin at the nose tear');
+  assert.ok(Math.abs(cutDistance(new Vector3(0, 0, -6.8), 1, frame, 1) - 2.65) < 1e-9, 'a fuselage in one piece has no nose tear, only the wing roots');
+  const pieces = cutAirframe(createAircraft('airliner'), 2);
+  for (const p of pieces) p.group.traverse(o => {
+    if (!o.isMesh) return;
+    const wreck = o.geometry.attributes.wreck;
+    assert.equal(wreck.count, o.geometry.attributes.position.count, p.name);
+  });
+  const near = pieces.map(p => { let min = Infinity; p.group.traverse(o => { if (o.isMesh) for (const d of o.geometry.attributes.wreck.array) min = Math.min(min, d); }); return min; });
+  assert.ok(near.every(d => d < 0.5), `every piece reaches its tear: ${near.map(d => d.toFixed(2))}`);
+});
+
+test('the wreck burns: scorched copies of the model\'s materials, charring and glowing while the fire lasts, gone on a new flight', () => {
+  const scene = new Scene(), fx = createAirframeBreakup(scene, () => 40, seeded()), model = createAircraft('twin');
+  const own = new Set(); model.group.traverse(o => { if (o.isMesh) own.add(o.material); });
+  const state = crash(fx, model, { speed: 70, sink: 8 });
+  const used = new Set(); for (const p of fx.pieces) p.group.traverse(o => { if (o.isMesh) used.add(o.material); });
+  for (const m of used) { assert.ok(!own.has(m), 'a copy, never the flying model\'s material'); assert.ok(own.has(m.userData.wreckOf)); }
+  assert.deepEqual([fx.scorch.x, fx.scorch.y, fx.scorch.z], [1 / 30, 1, 1].map((v, i) => i ? v : fx.scorch.x));
+  for (let i = 0; i < 30 * SCORCH.burn; i++) fx.update(1 / 30, state, model);
+  assert.ok(fx.scorch.x > SCORCH.burn - 0.1 && fx.scorch.y < 0.01, 'the embers die with the fire');
+  const disposed = []; for (const m of used) m.addEventListener('dispose', () => disposed.push(m));
+  fx.update(1 / 30, { crashed: false, position: new Vector3() }, model);
+  assert.equal(disposed.length, used.size);
+});
+
+test('the scorch shader: char along the tear and embers on lit materials, the livery still painted first', () => {
+  const model = createAircraft('regional'), [paint] = model.paint.materials.body, uniforms = { wreckState: { value: null } };
+  const scorched = wreckMaterial(paint, uniforms);
+  assert.equal(scorched.userData.wreckOf, paint); assert.match(scorched.customProgramCacheKey(), /^wreck\|livery\|/);
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  scorched.onBeforeCompile(shader, null);
+  assert.ok(shader.uniforms.wreckState && shader.uniforms.liveryColors, 'both the livery and the scorch uniforms');
+  const f = shader.fragmentShader;
+  assert.ok(f.indexOf('liveryPaint(diffuseColor.rgb)') < f.indexOf('float charred = wreckChar()'), 'charred over the livery');
+  assert.match(f, /totalEmissiveRadiance \+= .*wreckEmber/);
+  assert.match(shader.vertexShader, /vWreck = wreck; vWreckPos = position;/);
+  const basic = { uniforms: {}, vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader };
+  wreckMaterial(model.materials.glass ?? paint, uniforms).onBeforeCompile(basic, null);
+  assert.match(basic.fragmentShader, /float charred = wreckChar\(\)/);
+  assert.doesNotMatch(basic.fragmentShader, /\bhalf\b/);
 });
