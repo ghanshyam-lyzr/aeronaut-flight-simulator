@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { aircraftType } from './fleet.js';
 import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
@@ -66,10 +67,10 @@ export function createAvenW280() {
   const half = AVEN.span / 2, spoilers = [];
   for (const side of [-1, 1]) {
     const chord = t => t < 0.33 ? mix(10.5, 6.2, t / 0.33) : mix(6.2, 2.0, (t - 0.33) / 0.67);
-    const wing = { thick: 0.11, camber: 0.02, side, section: t => ({ x: mix(2.2, half, t), y: AVEN.wingY + t * 1.2 + t * t * 1.5, z: AVEN.wingLE + t * AVEN.sweep, chord: chord(t) }) };
+    const wing = { thick: 0.11, camber: 0.02, fowler: 0.75, side, section: t => ({ x: mix(2.2, half, t), y: AVEN.wingY + t * 1.2 + t * t * 1.5, z: AVEN.wingLE + t * AVEN.sweep, chord: chord(t) }) };
     liftingSurface(wing, [['flap', 0.05, 0.56], ['aileron', 0.6, 0.92, side]], materials.paint, materials.paint, 0.76);
     spoilers.push(kit.spoiler(wing, 0.1, 0.45, 0.56, 0.74, materials.paint, well));
-    part(surfaceGeometry({ ...wing, thick: 0.115 }, 0.06, 1, 0, 0.07, 16, 12), materials.metal); // slats
+    kit.slat(wing, 0.06, 0.97, 0.07, materials.paint); // leading-edge slats
     const tip = wing.section(1);
     part(surfaceGeometry({ ...wing, section: t => ({ x: half + t * 1.6, y: tip.y + t * 0.3, z: tip.z + t * 1.6, chord: mix(tip.chord, 0.2, t) }) }, 0, 1, 0, 1, 6, 24), materials.accent);
     for (const t of [0.14, 0.3, 0.46, 0.62]) { // flap-track fairings
@@ -113,8 +114,10 @@ export function createAvenW280() {
   const nose = new THREE.Group(); nose.name = 'retractable nose gear'; nose.position.set(0, -3.2, AVEN.noseZ); group.add(nose);
   const noseY = datum + AVEN.noseWheel - nose.position.y;
   rod([0, 0, 0], [0, noseY + 0.05, 0.12], 0.1, materials.metal, nose);
-  wheel(nose, [0.3, noseY, 0.15], AVEN.noseWheel, 0.3);
-  wheel(nose, [-0.3, noseY, 0.15], AVEN.noseWheel, 0.3, '');
+  // Twin nose wheels as one tyre mesh (and their hubs batched with the leg): the wide-body's draw budget is tight.
+  const noseTyre = (x) => new THREE.CylinderGeometry(AVEN.noseWheel, AVEN.noseWheel, 0.3, 24).rotateZ(Math.PI / 2).translate(x, noseY, 0.15);
+  part(mergeGeometries([noseTyre(0.3), noseTyre(-0.3)]), materials.rubber, nose, 'tyre');
+  for (const x of [0.3, -0.3]) part(new THREE.CylinderGeometry(AVEN.noseWheel * 0.5, AVEN.noseWheel * 0.5, 0.32, 16).rotateZ(Math.PI / 2).translate(x, noseY, 0.15), materials.metal, nose);
   legs.push({ pivot: nose, axis: new THREE.Vector3(1, 0, 0), stowAngle: 1.5 });
   const gear = createRetractableGear(legs);
   for (const { pivot } of legs) batchStaticMeshes(pivot);
@@ -131,7 +134,7 @@ export function createAvenW280() {
 
   addLiveryDecals(kit, group, { registration: type.registration, title: 'AVEN', emblem: { color: '#0e4b52', ring: '#e5b25c', letter: 'A' }, color: '#0e4b52', marks: [{ text: 'registration', z: 21.5, height: 0.9, angle: 0 }, { text: 'title', z: -13, height: 2.4, angle: 0.66 }, { text: 'emblem', fin: { x: 0.34, y: 7.1, z: 25.3, height: 2.6 } }] });
   batchStaticMeshes(group);
-  const animate = createSurfaceAnimator(surfaces);
+  const animate = createSurfaceAnimator(surfaces, { slats: kit.slats });
   let spoilerPosition = 0, reverserOpen = 0;
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),

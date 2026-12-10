@@ -69,7 +69,7 @@ export function createSarineC24() {
   // ── High wing: tapered outer panels, long flaps, ailerons; the nacelles hang under it ────────────────────────────────
   const half = SARINE.span / 2;
   for (const side of [-1, 1]) {
-    const wing = { thick: 0.16, camber: 0.025, side, section: t => ({ x: mix(0.6, half, t), y: SARINE.wingY + t * 0.12, z: SARINE.wingLE + t * 0.65, chord: mix(SARINE.rootChord, SARINE.tipChord, t) }) };
+    const wing = { thick: 0.16, camber: 0.025, fowler: 0.55, side, section: t => ({ x: mix(0.6, half, t), y: SARINE.wingY + t * 0.12, z: SARINE.wingLE + t * 0.65, chord: mix(SARINE.rootChord, SARINE.tipChord, t) }) };
     liftingSurface(wing, [['flap', 0.03, 0.62], ['aileron', 0.65, 0.96, side]], materials.paint, materials.paint, 0.72);
     const tip = wing.section(1);
     part(surfaceGeometry({ ...wing, section: t => ({ ...tip, x: half + t * 0.18, chord: tip.chord * (1 - t * 0.3), z: tip.z + tip.chord * t * 0.1 }) }, 0, 1, 0, 1, 3, 24), materials.accent);

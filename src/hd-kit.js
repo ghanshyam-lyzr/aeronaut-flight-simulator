@@ -124,8 +124,33 @@ export function createHdKit(group, stations) {
       if (spec.vertical ? axis.y < 0 : axis.x < 0) axis.negate();
       const pivot = new THREE.Group(); pivot.name = name; pivot.position.copy(h0); group.add(pivot);
       part(surfaceGeometry(spec, t0, t1, hingeAt + 0.006, 1, 8).translate(-h0.x, -h0.y, -h0.z), movingMaterial, pivot);
-      surfaces[KINDS[name]].push({ pivot, axis, side, angle: 0 });
+      const entry = { pivot, axis, side, angle: 0 };
+      if (name === 'flap' && !spec.vertical) {
+        // Fowler motion: the flap runs aft and a little down on its tracks as it lowers, opening a slot ahead of it.
+        // `spec.fowler` is the travel at full flap as a share of the flap's chord (light types slide a little, jets far).
+        const tm = (t0 + t1) / 2, aft = sectionPoint(spec, tm, 1, true).sub(sectionPoint(spec, tm, hingeAt, true));
+        const chord = aft.length(); aft.normalize(); aft.y -= 0.22; aft.normalize();
+        Object.assign(entry, { base: pivot.position.clone(), aft, travel: chord * (spec.fowler ?? 0.3) });
+      }
+      surfaces[KINDS[name]].push(entry);
     }
+  }
+  /**
+   * A leading-edge slat over [t0, t1] of a lifting surface, back to `chordTo` of the chord. It runs forward and droops
+   * with the first flap stage (createSurfaceAnimator's `slats`); kit.slats lists them.
+   */
+  const slats = [];
+  function slat(spec, t0, t1, chordTo, material) {
+    const tm = (t0 + t1) / 2, hinge0 = sectionPoint(spec, t0, chordTo, true), hinge1 = sectionPoint(spec, t1, chordTo, true);
+    const axis = hinge1.clone().sub(hinge0).normalize(); if (axis.x < 0) axis.negate();
+    const pivot = new THREE.Group(); pivot.name = 'slat'; pivot.position.copy(hinge0); group.add(pivot);
+    part(surfaceGeometry({ ...spec, thick: spec.thick * 1.012 }, t0, t1, 0, chordTo, 12, 16).translate(-hinge0.x, -hinge0.y, -hinge0.z), material, pivot);
+    const nose = sectionPoint(spec, tm, 0, true).sub(sectionPoint(spec, tm, chordTo, true)), chord = spec.section(tm).chord;
+    const forward = nose.clone().normalize(); forward.y -= 0.35; forward.normalize();
+    // Droop the nose down whichever way the axis points on this side.
+    const sign = nose.clone().applyAxisAngle(axis, 0.3).y < nose.y ? 1 : -1;
+    slats.push({ pivot, axis, base: pivot.position.clone(), forward, travel: chord * 0.07, droop: 0.32 * sign });
+    return pivot;
   }
   /**
    * A propeller group: a lathed spinner and `blades` twisted paddle blades with coloured tips, plus a blur disc. The
@@ -217,7 +242,7 @@ export function createHdKit(group, stations) {
       const a = i * Math.PI * 2 / blades, blade = part(new THREE.BoxGeometry(R * 0.17, R * 0.72, R * 0.03), materials.metal, fan);
       blade.position.set(-Math.sin(a) * R * 0.55, Math.cos(a) * R * 0.55, 0); blade.rotation.set(0, 0.5, a);
     }
-    part(new THREE.ConeGeometry(R * 0.24, R * 0.5, 24).rotateX(-Math.PI / 2).translate(0, 0, -R * 0.15), materials.dark, fan);
+    part(new THREE.ConeGeometry(R * 0.24, R * 0.5, 24).rotateX(-Math.PI / 2).translate(0, 0, -R * 0.15), materials.metal, fan); // one draw with the blades
     batchStaticMeshes(fan);
     const core = r(1) * 0.66;
     part(new THREE.CylinderGeometry(core * 0.82, core, L * 0.24, 28, 1, true).rotateX(Math.PI / 2).translate(x, y, z + L * 1.09), materials.metal);
@@ -234,14 +259,14 @@ export function createHdKit(group, stations) {
     part(geometry, material, pivot); part(geometry.clone().translate(0, -0.02, 0), wellMaterial, pivot);
     return { pivot, axis };
   }
-  return { surfaces, panels, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
+  return { surfaces, panels, slats, slat, station, hull, part, grid, skin, fuselage, rod, ellipsoid, airfoil, sectionPoint, surfaceGeometry, liftingSurface, propeller, porthole, stripe, pod, airstair, turbofan, spoiler };
 }
 
 /**
  * Drives flaps, ailerons, elevators and rudder from the flight state's attitude (or, aerobatic, body) rates, as the fleet builder does:
  * flaps run at about 0.22 rad/s to their 15° stages; the rest follow bank, pitch and uncoordinated heading rates.
  */
-export function createSurfaceAnimator(surfaces, { aerobatic = false } = {}) {
+export function createSurfaceAnimator(surfaces, { aerobatic = false, slats = [] } = {}) {
   let flapAngle = 0, previous = null;
   const deflection = { ailerons: 0, elevators: 0, rudder: 0 };
   return function update(dt, state = {}) {
@@ -255,12 +280,18 @@ export function createSurfaceAnimator(surfaces, { aerobatic = false } = {}) {
       deflection.elevators = ease(deflection.elevators, clamp(-(aerobatic ? rates?.pitch ?? 0 : delta('pitch')) * 1.3, -0.4, 0.4) * active);
       deflection.rudder = ease(deflection.rudder, clamp((aerobatic ? rates?.yaw ?? 0 : delta('heading') - 9.81 * Math.tan(state.bank ?? 0) / Math.max(state.speed ?? 0, 24)) * 2, -0.35, 0.35) * active);
       previous = { bank: state.bank ?? 0, pitch: state.pitch ?? 0, heading: state.heading ?? 0 };
-      flapAngle += clamp((state.flaps ?? 0) * Math.PI / 12 - flapAngle, -dt * 0.22, dt * 0.22);
+      // A fresh flight (an approach start, say) begins with its flaps already set, as the gear does.
+      const flapTarget = (state.flaps ?? 0) * Math.PI / 12;
+      flapAngle = (state.flightTime ?? 1) < 0.05 ? flapTarget : flapAngle + clamp(flapTarget - flapAngle, -dt * 0.22, dt * 0.22);
     }
     for (const [name, list] of Object.entries(surfaces)) for (const s of list) {
       s.angle = name === 'flaps' ? flapAngle : name === 'ailerons' ? -deflection.ailerons * s.side : deflection[name];
       s.pivot.quaternion.setFromAxisAngle(s.axis, s.angle);
+      if (s.travel) s.pivot.position.copy(s.base).addScaledVector(s.aft, s.travel * clamp(flapAngle / (Math.PI / 6), 0, 1));
     }
+    // Slats deploy fully with the first flap stage.
+    const out = clamp(flapAngle / (Math.PI / 12), 0, 1);
+    for (const s of slats) { s.pivot.position.copy(s.base).addScaledVector(s.forward, s.travel * out); s.pivot.quaternion.setFromAxisAngle(s.axis, s.droop * out); }
   };
 }
 
