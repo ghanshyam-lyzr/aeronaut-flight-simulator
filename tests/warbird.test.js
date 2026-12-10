@@ -94,14 +94,14 @@ test('radial cowl, four-blade prop clear of the ground, retracting tailwheel gea
 
 test('Strale cockpit uses the single-seat dial deck with the bubble canopy frame', t => {
   const original = globalThis.document, calls = [];
-  const ctx = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]), set: () => true });
+  const ctx = new Proxy({}, { get: (_, name) => name.startsWith('create') ? () => ({ addColorStop() {} }) : (...args) => calls.push([name, ...args]), set: () => true });
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });
   const deck = createCockpit(id), bubbleDeck = createCockpit('aerobatic');
-  deck.userData.update({ flightTime: 1, speed: 120, position: { y: 1000 }, verticalSpeed: 2, spool: 0.7, bank: 0, pitch: 0, heading: 0, flaps: 0, gearDown: false });
-  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => value);
-  for (const value of ['STRALE W4 / A-SW04', 'AIRSPEED', 'ENGINE', '233']) assert.ok(labels.includes(value), value);
-  let meshes = 0, bubbleMeshes = 0; deck.traverse(o => { if (o.isMesh) meshes++; }); bubbleDeck.traverse(o => { if (o.isMesh) bubbleMeshes++; });
-  assert.equal(meshes, bubbleMeshes, 'same open bubble-canopy frame as the Silex A3');
+  deck.userData.update({ flightTime: 1, speed: 120, position: { y: 1000 }, verticalSpeed: 2, spool: 0.7, bank: 0, pitch: 0, heading: 0, flaps: 0, gearDown: false }, {}, {});
+  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => String(value));
+  for (const value of ['AIRSPEED', 'RPM', 'GEAR DOWN']) assert.ok(labels.includes(value), value);
+  const hoops = root => { let n = 0; root.traverse(o => { if (o.name === 'canopy hoop') n++; }); return n; };
+  assert.equal(hoops(deck), 1); assert.equal(hoops(bubbleDeck), 1, 'same open bubble-canopy frame as the Silex A3');
   disposeObject(deck); disposeObject(bubbleDeck);
 });

@@ -16,6 +16,10 @@ const FT = 3.28084, KT = 1.94384, FPM = 196.85;
 export const TRAINER_PANEL = { x: 0, y: -0.22, z: -1.8, tilt: -0.1, tile: 0.34 };
 /** Resting head pitch in cockpit view (radians, negative looks down): the six-pack's lower row clears the page instruments. */
 export const TRAINER_EYE_PITCH = -0.16;
+/** Cabin style per type: a high wing's posts and struts, a low wing's posts and roof, or a single-seat bubble hoop. Others follow fixed gear (high wing) or not (low wing). */
+export const TRAINER_STYLES = Object.freeze({ trainer: 'highwing', bush: 'highwing', utility: 'highwing', pushpull: 'highwing', twin: 'lowwing', canard: 'lowwing', racer: 'bubble', motorglider: 'lowwing', glider: 'bubble', warbird: 'bubble', aerobatic: 'bubble', jettrainer: 'bubble', biplane: 'bubble' });
+/** Types whose panel carries two throttles and a dual tachometer. */
+export const TWIN_ENGINE_TYPES = Object.freeze(['twin', 'pushpull']);
 /** How far each control travels: yoke turn (rad) and pull (m), throttle knob (m), flap lever (rad), pedals (m). */
 export const TRAINER_TRAVEL = { yokeTurn: 0.95, yokePull: 0.07, throttle: 0.085, flapStep: 0.3, pedal: 0.05, trimTurn: 2.2 };
 
@@ -41,7 +45,7 @@ export function trainerReadout(state = {}, type = aircraftType('trainer')) {
     throttle: Math.round(clamp(num(state.throttle), 0, 1) * 100),
     flapsDeg: [0, 1, 2].includes(state.flaps) ? state.flaps * 15 : 0,
     trim: Math.round(clamp(num(state.pitchTrim), -1, 1) * 100) / 100,
-    brake: clamp(num(state.brake), 0, 1) > 0.05,
+    brake: clamp(num(state.brake), 0, 1) > 0.05, gearDown: !!state.gearDown,
     fuel: Math.max(0.12, 0.82 - num(state.flightTime) / 14400),
     minutes: Math.floor(num(state.flightTime) / 60), seconds: Math.floor(num(state.flightTime) % 60),
     groundKt: Math.round(num(state.speed) * KT), nm: Math.round(num(state.distance) / 1852 * 10) / 10,
@@ -59,7 +63,7 @@ export function trainerControlPose(readout, inputs = {}) {
     yokeTurn: -clamp(num(inputs.roll), -1, 1) * t.yokeTurn,
     yokePull: clamp(num(inputs.pitch), -1, 1) * t.yokePull,
     throttle: (1 - readout.throttle / 100) * t.throttle,
-    flapLever: readout.flapsDeg / 15 * t.flapStep,
+    flapLever: readout.flapsDeg / 15 * t.flapStep, gearLever: readout.gearDown ? 0.45 : -0.45,
     leftPedal: -clamp(num(inputs.yaw), -1, 1) * t.pedal, rightPedal: clamp(num(inputs.yaw), -1, 1) * t.pedal,
     brakeTilt: readout.brake ? 0.35 : 0,
     trimWheel: readout.trim * t.trimTurn,
@@ -76,6 +80,10 @@ const colors = {
 /** The trainer deck. `update(state, inputs)` paints the gauges and moves the controls; `fit(aspect)` keeps the pilot's row visible on narrow screens. */
 export function createTrainerCockpit(id = 'trainer') {
   const type = aircraftType(id), P = TRAINER_PANEL, tile = P.tile;
+  const style = TRAINER_STYLES[id] ?? (type.fixedGear ? 'highwing' : 'lowwing'), engines = TWIN_ENGINE_TYPES.includes(id) ? 2 : 1;
+  const retractable = !type.fixedGear, flapsFitted = !type.noFlaps;
+  // The panel is centred on the aircraft; a single-seat bubble puts the pilot's gauges nearer the centre.
+  const C = style === 'bubble' ? 0.3 : -(type.cockpitOffset?.[0] ?? 0);
   const root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   const charcoal = new THREE.MeshStandardMaterial({ color: colors.panel, roughness: 0.82, metalness: 0.08 });
   const cabin = new THREE.MeshStandardMaterial({ color: '#23282c', roughness: 0.75, metalness: 0.1 });
@@ -94,21 +102,27 @@ export function createTrainerCockpit(id = 'trainer') {
     return part(new THREE.TubeGeometry(curve, 24, radius, 8, false), material, parent, name);
   }
 
-  // Cabin: door posts, the high wing's roof beam and its struts, side window sills and folded sun visors.
-  for (const side of [-1, 1]) {
-    tube([[side * 1.58, -1.3, -1.45], [side * 1.5, -0.3, -1.85], [side * 1.36, 0.7, -2.15], [side * 1.22, 1.42, -2.3]], 0.05, cabin, root, 'door post');
-    tube([[side * 1.6, -0.95, -1.4], [side * 1.62, -0.98, -1.2], [side * 1.64, -1.02, -1.02]], 0.045, cabin, root, 'window sill');
-    tube([[side * 1.66, -0.9, -1.35], [side * 2.3, 0.1, -1.2], [side * 3.1, 1.3, -1.06]], 0.035, trim, root, 'wing strut');
-    const visor = part(new THREE.BoxGeometry(0.62, 0.02, 0.22), leather, root, 'sun visor'); visor.position.set(side * 0.72, 1.36, -2.12); visor.rotation.x = 0.25;
+  // Cabin, by style: a high wing's door posts, roof beam, struts and wing root; a low wing's posts and roof; or a
+  // single-seat bubble with one canopy hoop and low sills. Everything sits about the aircraft's centreline C.
+  if (style === 'bubble') {
+    tube([[C - 1.45, -1.0, -1.75], [C - 1.3, 0.4, -2.05], [C - 0.8, 1.35, -2.25], [C, 1.7, -2.3], [C + 0.8, 1.35, -2.25], [C + 1.3, 0.4, -2.05], [C + 1.45, -1.0, -1.75]], 0.035, cabin, root, 'canopy hoop');
+    for (const side of [-1, 1]) tube([[C + side * 1.42, -0.95, -1.75], [C + side * 1.48, -0.95, -1.4], [C + side * 1.5, -0.98, -1.05]], 0.045, cabin, root, 'canopy sill');
+  } else {
+    for (const side of [-1, 1]) {
+      tube([[C + side * 1.58, -1.3, -1.45], [C + side * 1.5, -0.3, -1.85], [C + side * 1.36, 0.7, -2.15], [C + side * 1.22, 1.42, -2.3]], 0.05, cabin, root, 'door post');
+      tube([[C + side * 1.6, -0.95, -1.4], [C + side * 1.62, -0.98, -1.2], [C + side * 1.64, -1.02, -1.02]], 0.045, cabin, root, 'window sill');
+      if (style === 'highwing') tube([[C + side * 1.66, -0.9, -1.35], [C + side * 2.3, 0.1, -1.2], [C + side * 3.1, 1.3, -1.06]], 0.035, trim, root, 'wing strut');
+      const visor = part(new THREE.BoxGeometry(0.62, 0.02, 0.22), leather, root, 'sun visor'); visor.position.set(C + side * 0.72, 1.36, -2.12); visor.rotation.x = 0.25;
+    }
+    tube([[C - 1.25, 1.42, -2.3], [C - 0.6, 1.5, -2.33], [C, 1.52, -2.34], [C + 0.6, 1.5, -2.33], [C + 1.25, 1.42, -2.3]], 0.06, cabin, root, 'roof beam');
+    if (style === 'highwing') { const wingRoot = part(new THREE.BoxGeometry(3.4, 0.06, 1.2), cabin, root, 'wing root'); wingRoot.position.set(C, 1.58, -1.75); }
   }
-  tube([[-1.25, 1.42, -2.3], [-0.6, 1.5, -2.33], [0, 1.52, -2.34], [0.6, 1.5, -2.33], [1.25, 1.42, -2.3]], 0.06, cabin, root, 'roof beam');
-  // The wing's underside, visible above the windscreen.
-  const wingRoot = part(new THREE.BoxGeometry(3.4, 0.06, 1.2), cabin, root, 'wing root'); wingRoot.position.set(0, 1.58, -1.75);
-  // Windscreen glass between the posts, raked back to the roof beam, with a wiper each side.
-  const glass = addCockpitGlass(root, { width: 3.0, topWidth: 2.4, height: 1.78, y: -0.34, z: -1.88, tilt: -0.22 }, [{ x: -0.78, length: 0.72, rest: 0.12 }, { x: 0.78, length: 0.72, rest: 0.12 }]);
-
+  // Windscreen glass between the posts (or under the hoop), raked back, with a wiper each side on cabin types.
+  const glass = style === 'bubble'
+    ? addCockpitGlass(root, { width: 2.8, topWidth: 1.4, height: 2.5, y: -0.34, z: -1.84, tilt: -0.32, centre: C }, [])
+    : addCockpitGlass(root, { width: 3.0, topWidth: 2.4, height: 1.78, y: -0.34, z: -1.88, tilt: -0.22, centre: C }, [{ x: -0.78, length: 0.72, rest: 0.12 }, { x: 0.78, length: 0.72, rest: 0.12 }]);
   // The panel: a tilted group whose local origin is the centre of the panel's top edge, with the face at z = 0.
-  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
+  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
   const shape = new THREE.Shape();
   shape.moveTo(-1.54, -1.18); shape.lineTo(-1.54, -0.08); shape.quadraticCurveTo(-1.54, 0, -1.46, 0);
   shape.lineTo(1.46, 0); shape.quadraticCurveTo(1.54, 0, 1.54, -0.08); shape.lineTo(1.54, -1.18); shape.closePath();
@@ -151,14 +165,20 @@ export function createTrainerCockpit(id = 'trainer') {
     part(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10), trim, g, `${name} collar`).rotation.x = Math.PI / 2;
     return g;
   }
-  const throttle = pushPull(-0.09, black, 'throttle'), mixture = pushPull(0.03, redKnob, 'mixture'); pushPull(0.15, whiteKnob, 'carb heat');
-  mixture.position.z = -0.01;
+  const throttles = [pushPull(-0.09, black, 'throttle')];
+  if (engines === 2) { throttles.push(pushPull(-0.02, black, 'throttle')); pushPull(0.06, redKnob, 'mixture'); pushPull(0.13, redKnob, 'mixture').position.z = -0.01; pushPull(0.21, whiteKnob, 'carb heat'); }
+  else { pushPull(0.03, redKnob, 'mixture').position.z = -0.01; pushPull(0.15, whiteKnob, 'carb heat'); }
 
   // Flap lever (right of the pedestal), trim wheel in the pedestal, master/avionics/light rockers and the ignition key.
   const flapLever = new THREE.Group(); flapLever.name = 'flap lever'; flapLever.position.set(0.56, -1.0, 0.04); panel.add(flapLever);
   const flapArm = part(new THREE.BoxGeometry(0.016, 0.2, 0.016), chrome, flapLever, 'flap arm'); flapArm.position.y = 0.1;
   part(new THREE.BoxGeometry(0.04, 0.05, 0.03), whiteKnob, flapLever, 'flap knob').position.y = 0.2;
-  part(new THREE.BoxGeometry(0.05, 0.26, 0.015), black, panel, 'flap gate').position.set(0.56, -0.9, 0.02);
+  if (flapsFitted) part(new THREE.BoxGeometry(0.05, 0.26, 0.015), black, panel, 'flap gate').position.set(0.56, -0.9, 0.02); else flapLever.visible = false;
+  // Retractable types get a gear lever with a wheel-shaped knob beside the flap lever.
+  const gearLever = new THREE.Group(); gearLever.name = 'gear lever'; gearLever.position.set(0.82, -0.98, 0.03); gearLever.visible = retractable; panel.add(gearLever);
+  part(new THREE.BoxGeometry(0.014, 0.12, 0.014), chrome, gearLever, 'gear arm').position.y = 0.06;
+  const gearKnob = part(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 14), whiteKnob, gearLever, 'gear knob'); gearKnob.rotation.x = Math.PI / 2; gearKnob.position.y = 0.13;
+  if (retractable) part(new THREE.BoxGeometry(0.05, 0.2, 0.012), black, panel, 'gear gate').position.set(0.82, -0.9, 0.008);
   const trimWheel = part(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 28), grip, panel, 'trim wheel');
   trimWheel.rotation.z = Math.PI / 2; trimWheel.position.set(-0.08, -1.26, 0.38);
   for (const [i, m] of [redKnob, redKnob, whiteKnob, whiteKnob, whiteKnob, whiteKnob].entries()) {
@@ -202,8 +222,8 @@ export function createTrainerCockpit(id = 'trainer') {
   function pose(readout, inputs) {
     const c = trainerControlPose(readout, inputs);
     wheel.rotation.z = c.yokeTurn; yoke.position.z = c.yokePull;
-    throttle.position.z = c.throttle;
-    flapLever.rotation.x = c.flapLever;
+    for (const throttle of throttles) throttle.position.z = c.throttle;
+    flapLever.rotation.x = c.flapLever; gearLever.rotation.x = c.gearLever;
     pedalPair[0].position.z = c.leftPedal; pedalPair[1].position.z = c.rightPedal;
     for (const pedal of pedalPair) pedal.rotation.x = c.brakeTilt;
     trimWheel.rotation.x = c.trimWheel;
@@ -378,6 +398,7 @@ export function createTrainerCockpit(id = 'trainer') {
     text(ctx, 'RPM', cx, cy - r * 0.34, 12, colors.muted, 'center', 500, false);
     text(ctx, '×100', cx, cy + r * 0.3, 11, colors.muted, 'center', 500, false);
     text(ctx, String(Math.round(v.rpm)).padStart(4, '0'), cx, cy + r * 0.5, 16, colors.ink);
+    if (engines === 2) { needle(ctx, cx, cy, a(v.rpm * 0.985), r * 0.72, 4, colors.yellow); text(ctx, 'L', cx - 20, cy + r * 0.62, 11, colors.white); text(ctx, 'R', cx + 20, cy + r * 0.62, 11, colors.yellow); }
     needle(ctx, cx, cy, a(v.rpm), r * 0.8); hub(ctx, cx, cy);
   }
   function smallGauge(ctx, cx, cy, r, label, value, bands) {
@@ -408,8 +429,8 @@ export function createTrainerCockpit(id = 'trainer') {
     const lamps = [
       ['STALL', v.stalled, colors.red], ['LOW RPM', v.lowRpm, colors.yellow],
       ['ASSIST', v.assist, colors.lit], ['HDG HOLD', v.headingHold, colors.lit],
-      ['BRAKE', v.brake, colors.yellow], [`FLAPS ${v.flapsDeg}°`, v.flapsDeg > 0, colors.white],
-      ['ON GROUND', v.grounded && !v.crashed, colors.white], ['CRASH', v.crashed, colors.red],
+      ['BRAKE', v.brake, colors.yellow], [flapsFitted ? `FLAPS ${v.flapsDeg}°` : 'NO FLAPS', flapsFitted && v.flapsDeg > 0, colors.white],
+      retractable ? ['GEAR DOWN', v.gearDown, colors.green] : ['ON GROUND', v.grounded && !v.crashed, colors.white], ['CRASH', v.crashed, colors.red],
     ];
     lamps.forEach(([label, on, color], i) => annunciator(ctx, ax + 18 + (i % 2) * (aw / 2 - 12), 42 + Math.floor(i / 2) * 46, aw / 2 - 30, 34, label, on, color));
     // Engine cluster: fuel left/right, oil temperature and pressure, ammeter and suction.

@@ -72,7 +72,6 @@ test('airframe: cheek intakes with fans that spin together, a tail nozzle, no pr
   assert.ok(size.z > 10.5 && size.z < 12.5, `length ${size.z}`); assert.ok(size.x > 9 && size.x < 10, `span ${size.x}`);
   a.update(0.01, 0, { flightTime: 0, grounded: true, speed: 0, spool: 0.05 }); assert.equal(a.canopy, 1);
   a.dispose();
-  const deck = createCockpit(id); let bubbleMeshes = 0, meshes = 0; deck.traverse(o => { if (o.isMesh) meshes++; });
-  createCockpit('aerobatic').traverse(o => { if (o.isMesh) bubbleMeshes++; });
-  assert.equal(meshes, bubbleMeshes, 'the single-seat dial deck under an open bubble frame'); disposeObject(deck);
+  const deck = createCockpit(id); let hoops = 0, posts = 0; deck.traverse(o => { if (o.name === 'canopy hoop') hoops++; if (o.name === 'door post') posts++; });
+  assert.match(deck.name, /Alcyon T5/); assert.equal(hoops, 1, 'the single-seat dial deck under an open bubble frame'); assert.equal(posts, 0); disposeObject(deck);
 });

@@ -62,7 +62,7 @@ const colors = {
 
 /** The Laret H4 deck. `update(state, inputs, { systems })` paints the console and moves the controls. */
 export function createLaretCockpit(id = 'helicopter') {
-  const type = aircraftType(id), P = LARET_PANEL;
+  const type = aircraftType(id), P = LARET_PANEL, C = -(type.cockpitOffset?.[0] ?? 0);
   const root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   root.userData.eyePitch = P.eyePitch;
   const charcoal = new THREE.MeshStandardMaterial({ color: colors.panel, roughness: 0.82, metalness: 0.08 });
@@ -84,22 +84,22 @@ export function createLaretCockpit(id = 'helicopter') {
   // Bubble cabin: two canopy bows sweeping from the chin to the roof, a centre bow splitting the chin windows,
   // door frames at the sides, a roof beam, and the floor edge below the chin glass.
   for (const side of [-1, 1]) {
-    tube([[side * 1.05, -1.75, -1.7], [side * 1.25, -0.9, -2.05], [side * 1.3, 0.1, -2.25], [side * 1.05, 1.15, -2.25], [side * 0.5, 1.7, -2.0], [side * 0.2, 1.8, -1.6]], 0.036, frame, root, 'canopy bow');
-    tube([[side * 1.38, -1.6, -1.15], [side * 1.42, -0.2, -1.3], [side * 1.3, 1.1, -1.5], [side * 0.9, 1.65, -1.55]], 0.04, frame, root, 'door frame');
-    const sill = part(new THREE.BoxGeometry(0.08, 0.05, 0.3), frame, root, 'door sill'); sill.position.set(side * 1.4, -1.65, -1.22);
+    tube([[C + side * 1.05, -1.75, -1.7], [C + side * 1.25, -0.9, -2.05], [C + side * 1.3, 0.1, -2.25], [C + side * 1.05, 1.15, -2.25], [C + side * 0.5, 1.7, -2.0], [C + side * 0.2, 1.8, -1.6]], 0.036, frame, root, 'canopy bow');
+    tube([[C + side * 1.38, -1.6, -1.15], [C + side * 1.42, -0.2, -1.3], [C + side * 1.3, 1.1, -1.5], [C + side * 0.9, 1.65, -1.55]], 0.04, frame, root, 'door frame');
+    const sill = part(new THREE.BoxGeometry(0.08, 0.05, 0.3), frame, root, 'door sill'); sill.position.set(C + side * 1.4, -1.65, -1.22);
   }
-  tube([[0, -1.85, -1.55], [0, -1.3, -1.9], [0, -0.85, -2.0]], 0.03, frame, root, 'chin bow');
-  tube([[-0.9, 1.65, -1.55], [-0.4, 1.78, -1.6], [0, 1.82, -1.62], [0.4, 1.78, -1.6], [0.9, 1.65, -1.55]], 0.045, frame, root, 'roof beam');
-  const floor = part(new THREE.BoxGeometry(2.6, 0.04, 0.72), charcoal, root, 'cabin floor'); floor.position.set(0, -1.85, -1.4); // the chin glass is forward of it
-  const glass = addCockpitGlass(root, { width: 2.5, topWidth: 1.0, height: 3.1, y: -1.8, z: -1.62, tilt: -0.12 }, [{ x: 0.34, y: -0.95, z: -1.92, length: 0.72, rest: 0.35 }]);
-  for (const side of [-1, 1]) { const cushion = part(new THREE.BoxGeometry(0.5, 0.08, 0.3), seat, root, 'seat cushion'); cushion.position.set(side * 0.55, -1.62, -1.2); }
+  tube([[C, -1.85, -1.55], [C, -1.3, -1.9], [C, -0.85, -2.0]], 0.03, frame, root, 'chin bow');
+  tube([[C - 0.9, 1.65, -1.55], [C - 0.4, 1.78, -1.6], [C, 1.82, -1.62], [C + 0.4, 1.78, -1.6], [C + 0.9, 1.65, -1.55]], 0.045, frame, root, 'roof beam');
+  const floor = part(new THREE.BoxGeometry(2.6, 0.04, 0.72), charcoal, root, 'cabin floor'); floor.position.set(C, -1.85, -1.4); // the chin glass is forward of it
+  const glass = addCockpitGlass(root, { width: 2.5, topWidth: 1.0, height: 3.1, y: -1.8, z: -1.62, tilt: -0.12, centre: C }, [{ x: 0.34, y: -0.95, z: -1.92, length: 0.72, rest: 0.35 }]);
+  for (const side of [-1, 1]) { const cushion = part(new THREE.BoxGeometry(0.5, 0.08, 0.3), seat, root, 'seat cushion'); cushion.position.set(C + side * 0.55, -1.62, -1.2); }
 
   // Roof console: a small switch panel hanging from the roof beam, read by looking up.
-  const roofConsole = new THREE.Group(); roofConsole.name = 'roof console'; roofConsole.position.set(0, 1.5, -1.45); roofConsole.rotation.x = -0.9; root.add(roofConsole);
+  const roofConsole = new THREE.Group(); roofConsole.name = 'roof console'; roofConsole.position.set(C, 1.5, -1.45); roofConsole.rotation.x = -0.9; root.add(roofConsole);
   part(new THREE.BoxGeometry(0.8, 0.05, 0.36), charcoal, roofConsole, 'roof console shell');
 
   // Centre console: a narrow pedestal so the chin windows stay open either side of it.
-  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
+  const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
   const shell = part(new THREE.BoxGeometry(1.0, 0.82, 0.18), charcoal, panel, 'console shell'); shell.position.set(0, -0.41, -0.09);
   const hood = part(new THREE.BoxGeometry(1.08, 0.05, 0.3), black, panel, 'glareshield'); hood.position.set(0, 0.02, -0.08);
   part(new THREE.BoxGeometry(0.3, 0.6, 0.3), charcoal, panel, 'console base').position.set(0, -1.1, 0.0);
@@ -111,20 +111,20 @@ export function createLaretCockpit(id = 'helicopter') {
   hoverLamp.position.set(0.3, -0.74, 0.01);
 
   // Cyclic between the pilot's knees: a stick from the floor with a grip, tilting with pitch and roll inputs.
-  const cyclic = new THREE.Group(); cyclic.name = 'cyclic'; cyclic.position.set(0, -1.9, -1.32); root.add(cyclic);
+  const cyclic = new THREE.Group(); cyclic.name = 'cyclic'; cyclic.position.set(C, -1.9, -1.32); root.add(cyclic);
   part(new THREE.CylinderGeometry(0.014, 0.018, 0.62, 10), chrome, cyclic, 'cyclic stick').position.y = 0.31;
   part(new THREE.CylinderGeometry(0.022, 0.026, 0.14, 12), grip, cyclic, 'cyclic grip').position.y = 0.68;
   part(new THREE.BoxGeometry(0.016, 0.01, 0.012), redKnob, cyclic, 'cyclic trigger').position.set(0, 0.73, 0.024);
   part(new THREE.CylinderGeometry(0.05, 0.06, 0.04, 12), black, cyclic, 'cyclic boot').position.y = 0.02;
   // Collective at the pilot's left: a lever pivoted behind the seat whose grip rises with power, with a twist throttle.
-  const collective = new THREE.Group(); collective.name = 'collective'; collective.position.set(-0.62, -1.3, -1.02); root.add(collective);
+  const collective = new THREE.Group(); collective.name = 'collective'; collective.position.set(C - 0.62, -1.3, -1.02); root.add(collective);
   const collectiveArm = part(new THREE.CylinderGeometry(0.014, 0.014, 0.56, 10), black, collective, 'collective arm'); collectiveArm.rotation.x = Math.PI / 2; collectiveArm.position.z = -0.28;
   const twist = part(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 12), grip, collective, 'twist throttle'); twist.rotation.x = Math.PI / 2; twist.position.z = -0.5;
   part(new THREE.BoxGeometry(0.03, 0.03, 0.04), chrome, collective, 'collective switch').position.set(0, 0.03, -0.46);
   // Anti-torque pedals under the console.
   const pedals = [];
   for (const side of [-1, 1]) {
-    const pedal = new THREE.Group(); pedal.name = side < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(side * 0.2, -1.8, -1.55); root.add(pedal);
+    const pedal = new THREE.Group(); pedal.name = side < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(C + side * 0.2, -1.8, -1.55); root.add(pedal);
     part(new THREE.BoxGeometry(0.1, 0.16, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pedals.push(pedal);
   }
 

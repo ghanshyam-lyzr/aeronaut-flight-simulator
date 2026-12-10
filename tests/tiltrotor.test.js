@@ -74,13 +74,13 @@ test('airframe: wheels on the contact datum, counter-rotating proprotors clear o
 
 test('Corvara cockpit reads airspeed, collective, rotor speed and the nacelle angle', t => {
   const original = globalThis.document, calls = [];
-  const ctx = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]), set: () => true });
+  const ctx = new Proxy({}, { get: (_, name) => name.startsWith('create') ? () => ({ addColorStop() {} }) : (...args) => calls.push([name, ...args]), set: () => true });
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });
   const deck = createCockpit(id);
-  deck.userData.update({ speed: 50, position: { y: 1000 }, verticalSpeed: 0, throttle: 0.6, rotorSpeed: 1, pitch: -0.5, autopilot: false });
-  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => value);
-  assert.ok(labels.includes('CORVARA V2   /   A-CV02')); assert.ok(labels.includes('97'));
-  assert.ok(labels.some(l => /COLL 60%\s+NR 100%\s+NACELLES 67°/.test(l)), labels.join('|'));
+  deck.userData.update({ speed: 50, position: { y: 1000 }, verticalSpeed: 0, throttle: 0.6, rotorSpeed: 1, pitch: -0.5, autopilot: false }, {}, {});
+  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => String(value));
+  assert.ok(labels.includes('CORVARA V2  /  A-CV02')); assert.ok(labels.includes('ROTOR / ENG')); assert.ok(labels.includes('TORQUE'));
+  assert.ok(labels.some(l => l.startsWith('COLLECTIVE %')), labels.join('|'));
   disposeObject(deck);
 });

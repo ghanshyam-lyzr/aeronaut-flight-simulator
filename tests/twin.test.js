@@ -78,12 +78,14 @@ test('wing nacelles carry counter-rotating props clear of the cabin and the grou
 
 test('Merla cockpit shows both props, flaps and gear on the twin flight deck', t => {
   const original = globalThis.document, calls = [];
-  const ctx = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]), set: () => true });
+  const ctx = new Proxy({}, { get: (_, name) => name.startsWith('create') ? () => ({ addColorStop() {} }) : (...args) => calls.push([name, ...args]), set: () => true });
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });
   const deck = createCockpit(id);
-  deck.userData.update({ flightTime: 1, speed: 97, position: { y: 1000 }, verticalSpeed: 0, spool: 0.72, bank: 0, pitch: 0, heading: 0, flaps: 1, gearDown: false });
-  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => value);
-  for (const value of ['MERLA D4 / A-MD04', 'PROP L / R', '72%   72%', 'FLAPS 15°', 'GEAR UP', 'TWIN']) assert.ok(labels.includes(value), value);
+  deck.userData.update({ flightTime: 1, speed: 97, position: { y: 1000 }, verticalSpeed: 0, spool: 0.72, bank: 0, pitch: 0, heading: 0, flaps: 1, gearDown: false }, {}, {});
+  const labels = calls.filter(([name]) => name === 'fillText').map(([, value]) => String(value));
+  for (const value of ['RPM', 'L', 'R', 'FLAPS 15°', 'GEAR DOWN']) assert.ok(labels.includes(value), value);
+  let throttles = 0, gearLever = null; deck.traverse(o => { if (o.name === 'throttle') throttles++; if (o.name === 'gear lever') gearLever = o; });
+  assert.equal(throttles, 2, 'two throttles on the twin'); assert.ok(gearLever.visible && gearLever.rotation.x < 0, 'the gear lever is up');
   disposeObject(deck);
 });
