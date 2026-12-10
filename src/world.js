@@ -58,6 +58,7 @@ import { createGroundCover } from './groundcover.js';
 import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
 import { createTerrainShadows, TERRAIN_SHADOW } from './terrain-shadows.js';
 import { createObjectShadows, CASTER_LAYER } from './object-shadows.js';
+import { createTerrainOcclusion, TERRAIN_OCCLUSION } from './terrain-occlusion.js';
 import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
 import { createNightSky, MOON } from './night-sky.js';
 
@@ -1441,6 +1442,14 @@ float objectLight(vec3 p) {
   // Fade out towards the map's edge, where its area ends.
   return mix(1., 1. - objectShadowParams.w * (1. - lit * .25), 1. - smoothstep(.85, 1., max(edge.x, edge.y)));
 }
+// How much of the sky a place sees (terrain-occlusion.js): valleys and gullies get less of its light.
+uniform sampler2D terrainOcclusionMap;
+uniform vec4 terrainOcclusionFrame; // world min x, min z, 1 / size, 1 when worked out
+float skyLight(vec3 p) {
+  if (terrainOcclusionFrame.w < .5) return 1.;
+  float open = texture2D(terrainOcclusionMap, (p.xz - terrainOcclusionFrame.xy) * terrainOcclusionFrame.z).r;
+  return ${TERRAIN_OCCLUSION.floor} + ${(1 - TERRAIN_OCCLUSION.floor).toFixed(3)} * pow(open, ${TERRAIN_OCCLUSION.contrast});
+}
 float cloudShade(vec3 p) {
   float mountain = (1. - ${TERRAIN_SHADOW.strength} * (1. - ridgeLight(p))) * objectLight(p);
   vec2 c = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudShadowFrame.w - p.y);
@@ -1465,7 +1474,7 @@ function shadeByClouds(material, uniforms, position, key = '') {
         float cloudLight = cloudShade(${position});
         reflectedLight.directDiffuse *= cloudLight; reflectedLight.directSpecular *= cloudLight;
         // In a mountain's shadow the sky's light is cooler and dimmer too: the sunlit half of the sky is hidden.
-        reflectedLight.indirectDiffuse *= mix(vec3(${TERRAIN_SHADOW.shade.join(', ')}), vec3(1.), ridgeLight(${position}));
+        reflectedLight.indirectDiffuse *= mix(vec3(${TERRAIN_SHADOW.shade.join(', ')}), vec3(1.), ridgeLight(${position})) * skyLight(${position});
       #endif`);
   };
   material.customProgramCacheKey = () => key + 'cloud-shadow:' + position;
@@ -2728,6 +2737,9 @@ export function createWorld(scene, renderer, workers = null) {
   // Houses and trees cast shadows too: a sun's-eye depth map, drawn again only when the camera or the sun has moved.
   const objectShadows = createObjectShadows(renderer, scene);
   Object.assign(cloudShadows, objectShadows.uniforms);
+  // And the sky's light reaches into the valleys less than onto the crests: worked out once from the height map.
+  const terrainOcclusion = createTerrainOcclusion(renderer);
+  Object.assign(cloudShadows, terrainOcclusion.uniforms);
   const drawShadows = () => { if (quality !== 'low') shadowMap.draw(clouds.filter(cloud => !volumes.takesOver(cloud))); };
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
@@ -2892,6 +2904,7 @@ export function createWorld(scene, renderer, workers = null) {
     volumes.setQuality(value);
     terrainShadows.setEnabled(value !== 'low');
     objectShadows.setEnabled(value !== 'low');
+    terrainOcclusion.setEnabled(value !== 'low');
     // Real reflections on Balanced and High; Performance keeps the sky-tinted water.
     reflection.setQuality(value);
     if (Boolean(lake.material.defines.WATER_REFLECTION) !== reflection.enabled) { if (reflection.enabled) lake.material.defines.WATER_REFLECTION = 1; else delete lake.material.defines.WATER_REFLECTION; lake.material.needsUpdate = true; }
@@ -3042,6 +3055,7 @@ export function createWorld(scene, renderer, workers = null) {
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
     terrainShadows.update(sunDirection, volumes.groundTexture, WORLD);
+    terrainOcclusion.update(volumes.groundTexture, WORLD);
     if (position) objectShadows.update(position, sunDirection, time, gatherCasters);
     if (skyState) nightSky.update(skyState, time, renderer.getPixelRatio());
     // Seen from above the cloud bases, the rain hangs beneath the clouds: drawn first, so they cover its tops.
@@ -3074,6 +3088,6 @@ export function createWorld(scene, renderer, workers = null) {
   // In a browser the main menu opens first and draws none of this: it grows a little each
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
-  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, objectShadows, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, objectShadows, terrainOcclusion, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt, clouds };
 }
