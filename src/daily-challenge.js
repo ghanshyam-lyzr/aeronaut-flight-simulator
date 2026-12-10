@@ -7,7 +7,7 @@ import { browserStorage } from './settings.js';
 export const DAILY_KEY = 'aeronaut-daily';
 export const WINDS = Object.freeze(['calm', 'breeze', 'gusts']);
 export const WEATHERS = Object.freeze(['clear', 'golden', 'overcast']);
-const KIND_ORDER = Object.freeze(Object.keys(MISSION_KINDS).filter(k => k !== 'lesson'));
+const KIND_ORDER = Object.freeze(Object.keys(MISSION_KINDS).filter(k => k !== 'lesson' && k !== 'charter'));
 const DAY_MS = 86400000;
 
 /** The UTC day of a date, YYYY-MM-DD: the same challenge for everyone until midnight UTC. */

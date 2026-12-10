@@ -22,7 +22,7 @@ test('the day key is the UTC day and the challenge is a pure function of it', ()
 
 test('the kinds take turns, every day is flyable in its aircraft, and rescues and aerobatics never get gusts', () => {
   const week = days('2026-12-07', 14).map(k => dailyChallenge(k));
-  const kinds = Object.keys(MISSION_KINDS).filter(k => k !== 'lesson');
+  const kinds = Object.keys(MISSION_KINDS).filter(k => k !== 'lesson' && k !== 'charter');
   for (let i = 1; i < week.length; i++) assert.notEqual(week[i].kind, week[i - 1].kind, 'consecutive days differ in kind');
   assert.equal(new Set(week.slice(0, kinds.length).map(c => c.kind)).size, kinds.length, 'a full week covers every kind');
   for (const c of days('2026-01-01', 400).map(k => dailyChallenge(k))) {
