@@ -1414,6 +1414,7 @@ const showroom=createShowroom($('menu-root'),{fleet:FLEET,create:id=>createAircr
 // The missions hub (src/mission-hub.js): the menu's Missions choice (or N) opens every catalog mission as a board of
 // route cards; a card's brief, today's challenge, the school and practice open from it.
 const missionHub=createMissionHub($('menu-root'),{missions:MISSIONS,progress:()=>missionProgress,current:()=>flight.type.id,
+ charters:()=>charterJobs.map(j=>({mission:j.mission,pay:formatMoney(j.pay),flown:charterState.flown?.[j.id]??null})),payOf:m=>cardPayText(career,m),
  brief:id=>{closeMainMenu();briefMission=id;showDialog('mission');},map:id=>{worldMap.open();worldMap.showMission(id);},
  daily:()=>{const v=dailyView(dailyRecords,daily.key);return{title:v.title,mission:v.mission.name,kind:MISSION_KINDS[v.kind].label,aircraft:aircraftType(v.aircraft).name,best:v.best?v.best.score:null,streak:v.streak};},dailyStart:()=>{closeMainMenu();startDaily();},
  school:()=>{const s=schoolSummary(missionProgress);return{passed:s.passed,total:s.total,graduated:s.graduated,next:s.next?`Next: lesson ${s.next.lesson} · ${s.next.name}`:null};},openSchool:()=>{closeMainMenu();showDialog('school');},

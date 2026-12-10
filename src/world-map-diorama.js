@@ -76,8 +76,8 @@ export function createDiorama(canvas, { reducedMotion = () => false, offset = (w
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 2, 10, 400000), group = new THREE.Group();
   scene.add(group);
-  let frame = 0, start = 0, shown = null, owned = [];
-  const clear = () => { for (const o of owned) o.dispose(); owned = []; group.clear(); };
+  let frame = 0, start = 0, shown = null, owned = [], flight = null;
+  const clear = () => { for (const o of owned) o.dispose(); owned = []; group.clear(); flight = null; };
 
   function show({ heights, n, bounds, texture, subject, extent, marker = null, weather = 'clear', route = null }) {
     clear();
@@ -135,6 +135,16 @@ export function createDiorama(canvas, { reducedMotion = () => false, offset = (w
     const own = (...o) => { owned.push(...o); };
     if (vs.length > 1) {
       const curve = new THREE.CatmullRomCurve3(vs, false, 'centripetal', .2);
+      // A small aircraft flies the route, round and round: a white dart edged in the route's colour, nose along the
+      // tangent (the shape's +Y turned to +Z, which lookAt points down the path).
+      const s = extent * .042, nose = [[0, 1.4], [1, -.9], [0, -.45], [-1, -.9]];
+      const dartGeo = new THREE.ShapeGeometry(new THREE.Shape(nose.map(([x, y]) => new THREE.Vector2(x * s, y * s)))); dartGeo.rotateX(Math.PI / 2);
+      const edgeGeo = new THREE.ShapeGeometry(new THREE.Shape(nose.map(([x, y]) => new THREE.Vector2(x * s * 1.45, y * s * 1.45)))); edgeGeo.rotateX(Math.PI / 2); edgeGeo.translate(0, -extent * .0008, 0);
+      const flyer = new THREE.Group(), white = new THREE.MeshBasicMaterial({ color: 0xf6f6f1, side: THREE.DoubleSide, fog: false }), edge = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false });
+      flyer.add(new THREE.Mesh(edgeGeo, edge), new THREE.Mesh(dartGeo, white)); flyer.position.copy(vs[0]); flyer.lookAt(vs[1]);
+      group.add(flyer); own(dartGeo, edgeGeo, white, edge);
+      const length = curve.getLength();
+      flight = { curve, flyer, seconds: Math.min(24, Math.max(9, length / extent * 8)), lift: extent * .016 };
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, vs.length * 6), extent * .0065, 6, false), new THREE.MeshBasicMaterial({ color, fog: false }));
       const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, vs.length * 6), extent * .016, 6, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .25, depthWrite: false, fog: false }));
       group.add(tube, halo); own(tube.geometry, tube.material, halo.geometry, halo.material);
@@ -162,6 +172,11 @@ export function createDiorama(canvas, { reducedMotion = () => false, offset = (w
       camera.aspect = w / h; const [ox, oy] = offset(w, h); camera.setViewOffset(w, h, ox, oy, w, h); camera.updateProjectionMatrix();
       const still = reducedMotion(), pose = orbitPose((performance.now() - start) / 1000 / minutes, shown.target, shown.distance, still, shown.elevation);
       camera.position.set(pose.position.x, pose.position.y, pose.position.z); camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+      if (flight && !still) {
+        const u = ((performance.now() - start) / 1000 / flight.seconds) % 1, p = flight.curve.getPointAt(u), ahead = flight.curve.getPointAt(Math.min(1, u + .004));
+        flight.flyer.position.set(p.x, p.y + flight.lift, p.z);
+        if (ahead.distanceToSquared(p) > 1e-6) flight.flyer.lookAt(ahead.x, ahead.y + flight.lift, ahead.z);
+      }
       renderer.render(scene, camera);
       if (still) return;
     }

@@ -95,3 +95,18 @@ test('sorts are stable and put the right missions first', async () => {
   assert.ok(HUB_SORTS.every(s => s.id && s.label));
   assert.equal(sortCards(cards, 'catalog').length, cards.length);
 });
+
+test('up next suggests unflown missions, the selected aircraft first, then the easiest, never lessons or charters', async () => {
+  const { upNext } = await import('../src/mission-hub-data.js');
+  const { charterBoard } = await import('../src/charters.js');
+  const cards = [...hubCards(MISSIONS, {}), ...hubCards(charterBoard('2026-12-10').map(j => j.mission), {})];
+  const mine = cards.find(c => c.kind === 'tour').aircraftId, next = upNext(cards, mine);
+  assert.equal(next.length, 3);
+  assert.equal(next[0].aircraftId, mine);
+  assert.ok(next.every(c => c.kind !== 'lesson' && c.kind !== 'charter' && !c.best));
+  const flown = Object.fromEntries(next.map(c => [c.id, { score: 1, stars: 1, completions: 1 }]));
+  assert.ok(upNext(hubCards(MISSIONS, flown), mine).every(c => !(c.id in flown)), 'flown ones drop out');
+  const easiest = upNext(cards, 'no-such-aircraft');
+  assert.ok(easiest.every(c => c.difficulty === Math.min(...cards.filter(x => x.kind !== 'lesson' && x.kind !== 'charter').map(x => x.difficulty))));
+  assert.deepEqual(upNext([], mine), []);
+});

@@ -156,3 +156,13 @@
 .mh-view button{height:24px;padding:0 10px;border:0;border-radius:999px;background:none;font-size:11px;color:var(--muted)}
 .mh-view button[aria-pressed=true]{background:var(--foreground);color:var(--background)!important}
 .mh-hero-note{z-index:1;text-shadow:0 1px 4px hsl(210 30% 2% / .8)}
+
+/* Pay on a card, the Up next row and the grid's title under it. */
+.mh-pay{position:absolute;right:10px;bottom:9px;z-index:1;padding:2px 8px;border-radius:999px;background:hsl(210 20% 6% / .78);border:1px solid hsl(44 92% 62% / .35);font-family:var(--numbers);font-size:13px;color:hsl(44 92% 70%)}
+.mh-thumb .mh-stars~.mh-pay,.mh-pay{white-space:nowrap}
+.mh-next{margin:0 0 6px}.mh-next[hidden],.mh-grid-title[hidden]{display:none}
+.mh-next h2,.mh-grid-title{display:flex;align-items:baseline;gap:10px;margin:4px 0 10px;font-size:15px;font-weight:500;letter-spacing:-.1px}
+.mh-next h2 small{font-size:12px;font-weight:400;color:var(--muted)}
+.mh-next-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:12px;margin:0 -12px;border-radius:18px;background:linear-gradient(120deg,hsl(77 60% 50% / .08),hsl(199 60% 50% / .05));border:1px solid hsl(77 88% 67% / .14)}
+.mh-grid-title{margin-top:22px}
+@media(max-width:640px){.mh-next-row{grid-template-columns:1fr 1fr;gap:10px;padding:8px;margin:0 -8px}.mh-next-row>:nth-child(3){display:none}}

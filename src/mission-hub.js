@@ -5,7 +5,7 @@
 // Data in src/mission-hub-data.js.
 import './mission-hub.css';
 import { createDiorama } from './world-map-diorama.js';
-import { hubFilters, hubCards, filterCards, hubTotals, routeFrame, routePixels, objectiveLines, stepIndex, searchCards, sortCards, HUB_SORTS } from './mission-hub-data.js';
+import { hubFilters, hubCards, filterCards, hubTotals, routeFrame, routePixels, objectiveLines, stepIndex, searchCards, sortCards, HUB_SORTS, upNext } from './mission-hub-data.js';
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 // three.js reads hsl() only in its comma form.
@@ -43,7 +43,7 @@ export function createMissionHub(root, api) {
       <nav class="mh-filters" id="mh-filters" role="radiogroup" aria-label="Kinds of mission"></nav>
       <label class="mh-sort"><span>Sort</span><select id="mh-sort" aria-label="Sort missions">${HUB_SORTS.map(o => `<option value="${o.id}">${o.label}</option>`).join('')}</select></label>
     </div>
-    <div class="mh-board" id="mh-board"><div class="mh-featured" id="mh-featured"></div><div class="mh-grid" id="mh-grid" role="listbox" aria-label="Missions"></div><div class="mh-practice" id="mh-practice"></div></div>
+    <div class="mh-board" id="mh-board"><div class="mh-featured" id="mh-featured"></div><section class="mh-next" id="mh-next" hidden></section><h2 class="mh-grid-title" id="mh-grid-title" hidden>Every mission</h2><div class="mh-grid" id="mh-grid" role="listbox" aria-label="Missions"></div><div class="mh-practice" id="mh-practice"></div></div>
     <aside class="mh-detail" id="mh-detail" aria-live="polite">
       <div class="mh-hero" id="mh-hero-box" data-view="3d"><canvas id="mh-hero" aria-hidden="true"></canvas><canvas class="mh-diorama" id="mh-diorama" aria-hidden="true"></canvas><span class="mh-hero-note" id="mh-hero-note"></span>
         <div class="mh-view" role="group" aria-label="Route view"><button data-view="3d" aria-pressed="true">3D</button><button data-view="chart" aria-pressed="false">Chart</button></div></div>
@@ -55,7 +55,7 @@ export function createMissionHub(root, api) {
     </aside>`;
   root.append(el);
   const $ = id => el.querySelector(`#${id}`);
-  let open = false, filter = 'all', query = '', sort = 'catalog', selected = null, cards = [], shown = [], worker = null, queue = [], busy = null;
+  let all = [], open = false, filter = 'all', query = '', sort = 'catalog', selected = null, cards = [], shown = [], worker = null, queue = [], busy = null;
   const reliefs = new Map(), waiting = new Map();
 
   // ---- Relief pictures from the world map's worker, one at a time, the detail panel's first ----------------------
@@ -111,11 +111,15 @@ export function createMissionHub(root, api) {
 
   // ---- The board ------------------------------------------------------------------------------------------------
   function render() {
-    cards = hubCards(api.missions, api.progress?.() ?? {});
+    // Catalog missions with the pay the career offers, then today's charters (their pay, and the day's record).
+    const jobs = api.charters?.() ?? [];
+    all = [...api.missions, ...jobs.map(j => j.mission)];
+    cards = [...hubCards(api.missions, api.progress?.() ?? {}).map((c, i) => { const pay = api.payOf?.(api.missions[i]); return pay && pay !== 'unpaid' ? { ...c, pay } : c; }),
+      ...hubCards(jobs.map(j => j.mission), {}).map((c, i) => { const f = jobs[i].flown; return { ...c, pay: jobs[i].pay, best: f ? { score: f.score, stars: f.stars, completions: 1 } : null, stars: f?.stars ?? 0 }; })];
     const t = hubTotals(api.progress?.() ?? {}, api.missions);
     $('mh-totals').innerHTML = `<span><b>${t.completed}</b> of ${t.total} flown</span><span><b>${t.stars}</b> of ${t.maxStars} stars</span>${t.score ? `<span><b>${t.score.toLocaleString('en')}</b> points</span>` : ''}<button id="mh-catalog">${svg(ICONS.jobs)}Jobs, charters and the full list</button>`;
     $('mh-catalog').onclick = () => { close(false); api.catalog?.(); };
-    $('mh-filters').innerHTML = hubFilters(api.missions).map(f => `<button role="radio" data-filter="${f.id}" aria-checked="${f.id === filter}"${f.colour ? ` style="--kind:${f.colour}"` : ''}>${f.colour ? '<i></i>' : ''}${esc(f.label)} <small>${f.count}</small></button>`).join('');
+    $('mh-filters').innerHTML = hubFilters(all).map(f => `<button role="radio" data-filter="${f.id}" aria-checked="${f.id === filter}"${f.colour ? ` style="--kind:${f.colour}"` : ''}>${f.colour ? '<i></i>' : ''}${esc(f.label)} <small>${f.count}</small></button>`).join('');
     $('mh-filters').querySelectorAll('[data-filter]').forEach(b => { b.onclick = () => setFilter(b.dataset.filter); });
     renderFeatured(); renderGrid();
   }
@@ -132,18 +136,33 @@ export function createMissionHub(root, api) {
     practice.innerHTML = `<h2>Quick practice</h2><div>${PRACTICE.map(([k, t, d]) => `<button data-practice="${k}"><strong>${t}</strong><small>${d}</small></button>`).join('')}</div>`;
     practice.querySelectorAll('[data-practice]').forEach(b => { b.onclick = () => { close(false); api.practice(b.dataset.practice); }; });
   }
+  const cardHtml = (c, mine, role = 'option') => `<button class="mh-card${c.best ? ' flown' : ''}" role="${role}" data-id="${c.id}" aria-selected="${c.id === selected}" style="--kind:${c.colour}">
+      <span class="mh-thumb"><canvas width="320" height="180" data-card="${c.id}"></canvas><span class="mh-badge">${c.letter}</span>${c.best ? starRow(c.stars) : ''}${c.pay ? `<span class="mh-pay">${esc(c.pay)}</span>` : ''}</span>
+      <span class="mh-card-text"><small class="mh-card-kind">${esc(c.kindLabel)} · ${esc(c.region)}</small><strong>${esc(c.name)}</strong><span class="mh-tagline">${esc(c.tagline)}</span>
+      <span class="mh-card-foot">${dots(c.difficulty)}<span>${c.km}</span>${c.aircraftId === mine ? '<span class="mh-yours">Your aircraft</span>' : `<span>${esc(c.aircraft)}</span>`}</span></span></button>`;
+  function wire(box) {
+    box.querySelectorAll('.mh-card[data-id]').forEach(b => { b.onclick = () => select(b.dataset.id, b.closest('.mh-grid') !== null); b.ondblclick = () => openBrief(); });
+    box.querySelectorAll('canvas[data-card]').forEach(c => seen ? seen.observe(c) : paint(c, cards.find(x => x.id === c.dataset.card), false));
+  }
+  // Up next: three missions not flown yet, the selected aircraft's first.
+  function renderNext() {
+    const box = $('mh-next'), mine = api.current?.() ?? null, on = filter === 'all' && !query.trim() && sort === 'catalog';
+    const next = on ? upNext(cards, mine) : [];
+    box.hidden = $('mh-grid-title').hidden = !next.length;
+    if (!next.length) { box.innerHTML = ''; return; }
+    const plane = cards.find(c => c.aircraftId === mine)?.aircraft;
+    box.innerHTML = `<h2>Up next${next[0].aircraftId === mine && plane ? `<small>written for your ${esc(plane)}</small>` : '<small>not flown yet, easiest first</small>'}</h2><div class="mh-next-row" role="group" aria-label="Up next">${next.map(c => cardHtml(c, mine, 'button')).join('')}</div>`;
+    wire(box);
+  }
   function renderGrid() {
+    renderNext();
     const mine = api.current?.() ?? null;
     shown = sortCards(searchCards(filterCards(cards, filter), query), sort, mine);
     const grid = $('mh-grid');
-    grid.innerHTML = shown.map(c => `<button class="mh-card${c.best ? ' flown' : ''}" role="option" data-id="${c.id}" aria-selected="${c.id === selected}" style="--kind:${c.colour}">
-      <span class="mh-thumb"><canvas width="320" height="180" data-card="${c.id}"></canvas><span class="mh-badge">${c.letter}</span>${c.best ? starRow(c.stars) : ''}</span>
-      <span class="mh-card-text"><small class="mh-card-kind">${esc(c.kindLabel)} · ${esc(c.region)}</small><strong>${esc(c.name)}</strong><span class="mh-tagline">${esc(c.tagline)}</span>
-      <span class="mh-card-foot">${dots(c.difficulty)}<span>${c.km}</span>${c.aircraftId === mine ? '<span class="mh-yours">Your aircraft</span>' : `<span>${esc(c.aircraft)}</span>`}</span></span></button>`).join('')
-      || `<p class="mh-empty">No ${filter === 'all' ? '' : `${esc(hubFilters(api.missions).find(f => f.id === filter)?.label.toLowerCase() ?? '')} `}missions match “${esc(query.trim())}”. <button id="mh-clear">Clear the search</button></p>`;
+    grid.innerHTML = shown.map(c => cardHtml(c, mine)).join('')
+      || `<p class="mh-empty">No ${filter === 'all' ? '' : `${esc(hubFilters(all).find(f => f.id === filter)?.label.toLowerCase() ?? '')} `}missions match “${esc(query.trim())}”. <button id="mh-clear">Clear the search</button></p>`;
     $('mh-clear')?.addEventListener('click', () => { $('mh-search').value = query = ''; renderFeatured(); renderGrid(); $('mh-search').focus(); });
-    grid.querySelectorAll('[data-id]').forEach(b => { b.onclick = () => select(b.dataset.id); b.ondblclick = () => openBrief(); });
-    grid.querySelectorAll('canvas[data-card]').forEach(c => seen ? seen.observe(c) : paint(c, cards.find(x => x.id === c.dataset.card), false));
+    wire(grid);
     if (!shown.some(c => c.id === selected)) select(shown[0]?.id ?? null, false);
   }
   function setFilter(id) {
@@ -153,8 +172,8 @@ export function createMissionHub(root, api) {
 
   // ---- The chosen mission ---------------------------------------------------------------------------------------
   function select(id, scroll = true) {
-    selected = id; const card = cards.find(c => c.id === id), mission = api.missions.find(m => m.id === id);
-    $('mh-grid').querySelectorAll('[data-id]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === id)));
+    selected = id; const card = cards.find(c => c.id === id), mission = all.find(m => m.id === id);
+    el.querySelectorAll('.mh-card[data-id]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === id)));
     el.querySelector('.mh-detail').hidden = !card;
     if (!card) return;
     if (scroll) $('mh-grid').querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -219,7 +238,7 @@ export function createMissionHub(root, api) {
     if (step && !e.target.closest?.('.mh-filters')) { e.preventDefault(); const n = stepIndex(i, step, shown.length); if (n >= 0) { select(shown[n].id); grid.querySelector(`[data-id="${shown[n].id}"]`)?.focus({ preventScroll: true }); } return; }
     if (e.key === 'Enter' && !e.target.closest?.('button:not(.mh-card)')) { e.preventDefault(); openBrief(); return; }
     if (e.key === '[' || e.key === ']') {
-      e.preventDefault(); const f = hubFilters(api.missions), j = f.findIndex(x => x.id === filter);
+      e.preventDefault(); const f = hubFilters(all), j = f.findIndex(x => x.id === filter);
       setFilter(f[(j + (e.key === ']' ? 1 : -1) + f.length) % f.length].id);
     }
   }
@@ -232,7 +251,7 @@ export function createMissionHub(root, api) {
   return {
     open(kind = filter) {
       filter = kind; open = true; el.hidden = false; render();
-      select(selected && shown.some(c => c.id === selected) ? selected : shown[0]?.id ?? null);
+      select(selected && shown.some(c => c.id === selected) ? selected : shown[0]?.id ?? null, false); $('mh-board').scrollTop = 0;
       $('mh-grid').querySelector('[aria-selected=true]')?.focus({ preventScroll: true });
     },
     close, isOpen: () => open, select: id => { if (open) select(id); }, filter: id => { if (open) setFilter(id); },
