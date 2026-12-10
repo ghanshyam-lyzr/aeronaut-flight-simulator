@@ -1,0 +1,16 @@
+# Saint-Aubry, a terrace town
+
+Saint-Aubry was a village on the plateau's edge above the lowland of the Calme, with the Ligne de la Calme's end 900 m away on the rim. It is now a terrace town: a station square at the end of the line with the Hôtel de la Gare; the Avenue de la Gare from it to the old village square; the Boulevard du Plateau across it from the fields to the rim, both lined with blocks of flats with shopfronts and cross lanes of houses; and the Promenade de la Terrasse along the rim of the plateau either side of the station, with a balustrade on the edge, lamps, benches, trees and a row of hotels and cafés facing the view over the lowland.
+
+| Before | After |
+| --- | --- |
+| ![](saint-aubry-town/before-town.jpg) | ![](saint-aubry-town/after-town.jpg) |
+| ![](saint-aubry-town/before-terrace.jpg) | ![](saint-aubry-town/after-terrace.jpg) |
+| ![](saint-aubry-town/before-station.jpg) | ![](saint-aubry-town/after-station.jpg) |
+
+- **The station square** (`SAINT_AUBRY.station` in `src/saint-aubry.js`): 56 × 44 m on the platform side of the end of the line, its slab tilted to the ground's fall both ways, with the Hôtel de la Gare (five storeys, shopfront ground floor) along its north side, a kiosk, lamps, benches, trees and a taxi rank.
+- **The Avenue de la Gare** (`SAINT_AUBRY.gare`): 890 m of carriageway with a pavement each side from the square south-west to the village square, the avenue code Aurin introduced (`avenuePlan` in `src/aurin.js`): three- and four-storey blocks shoulder to shoulder in blocks of 128 m with shopfronts on the village half, a cross lane of houses between the blocks, lamps, plane trees, benches and parked cars.
+- **The Boulevard du Plateau** (`SAINT_AUBRY.plateau`): 1.5 km north to south across the avenue, from the fields to where the plateau falls away, four- and five-storey blocks with shopfronts about the crossing, the same cross lanes and furniture; each avenue's blocks keep off the other's corridor at the crossing and off the terrace's frontage.
+- **The terrace** (`SAINT_AUBRY.terrace`): for every 12 m of a baseline on the plateau the rim is found towards the lowland (where the ground first falls under 100 m) and the promenade set 14 m back from it, smoothed, in two runs either side of the station, 2.7 km in all; a balustrade on the edge, lamps every 30 m, benches every 40 m facing the view, a tree every 24 m on the plateau side, and a 14 × 30 m four-storey hotel every 44 m behind it (some fifty of them), clear of both avenues.
+
+`world.js` builds the flats, houses and hotels with the kit behind the menu and then the scenery (`src/saint-aubry-scenery.js`, 13 draws), with the roads, the railway, the church and the village square kept clear; the woods, hedges, orchards, farms and the village's own houses keep off the town (`inSaintAubry`). `tests/saint-aubry.test.js` proves the square at the end of the line with its hotel, the avenue from square to square and the boulevard across it with their blocks and shops clear of each other, the promenade on the plateau with the drop within 40 m of every point and clear of the station, the hotels facing the view, and every house on its own ground off everything taken. `npm test`, `npm run test:wasm` and `npm run build` pass; reviewed in the browser from over the station, from the lowland and over the square (above).
