@@ -50,6 +50,8 @@ import { createShowroom } from './showroom.js';
 import { createWelcome } from './welcome.js';
 import { createWhatsNew } from './whats-new.js';
 import { shouldShowWhatsNew, markWhatsNewSeen } from './whats-new-data.js';
+// Tablet layouts last, so they override every screen's own stylesheet.
+import './tablet.css';
 import { createHudTour } from './hud-tour.js';
 import { tourDone, markTourDone } from './hud-tour-data.js';
 import { shouldWelcome, markWelcomed } from './welcome-data.js';
@@ -796,7 +798,7 @@ function placeRestore(){
 }
 function toggleHud(){Object.assign(settings,toggleDisplay(settings));applyDisplay();saveSettings();drawMap();}
 // With the glass HUD on a desktop screen, H cycles full → minimal (instruments only) → clean (nothing, for photos).
-const glassScreen=()=>settings.glassHud&&globalThis.matchMedia?.('(min-width: 801px)').matches;
+const glassScreen=()=>settings.glassHud&&globalThis.matchMedia?.('(min-width: 551px)').matches;
 function cycleHudMode(){settings.hudMode=nextHudMode(settings.hudMode);applyDisplay();saveSettings();drawMap();glassHud.showMode(settings.hudMode,{full:'H · minimal',minimal:'H · clean view',clean:'H · full HUD'}[settings.hudMode]);}
 function gear(){if(flight.type.flight.rotorcraft||flight.type.fixedGear){toast(flight.type.fixedGear?'Fixed landing gear · always down':wheeled(flight.type)?'Fixed wheeled landing gear · always down':'Fixed landing skids · always down');return;}sceneDirty=true;flight.toggleGear();toast(`Landing gear ${flight.state.gearDown?'down':'retracted'}`);}
 // Pitch trim survives pauses, dialogs and released keys; restarts, aircraft changes and new starts reset it (flight.reset).
@@ -1418,7 +1420,8 @@ function menuCamera(dt){
  camera.up.set(0,1,0);camera.fov=pose.fov;place(pose.position,camera.position);camera.lookAt(place(pose.target,menuLook));
  const w=stageWidth,h=stageHeight;
  // Desktop puts the aircraft right of the menu's type; a phone lifts it above the buttons.
- if(portrait)camera.setViewOffset(w,h,0,h*.17,w,h);else camera.setViewOffset(w,h,-w*.2,h*.02,w,h);
+ // Tablet portraits carry a taller menu sheet, so the aircraft rides higher than on a phone.
+ if(portrait)camera.setViewOffset(w,h,0,h*(w>550?.3:.17),w,h);else camera.setViewOffset(w,h,-w*.2,h*.02,w,h);
  camera.updateProjectionMatrix();
 }
 function updateCamera(dt){

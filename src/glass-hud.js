@@ -160,7 +160,7 @@ export function createGlassHud(root, api) {
     const { c } = f, cx = w / 2, cy = h / 2, s = api.state();
     // The ladder about the view's centre, rolled with the bank; lines fade toward the edge of the ladder.
     // Phones get a smaller ladder that fits between the edge tapes.
-    const k = w < 551 ? .62 : 1, fov = camera.fov || 60, { lines, angle } = attitudeLadder(s.pitch ?? 0, s.bank ?? 0, h / fov), reach = Math.min(170 * k, h * .24);
+    const k = w < 551 ? .62 : w <= 1200 ? .8 : 1, fov = camera.fov || 60, { lines, angle } = attitudeLadder(s.pitch ?? 0, s.bank ?? 0, h / fov), reach = Math.min(170 * k, h * .24);
     c.save(); c.beginPath(); c.rect(cx - 236 * k, h * .1, 472 * k, h * .8); c.clip();
     c.translate(cx, cy); c.rotate(angle);
     c.textAlign = 'center'; c.font = `500 12px 'Barlow Condensed', sans-serif`;

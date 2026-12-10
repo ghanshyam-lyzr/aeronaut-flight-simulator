@@ -332,3 +332,18 @@ A returning pilot (the welcome done) opens once per edition (`WHATS_NEW_EDITION`
   - a hue-tinted pill that opens what it describes: the flight-deck tour, the world map, the showroom, a lesson, the missions, the sky, Explore. Or the keys that reach it in flight (O, L).
 - **Footer**: the edition date, and an ivory "To the hangar · Esc".
 - The main menu's brand gets a chartreuse "● What's new" pill that brings it back.
+
+## Tablets and small laptops (551–1200 px)
+A layout of their own between the phone and the desktop (`src/tablet.css`, loaded last so it overrides each screen's stylesheet).
+- **Main menu, portrait (551–1100 px):**
+  - the aircraft rides in the top 40% (camera offset 0.3 of the height, against the phone's 0.17), and the menu is a bottom sheet 48 px from the edges;
+  - the name is 68 px between two large 52 px arrows, the specs are spread across, and Free flight runs full width at 72 px;
+  - the other choices are two columns of glass tiles with their descriptions (an odd last tile spans both), with the airfield and weather pills centred under the brand.
+  - Landscape keeps the desktop menu.
+- **Glass flight view (now from 551 px, not 801):**
+  - the mission card becomes the slim pill and fuel and failures a glass panel low on the left;
+  - the tapes come in from the side panels (50% ± min(330 px, 50vw − 270 px)), the ladder and bank scale are at 80%, and the systems bar drops trim and wind.
+  - Up to 900 px wide, the map moves to the top right with its square buttons beside it, the camera chip sits above the heading tape, and the touch controls sit above the bar.
+  - From 801 to 900 px the top row starts below the autopilot bar.
+- **Phones:** the map's square buttons now run in a row, clear of the altitude tape.
+- **Overlap audit:** no fixed panel overlaps another at 768×1024, 1024×768, 820×1180, 1180×820, 1280×720, 1440×900 and 390×844. That covers the mission pill, the fuel panel, the map and its buttons, the camera chip, the tapes, the heading tape, the systems bar, the autopilot bar and the header.

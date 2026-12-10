@@ -1,0 +1,59 @@
+/* Tablets and small laptops (551–1100 px): the layouts between the phone and the desktop. Loaded last, so it wins. */
+
+/* ---- The main menu, portrait: the aircraft above, the menu as a bottom sheet with large choices. ---- */
+@media(min-width:551px) and (max-width:1100px) and (orientation:portrait){
+  .menu-shade{background:linear-gradient(0deg,hsl(210 10% 6% / .95) 0,hsl(210 10% 6% / .86) 44%,hsl(210 10% 6% / 0) 64%),linear-gradient(180deg,hsl(210 10% 6% / .6) 0,hsl(210 10% 6% / 0) 16%)}
+  .menu-brand{left:40px;top:36px}
+  .menu-main{left:48px;right:48px;width:auto;top:auto;bottom:40px;transform:none;animation:none}
+  .menu-kicker-row{margin-bottom:6px}
+  .menu-actions>.menu-item:last-child:nth-child(even){grid-column:1/-1}
+  .menu-aircraft{justify-content:space-between}.menu-aircraft h1{font-size:68px;text-align:center;flex:1;order:2;margin:0}#menu-prev{order:1}
+  .menu-arrow{width:52px;height:52px}
+  .menu-choice{text-align:center;font-size:16px}
+  .menu-specs{justify-content:space-around;margin:12px 0 16px;padding:10px 0}.menu-specs dd{font-size:30px}
+  .menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.menu-actions .menu-primary{grid-column:1/-1;margin:0;min-height:72px}.menu-primary strong{font-size:22px}
+  .menu-item,.menu-item:last-child{display:flex;flex-direction:column;align-items:flex-start;gap:3px;border:1px solid hsl(60 9% 96% / .14);border-radius:12px;padding:14px 16px;background:hsl(210 10% 6% / .55)}
+  .menu-item strong{font-size:17px;min-width:0}.menu-item small{font-size:12px;line-height:1.35}
+  .menu-item:hover,.menu-item[aria-expanded=true]{padding-left:16px;border-color:var(--accent)}.menu-item:hover:before,.menu-item[aria-expanded=true]:before{display:none}
+  .menu-foot{left:48px;right:48px;top:100px;bottom:auto;justify-content:center}.menu-foot>button+button{margin-right:0}.menu-hint{display:none}
+  .menu-panel{top:auto;bottom:0;left:0;right:0;width:auto;max-height:70%;border-radius:18px 18px 0 0}
+}
+
+/* ---- The glass flight view on tablets and small laptops. ---- */
+@media(min-width:551px) and (max-width:1200px){
+  /* The mission card is a slim pill (mode and assist), as on phones; a running activity still shows its card. */
+  body.glass-hud .mission-panel{top:80px;left:20px;width:auto;max-width:215px;padding:8px 12px}
+  body.glass-hud .mission-panel:not(:has(.landing-guidance:not([hidden]))) h1,
+  body.glass-hud .mission-panel:not(:has(.landing-guidance:not([hidden]))) .location-line,
+  body.glass-hud .mission-panel:not(:has(.landing-guidance:not([hidden]))) .mission-details{display:none!important}
+  body.glass-hud .mission-panel .mission-action{margin:6px -12px -8px;padding:6px 12px}
+  /* Fuel and failures sit low on the left, clear of the tapes and the autopilot bar. */
+  body.glass-hud .sys-panel{display:block;top:auto;bottom:76px;left:20px;right:auto;width:220px;padding:10px 12px;background:hsl(210 18% 8% / .55);border:1px solid hsl(0 0% 100% / .13);backdrop-filter:blur(14px)}
+  body.glass-hud .view-tools{left:20px!important;bottom:20px!important}
+  body.glass-hud .map-panel{right:20px;bottom:20px}
+  .ghud-tape{width:76px}
+  /* Tapes come in from the panels at the sides; the systems bar drops trim and wind to stay clear of the map. */
+  .ghud-speed{left:calc(50% - min(330px, 50vw - 270px))}.ghud-alt{left:auto;right:calc(50% - min(330px, 50vw - 270px))}
+  .ghud-bar .ghud-cell{min-width:0;padding:4px 9px}.ghud-clock{padding-left:9px}
+  #ghud-trim,.ghud-wind{display:none!important}
+}
+/* Narrower tablets (portrait): the map goes up beside the mission pill, and the touch controls sit above the bar. */
+@media(min-width:551px) and (max-width:900px){
+  .ghud-speed{left:calc(50% - min(330px, 50vw - 110px))}.ghud-alt{right:calc(50% - min(330px, 50vw - 110px))}
+  body.glass-hud .map-panel{top:80px;bottom:auto;right:20px;width:210px}
+  body.glass-hud .touch-controls{bottom:110px}
+  body.glass-hud .sys-panel{bottom:auto;top:168px;width:200px}
+  /* The map, radio and fullscreen squares sit left of the map, below the top bar's buttons. */
+  body.glass-hud .right-tools{top:84px!important;bottom:auto!important;right:242px!important}
+  body.glass-hud .radio{top:auto;bottom:150px;left:20px;width:260px}
+  /* The camera chip goes above the heading tape and the systems bar, which span the middle here. */
+  body.glass-hud .view-tools{bottom:160px!important}
+}
+/* From 801 px the autopilot bar shows across the top: the top row starts below it. */
+@media(min-width:801px) and (max-width:900px){
+  body.glass-hud .mission-panel,body.glass-hud .map-panel{top:166px}
+  body.glass-hud .right-tools{top:170px!important}
+  body.glass-hud .sys-panel{top:254px}
+}
+/* Phones: the map's square buttons run in a row, clear of the altitude tape. */
+@media(max-width:550px){body.glass-hud .right-tools{flex-direction:row}}
