@@ -28,6 +28,7 @@ import { windsockYaw, windsockDroop, WINDSOCK } from './wind.js';
 import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { buildNavaids } from './navaid-scenery.js';
+import { litAtNight, setAirportNight } from './airport-night.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
@@ -1441,7 +1442,8 @@ function airportMaterials() {
     stripe: new THREE.MeshStandardMaterial({ color: 0xe3e4d9, roughness: .9 }),
     wall: new THREE.MeshStandardMaterial({ color: 0xd5c9af, roughness: .85 }),
     roof: new THREE.MeshStandardMaterial({ color: 0x45545a, roughness: .75 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x41626d, roughness: .2, metalness: .3 }),
+    // Terminal, tower and hangar glazing, lit warm from inside at night (airport-night.js).
+    glass: litAtNight(new THREE.MeshStandardMaterial({ color: 0x41626d, roughness: .2, metalness: .3 })),
     // Mown strip and gravel stay in the valley's olive and stone, never lawn green.
     grass: new THREE.MeshStandardMaterial({ color: 0x5b6334, roughness: 1 }),
     mown: new THREE.MeshStandardMaterial({ color: 0x6c7440, roughness: 1 }),
@@ -1529,7 +1531,6 @@ function alpineField(scene, materials) {
     const light = new THREE.Mesh(new THREE.SphereGeometry(.7, 5, 4), materials.light); light.position.set(x, .9, z); group.add(light);
     edges.push(x, .9, z);
   }
-  group.add(runwayGlow({ edges, half: AIRFIELD.runwayLength / 2, width: AIRFIELD.runwayWidth, length: AIRFIELD.runwayLength }, materials.glow, localGround(group)));
   for (let i = 0; i < 3; i++) {
     box(48, 16, 43, 142, 8, -310 + i * 58, materials.wall);
     const roof = new THREE.Mesh(vaultGeometry(50, 45, 7.5, 16), materials.roof); roof.position.set(142, 16, -310 + i * 58); group.add(roof);
@@ -1543,6 +1544,8 @@ function alpineField(scene, materials) {
   const sock = windsock(group, -60, 335, materials);
   const number = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), numberMaterial('36')); number.rotation.x = -Math.PI / 2; number.position.set(0, .6, 435); group.add(number);
   const dressing = dressField(group, ALPINE_FIELD, materials);
+  // The runway's halos, with the dressing's taxiway, beacon and floodlight ones: one points draw.
+  group.add(runwayGlow({ edges, half: AIRFIELD.runwayLength / 2, width: AIRFIELD.runwayWidth, length: AIRFIELD.runwayLength }, materials.glow, localGround(group), dressing.lights));
   batchStatic(group);
   if (dressing.parts.length) group.add(...dressing.parts);
   return circuitTraffic(withGroup({ ...ALPINE_FIELD, position: new THREE.Vector3(airportX, airportY, airportZ), windsock: sock }, group), dressing.update);
@@ -1606,13 +1609,12 @@ function networkField(scene, airport, materials) {
     for (let d = 0; d <= L; d += 75) for (const x of [-1, 1]) box(2.6, .7, .9, x * (W / 2 + 1.5), .4, at(d), materials.stripe);
     for (const end of [0, L]) for (let x = -W / 2 + 3; x <= W / 2 - 3; x += 6) box(3, .5, 1.1, x, .4, at(end), materials.stripe);
   }
+  const edges = airport.lit ? [] : null;
   if (airport.lit) {
-    const edges = [];
     for (let d = 0; d <= L; d += 60) for (const x of [-1, 1]) {
       const light = new THREE.Mesh(new THREE.SphereGeometry(.6, 5, 4), materials.light); light.position.set(x * (W / 2 + 2.5), .9, at(d)); group.add(light);
       edges.push(x * (W / 2 + 2.5), .9, at(d));
     }
-    group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group)));
   }
   // Buildings stand along the apron's far edge, facing the runway.
   const row = far - side * 22, along = t => at(apron.along[0] + apronLength * t);
@@ -1729,6 +1731,8 @@ function networkField(scene, airport, materials) {
   // Until the first wind, every sock faces the same world direction as Alpine Field's (undoing the group's yaw).
   sock.rotation.y = airport.heading;
   const dressing = dressField(group, airport, materials);
+  // A lit field's halos: its runway's, with the dressing's taxiway, beacon and floodlight ones, in one points draw.
+  if (edges) group.add(runwayGlow({ edges, half, width: W, length: L }, materials.glow, localGround(group), dressing.lights));
   batchStatic(group);
   if (dressing.parts.length) group.add(...dressing.parts);
   return circuitTraffic(withGroup({ ...airport, position: new THREE.Vector3(airport.x, airport.elevation, airport.z), windsock: sock }, group), dressing.update);
@@ -2747,6 +2751,8 @@ export function createWorld(scene, renderer, workers = null) {
     volumes.setDaylight(moonlit ? MOONLIGHT * t.night * moonUp * .3 : t.sunUp, .05 + .95 * t.day);
     // Windows, lamps and street lights come on as the sun goes down (the golden preset keeps its lit towns).
     setLit(Math.max(hours === null ? base.goldenLit : 0, 1 - THREE.MathUtils.smoothstep(t.sunElevation, -3, 8)));
+    // The airports' glazing and floodlit aprons with them (airport-night.js).
+    setAirportNight(Math.max(hours === null ? base.goldenLit : 0, 1 - THREE.MathUtils.smoothstep(t.sunElevation, -3, 8)));
     nightLights?.update();
     terrainWeather.alpineGlow.value = base.alpenglow * t.glow; terrainWeather.alpineSun.value.copy(t.sun);
     cloudShadows.cloudShadowStrength.value = base.shadow * (moonlit ? .5 * t.night * moonUp : t.sunUp);

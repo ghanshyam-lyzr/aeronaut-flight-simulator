@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { pavingTexture, pavedBox } from './hub-airport.js';
 import { parkAircraft } from './parked-aircraft.js';
 import { circuitRoute, flyCircuit } from './circuit-traffic.js';
+import { floodPools } from './airport-night.js';
 
 /** Which aircraft stand on each kind of field's apron, in order along it. */
 export const PARKED = Object.freeze({
@@ -79,11 +80,12 @@ const surfaces = () => paving ??= {
 
 /**
  * Dresses a field's `group` (its runway `airport` in the group's frame). Returns
- * { parts } to add after batching and `update(time)` (null if nothing moves).
+ * { parts } to add after batching, `update(time)` (null if nothing moves) and, at a
+ * lit field, `lights`: its taxiway, beacon and floodlight halos for runway-glow.js.
  */
 export function dressField(group, airport, materials) {
   const m = surfaces(), L = airport.runwayLength, W = airport.runwayWidth, half = L / 2, paved = airport.surface === 'asphalt';
-  const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [];
+  const z = along => half - along, { side, near, far, along: apronAlong } = apronFrame(airport), extra = [], blue = [], green = [], night = [];
   const box = (w, h, d, x, y, zz, mat, geometry) => { const mesh = new THREE.Mesh(geometry ?? new THREE.BoxGeometry(w, h, d), mat); mesh.position.set(x, y, zz); group.add(mesh); return mesh; };
   const apronLength = apronAlong[1] - apronAlong[0], apronDepth = Math.abs(far - near), apronMid = (apronAlong[0] + apronAlong[1]) / 2;
 
@@ -100,6 +102,7 @@ export function dressField(group, airport, materials) {
         box(gap / 2 + 2, .1, .5, side * (W / 2 + gap / 4 + 1), .3, z(end), m.yellow);
       }
       for (let d = 40; d < L - 40; d += 50) for (const s of [-1, 1]) blue.push([tx + s * 8.5, .45, z(d)]);
+      for (let d = 30; d < L - 30; d += 30) green.push([tx, .4, z(d)]);
     }
     // Centrelines and hold bars on each stub from the runway to the apron (where world.js draws them).
     const stubs = airport.kind === 'regional' ? [apronAlong[0] + 60, apronAlong[1] - 60] : airport.kind === 'commercial' ? [apronAlong[0] + 60, apronMid, apronAlong[1] - 60] : [apronMid];
@@ -107,6 +110,7 @@ export function dressField(group, airport, materials) {
       box(Math.abs(near) - W / 2 + 4, .1, .5, side * (W / 2 + (Math.abs(near) - W / 2) / 2), .33, z(along), m.yellow);
       for (const k of [-.6, 0, .6]) box(.3, .1, 13, side * (W / 2 + 14 + k), .34, z(along), m.yellow);
       for (let x = W / 2 + 8; x < Math.abs(near); x += 30) for (const s of [-1, 1]) blue.push([side * x, .45, z(along + s * 8.5)]);
+      for (let x = W / 2 + 6; x < Math.abs(near); x += 15) green.push([side * x, .4, z(along)]);
     }
     // PAPIs: four boxes left of each touchdown zone, two showing white and two red from the approach.
     const aim = Math.min(300, L * .2);
@@ -139,6 +143,19 @@ export function dressField(group, airport, materials) {
     blue.forEach(([x, y, zz], i) => { d.position.set(x, y, zz); d.updateMatrix(); lights.setMatrixAt(i, d.matrix); });
     lights.count = blue.length;
     if (blue.length) extra.push(lights);
+    // By night: the taxiways' edges glow blue and their centrelines green, the beacon sweeps white and green,
+    // and floodlight masts along the apron's runway side throw pools of light across it.
+    night.push(...blue.map(position => ({ position, color: 'taxi' })), ...green.map(position => ({ position, color: 'centre' })));
+    night.push({ position: [bx, 19.3, bz], color: 'beacon', flash: 0, rate: .4 }, { position: [bx, 19.3, bz], color: 'beaconGreen', flash: .5, rate: .4 });
+    const masts = [], step = Math.max(55, apronLength / Math.max(1, Math.round(apronLength / 75)));
+    for (let a = apronAlong[0] + step / 2; a < apronAlong[1]; a += step) masts.push(a);
+    const mx = near + side * 3, reach = Math.min(apronDepth * .45, 42), height = paved && apronDepth > 90 ? 24 : 16;
+    for (const a of masts) {
+      box(.5, height, .5, mx, height / 2, z(a), m.dark);
+      box(1.2, .6, 3, mx + side * .4, height, z(a), m.dark);
+      night.push({ position: [mx + side * 1.2, height - .3, z(a)], color: 'flood' });
+    }
+    extra.push(floodPools(masts.map(a => [mx + side * reach, .42, z(a)]), Math.max(28, Math.min(48, reach + 14))));
   }
 
   // The circuit aircraft, out of its stand while it flies.
@@ -157,5 +174,5 @@ export function dressField(group, airport, materials) {
   for (const [type, spots] of byType) {
     try { extra.push(...parkAircraft(type, spots)); } catch (error) { console.warn(`No parked ${type}:`, error); }
   }
-  return { parts: extra, update };
+  return { parts: extra, update, lights: night };
 }
