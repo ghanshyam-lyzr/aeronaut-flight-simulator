@@ -12,7 +12,8 @@
 // by material (batchStatic); lights, vehicles and parked airliners are instanced.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { runwayGlow } from './runway-glow.js';
+import { runwayGlow, glowPoints } from './runway-glow.js';
+import { litAtNight, floodPools } from './airport-night.js';
 import { create737 } from './airliner.js';
 import { impostorCards } from './parked-aircraft.js';
 
@@ -175,7 +176,7 @@ function hubMaterials() {
   const m = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra });
   return {
     taxi: m(0xffffff, { roughness: .95, map: pavingTexture('asphalt') }), apron: m(0xffffff, { roughness: .97, map: pavingTexture('concrete') }), yellow: m(0xe8c13a, { roughness: .8 }),
-    shoulder: m(0x5d6558, { roughness: 1 }), terminalWall: m(0xd9dcd6, { roughness: .6 }), glass: m(0x3d6273, { roughness: .12, metalness: .45 }),
+    shoulder: m(0x5d6558, { roughness: 1 }), terminalWall: m(0xd9dcd6, { roughness: .6 }), glass: litAtNight(m(0x3d6273, { roughness: .12, metalness: .45 })),
     roof: m(0x7c8589, { roughness: .5, metalness: .3 }), concrete: m(0xb4b2a8), red: m(0xb2302a), bridge: m(0xc9ccc8, { roughness: .5, metalness: .25 }),
     signRed: m(0xc0281f, { emissive: 0x3a0806 }), signYellow: m(0xe7bf2c, { emissive: 0x2a2205 }), dark: m(0x24282a),
     lamp: new THREE.MeshBasicMaterial({ color: 0x6f8dff }), green: new THREE.MeshBasicMaterial({ color: 0x7dff9a }), white: new THREE.MeshBasicMaterial({ color: 0xfff6dc }),
@@ -336,12 +337,17 @@ export function buildHub(group, airport, kit) {
     list.forEach(([x, y, zz], i) => { dummy.position.set(x, y, zz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
     instanced.push({ parent: group, object: mesh });
   }
-  // Floodlight masts round the apron, each with a bank of lamps facing the stands.
+  // Floodlight masts round the apron, each with a bank of lamps facing the stands, and its pool of light at night.
+  const floods = [], pools = [];
   for (const a of [1080, 1300, 1650, 2000, 2250]) {
     box(.8, 32, .8, 300, 16, z(a), h.concrete);
     box(5, 1.6, 1.4, 300.8, 32, z(a), h.dark);
-    for (const k of [-1.6, 0, 1.6]) box(.3, .9, 1.1, 302.6, 32, z(a) + k, h.white);
+    for (const k of [-1.6, 0, 1.6]) { box(.3, .9, 1.1, 302.6, 32, z(a) + k, h.white); floods.push({ position: [303.2, 32, z(a) + k], color: 'flood' }); }
+    pools.push([255, .5, z(a)]);
   }
+  instanced.push({ parent: group, object: floodPools(pools, 64) });
+  // By night every taxiway edge glows blue and every runway centreline white, with the floodlights' lamps.
+  instanced.push({ parent: group, object: glowPoints([...lights.blue.map(position => ({ position, color: 'taxi' })), ...lights.white.map(position => ({ position, color: 'edge' })), ...floods], materials.glow) });
 
   // Signs: where you are and where to go, beside taxiway A at its junctions, readable as you taxi past.
   const signs = [[2050, [['A', 'here'], ['↑ 01R', 'go'], ['APRON →', 'go']]], [1150, [['A', 'here'], ['01R ↑', 'go'], ['TERMINAL →', 'go']]],
