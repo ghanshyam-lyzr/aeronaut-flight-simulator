@@ -682,3 +682,32 @@ body.in-menu .flight-stage{height:100%}
 .promotion-rank svg,.promotion-rating svg{width:26px;height:26px;flex-shrink:0}.promotion-rating svg{color:var(--accent)}
 .promotion span{display:block;font-size:11px;letter-spacing:.8px;text-transform:uppercase;opacity:.8}.promotion strong{display:block;font-size:18px;font-weight:600;line-height:1.2}.promotion small{display:block;font-size:12px;opacity:.85}
 .time-chips{margin-top:10px}.time-chips button{flex:1}
+
+/* The mission result card (src/result-card.js) on the result panel, and the share sheet it opens (src/share-sheet.js). */
+.landing-result.with-card{width:900px;display:grid;grid-template-columns:1fr 330px;column-gap:26px;align-content:start;top:50%}
+.landing-result.with-card>:not(.result-card-block){grid-column:2}
+.landing-result.with-card .result-card-block{grid-column:1;grid-row:1/span 12;align-self:center}
+.landing-result.with-card .landing-metrics{margin-bottom:16px;padding:14px 0}
+.landing-result.with-card .debrief{margin-bottom:12px}
+.result-card-block{margin:0 0 18px}
+.result-card{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;border:1px solid var(--border);box-shadow:0 14px 40px var(--shadow);background:#11161b}
+.result-actions{display:flex;gap:8px;margin-top:10px}
+.result-actions .secondary-btn{margin-top:0;flex:1;height:36px;font-size:12px}
+.result-actions .secondary-btn[hidden]{display:none}
+.share-sheet{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;gap:28px;padding:40px;background:hsl(210 30% 3% / .76);backdrop-filter:blur(6px);animation:share-sheet .3s ease-out}
+.share-sheet[hidden]{display:none}
+@keyframes share-sheet{from{opacity:0}to{opacity:1}}
+.share-sheet img{max-width:min(62vw,900px);max-height:78vh;border-radius:12px;box-shadow:0 24px 70px hsl(210 30% 2% / .7);outline:1px solid hsl(0 0% 100% / .15)}
+.share-sheet-side{display:flex;flex-direction:column;gap:9px;width:250px}
+.share-sheet-side h2{margin:0;font-size:24px;font-weight:500;letter-spacing:-.5px;line-height:1.2}
+.share-sheet-meta{margin:0 0 8px;font-family:var(--numbers);font-size:13px;color:var(--muted)}
+.share-sheet-side button{display:flex;align-items:center;gap:9px;height:42px;padding:0 16px;border-radius:10px;border:1px solid hsl(0 0% 100% / .16);background:hsl(0 0% 100% / .05);color:var(--foreground);font:inherit;font-size:14px;cursor:pointer}
+.share-sheet-side button svg{width:16px;height:16px}
+.share-sheet-side button:hover{border-color:var(--accent)}
+.share-sheet-side .share-sheet-primary{background:var(--foreground);color:var(--background);border-color:var(--foreground);font-weight:600}.share-sheet-primary:hover{background:var(--accent)!important}
+.share-sheet-side button[hidden]{display:none}
+.share-sheet-note{min-height:18px;margin:2px 0;font-size:12px;color:var(--accent)}
+.share-sheet-side .share-sheet-close{background:none;border-color:transparent;color:var(--muted);justify-content:space-between}
+.share-sheet-side kbd{font-family:var(--numbers);font-size:11px;padding:0 6px;border-radius:4px;border:1px solid hsl(0 0% 100% / .25)}
+@media(max-width:960px){.landing-result.with-card{width:470px;display:block}}
+@media(max-width:640px){.landing-result.with-card{width:390px}.share-sheet{flex-direction:column;padding:16px;gap:14px}.share-sheet img{max-width:100%;max-height:50vh}.share-sheet-side{width:100%}}
