@@ -136,44 +136,6 @@ export function createHelicopter() {
   };
 }
 
-export function createHelicopterCockpit() {
-  const cockpit = new THREE.Group(); cockpit.name = 'Laret H4 — cockpit';
-  const ink = material(palette.ink, 0.8, 0.1), metal = material(palette.metal, 0.3, 0.65);
-  const panel = new THREE.Group(); cockpit.add(panel);
-  const part = (geo, mat, x, y, z, parent = cockpit) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
-  // A narrow central pedestal leaves downward visibility through the bubble cabin.
-  part(new THREE.BoxGeometry(1.36, 0.57, 0.24), ink, 0, -0.53, -2.1, panel);
-  part(new THREE.BoxGeometry(1.48, 0.055, 0.38), ink, 0, -0.22, -2.1, panel);
-  for (const side of [-1, 1]) {
-    const curve = new THREE.CatmullRomCurve3([[side * 2, -1.6, -2], [side * 1.85, 0, -2.25], [side * 1.35, 1.3, -2.5], [side * 0.4, 1.75, -2.5]].map(p => new THREE.Vector3(...p)));
-    part(new THREE.TubeGeometry(curve, 24, 0.036, 8, false), ink, 0, 0, 0);
-    part(new THREE.BoxGeometry(0.04, 0.04, 1), metal, side * 1.8, -1.2, -1.8);
-  }
-  // Canvas instruments show the actual flight state, rather than painted cruise values.
-  let texture, canvas, ctx, lastText = '';
-  if (typeof document !== 'undefined') {
-    canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 360; ctx = canvas.getContext('2d');
-    texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-    part(new THREE.PlaneGeometry(1.26, 0.44), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }), 0, -0.52, -1.97, panel);
-  }
-  cockpit.userData.fit = aspect => { panel.scale.x = Math.min(1, Math.max(0.5, aspect / 0.9)); panel.position.y = aspect < 0.8 ? 0.18 : 0; };
-  cockpit.userData.update = state => {
-    if (!ctx) return;
-    const values = [Math.round(state.speed * 1.94384), Math.round(state.position.y * 3.28084), Math.round(state.verticalSpeed * 196.85), Math.round(state.throttle * 100), Math.round(state.rotorSpeed * 100), state.autopilot];
-    if (values.join() === lastText) return; lastText = values.join();
-    ctx.fillStyle = palette.ink; ctx.fillRect(0, 0, 1024, 360);
-    ctx.textAlign = 'left'; ctx.fillStyle = palette.shell; ctx.font = '500 25px "DM Sans", sans-serif'; ctx.fillText('LARET H4   /   A-LH04', 28, 44);
-    ctx.fillStyle = palette.signal; ctx.font = '500 26px "DM Sans", sans-serif'; ctx.textAlign = 'right'; ctx.fillText(state.autopilot ? 'HOVER HOLD' : 'MANUAL', 995, 44);
-    for (let i = 0; i < 3; i++) {
-      const x = 28 + i * 333; ctx.textAlign = 'left'; ctx.fillStyle = palette.metal; ctx.font = '24px "DM Sans", sans-serif'; ctx.fillText(['AIRSPEED / KT', 'ALTITUDE / FT', 'VSI / FT/MIN'][i], x, 105);
-      ctx.fillStyle = palette.shell; ctx.font = '500 74px "Barlow Condensed", sans-serif'; ctx.fillText(String(values[i]), x, 197);
-    }
-    ctx.fillStyle = palette.metal; ctx.font = '25px "DM Sans", sans-serif'; ctx.fillText(`COLL ${values[3]}%    NR ${values[4]}%    FIXED SKIDS`, 28, 267);
-    ctx.fillStyle = palette.signal; ctx.font = '23px "DM Sans", sans-serif'; ctx.fillText('58% HOVER   ·   SPACE: HOVER HOLD', 28, 326); texture.needsUpdate = true;
-  };
-  return cockpit;
-}
-
 export function disposeObject(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
   root.traverse(o => { if (o.geometry) geometries.add(o.geometry); for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { materials.add(m); if (m.map) textures.add(m.map); } });
