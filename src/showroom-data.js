@@ -56,3 +56,72 @@ export function studioFraming(r, aspect = 16 / 9, share = aspect < 1.2 ? 1.1 : .
   const distance = Math.max(r / (share * t * aspect), r / (.9 * t));
   return { fov, distance, elevation: 12 * Math.PI / 180 };
 }
+
+// ---- Walkaround -------------------------------------------------------------------------------------------------
+
+/** Camera stops round an aircraft. Models face -Z (the nose); yaw 0 puts the camera behind, π/2 on the right. */
+export const WALKAROUND = Object.freeze([
+  Object.freeze({ id: 'overview', label: 'Overview' }), Object.freeze({ id: 'nose', label: 'Nose' }), Object.freeze({ id: 'profile', label: 'Profile' }),
+  Object.freeze({ id: 'tail', label: 'Tail' }), Object.freeze({ id: 'above', label: 'Above' }),
+]);
+
+/**
+ * The camera for a walkaround stop on an aircraft of `dims` { length, span, height, front, rear } (front and rear are
+ * the nose's and tail's z, metres): yaw and pitch round the focus point, zoom (times the framing distance) and focus.
+ */
+export function walkaroundPose(stop, dims) {
+  const y = dims.height * .45;
+  switch (stop) {
+    case 'nose': return { yaw: Math.PI - .65, pitch: .06, zoom: .5, focus: { x: 0, y: dims.height * .4, z: dims.front * .72 } };
+    case 'profile': return { yaw: -Math.PI / 2, pitch: .03, zoom: .92, focus: { x: 0, y, z: 0 } };
+    case 'tail': return { yaw: .6, pitch: .22, zoom: .52, focus: { x: 0, y: dims.height * .55, z: dims.rear * .72 } };
+    case 'above': return { yaw: .35, pitch: 1.22, zoom: 1.08, focus: { x: 0, y: 0, z: 0 } };
+    default: return { yaw: .9, pitch: 0, zoom: 1, focus: { x: 0, y, z: 0 } };
+  }
+}
+
+const ENGINE_WORDS = { turbofan: 'twin turbofans', fighter: 'afterburning turbofan', airliner: 'two high-bypass turbofans', regional: 'rear turbofans',
+  widebody: 'two big turbofans', cityliner: 'turbofans', turboprop: 'turboprops', piston: 'a piston engine and propeller', aeroprop: 'an aerobatic piston engine', rotor: 'rotors' };
+/** One line under the walkaround: what that stop shows, with real dimensions. */
+export function walkaroundCaption(stop, dims, entry) {
+  const m = v => `${v.toFixed(v < 10 ? 1 : 0)} m`;
+  switch (stop) {
+    case 'nose': return `Nose · ${ENGINE_WORDS[entry.engine] ?? 'its engines'}`;
+    case 'profile': return `Profile · ${m(dims.length)} long, ${m(dims.height)} tall`;
+    case 'tail': return `Tail · ${entry.registration || entry.name}`;
+    case 'above': return `From above · ${m(dims.span)} ${entry.rotorcraft ? 'across' : 'wingspan'}`;
+    default: return 'Drag to turn · scroll to look closer';
+  }
+}
+
+/** Dimensions of a model's bounding box (x span, y height, z length), with the nose and tail z about its centre. */
+export function modelDims(box, centreZ = (box.min.z + box.max.z) / 2) {
+  return { length: box.max.z - box.min.z, span: box.max.x - box.min.x, height: box.max.y - box.min.y, front: box.min.z - centreZ, rear: box.max.z - centreZ };
+}
+
+// ---- Compare ----------------------------------------------------------------------------------------------------
+
+/**
+ * Two aircraft side by side at true scale, wingtip to wingtip with `gap` metres between: the x of each centre, and
+ * the radius that frames the pair.
+ */
+export function pairLayout(a, b, gap = 4) {
+  const total = a.span + gap + b.span;
+  return { ax: -total / 2 + a.span / 2, bx: total / 2 - b.span / 2, radius: Math.hypot(total / 2, Math.max(a.length, b.length) / 2, Math.max(a.height, b.height) / 2) };
+}
+
+/** Each spec side by side: both texts, both bars, and which aircraft is better ('a', 'b' or ''). */
+export function compareSpecs(a, b) {
+  return a.specs.map((s, i) => {
+    const t = b.specs[i], better = s.value === null || t.value === null || s.value === t.value ? '' : (s.value > t.value) === s.higher ? 'a' : 'b';
+    return { key: s.key, label: s.label, a: s.text, b: t.text, fa: s.fraction, fb: t.fraction, better };
+  });
+}
+
+/** Whether the career can buy an aircraft now: { owned, can, label, note }. */
+export function buyState(entry, balance) {
+  if (entry.owned) return { owned: true, can: false, label: 'In your hangar', note: 'Missions pay when you fly it' };
+  const short = entry.price - balance;
+  return short > 0 ? { owned: false, can: false, label: `Buy · ${entry.priceText}`, note: `${formatMoney(short)} short · balance ${formatMoney(balance)}` }
+    : { owned: false, can: true, label: `Buy · ${entry.priceText}`, note: `Balance after: ${formatMoney(balance - entry.price)}` };
+}

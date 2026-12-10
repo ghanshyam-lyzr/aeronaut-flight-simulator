@@ -280,3 +280,18 @@ A "Showroom 28" pill at the end of the menu's kicker line, or S, opens the showr
   - a two-column grid of studio photographs, each rendered once by a second small renderer at a three-quarter angle, with a spinner until it is ready;
   - each card has the name and type, and a price or "In hangar" tag.
   - Arrow keys step through the grid; Esc returns to the hangar.
+
+### Showroom: walkaround, compare and buying
+- **Walkaround.** Chips under the stage: Overview 1, Nose 2, Profile 3, Tail 4, Above 5. The selected chip is ivory.
+  - The camera eases to each stop the short way round (instantly with reduced motion), from the model's own bounding box.
+  - A caption pill above the chips gives the stop's fact: "Nose · twin turbofans", "Profile · 15 m long, 5.9 m tall", "Tail · registration", "From above · 36 m wingspan".
+  - Only the overview turns by itself.
+- **Dimensions** under the type line in Barlow Condensed: Length · Span (Width for rotorcraft) · Height.
+- **Compare** (button on the card, or V):
+  - the card asks you to pick a second aircraft from the fleet (dashed blue note), whose grid card gets a blue ring;
+  - both then stand side by side at true scale, wingtip to wingtip, seen from ahead and a little above;
+  - the card pairs the specs: the first aircraft's bar chartreuse, the second's blue, the better value bright with a ▲;
+  - "Done comparing" or Esc leaves.
+- **Buying** (an unowned aircraft):
+  - a chartreuse-outlined "Buy · ₣ price" button with the balance after it, or disabled with "₣ … short · balance ₣ …", through career.js `buyAircraft` (its rules unchanged);
+  - a purchase shows a solid chartreuse pill at the top for 3 s ("✓ Vela J8 delivered to your hangar") and turns every tag to "In hangar".
