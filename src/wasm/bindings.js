@@ -189,4 +189,5 @@ export function packParams(flight, b, brakes) {
   b[48] = weathervane(flight.type);
   b[49] = propTorque(flight.type);
   b[50] = translationalLift(flight.type);
+  b[51] = f.amphibian ?? 0;
 }

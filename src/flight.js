@@ -29,7 +29,7 @@ const _gustBefore = { x: 0, z: 0 }, _windSample = {};
 export const BRAKE_DECELERATION = Object.freeze({
   bush: 3.4, trainer: 3, utility: 3, jet: 3, pushpull: 2.9, aerobatic: 2.8, commuter: 2.8, fighter: 2.7,
   canard: 2.6, racer: 2.6, cityliner: 2.6, regional: 2.6, airliner: 2.4, interceptor: 2.4,
-  biplane: 2.2, widebody: 2.1, cargo: 2, motorglider: 2, glider: 2, ultralight: 2.5, gyro: 2.6, warbird: 2.6, twin: 2.8, jettrainer: 2.7,
+  biplane: 2.2, widebody: 2.1, cargo: 2, motorglider: 2, glider: 2, amphibian: 2.6, ultralight: 2.5, gyro: 2.6, warbird: 2.6, twin: 2.8, jettrainer: 2.7,
 });
 
 /** A fixed-wing type's full braking deceleration; helicopters have none (their ground translation is frozen). */
@@ -260,7 +260,9 @@ export class FlightController {
   get gearWarning() {
     const s = this.state;
     // 1,000 feet is exactly 304.8 metres; both thresholds are exclusive.
-    return !this.type.flight.rotorcraft && !this.type.fixedGear && !s.gearDown && s.throttle < 0.2
+    // An amphibian over water is the other way round: its wheels must be up, so wheels down is the warning there.
+    const wrong = this.type.flight.amphibian && this.heightAt(s.position.x, s.position.z) <= 10.2 ? s.gearDown : !s.gearDown;
+    return !this.type.flight.rotorcraft && !this.type.fixedGear && wrong && s.throttle < 0.2
       && s.position.y < this.groundAt(s.position.x, s.position.z) + 304.8;
   }
 
@@ -554,7 +556,9 @@ export class FlightController {
     if (s.position.y <= ground) {
       s.position.y = ground;
       this.recordTouchdown();
-      const landable = this.heightAt(s.position.x, s.position.z) > 10.2 && s.gearDown && Math.abs(s.verticalSpeed) < f.maxTouchdownSink && s.speed < f.maxTouchdownSpeed && Math.abs(s.bank) < 0.3;
+      // Land takes the wheels; water only takes an amphibian's hull, with its wheels up.
+      const water = this.heightAt(s.position.x, s.position.z) <= 10.2;
+      const landable = (water ? !!f.amphibian && !s.gearDown : s.gearDown) && Math.abs(s.verticalSpeed) < f.maxTouchdownSink && s.speed < f.maxTouchdownSpeed && Math.abs(s.bank) < 0.3;
       if (landable) {
         s.grounded = true;
         // The tyres take the ground speed along the heading; the crosswind component stops at the wheels.
