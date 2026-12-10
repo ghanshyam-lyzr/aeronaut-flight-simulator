@@ -190,6 +190,7 @@ function fallsMaterial() {
     fragmentShader: /* glsl */`
       uniform float time;
       uniform vec3 waterColor, skyColor, sunColor, sunDirection;
+      uniform float waterLight;
       varying vec2 vUv;
       varying float vSlope, vFade;
       varying vec3 vWorld;
@@ -203,10 +204,11 @@ function fallsMaterial() {
         // Falling water: streaks of foam pouring down, faster where it is steeper; the stream: clear water over stones.
         float pour = time * (3. + vSlope * 9.);
         float streaks = fallNoise(vec2(vUv.x * 7., vUv.y * .09 - pour * .1)) * .6 + fallNoise(vec2(vUv.x * 17., vUv.y * .3 - pour * .3)) * .4;
-        vec3 foam = mix(vec3(.72, .8, .82), vec3(.96, .97, .97), smoothstep(.3, .75, streaks));
+        // (Dimmed with the lake's light at dusk and by night.)
+        vec3 foam = mix(vec3(.72, .8, .82), vec3(.96, .97, .97), smoothstep(.3, .75, streaks)) * waterLight;
         float ripple = fallNoise(vec2(vUv.x * 3., vUv.y * .6 - time * 1.5));
-        vec3 stream = mix(mix(waterColor * vec3(.5, .62, .7), vec3(.1, .13, .11), .4), skyColor * .9, .25 + ripple * .15);
-        stream = mix(stream, vec3(.34, .32, .27), (1. - smoothstep(.0, .35, edge)) * .5);
+        vec3 stream = mix(mix(waterColor * vec3(.5, .62, .7), vec3(.1, .13, .11) * waterLight, .4), skyColor * .9, .25 + ripple * .15);
+        stream = mix(stream, vec3(.34, .32, .27) * waterLight, (1. - smoothstep(.0, .35, edge)) * .5);
         vec3 color = mix(stream, foam, white) * (.8 + .2 * max(sunDirection.y, 0.));
         float alpha = smoothstep(.0, mix(.35, .6, white), edge) * mix(1., .78 + streaks * .22, white);
         gl_FragColor = vec4(color, alpha * vFade);
@@ -226,7 +228,7 @@ function fallsMaterial() {
  */
 export function buildWaterfalls(lakeUniforms) {
   const material = fallsMaterial();
-  for (const key of ['time', 'waterColor', 'skyColor', 'sunColor', 'sunDirection']) material.uniforms[key] = lakeUniforms[key];
+  for (const key of ['time', 'waterColor', 'skyColor', 'sunColor', 'sunDirection', 'waterLight']) material.uniforms[key] = lakeUniforms[key] ?? { value: 1 };
   const group = new THREE.Group();
   group.name = 'waterfalls';
   // Spray: soft white puffs at each fall's foot.
@@ -238,6 +240,7 @@ export function buildWaterfalls(lakeUniforms) {
   const search = findWaterfalls();
   group.userData.done = false;
   group.userData.update = budget => {
+    mist.opacity = .3 * (lakeUniforms.waterLight?.value ?? 1);
     if (group.userData.done) return;
     const start = performance.now();
     while (performance.now() - start < budget) {
