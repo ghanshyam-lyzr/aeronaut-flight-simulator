@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 
 // The Velaro Z12's gondola bridge from the helmsman's place: a wide windscreen between mullions sloping down to the
 // chin glass, a rudder wheel that turns with the helm, an elevator wheel at the left hand that turns with pitch,
@@ -97,6 +98,10 @@ export function createAirshipCockpit(id = 'airship') {
   for (let i = 0; i < 6; i++) { const spoke = part(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 6), wood, elevator, 'elevator spoke'); spoke.rotation.z = i * Math.PI / 6; }
   part(new THREE.BoxGeometry(0.06, 0.5, 0.06), frame, root, 'elevator pedestal').position.set(C - 0.75, -1.55, -1.32);
 
+  const pilot = addPilotHands(root, [
+    { parent: wheel, position: [-0.21, 0.21, 0.04], rotation: [-Math.PI / 2, 0, Math.PI / 4], elbow: [C - 0.4, -1.55, -1.06], mirror: -1, name: 'pilot left hand' },
+    { parent: wheel, position: [0.21, 0.21, 0.04], rotation: [-Math.PI / 2, 0, -Math.PI / 4], elbow: [C + 0.4, -1.55, -1.06], name: 'pilot right hand' },
+  ], { skin: '#d4a57c', sleeve: '#1f2a44' });
   const faces = {};
   const screens = { console: { width: 2.4, height: 0.76, x: 0, y: -0.42, pixels: [1440, 456] }, chart: { width: 0.84, height: 0.46, x: 0.85, y: -0.925, z: 0.012, pixels: [420, 230], flat: true } };
   let lastDraw = -Infinity, lastFlightTime = null;
@@ -110,7 +115,7 @@ export function createAirshipCockpit(id = 'airship') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[C - 1.1, P.y + 0.04, P.z + 0.06], [C, P.y + 0.04, P.z + 0.06], [C + 1.1, P.y + 0.04, P.z + 0.06]] });
-  root.userData.update = (state, inputs, extras) => { pose(airshipReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(airshipReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -174,7 +179,7 @@ export function createAirshipCockpit(id = 'airship') {
   const draw = { console: drawConsole, chart: drawChart };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = airshipReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

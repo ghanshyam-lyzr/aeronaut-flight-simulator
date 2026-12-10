@@ -3,6 +3,7 @@ import { aircraftType } from './fleet.js';
 import { machNumber } from './hud-tapes.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
 
 // A single-seat fighter cockpit from the pilot's seat: a head-up display on a combiner glass above the coaming,
@@ -135,6 +136,10 @@ export function createFighterCockpit(id = 'fighter') {
   for (const side of [-1, 1]) { const pedal = new THREE.Group(); pedal.name = side < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(side * 0.2, -1.85, -1.6); root.add(pedal); part(new THREE.BoxGeometry(0.1, 0.16, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pedals.push(pedal); }
   const handle = part(new THREE.TorusGeometry(0.06, 0.012, 8, 20), yellow, root, 'ejection handle'); handle.position.set(0, -1.75, -1.12); handle.rotation.x = Math.PI / 2;
 
+  const pilot = addPilotHands(root, [
+    { parent: stick, position: [0, 0.7, 0.02], rotation: [-Math.PI / 2, 0, 0], elbow: [0.3, -1.4, -1.06], name: 'pilot right hand' },
+    { parent: throttle, position: [0, 0.21, 0.03], rotation: [-Math.PI / 2, 0, 0], elbow: [-0.6, -1.4, -1.06], mirror: -1, name: 'pilot left hand' },
+  ], { skin: '#1a1c1e', sleeve: '#3c4a3a' });
   const faces = {}, map = new MovingMap({ samples: 48 });
   let currentState = null, currentExtras = null;
   const screens = {
@@ -158,7 +163,7 @@ export function createFighterCockpit(id = 'fighter') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[-0.55, -0.36, -1.66], [0.55, -0.36, -1.66]] });
-  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -287,7 +292,7 @@ export function createFighterCockpit(id = 'fighter') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentExtras = extras;
     const v = fighterReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;
