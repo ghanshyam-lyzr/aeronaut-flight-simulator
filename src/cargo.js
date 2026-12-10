@@ -5,6 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
@@ -148,6 +149,7 @@ export function createCargo() {
   rig.light('beacon', '#ff3a2a', 0, 2.88, 1.5, 1.5);
   rig.light('beacon', '#ff3a2a', 0, -2.3, -6, 1);
 
+  addLiveryDecals(kit, group, { registration: type.registration, emblem: { color: '#3c4d24', ring: '#e2c068', letter: 'M' }, color: '#2c3520', marks: [{ text: 'registration', z: 8.5, height: 1.1, angle: 0.38 }, { text: 'emblem', fin: { x: 0.3, y: 5.45, z: 12.1, height: 2.2 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let gearPosition = 0;

@@ -5,6 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Sylph S15: an original 15 m sailplane with no engine. Metres; nose towards -Z, y up, tail +Z. A slim
 // pod under a long one-piece canopy, a thin boom, a shoulder wing with flaps, ailerons, airbrake slots and winglets, a
@@ -78,6 +79,7 @@ export function createSylphS15() {
   }
   rig.light('nav', '#fff6df', 0, 0.9, 4.05, 0.6);
 
+  addLiveryDecals(kit, group, { registration: type.registration, title: 'S15', color: '#1b3a66', marks: [{ text: 'registration', z: 0.75, height: 0.14, angle: 0.05 }, { text: 'title', fin: { x: 0.05, y: 0.72, z: 3.72, height: 0.34 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   return {

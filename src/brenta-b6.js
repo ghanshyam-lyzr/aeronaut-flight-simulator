@@ -7,6 +7,7 @@ import { swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Brenta B6: an original STOL bush plane. Metres; nose towards -Z, y up, tail +Z. Tall sprung gear on balloon
 // tundra tyres and a leaf-spring tailwheel; it sits nose-high on the ground. Tyres meet the runway top exactly.
@@ -129,6 +130,7 @@ export function createBrentaB6() {
   rig.light('nav', '#fff6df', 0, 0.42, 4.52, 0.8);
   rig.light('beacon', '#ff3a2a', 0, 2.03, 3.85, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#1d2a33', marks: [{ text: 'registration', z: 1.95, height: 0.5, angle: 0.12 }] });
   batchStaticMeshes(group);
   // The airframe hangs in a root the flight state positions; on the ground it turns nose-high about the main axles.
   const stance = mountTailSit(group, axleY, BRENTA.mainZ);

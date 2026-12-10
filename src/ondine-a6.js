@@ -5,6 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Ondine A6: an original single-turboprop amphibian. Metres; nose towards -Z, y up, tail +Z. A high-wing
 // cabin on N-struts over two long stepped floats (V-bottomed, red below the chine, water rudders at the sterns) whose
@@ -125,6 +126,7 @@ export function createOndineA6() {
   rig.light('nav', '#fff6df', 0, 0.4, 6.1, 0.8);
   rig.light('beacon', '#ff3a2a', 0, 2.15, 4.95, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#1b3157', marks: [{ text: 'registration', z: 2.6, height: 0.44, angle: 0.2 }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let afloat = 0;

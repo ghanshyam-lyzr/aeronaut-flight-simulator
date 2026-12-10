@@ -8,6 +8,7 @@ import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { createExhaustFlames } from './exhaust-flames.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Strale W4: an original radial-engine warbird. Metres; nose towards -Z, y up, tail +Z. A big radial in a
 // drum cowl, a long fuselage under a bubble canopy, an elliptical-looking low wing, wide-track gear that folds inward
@@ -114,6 +115,7 @@ export function createStraleW4() {
   for (const side of [-1, 1]) rig.light('nav', side < 0 ? '#ff4534' : '#56ff8a', side * (half + 0.05), STRALE.wingY + 0.44, STRALE.wingLE + 1.2);
   rig.light('nav', '#fff6df', 0, 0.3, 4.95, 0.8);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#2c3520', marks: [{ text: 'registration', z: 1.6, height: 0.44, angle: -0.28 }] });
   batchStaticMeshes(group);
   const stance = mountTailSit(group, axleY, STRALE.mainZ);
   const animate = createSurfaceAnimator(surfaces, { aerobatic: true });

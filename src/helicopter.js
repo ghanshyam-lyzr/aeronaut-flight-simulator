@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createHdKit } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
+import { aircraftType } from './fleet.js';
 
 const mix = THREE.MathUtils.lerp;
 
@@ -117,6 +119,7 @@ export function createHelicopter() {
   rig.light('nav', '#fff6df', 0, 0.95, 6.8, 0.6);
   rig.light('beacon', '#ff3a2a', 0, 1.64, 1.7, 1.2);
 
+  addLiveryDecals(kit, group, { registration: aircraftType('helicopter').registration, color: '#1d2a33', marks: [{ text: 'registration', z: 1.45, height: 0.3, angle: 0.32 }] });
   batchStaticMeshes(group);
   group.children.find(o => o.isMesh && o.material === materials.glass).name = 'cabin glazing';
   const cone = createBladeCone(mainBlades, 0.58); // the Laret H4's hover collective

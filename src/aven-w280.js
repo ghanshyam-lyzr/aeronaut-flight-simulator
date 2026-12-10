@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition } from './fleet-models.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Aven W280: an original twin-engine wide-body airliner. Metres; nose towards -Z, y up, tail +Z. A smooth
 // rounded nose with four big flight-deck panes, a long wide cabin with two rows of door outlines and a band of
@@ -128,6 +129,7 @@ export function createAvenW280() {
   rig.light('beacon', '#ff3a2a', 0, 2.05, -2.0, 1.5);
   rig.light('beacon', '#ff3a2a', 0, -3.86, 14.0, 1);
 
+  addLiveryDecals(kit, group, { registration: type.registration, title: 'AVEN', emblem: { color: '#0e4b52', ring: '#e5b25c', letter: 'A' }, color: '#0e4b52', marks: [{ text: 'registration', z: 21.5, height: 0.9, angle: 0 }, { text: 'title', z: -13, height: 2.4, angle: 0.66 }, { text: 'emblem', fin: { x: 0.34, y: 7.1, z: 25.3, height: 2.6 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let spoilerPosition = 0, reverserOpen = 0;
