@@ -35,6 +35,7 @@ import { nearChurch, onLandmark, RAIL_ROUTES } from './landmarks.js';
 import { buildLandmarks } from './landmark-scenery.js';
 import { buildNavaids } from './navaid-scenery.js';
 import { litAtNight, setAirportNight } from './airport-night.js';
+import { pilotLights, updatePilotLighting } from './pilot-lighting.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
@@ -1773,6 +1774,8 @@ function networkField(scene, airport, materials) {
   }
   // The windsock stands opposite the apron, by the primary threshold.
   const sock = windsock(group, -side * (W / 2 + 25), at(160), materials);
+  // A strip with no lights of its own lights up when an aircraft comes near (pilot-lighting.js).
+  if (!airport.lit) group.add(pilotLights(airport, materials.glow, [-side * (W / 2 + 25), at(160)]));
   // Until the first wind, every sock faces the same world direction as Alpine Field's (undoing the group's yaw).
   sock.rotation.y = airport.heading;
   const dressing = dressField(group, airport, materials);
@@ -3053,6 +3056,7 @@ export function createWorld(scene, renderer, workers = null) {
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
     for (const field of fields) field.animate?.(time);
+    if (position) updatePilotLighting(position);
     built?.update(time);
     city?.update(time);
     if (behind.length) behind.shift()();

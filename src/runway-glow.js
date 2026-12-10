@@ -17,7 +17,9 @@ export const GLOW_COLORS = Object.freeze({ edge: 0xffe1a7, threshold: 0x7dff9a, 
   // On the long runways: centreline (white, then red toward the end), touchdown zone, the approach's red side rows.
   centreline: 0xfff1dc, centreRed: 0xff3a2a, tdz: 0xfffaf0, sideRow: 0xff4030,
   // Aircraft: red left, green right, white tail, white strobes, the red anti-collision beacon.
-  navRed: 0xff2a1a, navGreen: 0x3dff6a, navWhite: 0xffffff, strobe: 0xffffff, beaconRed: 0xff3020 });
+  navRed: 0xff2a1a, navGreen: 0x3dff6a, navWhite: 0xffffff, strobe: 0xffffff, beaconRed: 0xff3020,
+  // The lamp over a windsock.
+  sock: 0xfff2d0 });
 /**
  * The long runways' lighting (metres): centreline lights every `centreSpacing` from `centreFrom` long, white
  * until `alternate` from the end, then red and white in turn, red for the last `red`; touchdown-zone
