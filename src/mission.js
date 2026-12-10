@@ -1,6 +1,7 @@
 // The mission runtime: one scored attempt at a catalog mission (src/mission-catalog.js). Objectives are judged in
 // order from the flight state alone; the clock is flight time, so a paused simulator freezes it. No DOM, wall
 // clock, rendering or persistence (src/mission-progress.js keeps the bests).
+import { GhostTrace } from './ghost.js';
 import { runwayCoordinates, runwayPoint } from './airfield.js';
 import { resolveAirport } from './airport-selection.js';
 import { LandingMission, landingProfile } from './landing-mission.js';
@@ -50,7 +51,7 @@ export class MissionRun {
     this.status = 'idle'; this.mission = null; this.next = 0; this.elapsed = 0; this.reason = ''; this.aircraft = null;
     this.lastTime = 0; this.previous = null; this.event = null; this.progress = null; this.rough = 0; this.stalls = 0; this.missed = 0;
     this.touchdown = null; this.profile = null; this.result = null; this.splits = []; this.ceilingTime = 0; this.floorTime = 0;
-    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = []; this.track = [];
+    this.roughCooldown = 0; this.wasStalled = false; this.airborne = false; this.assist = false; this.groundAt = () => 10; this.field = null; this.report = []; this.track = []; this.trace = new GhostTrace(); this.ghost = null;
     this.tracking = { on: 0, total: 0 };
   }
 
@@ -130,6 +131,7 @@ export class MissionRun {
     const here = { x: state.position.x, y: state.position.y, z: state.position.z }, from = this.previous;
     if (![here.x, here.y, here.z].every(Number.isFinite)) return;
     this.previous = here;
+    this.trace.record(this.elapsed, state);
     const tail = this.track.at(-1);
     if (!tail || Math.hypot(here.x - tail.x, here.z - tail.z) >= TRACK_STEP) { this.track.push({ x: here.x, z: here.z }); if (this.track.length > TRACK_POINTS) this.track = this.track.filter((_, i) => i % 2 === 0 || i === this.track.length - 1); }
     const moved = Math.hypot(here.x - from.x, here.y - from.y, here.z - from.z), jumped = moved > MAX_TRAVEL_SPEED * dt + 1;
@@ -286,6 +288,6 @@ export class MissionRun {
   snapshot() {
     return { status: this.status, mission: this.mission?.id ?? null, next: this.next, total: this.total, elapsed: this.elapsed, splits: [...this.splits],
       reason: this.reason, aircraft: this.aircraft, rough: this.rough, stalls: this.stalls, missed: this.missed, result: this.result && { ...this.result },
-      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })), tracking: { ...this.tracking }, track: this.track.length };
+      touchdown: this.touchdown && { ...this.touchdown }, event: this.event && { ...this.event }, report: this.report.map(r => ({ ...r })), tracking: { ...this.tracking }, track: this.track.length, trace: this.trace.samples.length, ghost: this.ghost && { score: this.ghost.score, time: this.ghost.time } };
   }
 }
