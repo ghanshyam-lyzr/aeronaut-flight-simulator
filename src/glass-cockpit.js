@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE } from './autopilot.js';
 import { addCockpitGlass } from './cockpit-glass.js';
+import { addCockpitLighting } from './cockpit-lighting.js';
 
 // The Vela J8 glass flight deck, seen from between the two seats: a primary flight display and navigation
 // display per pilot's side, an engine display, a mode control panel on the glareshield, a standby horizon, an
@@ -240,7 +241,8 @@ export function createGlassCockpit(id = 'jet') {
     for (const [left, right] of pedalPairs) { left.position.z = 0.2 + c.leftPedal; right.position.z = 0.2 + c.rightPedal; }
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(glassReadout(state, extras, type), inputs); glass.update(state, extras); };
+  const lighting = addCockpitLighting(root, { posts: [-1.3, -0.5, 0.5, 1.3].map(x => [C + x, P.y + 0.04, P.z + 0.12]) });
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(glassReadout(state, extras, type), inputs); glass.update(state, extras); lighting.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -507,7 +509,7 @@ export function createGlassCockpit(id = 'jet') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = glassReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

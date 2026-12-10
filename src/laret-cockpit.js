@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
+import { addCockpitLighting } from './cockpit-lighting.js';
 
 // The Laret H4's bubble cabin from the pilot's seat: a narrow centre console of round instruments (airspeed, attitude,
 // altimeter, dual tachometer, torque, vertical speed) and an engine strip drawn to a canvas from the flight state,
@@ -146,7 +147,8 @@ export function createLaretCockpit(id = 'helicopter') {
     hoverLamp.material.emissiveIntensity = readout.hoverHold ? 1 : 0;
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs, extras) => { pose(laretReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); };
+  const lighting = addCockpitLighting(root, { posts: [[C - 0.38, P.y + 0.03, P.z + 0.08], [C + 0.38, P.y + 0.03, P.z + 0.08]] });
+  root.userData.update = (state, inputs, extras) => { pose(laretReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -276,7 +278,7 @@ export function createLaretCockpit(id = 'helicopter') {
   const draw = { console: drawConsole, roof: drawRoof };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = laretReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

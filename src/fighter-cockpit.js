@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { machNumber } from './hud-tapes.js';
 import { addCockpitGlass } from './cockpit-glass.js';
+import { addCockpitLighting } from './cockpit-lighting.js';
 
 // A single-seat fighter cockpit from the pilot's seat: a head-up display on a combiner glass above the coaming,
 // drawn from the flight state in HUD green (pitch ladder, flight-path marker, heading, speed, Mach, altitude,
@@ -154,7 +155,8 @@ export function createFighterCockpit(id = 'fighter') {
     lamps.GEAR.emissiveIntensity = readout.gearDown ? 1 : 0; lamps.STALL.emissiveIntensity = readout.stalled ? 1 : 0;
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); };
+  const lighting = addCockpitLighting(root, { posts: [[-0.55, -0.36, -1.66], [0.55, -0.36, -1.66]] });
+  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -279,7 +281,7 @@ export function createFighterCockpit(id = 'fighter') {
   const draw = { hud: drawHud, left: drawLeft, right: drawRight, ufc: drawUfc, standby: drawStandby };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = fighterReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;
