@@ -1,7 +1,7 @@
 # Mission system
 
-Free flight alone gets old. The mission system gives every flight a goal: a catalog of 34 scored missions of six
-kinds across the whole world, each with a briefing, objectives shown on the card and in the world, a score out of
+Free flight alone gets old. The mission system gives every flight a goal: a catalog of 46 scored missions of six
+kinds across the whole world (and twelve flight-school lessons, docs/flight-school.md), each with a briefing, objectives shown on the card and in the world, a score out of
 1,500 with stars, and a result card. Bests are kept on this browser.
 
 ![Flight deck before and after](mission-system/before-flight-deck-1280.png)
@@ -36,6 +36,18 @@ kinds across the whole world, each with a briefing, objectives shown on the card
   Mont Argent, the Northern Pass refuge, Lighthouse supply, Gorge extraction, Three Sisters tiltrotor, Pic Ferrand airlift.
 - **Aerobatic routines** (3): figures judged from attitude (roll: past 75°, through inverted, level; loop: past 60°
   nose up, over the top, down the back, level), a climb, and a landing. Silex routine, Victory roll, Interceptor climb.
+
+## The new world (December 2026)
+
+Twelve missions visit the scenery the other lanes opened: the **Western Isles** (Island hop from Aurin Côte to Île
+Haute, Islet supplies to the Île aux Phoques, The Western Isles tour, the Grande Île cliff rescue, the Islet strip
+and Sea cliffs landing challenges), **Les Mille Lacs** (the lake-district tour, the Lake district circuit race, the
+Lakeland mail through the Pas des Lacs), **La Calotte** (Over the ice cap in the Strale W4, the Ice cap rescue
+below the Nunatak de la Vigie) and the **Vérane** (a river run of eight gates that follow the water, placed with
+`riverX`).
+
+![The catalog's new missions](mission-system/after-new-world-1280.png)
+![Île Haute, the start of the Western Isles tour](mission-system/after-new-world-ile-haute-1280.png)
 
 ## Starting one
 
