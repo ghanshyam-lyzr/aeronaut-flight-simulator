@@ -6,7 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition, speedbrakePosition } from './fleet-models.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive, cabinGlass } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Aven W280: an original twin-engine wide-body airliner. Metres; nose towards -Z, y up, tail +Z. A smooth
@@ -28,17 +28,17 @@ export const AVEN = Object.freeze({ span: 60, wingY: -1.5, wingLE: -8.6, sweep: 
 export function createAvenW280() {
   const type = aircraftType('widebody'), group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
   const materials = hdMaterials(palette);
+  const cabin = cabinGlass(materials.glass); // passenger windows: lit after dark
   const kit = createHdKit(group, HULL), { surfaces, part, skin, rod, ellipsoid, porthole, surfaceGeometry, liftingSurface } = kit;
-  const grey = new THREE.MeshPhysicalMaterial({ color: 'hsl(205, 8%, 68%)', roughness: 0.42, metalness: 0.25, clearcoat: 0.5, side: THREE.DoubleSide });
   const well = new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide });
 
-  // ── Fuselage: white loft, a teal swoosh with a gold edge rising from the belly to the tail, grey belly fairing ────────
+  // ── Fuselage: white loft, a teal swoosh with a gold edge rising from the belly to the tail, a belly fairing ────────
   kit.fuselage(materials.paint);
   const swoosh = z => -1.25 + smooth(z, -4, 24) * 1.95;
   kit.stripe(-6, 27.8, swoosh, 0.42, 0.01, materials.accent, 90);
   kit.stripe(-6, 27.8, z => swoosh(z) + 0.24, 0.05, 0.01, materials.stripe, 90);
   part(skin(-27.0, -26.2, 1.0, Math.PI - 1.0, 0.01, 4, 8), materials.dark); // anti-glare panel
-  ellipsoid([0, -3.3, -2.5], [2.6, 1.1, 11.5], grey, group, [36, 16]);
+  ellipsoid([0, -3.3, -2.5], [2.6, 1.1, 11.5], materials.paint, group, [36, 16]);
   ellipsoid([0, 1.05, 28.3], [0.12, 0.12, 0.16], materials.dark); // APU exhaust
 
   // ── Glazing: four big flight-deck panes, a band of rounded windows, four door outlines a side ───────────────────────
@@ -56,7 +56,7 @@ export function createAvenW280() {
     }
     for (let z = -20.6; z < 17.2; z += 1.08) {
       if (doors.some(([z0, z1]) => z > z0 - 0.5 && z < z1 + 0.5)) continue;
-      part(porthole(z, at(0.24), 0.2, 0.1, 0.014), materials.glass);
+      part(porthole(z, at(0.24), 0.2, 0.1, 0.014), cabin);
       part(porthole(z, at(0.24), 0.25, 0.125, 0.007), materials.dark);
     }
   }
@@ -75,7 +75,7 @@ export function createAvenW280() {
     part(surfaceGeometry({ ...wing, section: t => ({ x: half + t * 1.6, y: tip.y + t * 0.3, z: tip.z + t * 1.6, chord: mix(tip.chord, 0.2, t) }) }, 0, 1, 0, 1, 6, 24), materials.accent);
     for (const t of [0.14, 0.3, 0.46, 0.62]) { // flap-track fairings
       const s = wing.section(t);
-      ellipsoid([side * s.x, s.y - 0.3, s.z + s.chord * 0.88], [0.25, 0.3, 1.7], grey, group, [12, 8]);
+      ellipsoid([side * s.x, s.y - 0.3, s.z + s.chord * 0.88], [0.25, 0.3, 1.7], materials.paint, group, [12, 8]);
     }
   }
 

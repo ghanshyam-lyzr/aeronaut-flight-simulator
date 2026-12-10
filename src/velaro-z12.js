@@ -4,7 +4,7 @@ import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit } from './hd-kit.js';
+import { hdMaterials, createHdKit, cabinGlass } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Velaro Z12: an original semi-rigid airship. Metres; nose towards -Z, y up, tail +Z; the origin is the
@@ -46,7 +46,7 @@ export function createVelaroZ12() {
   // ── Gondola: a lofted cabin hung under the front half, wrap-around glazing, a door and the gondola wheel ─────────────
   const [g0, g1] = VELARO.gondola, gy = -radius(-9) - 0.75;
   kit.pod({ y: gy, z0: g0, z1: g1, w: 1.5, top: 1.0, bottom: 1.05, nose: 0.22, tail: 0.3, open: 0.12, rows: 30, cols: 24 }, materials.paint);
-  kit.pod({ y: gy - 0.2, z0: g0 + 0.3, z1: g1 - 0.6, w: 1.52, top: 0.34, bottom: 0.34, nose: 0.2, tail: 0.22, open: 0.12, rows: 20, cols: 24 }, materials.glass);
+  kit.pod({ y: gy - 0.2, z0: g0 + 0.3, z1: g1 - 0.6, w: 1.52, top: 0.34, bottom: 0.34, nose: 0.2, tail: 0.22, open: 0.12, rows: 20, cols: 24 }, cabinGlass(materials.glass)); // the gondola's band of windows, lit after dark
   kit.pod({ y: gy - 0.82, z0: g0 + 0.6, z1: g1 - 0.8, w: 1.4, top: 0.25, bottom: 0.25, nose: 0.2, tail: 0.25, open: 0.15, rows: 16, cols: 20 }, materials.accent);
   part(new THREE.BoxGeometry(0.04, 1.4, 0.9).translate(-1.5, gy - 0.1, -7.2), materials.dark); // door outline
   for (const side of [-1, 1]) rod([side * 1.1, gy + 0.7, -12], [side * 2.4, -radius(-12) * 0.82, -12.5], 0.06, materials.metal); // suspension

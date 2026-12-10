@@ -363,3 +363,11 @@ export function createPropDrive(rotors, { feather = true, featherAxis = 'x', dir
   };
 }
 
+/**
+ * Cabin glass: a copy of an airframe's glass for its passenger windows that glows warm after dark. Its nightGlow is
+ * the emissive intensity at full darkness; src/aircraft.js nightGlow() drives every such material from the world's LIT.
+ */
+export function cabinGlass(glass, glow = 1.1) {
+  const m = glass.clone(); m.emissive = new THREE.Color('hsl(36, 88%, 64%)'); m.emissiveIntensity = 0; m.userData.nightGlow = glow;
+  return m;
+}

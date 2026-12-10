@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive, cabinGlass } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Merla D4: an original six-seat low-wing piston twin. Metres; nose towards -Z, y up, tail +Z. A long
@@ -28,6 +28,7 @@ export const MERLA = Object.freeze({ span: 11.6, wingY: -0.62, rootChord: 1.95, 
 export function createMerlaD4() {
   const type = aircraftType('twin'), group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
   const materials = hdMaterials(palette);
+  const cabin = cabinGlass(materials.glass); // passenger windows: lit after dark
   const kit = createHdKit(group, HULL), { surfaces, part, skin, rod, ellipsoid, porthole, surfaceGeometry, liftingSurface } = kit;
 
   // ── Fuselage: white loft, a maroon cheat line with a gold pinstripe sweeping up the tail cone, a maroon nose cap ─────
@@ -54,7 +55,7 @@ export function createMerlaD4() {
     part(porthole(-2.12, at(0.62), 0.34, 0.28, 0.005, 3), materials.dark);
     // The left side keeps its windows ahead of the rear airstair door.
     for (const z of side < 0 ? [-1.25, -0.45, 0.35] : [-1.25, -0.45, 0.35, 1.15]) {
-      part(porthole(z, at(0.5), 0.27, 0.2, 0.01), materials.glass);
+      part(porthole(z, at(0.5), 0.27, 0.2, 0.01), cabin);
       part(porthole(z, at(0.5), 0.31, 0.24, 0.005), materials.dark);
     }
   }

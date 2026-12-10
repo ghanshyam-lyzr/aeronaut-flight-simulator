@@ -47,6 +47,16 @@ const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 
 
 export const AIRCRAFT = { name: 'Vela J8', registration: 'A-VJ08' };
 
+/**
+ * Lights an airframe's cabin windows after dark: every material carrying userData.nightGlow (src/hd-kit.js cabinGlass)
+ * glows at that emissive intensity times `lit` (the world's darkness, lighting.js LIT: 0 by day, 1 at night).
+ */
+export function nightGlow(model, lit) {
+  model.glowing ??= (() => { const set = new Set(); model.group.traverse(o => { if (o.isMesh && o.material?.userData?.nightGlow) set.add(o.material); }); return [...set]; })();
+  for (const m of model.glowing) m.emissiveIntensity = m.userData.nightGlow * Math.max(0, Math.min(1, lit));
+  return model.glowing.length;
+}
+
 /** Builds the procedural airframe for any fleet id; unknown saved choices fall back to the Vela J8. */
 export function createAircraft(type = 'jet') {
   if (type === 'ultralight') return createUltralight();
