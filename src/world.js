@@ -2923,5 +2923,5 @@ export function createWorld(scene, renderer, workers = null) {
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
   return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
-    bounds: WORLD, regions: REGIONS, regionAt };
+    bounds: WORLD, regions: REGIONS, regionAt, clouds };
 }
