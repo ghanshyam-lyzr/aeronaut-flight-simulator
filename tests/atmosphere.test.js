@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FlightController } from '../src/flight.js';
+import { Autopilot } from '../src/autopilot.js';
 import { Atmosphere, thermalLift, windProfile, turbulenceLabel, THERMAL, SHEAR_HEIGHT, SHEAR_SURFACE } from '../src/atmosphere.js';
 
 const dt = 1 / 120;
@@ -88,4 +89,39 @@ test('wind shear: descending out of a headwind near the ground costs airspeed; t
   };
   assert.ok(run(true, false) < -2, `descending loses airspeed: ${run(true, false).toFixed(2)}`);
   assert.ok(Math.abs(run(false, true)) < 1e-9, 'turning at constant height changes nothing');
+});
+
+test('a microburst on the approach: headwind, downdraft, then tailwind, and the windshear warning', () => {
+  const flight = new FlightController(() => 78, 'airliner'), s = flight.state, ground = s.position.y - 250;
+  const air = new Atmosphere({ groundAt: () => ground }), ap = new Autopilot();
+  ap.engage(flight); ap.toggleAutothrottle(flight);
+  air.addMicroburst({ x: s.position.x + Math.sin(s.heading) * 2500, z: s.position.z - Math.cos(s.heading) * 2500 });
+  const v0 = s.speed;
+  let max = 0, min = Infinity, warned = null, kind = new Set();
+  for (let i = 0; i < 120 * 60; i++) {
+    air.apply(flight, dt); flight.update(dt, ap.command(flight, dt, {}));
+    max = Math.max(max, s.speed); min = Math.min(min, s.speed); kind.add(air.last.kind);
+    if (air.windshear && warned === null) warned = { at: i / 120, max };
+  }
+  assert.ok(warned, 'WINDSHEAR');
+  assert.ok(warned.max > v0 + 2, `the outflow's headwind adds airspeed first (the autothrottle absorbs most): +${(warned.max - v0).toFixed(1)} m/s`);
+  assert.ok(warned.at > 8 && warned.at < 25, `the warning comes as the downdraft and tailwind start: ${warned.at} s`);
+  assert.ok(min < v0 - 6, `the tailwind takes airspeed away: ${(min - v0).toFixed(1)} m/s`);
+  assert.ok(kind.has('microburst'));
+  assert.ok(!s.crashed);
+  air.clearMicrobursts();
+  assert.ok(!air.windshear && air.bursts.length === 0);
+});
+
+test('no windshear warning in a thermal, a ridge or high above a microburst', () => {
+  const quiet = (setup, height = 250) => {
+    const flight = new FlightController(() => 78, 'airliner'), s = flight.state, ground = s.position.y - height;
+    const air = new Atmosphere({ groundAt: () => ground, thermals: () => [{ x: s.position.x, z: s.position.z, base: 9000, width: 5000, kind: 'towering' }] });
+    setup(air, s);
+    let warned = false;
+    for (let i = 0; i < 120 * 40; i++) { air.apply(flight, dt); flight.update(dt, {}); warned ||= air.windshear; }
+    return warned;
+  };
+  assert.equal(quiet(() => {}), false, 'thermal');
+  assert.equal(quiet((air, s) => air.addMicroburst({ x: s.position.x + Math.sin(s.heading) * 2500, z: s.position.z - Math.cos(s.heading) * 2500 }), 1200), false, 'above 1,500 ft');
 });

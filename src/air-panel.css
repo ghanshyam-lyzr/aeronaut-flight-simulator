@@ -3,7 +3,7 @@
 .air-panel[hidden]{display:none}
 .air-kind{font:600 12px var(--font);letter-spacing:.5px;text-transform:uppercase;min-width:96px;color:hsl(210 5% 76%)}
 .air-panel[data-kind="thermal"] .air-kind,.air-panel[data-kind="ridge"] .air-kind,.air-panel[data-kind="wave"] .air-kind{color:hsl(77 88% 67%)}
-.air-panel[data-kind="sink"] .air-kind,.air-panel[data-kind="rotor"] .air-kind,.air-panel[data-kind="shear"] .air-kind{color:hsl(20 95% 66%)}
+.air-panel[data-kind="sink"] .air-kind,.air-panel[data-kind="microburst"] .air-kind,.air-panel[data-kind="rotor"] .air-kind,.air-panel[data-kind="shear"] .air-kind{color:hsl(20 95% 66%)}
 .air-bar{position:relative;width:120px;height:8px;border-radius:4px;background:hsl(210 5% 22%)}
 .air-bar b{position:absolute;left:50%;top:-3px;width:1.5px;height:14px;background:hsl(60 9% 96% / .7)}
 .air-bar i{position:absolute;top:0;height:100%;border-radius:4px;transition:none}
@@ -16,3 +16,5 @@
 @media(max-width:800px){.air-panel{display:none}}
 /* With the PFD bezel open on the left and the systems card on the right, sit between them under the AP strip. */
 body.pfd-open .air-panel{left:auto;right:276px;transform:none}
+.air-panel[data-kind="windshear"]{border-color:hsl(0 78% 55%);background:hsl(0 70% 22% / .92)}
+.air-panel[data-kind="windshear"] .air-kind{color:hsl(0 0% 100%);font-weight:700}

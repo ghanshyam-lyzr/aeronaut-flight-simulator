@@ -17,19 +17,20 @@ const COLUMN_VERTEX = `
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 const COLUMN_FRAGMENT = `
-  uniform float uTime; uniform float uStrength; uniform float uOpacity;
+  uniform float uTime; uniform float uStrength; uniform float uOpacity; uniform float uDown; uniform vec3 uColor;
   varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormal;
   void main() {
     // Thin vertical streaks drifting upwards, broken into rising puffs, fading at the ground and the cloud base.
     float streak = pow(0.5 + 0.5 * sin(vUv.x * 160.0 + sin(vUv.y * 9.0 - uTime * 0.7) * 2.4), 5.0);
-    float puffs = 0.45 + 0.55 * (0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * (0.6 + uStrength * 0.25) + vUv.x * 50.0));
+    float puffs = 0.45 + 0.55 * (0.5 + 0.5 * sin(vUv.y * 26.0 - uTime * (0.6 + uStrength * 0.25) * (1.0 - 2.0 * uDown) + vUv.x * 50.0));
     float ends = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.82, 1.0, vUv.y));
     vec3 view = normalize(cameraPosition - vWorld);
     float edge = 0.25 + 0.75 * (1.0 - abs(dot(vNormal, view)));
     float dist = length(cameraPosition.xz - vWorld.xz);
     float far = 1.0 - smoothstep(5000.0, 11000.0, dist);
-    float alpha = uOpacity * (0.045 + 0.36 * streak) * puffs * ends * edge * far * clamp(uStrength / 3.0, 0.4, 1.3);
-    gl_FragColor = vec4(mix(vec3(1.0, 0.98, 0.92), vec3(0.85, 0.95, 0.7), 0.25), alpha);
+    float alpha = uOpacity * (0.045 + 0.36 * streak + uDown * (0.32 + 0.3 * streak)) * puffs * ends * edge * far * clamp(uStrength / 3.0, 0.4, 1.3);
+    // A thermal is a pale shimmer; a microburst's rain shaft is grey, denser, and falls.
+    gl_FragColor = vec4(uDown > 0.5 ? uColor : mix(vec3(1.0, 0.98, 0.92), vec3(0.85, 0.95, 0.7), 0.25), clamp(alpha, 0.0, 0.85));
   }`;
 
 function birdGeometry(span) {
@@ -50,7 +51,7 @@ export function createThermalView(scene, { atmosphere, groundAt = () => 0 }) {
   group.name = 'thermals';
   scene.add(group);
   const columns = [], material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uStrength: { value: 2.6 }, uOpacity: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uStrength: { value: 2.6 }, uOpacity: { value: 1 }, uDown: { value: 0 }, uColor: { value: new THREE.Color(0x5d636b) } },
     vertexShader: COLUMN_VERTEX, fragmentShader: COLUMN_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.NormalBlending, fog: false,
   });
@@ -60,12 +61,23 @@ export function createThermalView(scene, { atmosphere, groundAt = () => 0 }) {
     mesh.visible = false; mesh.renderOrder = 2; mesh.frustumCulled = false;
     group.add(mesh); columns.push(mesh);
   }
+  // Microbursts (src/atmosphere.js bursts): a dark storm cloud over a grey, falling rain shaft, always shown.
+  const shafts = [], cells = [], cloudMaterial = new THREE.MeshLambertMaterial({ color: 0x3e434a, transparent: true, opacity: 0.92 });
+  const cloudShape = new THREE.SphereGeometry(1, 24, 12);
+  for (let i = 0; i < 3; i++) {
+    const shaft = new THREE.Mesh(cylinder, material.clone());
+    shaft.material.uniforms.uDown.value = 1; shaft.material.uniforms.uStrength.value = 5;
+    shaft.visible = false; shaft.renderOrder = 2; shaft.frustumCulled = false;
+    const cell = new THREE.Mesh(cloudShape, cloudMaterial);
+    cell.visible = false;
+    group.add(shaft, cell); shafts.push(shaft); cells.push(cell);
+  }
   const birds = new THREE.InstancedMesh(birdGeometry(THERMAL_VIEW.birdSpan), new THREE.MeshBasicMaterial({ color: 0x2a2520, side: THREE.DoubleSide }), THERMAL_VIEW.max * THERMAL_VIEW.birds);
   birds.count = 0; birds.frustumCulled = false;
   group.add(birds);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   let time = 0;
-  const view = { helpers: null, shown: 0, birds: 0, nearest: null };
+  const view = { helpers: null, shown: 0, birds: 0, nearest: null, bursts: 0 };
 
   /** Shows (true), hides (false) or returns to automatic (null: shown in sailplanes) the thermal columns. */
   function setHelpers(on) { view.helpers = on; return view.helpers; }
@@ -98,8 +110,21 @@ export function createThermalView(scene, { atmosphere, groundAt = () => 0 }) {
       }
     });
     birds.count = b; birds.instanceMatrix.needsUpdate = true;
+    const bursts = atmosphere.enabled ? atmosphere.bursts ?? [] : [];
+    shafts.forEach((shaft, i) => {
+      const burst = bursts[i], cell = cells[i];
+      shaft.visible = cell.visible = !!burst;
+      if (!burst) return;
+      const ground = groundAt(burst.x, burst.z), top = ground + 1700;
+      shaft.position.set(burst.x, ground, burst.z);
+      shaft.scale.set(burst.radius * 0.8, top - ground, burst.radius * 0.8);
+      shaft.material.uniforms.uTime.value = time;
+      cell.position.set(burst.x, top + 120, burst.z);
+      cell.scale.set(burst.radius * 1.7, 380, burst.radius * 1.7);
+    });
+    view.bursts = bursts.length;
     view.shown = columns.filter(c => c.visible).length; view.birds = b; view.nearest = near[0] ? { x: near[0].x, z: near[0].z, distance: near[0].d } : null;
   }
 
-  return { group, update, setHelpers, snapshot: () => ({ helpers: view.helpers, shown: view.shown, birds: view.birds, nearest: view.nearest }) };
+  return { group, update, setHelpers, snapshot: () => ({ helpers: view.helpers, shown: view.shown, birds: view.birds, nearest: view.nearest, bursts: view.bursts }) };
 }
