@@ -8,6 +8,7 @@ import { formatMissionTime } from './mission.js';
 import { formatMoney, careerView } from './career.js';
 import { region } from './regions.js';
 import { fitRoute, cardDate } from './share-card.js';
+import { splitText } from './ghost.js';
 
 export const RESULT_CARD = Object.freeze({ width: 1200, height: 675 });
 const IVORY = '#f5f5ef', SIGNAL = '#c9f461', EMBER = '#f59a7a', MUTED = 'rgba(245, 245, 239, .62)';
@@ -31,7 +32,8 @@ export function resultCardInfo(run, type, { settlement = null, career = null, pr
     ? [{ label: 'Time', value: formatMissionTime(r.time), unit: `par ${formatMissionTime(r.par)}` },
       { label: 'Precision', value: String(r.precision), unit: r.onTrack === null ? 'of 500' : `${Math.round(r.onTrack * 100)}% on track` },
       { label: 'Penalties', value: r.penalties ? `−${r.penalties}` : '0', unit: r.rough || r.stalls ? [r.rough ? `${r.rough} hard` : '', r.stalls ? `${r.stalls} stall${r.stalls === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ') : 'clean' },
-      ...(pay ? [{ label: 'Pay', value: pay, unit: settlement.homeBonus ? 'home +10%' : '' }] : [])]
+      ...(pay ? [{ label: 'Pay', value: pay, unit: settlement.homeBonus ? 'home +10%' : '' }] : []),
+      ...(r.vsBest !== null && r.vsBest !== undefined ? [{ label: 'Vs ghost', value: splitText(r.vsBest), unit: r.ghostSaved ? 'now the ghost' : 'your best run' }] : [])]
     : [{ label: 'Objectives', value: `${run.next}`, unit: `of ${run.total}` }, { label: 'Time', value: formatMissionTime(run.elapsed), unit: `par ${formatMissionTime(m.par)}` },
       ...(run.touchdown ? [{ label: 'Touchdown', value: String(Math.round(run.touchdown.sink * 196.85)), unit: 'fpm' }] : [{ label: 'Penalties', value: `${run.rough + run.stalls}`, unit: run.stalls ? `${run.stalls} stall${run.stalls === 1 ? '' : 's'}` : 'hard pulls' }])];
   const marks = m.objectives.map((o, i) => {

@@ -711,3 +711,11 @@ body.in-menu .flight-stage{height:100%}
 .share-sheet-side kbd{font-family:var(--numbers);font-size:11px;padding:0 6px;border-radius:4px;border:1px solid hsl(0 0% 100% / .25)}
 @media(max-width:960px){.landing-result.with-card{width:470px;display:block}}
 @media(max-width:640px){.landing-result.with-card{width:390px}.share-sheet{flex-direction:column;padding:16px;gap:14px}.share-sheet img{max-width:100%;max-height:50vh}.share-sheet-side{width:100%}}
+
+/* Ghost runs (src/ghost.js): the line on the in-flight card and the brief. */
+#mission-guidance .landing-readings:has(.ghost-reading:not([hidden])){grid-template-columns:1fr 1fr 1.25fr;gap:8px}
+#mission-guidance .landing-readings:has(.ghost-reading:not([hidden])) strong{font-size:19px}
+.ghost-reading{color:var(--accent)}.ghost-reading span{color:var(--accent)!important;opacity:.85}
+.ghost-reading[hidden]{display:none}
+.mission-ghost-brief{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--surface-raised);font-size:13px;line-height:1.5;color:var(--muted)}
+.mission-ghost-brief svg{flex:none;width:18px;height:18px;color:var(--accent);margin-top:1px}

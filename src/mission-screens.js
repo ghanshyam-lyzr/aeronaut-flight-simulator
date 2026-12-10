@@ -1,5 +1,6 @@
 // The words and markup of the mission screens: the Missions list, a mission's brief, the in-flight card and the
 // result. Pure functions of the catalog, the progress and a run: no DOM, so main.js only places the strings.
+import { splitText } from './ghost.js';
 import { MISSION_KINDS, DIFFICULTY, missionsOfKind, missionDestination, missionLength, missionById, nextMission } from './mission-catalog.js';
 import { missionTotals } from './mission-progress.js';
 import { aircraftType } from './fleet.js';
@@ -143,11 +144,13 @@ export function missionResultView(run, type, progress = {}) {
   const m = run.mission, done = run.status === 'complete', r = run.result;
   const status = done ? (r.newBest ? `${MISSION_KINDS[m.kind].label} · new best` : `${MISSION_KINDS[m.kind].label} complete`) : MISSION_KINDS[m.kind].label;
   const title = done ? `${m.name}: ${r.score.toLocaleString('en')} points.` : `${m.name} not completed.`;
-  const reason = done ? `${type.name} · ${r.stars} star${r.stars === 1 ? '' : 's'}. ${r.timeBonus >= 500 ? 'Inside par.' : `${formatMissionTime(r.time)} against a par of ${formatMissionTime(r.par)}.`}${r.penalties ? ` ${r.rough ? `${r.rough} hard pull${r.rough === 1 ? '' : 's'}` : ''}${r.rough && r.stalls ? ' and ' : ''}${r.stalls ? `${r.stalls} stall${r.stalls === 1 ? '' : 's'}` : ''} cost ${r.penalties} points.` : ' Smoothly flown.'}`
+  let reason = done ? `${type.name} · ${r.stars} star${r.stars === 1 ? '' : 's'}. ${r.timeBonus >= 500 ? 'Inside par.' : `${formatMissionTime(r.time)} against a par of ${formatMissionTime(r.par)}.`}${r.penalties ? ` ${r.rough ? `${r.rough} hard pull${r.rough === 1 ? '' : 's'}` : ''}${r.rough && r.stalls ? ' and ' : ''}${r.stalls ? `${r.stalls} stall${r.stalls === 1 ? '' : 's'}` : ''} cost ${r.penalties} points.` : ' Smoothly flown.'}`
     : `${run.reason} after ${run.next} of ${run.total} objective${run.total === 1 ? '' : 's'}. Retry starts the mission again from the beginning.`;
   const metrics = done
     ? [['Score', r.score.toLocaleString('en'), ''], ['Time', formatMissionTime(r.time), `par ${formatMissionTime(r.par)}`], ['Precision', String(r.precision), r.onTrack === null ? 'of 500' : `${Math.round(r.onTrack * 100)}% on track`], ['Penalties', `−${r.penalties}`, '']]
     : [['Objectives', `${run.next}`, `of ${run.total}`], ['Time', formatMissionTime(run.elapsed), ''], ...(run.touchdown ? [['Touchdown sink', String(Math.round(run.touchdown.sink * 196.85)), 'fpm'], ['Centreline', run.touchdown.cross.toFixed(1), 'm']] : [['Hard pulls', String(run.rough), ''], ['Stalls', String(run.stalls), '']])];
+  if (done && r.vsBest !== null && r.vsBest !== undefined) { metrics.push(['Vs ghost', splitText(r.vsBest), r.ghostSaved ? 'now the ghost' : 'your best run']); }
+  if (done && r.ghostSaved) reason += r.vsBest !== null && r.vsBest !== undefined ? ` ${splitText(r.vsBest)} against your ghost: this flight is now the ghost.` : ' This flight is now your ghost for next time.';
   const next = nextMission(run.mission, progress);
   const debrief = run.report.map(e => ({ ...e, note: e.failed ? e.reason : e.resets ? `${e.resets} restart${e.resets === 1 ? '' : 's'}` : ['steady', 'turn', 'slow', 'hover'].includes(e.kind) ? 'clean' : '' }));
   const lessonStatus = m.kind === 'lesson' ? (done ? `Lesson passed · ${r.stars === 3 ? 'distinction' : r.stars === 2 ? 'merit' : 'pass'}` : 'Lesson not passed') : null;
