@@ -82,22 +82,30 @@ test('the Ligne de Verdance crosses the river on viaducts, clear of the water', 
   for (const p of over) assert.ok(p.y > riverSurface(p.z) + 3 && p.y > groundHeight(p.x, p.z) + 3, `${p.z}`);
 });
 
-test('waterfalls spill off both walls of Val Verdance and run on into the river', async () => {
-  const { waterfalls, FALLS, streamGeometry } = await import('../src/waterfalls.js');
+test('waterfalls spill off both walls of Val Verdance into the river, into the alpine lake and down the Vauclair trough', async () => {
+  const { waterfalls, findWaterfalls, mistPuffs, VALLEYS, streamGeometry } = await import('../src/waterfalls.js');
   const falls = waterfalls();
-  assert.equal(falls.length, FALLS.count);
   assert.deepEqual(falls.map(f => [f.x, f.z]), waterfalls().map(f => [f.x, f.z]));
-  const sides = new Set(falls.map(f => Math.sign(f.x - riverX(f.z))));
-  assert.equal(sides.size, 2);
-  for (const f of falls) {
-    assert.ok(f.drop > 300 && f.steep > 200, `${f.drop} ${f.steep}`);
-    const end = f.path.at(-1);
-    assert.ok(Math.abs(end.x - riverX(end.z)) < riverHalf(end.z) + 2);
-    // Downhill all the way, give or take the drawn ground's creases.
-    for (let i = 1; i < f.path.length; i++) assert.ok(f.path[i].y < f.path[i - 1].y + 1.5);
-    const g = streamGeometry(f.path);
-    assert.equal(g.attributes.position.count, f.path.length * 2);
+  // The search can be spread over frames: it yields, and finds the same falls.
+  const search = findWaterfalls();
+  let step, yields = 0;
+  while (!(step = search.next()).done) yields++;
+  assert.ok(yields > 50);
+  assert.deepEqual(step.value.map(f => [f.x, f.z]), falls.map(f => [f.x, f.z]));
+  for (const valley of VALLEYS) {
+    const mine = falls.filter(f => f.valley === valley.name);
+    assert.ok(mine.length >= Math.min(4, valley.count), `${valley.name}: ${mine.length}`);
+    for (const f of mine) {
+      assert.ok(f.drop > 250 && f.steep > 150, `${valley.name} ${f.drop} ${f.steep}`);
+      if (valley.toRiver) assert.equal(f.ends, 'river');
+      // Downhill all the way, give or take the drawn ground's creases and the floor's hummocks.
+      for (let i = 1; i < f.path.length; i++) assert.ok(f.path[i].y < f.path[i - 1].y + 8, `${valley.name} at ${i}`);
+      assert.equal(streamGeometry(f.path, f.ends === 'floor').attributes.position.count, f.path.length * 2);
+      assert.equal(mistPuffs(f).length, 6);
+    }
   }
+  assert.ok(falls.filter(f => f.ends === 'water').length >= 4);
+  assert.equal(new Set(falls.filter(f => f.valley === 'Val Verdance').map(f => Math.sign(f.x - riverX(f.z)))).size, 2);
 });
 
 test('Lac Vérane has two jetties out from its shores, with boats', async () => {

@@ -2562,7 +2562,8 @@ export function createWorld(scene, renderer, workers = null) {
   // The Vérane, running down Val Verdance into Lac Vérane; its water shares the lake's sun, sky and clock.
   scene.add(buildRiver(lake.material.uniforms));
   // Waterfalls off the valley's walls, streams across its floor, and Lac Vérane's jetties.
-  scene.add(buildWaterfalls(lake.material.uniforms)); scene.add(buildJetties());
+  // (The waterfalls are found a little at a time, after load: see update.)
+  const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
@@ -2899,6 +2900,7 @@ export function createWorld(scene, renderer, workers = null) {
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
+    falls.userData.update(1.5);
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
