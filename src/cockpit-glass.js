@@ -9,6 +9,18 @@ const clamp = THREE.MathUtils.clamp;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
+/**
+ * Frost. The air at the glass cools with height (6.5 °C per 1,000 m from the valley's base temperature), under cloud
+ * and at night; below freezing, ice feathers in from the frames toward a thickness set by the cold, growing over a
+ * couple of minutes and thawing faster in warm air. A flight that starts in the cold starts frosted.
+ */
+export const FROST = Object.freeze({ base: 18, lapse: 6.5, cloud: 6, night: 9, full: -12, grow: 1 / 120, thaw: 1 / 25 });
+export function glassTemperature({ altitude = 0, wetness = 0, night = 0 } = {}) {
+  return FROST.base - FROST.lapse * Math.max(0, Number(altitude) || 0) / 1000 - FROST.cloud * clamp(Number(wetness) || 0, 0, 1) - FROST.night * clamp(Number(night) || 0, 0, 1);
+}
+/** How much of the glass the cold would frost over, 0…1: nothing above freezing, everything at `FROST.full` °C. */
+export function frostTarget(temperature) { return clamp(-temperature / -FROST.full, 0, 1); }
+
 /** Wiper motion: cycles per second in rain, the swept angle, and how fast an arm parks when the rain stops. */
 export const WIPER = Object.freeze({ hz: 0.9, sweep: 1.25, park: 2.5 });
 
@@ -68,6 +80,38 @@ function smudgeTexture(seed = 7) {
   for (let i = 0; i < 14; i++) { const x = rand() * size, y = rand() * size, a = rand() * Math.PI, l = 40 + rand() * 160; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke(); }
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
 }
+function frostTexture(seed = 3) {
+  const size = 512, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  let state = seed; const rand = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648; };
+  ctx.clearRect(0, 0, size, size);
+  // A rime band along every frame, thick at the edge and fading inward.
+  for (const [x0, y0, x1, y1] of [[0, 0, 0, size], [size, 0, size, size], [0, 0, size, 0], [0, size, size, size]]) {
+    const g = ctx.createLinearGradient(x0, y0, x0 === x1 ? (x0 ? size * 0.72 : size * 0.28) : x0, y0 === y1 ? (y0 ? size * 0.72 : size * 0.28) : y0);
+    g.addColorStop(0, 'rgba(235, 243, 250, 0.9)'); g.addColorStop(0.35, 'rgba(225, 236, 246, 0.35)'); g.addColorStop(1, 'rgba(220, 232, 244, 0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  }
+  // Ice feathers growing in from the frames: branching random walks.
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'; ctx.lineCap = 'round';
+  const feather = (x, y, angle, length, depth) => {
+    ctx.lineWidth = 0.6 + depth * 0.5; ctx.beginPath(); ctx.moveTo(x, y);
+    let px = x, py = y, a = angle;
+    for (let i = 0; i < 5; i++) { a += (rand() - 0.5) * 0.7; px += Math.cos(a) * length / 5; py += Math.sin(a) * length / 5; ctx.lineTo(px, py); if (depth > 0 && rand() < 0.5) feather(px, py, a + (rand() < 0.5 ? 0.9 : -0.9), length * 0.5, depth - 1); }
+    ctx.stroke();
+  };
+  for (let i = 0; i < 160; i++) {
+    const side = i % 4, t = rand() * size, length = 40 + rand() * 90;
+    if (side === 0) feather(0, t, 0, length, 2); else if (side === 1) feather(size, t, Math.PI, length, 2); else if (side === 2) feather(t, 0, Math.PI / 2, length, 2); else feather(t, size, -Math.PI / 2, length, 2);
+  }
+  // Scattered crystals, sparser toward the clear middle.
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * size, y = rand() * size, r = 2 + rand() * 5, edge = Math.max(Math.abs(x - size / 2), Math.abs(y - size / 2)) / (size / 2);
+    if (rand() > edge * edge + 0.08) continue;
+    ctx.strokeStyle = `rgba(255,255,255,${0.2 + edge * 0.4})`; ctx.lineWidth = 1;
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
+  }
+  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+}
 function glareTexture() {
   const size = 256, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -96,6 +140,10 @@ export function addCockpitGlass(root, pane, wipers = []) {
   const paneMesh = new THREE.Mesh(paneGeometry(width, topWidth, height), paneMaterial);
   paneMesh.name = 'windscreen pane'; paneMesh.frustumCulled = false; paneMesh.renderOrder = 10;
   paneMesh.position.set(centre, y + Math.cos(tilt) * height / 2, z + Math.sin(tilt) * height / 2); paneMesh.rotation.x = tilt; group.add(paneMesh);
+  // Frost on a second pane just inside the glass, shown by the cold.
+  const frostMaterial = new THREE.MeshBasicMaterial({ color: '#e4edf6', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, map: hasDocument ? frostTexture() : null });
+  const frostMesh = new THREE.Mesh(paneMesh.geometry, frostMaterial); frostMesh.name = 'frost pane'; frostMesh.frustumCulled = false; frostMesh.renderOrder = 10; frostMesh.visible = false;
+  frostMesh.position.copy(paneMesh.position); frostMesh.position.z += 0.003; frostMesh.rotation.x = tilt; group.add(frostMesh);
   const glareMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, map: hasDocument ? glareTexture() : null });
   const glare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glareMaterial); glare.name = 'sun glare'; glare.frustumCulled = false; glare.renderOrder = 11; glare.visible = false; group.add(glare);
   const ghost = new THREE.Mesh(glare.geometry, glareMaterial.clone()); ghost.material.color.set('#8fc4ff'); ghost.name = 'glare ghost'; ghost.frustumCulled = false; ghost.renderOrder = 11; ghost.visible = false; group.add(ghost);
@@ -111,7 +159,7 @@ export function addCockpitGlass(root, pane, wipers = []) {
   });
   const sunLocal = new THREE.Vector3(), inverse = new THREE.Quaternion();
   const glass = {
-    group, pane: paneMesh, glare, ghost, wipers: arms, strength: 0, point: null,
+    group, pane: paneMesh, glare, ghost, wipers: arms, strength: 0, point: null, frostPane: frostMesh, frost: 0, temperature: FROST.base, lastTime: null,
     update(state, extras, dt = 1 / 60) {
       const sky = extras?.sky, wetness = clamp(Number(extras?.wetness) || 0, 0, 1), time = finite(extras?.time) ? extras.time : 0;
       let point = null;
@@ -131,6 +179,14 @@ export function addCockpitGlass(root, pane, wipers = []) {
       }
       paneMaterial.opacity = 0.3 + strength * 0.45;
       for (const w of arms) { w.angle = wiperAngle(time, wetness, w.angle, dt); w.pivot.rotation.z = w.rest + w.angle; }
+      // Frost: toward the cold's thickness, slowly growing and faster thawing on the flight clock; a cold start is frosted already.
+      const temperature = glassTemperature({ altitude: state?.position?.y, wetness, night: sky?.night });
+      const target = frostTarget(temperature), elapsed = glass.lastTime === null ? null : clamp(time - glass.lastTime, 0, 2);
+      glass.temperature = temperature; glass.lastTime = time;
+      if (elapsed === null) glass.frost = target;
+      else if (target > glass.frost) glass.frost = Math.min(target, glass.frost + elapsed * FROST.grow * (1 + target));
+      else glass.frost = Math.max(target, glass.frost - elapsed * FROST.thaw);
+      frostMaterial.opacity = glass.frost * 0.92; frostMesh.visible = glass.frost > 0.005;
     },
   };
   root.userData.glass = glass;
