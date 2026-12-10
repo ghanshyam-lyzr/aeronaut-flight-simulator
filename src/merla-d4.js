@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Merla D4: an original six-seat low-wing piston twin. Metres; nose towards -Z, y up, tail +Z. A long
 // baggage nose, a raked two-piece windscreen and a row of rounded cabin windows, two cowled flat-six nacelles on the
@@ -134,6 +135,7 @@ export function createMerlaD4() {
   rig.light('beacon', '#ff3a2a', 0, 1.78, 4.2, 1.5);
   rig.light('beacon', '#ff3a2a', 0, -0.84, -0.2, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#5a1622', marks: [{ text: 'registration', z: 2.75, height: 0.36, angle: 0.38 }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let stairOpening = 0;

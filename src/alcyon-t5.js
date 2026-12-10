@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { slideCanopy } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Alcyon T5: an original tandem-seat jet trainer. Metres; nose towards -Z, y up, tail +Z. A needle nose, a
 // long tandem bubble, cheek intakes with spinning fans, a swept low wing with tip tanks, a swept tail, one nozzle and
@@ -112,6 +113,7 @@ export function createAlcyonT5() {
   rig.light('nav', '#fff6df', 0, 0.12, 5.85, 0.8);
   rig.light('beacon', '#ff3a2a', 0, 0.78, 1.6, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#17324d', marks: [{ text: 'registration', z: 2.4, height: 0.4, angle: 0.22 }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces, { aerobatic: true });
   let canopyOpening = 0;

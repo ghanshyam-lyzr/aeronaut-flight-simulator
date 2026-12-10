@@ -7,6 +7,7 @@ import { slideCanopy } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { mountTailSit, sitTailwheelY } from './tail-sit.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Silex A3: an original single-seat aerobatic monoplane. Metres; nose towards -Z, y up, tail +Z. A slim
 // fuselage under a bubble canopy, a tapered symmetric low wing with near-full-span ailerons and a red sunburst, a big
@@ -105,6 +106,7 @@ export function createSilexA3() {
   rig.light('nav', '#fff6df', 0, 0.3, 3.7, 0.8);
   rig.light('beacon', '#ff3a2a', 0, 1.58, 2.75, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#1d2a33', marks: [{ text: 'registration', z: 1.25, height: 0.38, angle: 0.32 }] });
   batchStaticMeshes(group);
   const stance = mountTailSit(group, axleY, SILEX.mainZ);
   const animate = createSurfaceAnimator(surfaces, { aerobatic: true });

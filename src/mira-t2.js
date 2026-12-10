@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { swingDoor } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Mira T2: an original four-seat high-wing trainer. Metres; nose towards -Z, y up, tail +Z. No downloaded
 // assets: every surface is lofted or extruded here. Tyres meet the runway top (0.925 − groundClearance) exactly.
@@ -141,6 +142,7 @@ export function createMiraT2() {
   rig.light('beacon', '#ff3a2a', 0, 1.8, 3.5, 1.5);
 
   // Fixed parts draw once per material; pivots, wheels, the door, the propeller and the lights keep their own nodes.
+  addLiveryDecals(kit, group, { registration: type.registration, color: '#17324d', marks: [{ text: 'registration', z: 1.45, height: 0.46, angle: 0.14 }] });
   batchStaticMeshes(group);
 
   const animate = createSurfaceAnimator(surfaces);

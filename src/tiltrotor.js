@@ -6,6 +6,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
 const palette = {
@@ -117,6 +118,7 @@ export function createTiltrotor() {
   rig.light('nav', '#56ff8a', D.span / 2 - 0.3, D.wingY + 0.04, 0.6);
   rig.light('nav', '#fff6df', 0, 0.6, 6.45, 0.8);
   rig.light('beacon', '#ff3a2a', 0, 1.4, 0.6, 1.5);
+  addLiveryDecals(kit, airframe, { registration: type.registration, color: '#0f3b4a', marks: [{ text: 'registration', z: 3.9, height: 0.45, angle: 0.22 }] });
   batchStaticMeshes(airframe);
 
   // The flight state positions the root. A forward cyclic tilt goes mostly into the nacelles: the cabin counter-rotates

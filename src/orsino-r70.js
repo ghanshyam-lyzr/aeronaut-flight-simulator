@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition } from './fleet-models.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Orsino R70: an original 70-seat regional jet. Metres; nose towards -Z, y up, tail +Z. A long pointed
 // nose with four-pane flight-deck glazing, a slim cabin with rounded windows, a swept low wing with a kinked trailing
@@ -131,6 +132,7 @@ export function createOrsinoR70() {
   rig.light('beacon', '#ff3a2a', 0, 0.98, -1.0, 1.5);
   rig.light('beacon', '#ff3a2a', 0, -2.05, 6.4, 1);
 
+  addLiveryDecals(kit, group, { registration: type.registration, title: 'ORSINO', emblem: { color: '#1e2f57', ring: '#ef7b5c', letter: 'O' }, color: '#1e2f57', marks: [{ text: 'registration', z: 11.6, height: 0.6, angle: -0.1 }, { text: 'title', z: -6.5, height: 1.1, angle: 0.62 }, { text: 'emblem', fin: { x: 0.21, y: 3.1, z: 13.7, height: 1.5 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let spoilerPosition = 0, reverserOpen = 0;

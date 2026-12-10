@@ -5,6 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Velaro Z12: an original semi-rigid airship. Metres; nose towards -Z, y up, tail +Z; the origin is the
 // envelope's centre line. A 62 m lofted envelope with gore seams and a blue and gold sweep, a glazed gondola under its
@@ -108,6 +109,7 @@ export function createVelaroZ12() {
   rig.light('beacon', '#ff3a2a', 0, gy - 1.1, -6, 1.6);
   for (const side of [-1, 1]) rig.light('strobe', '#f4fbff', side * 4.6, -5.6, 24.6, 2);
 
+  addLiveryDecals(kit, airframe, { registration: type.registration, title: 'VELARO', color: '#14306b', marks: [{ text: 'title', z: -3, height: 4.2, angle: 0.46, lift: 0.06 }, { text: 'registration', z: 16, height: 1.3, angle: -0.42, lift: 0.06 }] });
   batchStaticMeshes(airframe);
   let swivel = 1, spin = 0;
   const share = ENVELOPE_SHARE;

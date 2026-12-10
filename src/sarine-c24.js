@@ -6,6 +6,7 @@ import { createLightRig } from './aircraft-lights.js';
 import { lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear } from './hd-kit.js';
+import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Sarine C24: an original high-wing twin-turboprop commuter. Metres; nose towards -Z, y up, tail +Z. A
 // rounded nose under a six-pane flight-deck glazing, a long cabin with a row of rounded windows, a high wing on a roof
@@ -135,6 +136,7 @@ export function createSarineC24() {
   rig.light('beacon', '#ff3a2a', 0, 1.1, 1.8, 1.5);
   rig.light('beacon', '#ff3a2a', 0, -2.05, 1.8, 1.5);
 
+  addLiveryDecals(kit, group, { registration: type.registration, title: 'SARINE', emblem: { color: '#1c6b55', ring: '#e8b94a', letter: 'S' }, color: '#14473b', marks: [{ text: 'registration', z: 8.2, height: 0.7, angle: 0.4 }, { text: 'title', z: -3.5, height: 0.9, angle: 0.7 }, { text: 'emblem', fin: { x: 0.2, y: 2.6, z: 10.0, height: 1.6 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces);
   let stairOpening = 0;
