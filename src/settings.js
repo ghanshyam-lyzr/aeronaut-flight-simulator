@@ -21,6 +21,8 @@ export const RESPONSE = Object.freeze({ min: 0.5, max: 2, step: 0.25 });
 // still fits portrait screens; it never moves closer.
 export const CHASE_DISTANCE = Object.freeze({ min: 1, max: 1.6, step: 0.1 });
 export const VOLUME = Object.freeze({ min: 0, max: 1, step: 0.05 });
+// The time of day (src/time-of-day.js), in hours; null shows the weather preset's own hour.
+export const TIME = Object.freeze({ min: 0, max: 24, step: 0.25 });
 export const DISPLAY = Object.freeze(['showHud', 'showInstruments', 'showHints', 'showCrosshair', 'showMap']);
 // The flight-path marker is an opt-in aid, not a panel: off by default, so it is not one of the DISPLAY keys that
 // H and "Show hidden panels" turn back on, and leaving it off never counts as something hidden.
@@ -38,7 +40,7 @@ const DEFAULTS = Object.freeze({
   glassHud: true,
   // What H shows with the glass HUD: 'full', 'minimal' (instruments only) or 'clean' (nothing; src/hud-ladder.js).
   hudMode: 'full',
-  weather: 'clear', wind: 'calm', aircraft: 'jet', mapFraming: 'route', mapZoom: 3,
+  weather: 'clear', time: null, wind: 'calm', aircraft: 'jet', mapFraming: 'route', mapZoom: 3,
 });
 
 // Restore defaults resets these; aircraft, airfield/runway, weather, wind and map framing are choices
@@ -78,6 +80,7 @@ export function normalizeSettings(raw) {
     volume: bounded(s.volume, VOLUME, d.volume),
     muted: flag(s.muted, d.muted),
     weather: oneOf(WEATHERS, s.weather, d.weather),
+    time: s.time === null || s.time === undefined ? null : bounded(s.time, TIME, null),
     wind: oneOf(WINDS, s.wind, d.wind),
     aircraft: aircraftType(typeof s.aircraft === 'string' ? s.aircraft : d.aircraft).id,
     mapFraming: oneOf(FRAMINGS, s.mapFraming, d.mapFraming),
