@@ -24,6 +24,20 @@ and use. This is `src/atmosphere.js`.
 - **Navigation display:** each thermal is a green ring the size of its core, with its strength (`↑2.6`). The corner shows
   the air you are in (`THERMAL +2.4 m/s`).
 
+## Seeing the air in the world
+
+![The Sylph S15 released on a soaring start: the thermal ahead rises as a shimmering column of air from the lake to its cumulus](soaring/after.png)
+
+- **Raptors** circle in every thermal, three to a thermal at staggered heights, as they do over sunny slopes. They
+  show where the lift is in any aircraft.
+- **Thermal columns:** in a sailplane (the Sylph S15 and the Varen G18 motorglider), each thermal within about 11 km
+  shows as a faint, shimmering column of rising air. It runs from the ground to its cloud's base, is as wide as the
+  core, and moves faster the stronger the thermal. These are the "thermal helpers" of gliding simulators. **U** shows
+  or hides them in any aircraft.
+- **Soaring start:** `?start=soaring` (or `aeronaut.soaringStart()`) puts you in the Sylph S15, released 650 m above
+  the ground about a kilometre from the nearest thermal and heading for it. Fly into the column, watch the variometer
+  turn green, and circle in the lift.
+
 ## How it works
 
 Between physics updates, the atmosphere writes into the flight state the way the wind's own gusts do:
@@ -36,6 +50,7 @@ All of these fields cross the WASM bridge, so the native and JS engines fly the 
 untouched.
 
 Still air changes nothing (tested). `?air=off` turns it off. From script: `aeronaut.getAir()`,
-`aeronaut.setAir(false)` and `aeronaut.thermals()`.
+`aeronaut.setAir(false)`, `aeronaut.thermals()`, `aeronaut.setThermals(true | false | null)` and
+`aeronaut.getThermalView()`.
 
 ![Before: the same spot without the atmosphere](weather/before.png)
