@@ -146,21 +146,25 @@ export function createWorldMap(root, api) {
 
   // ---- Layout and view ------------------------------------------------------------------------------------------
   const phone = () => width <= 640;
+  // Phones and portrait tablets lay the card out as a bottom sheet under the map.
+  const sheet = () => phone() || (width <= 1100 && height > width);
   // Pins and names under the region rail or the card are hidden rather than shown through them.
   let covers = [], pinBoxes = [];
   // The card reaches to the right edge and the rail to the left one, so nothing peeks out beside them.
   const measureCovers = () => {
-    if (phone()) {
-      // The title, region chips and layers across the top, the sheet across the bottom.
+    if (sheet()) {
+      // The title, region chips and layers across the top, the sheet across the bottom (and the legend and hint
+      // above it on tablets).
       const c = section.querySelector('.wm-card').getBoundingClientRect(), r = $('wm-regions').getBoundingClientRect();
-      covers = [{ left: -Infinity, right: Infinity, top: -Infinity, bottom: Math.max(r.bottom, section.querySelector('.wm-layers').getBoundingClientRect().bottom) }, { left: -Infinity, right: Infinity, top: c.top, bottom: Infinity }]; return;
+      covers = [{ left: -Infinity, right: Infinity, top: -Infinity, bottom: Math.max(r.bottom, section.querySelector('.wm-layers').getBoundingClientRect().bottom) }, { left: -Infinity, right: Infinity, top: c.top, bottom: Infinity },
+        ...(phone() ? [] : ['.wm-legend', '.wm-hint', '.wm-tools'].map(q => section.querySelector(q).getBoundingClientRect()).filter(b => b.width))]; return;
     }
     const c = section.querySelector('.wm-card').getBoundingClientRect(), r = $('wm-regions').getBoundingClientRect();
     covers = [{ left: c.left, right: Infinity, top: c.top, bottom: c.bottom }, { left: -Infinity, right: r.right, top: r.top, bottom: r.bottom },
       ...['.wm-legend', '.wm-tools', '.wm-search', '.wm-layers'].map(q => section.querySelector(q).getBoundingClientRect()).filter(b => b.width)];
   };
   const covered = (x, y, w = 0, h = 0) => covers.some(r => x + w / 2 > r.left - 6 && x - w / 2 < r.right + 6 && y + h / 2 > r.top - 6 && y - h / 2 < r.bottom + 6);
-  const inset = () => phone() ? { top: 150, bottom: Math.round(height * .46) } : { left: width > 1100 ? 250 : 210, right: width > 1100 ? 430 : 380 };
+  const inset = () => phone() ? { top: 150, bottom: Math.round(height * .46) } : sheet() ? { top: 180, bottom: Math.round(Math.min(560, Math.max(420, height * .46))) + 60 } : { left: width > 1100 ? 250 : 210, right: width > 1100 ? 430 : 380 };
   function fit() {
     const w = section.clientWidth, h = section.clientHeight, ratio = Math.min(devicePixelRatio || 1, 2);
     if (w === width && h === height && ratio === dpr) return;
