@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
+import { addCockpitLighting } from './cockpit-lighting.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
 // cluster drawn to canvas textures from the flight state, a ram's-horn yoke, throttle and mixture knobs, flap
@@ -229,7 +230,9 @@ export function createTrainerCockpit(id = 'trainer') {
     trimWheel.rotation.x = c.trimWheel;
     root.userData.pose = c;
   }
-  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); };
+  // Night: post lights along the glareshield flood the panel and the gauges dim to a backlit glow.
+  const lighting = addCockpitLighting(root, { posts: [-1.05, -0.3, 0.45, 1.15].map(x => [C + x, P.y + 0.035, P.z + 0.1]) });
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); lighting.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -488,7 +491,7 @@ export function createTrainerCockpit(id = 'trainer') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = trainerReadout(state, type);
-    pose(v, inputs); glass.update(state, extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
     if (!root.visible && !force) return;
     // Needles sweep continuously in flight, so cap repaints at ~15 Hz on the wall clock; while the flight clock
     // stands still (paused, a dialog open) any changed value repaints at once so the one frame drawn is right.
