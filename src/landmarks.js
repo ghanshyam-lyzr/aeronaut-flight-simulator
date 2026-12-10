@@ -316,3 +316,22 @@ export function onLandmark(x, z) {
   if (near) for (const [lx, lz, r] of near) if (Math.abs(x - lx) < r && Math.abs(z - lz) < r && Math.hypot(x - lx, z - lz) < r) return true;
   return false;
 }
+
+// Freight: each railway is double track, and on the second track (RAIL.second metres to the
+// left of the first, away from the platforms) a freight train runs end to end without
+// stopping: a locomotive and its wagons, waiting a while at each end before running back.
+export const FREIGHT = Object.freeze({ offset: 4.5, speed: 21, wait: 90, ease: 30, loco: 20, wagon: 16, wagons: 16, phase: [.31, .67, .12] });
+
+/**
+ * Where line t's freight train's head is at `time`: { head, sign }, the distance along the
+ * route of the locomotive's front and the direction it runs (1 away from the first station).
+ */
+export function freightPosition(route, t, time) {
+  const F = FREIGHT, length = F.loco + F.wagon * F.wagons, run = route.length - length, leg = run / F.speed + F.ease, period = 2 * (leg + F.wait);
+  const u = ((time / period + F.phase[t % F.phase.length]) % 1 + 1) % 1 * period;
+  const ease = f => f * f * (3 - 2 * f);
+  if (u < leg) return { head: length + run * ease(u / leg), sign: 1 };
+  if (u < leg + F.wait) return { head: route.length, sign: 1 };
+  if (u < 2 * leg + F.wait) return { head: run - run * ease((u - leg - F.wait) / leg), sign: -1 };
+  return { head: 0, sign: -1 };
+}

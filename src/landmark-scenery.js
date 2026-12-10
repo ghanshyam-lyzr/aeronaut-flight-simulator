@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './terrain.js';
-import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, RAIL, RAIL_ROUTES, lampLevel, cabinPositions, gondolaPositions, trainDistance } from './landmarks.js';
+import { STRUCTURES, CHURCHES, CABLEWAYS, CABLE, RAIL, RAIL_ROUTES, FREIGHT, freightPosition, lampLevel, cabinPositions, gondolaPositions, trainDistance } from './landmarks.js';
 import { WATER_LEVEL } from './regions.js';
 
 // Foundations run this far below the lowest ground under a part, so nothing
@@ -367,14 +367,16 @@ function railway(parts, m, route) {
   for (let i = 0; i < samples.length - 1; i += 5) {
     const a = samples[i], b = samples[Math.min(i + 5, samples.length - 1)], length = Math.hypot(b.x - a.x, b.z - a.z) + .4;
     const high = Math.max(a.y - a.ground, b.y - b.ground), viaduct = high >= RAIL.bridge || samples.slice(i, i + 6).some(p => p.river);
-    track.box(4.4, .6, length, 0, 0, aim(a, b, -.7), 0x8a8478);
-    for (const k of [-1, 1]) track.box(.18, .18, length, k * RAIL.gauge / 2, 0, aim(a, b, -.09), 0x4a4440);
+    // Double track: the ballast under both, the second track FREIGHT.offset to the left (local +x), away from the platforms.
+    const o = FREIGHT.offset, matrix = aim(a, b, -.7);
+    track.box(4.4 + o, .6, length, o / 2, 0, matrix, 0x8a8478);
+    for (const x of [0, o]) for (const k of [-1, 1]) track.box(.18, .18, length, x + k * RAIL.gauge / 2, 0, aim(a, b, -.09), 0x4a4440);
     if (viaduct) {
-      track.box(6, 1.6, length, 0, 0, aim(a, b, -1.8), 0xa49d8c);
+      track.box(6 + o, 1.6, length, o / 2, 0, aim(a, b, -1.8), 0xa49d8c);
       const g = Math.min(a.ground, b.ground);
       dummy.position.set((a.x + b.x) / 2, g - 2, (a.z + b.z) / 2); dummy.lookAt(b.x, g - 2, b.z); dummy.updateMatrix();
       const tall = (a.y + b.y) / 2 - 2.6 - (g - 2);
-      track.box(5.4, tall, 4, 0, tall / 2, dummy.matrix, 0xa49d8c);
+      track.box(5.4 + o, tall, 4, o / 2, tall / 2, dummy.matrix, 0xa49d8c);
     } else if (high > .9) {
       // An earth bank, as wide at the foot as it is tall either side of the ballast.
       const low = Math.min(a.ground, b.ground) - 1, top = Math.min(a.y, b.y) - 1;
@@ -397,6 +399,28 @@ function railway(parts, m, route) {
 }
 
 /** A railway car, its length along z: white body (tinted per car), dark window band, grey roof and bogies. */
+/**
+ * The freight stock, noses along +z, rails at y 0: a locomotive with its cab windows and
+ * roof gear, and container, tank and hopper wagons on their bogies. White parts take the
+ * instance colour; frames, bogies and glass are dark.
+ */
+export function freightGeometries() {
+  const W = 0xffffff, DARK = 0x2a2a2c, GLASS = 0x1c2228, GREY = 0x6a6c70;
+  const part = (g, hex) => paint(g.toNonIndexed(), hex);
+  const bogies = len => [-1, 1].map(s => part(new THREE.BoxGeometry(2.4, .9, 2.8).translate(0, .55, s * (len / 2 - 2.6)), DARK));
+  const frame = len => part(new THREE.BoxGeometry(2.7, .45, len).translate(0, 1.25, 0), DARK);
+  const merge = parts => { parts.forEach(g => g.deleteAttribute('uv')); return mergeGeometries(parts); };
+  const loco = merge([...bogies(19), frame(19), part(new THREE.BoxGeometry(2.9, 2.7, 18.4).translate(0, 2.85, 0), W),
+    part(new THREE.BoxGeometry(2.95, .8, 1.4).translate(0, 3.5, 8.6), GLASS), part(new THREE.BoxGeometry(2.95, .8, 1.4).translate(0, 3.5, -8.6), GLASS),
+    part(new THREE.BoxGeometry(2.2, .5, 12).translate(0, 4.45, 0), GREY), part(new THREE.BoxGeometry(2.92, .3, 18.5).translate(0, 1.7, 0), 0xe8c020)]);
+  const container = merge([...bogies(15), frame(15), part(new THREE.BoxGeometry(2.5, 2.6, 6.9).translate(0, 2.8, 3.6), W), part(new THREE.BoxGeometry(2.5, 2.6, 6.9).translate(0, 2.8, -3.6), W)]);
+  const tank = merge([...bogies(14), frame(14), part(new THREE.CylinderGeometry(1.45, 1.45, 12.5, 14).rotateX(Math.PI / 2).translate(0, 3, 0), W),
+    part(new THREE.CylinderGeometry(.5, .5, .4, 8).translate(0, 4.5, 0), GREY)]);
+  const hopper = merge([...bogies(14), frame(14), part(new THREE.BoxGeometry(2.9, 2.9, 13).translate(0, 3.05, 0), W),
+    ...[-4, 0, 4].map(z => part(new THREE.CylinderGeometry(.2, 1.1, 1, 4).rotateY(Math.PI / 4).translate(0, 1.2, z), DARK))]);
+  return { loco, container, tank, hopper };
+}
+
 function railCarGeometry() {
   const parts = [
     paint(new THREE.BoxGeometry(2.9, 3, 19.5).translate(0, 2.6, 0), 0xffffff),
@@ -504,6 +528,16 @@ export function buildLandmarks(scene) {
   cars.name = 'trains'; cars.frustumCulled = false;
   RAIL_ROUTES.forEach(({ line }, t) => { for (let k = 0; k < CARS; k++) cars.setColorAt(t * CARS + k, color.set(k ? line.livery[1] : line.livery[0])); });
   group.add(cars);
+  // The freight trains: a locomotive in the line's livery and its wagons, containers, tanks and hoppers in their own colours.
+  const F = FREIGHT, freightKinds = freightGeometries(), wagonMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: .15 });
+  const freight = Object.fromEntries(Object.entries(freightKinds).map(([kind, g]) => {
+    const mesh = new THREE.InstancedMesh(g, wagonMaterial, RAIL_ROUTES.length * (kind === 'loco' ? 1 : F.wagons));
+    mesh.name = 'freight'; mesh.frustumCulled = false; mesh.count = 0; group.add(mesh);
+    return [kind, mesh];
+  }));
+  // Each line's consist: the wagon kinds in blocks, as a mixed freight runs, the same every time.
+  const consists = RAIL_ROUTES.map((r, t) => Array.from({ length: F.wagons }, (_, k) => ['container', 'container', 'tank', 'hopper'][(Math.floor(k / 4) + t) % 4]));
+  const CONTAINERS = [0xb03a2e, 0x2e6fa8, 0x3d8b4a, 0xd98a1e, 0x7d8085, 0xc9c2b2], TANKS = [0xe8e6e0, 0x2b2b2e, 0xa8adb3], HOPPERS = [0x7a4a32, 0x8f8a80];
   scene.add(group);
   const dim = new THREE.Color(0x8a7f62), bright = new THREE.Color(0xfffbef), yAxis = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion();
   function update(time) {
@@ -526,6 +560,23 @@ export function buildLandmarks(scene) {
       }
     });
     cars.instanceMatrix.needsUpdate = true;
+    const counts = { loco: 0, container: 0, tank: 0, hopper: 0 };
+    RAIL_ROUTES.forEach((route, t) => {
+      const { head, sign } = freightPosition(route, t, time), [locoColour] = route.line.livery;
+      [['loco', F.loco], ...consists[t].map(kind => [kind, F.wagon])].reduce((back, [kind, len], k) => {
+        const mid = head - sign * (back + len / 2), p = route.at(Math.min(route.length, Math.max(0, mid))), q = route.at(Math.min(route.length, Math.max(0, mid + 1)));
+        const fx = q.x - p.x, fz = q.z - p.z, f = Math.hypot(fx, fz) || 1;
+        // Local +x of the track's frame is (fz, -fx): the second track's side.
+        spot.set(p.x + fz / f * F.offset, p.y, p.z - fx / f * F.offset);
+        place.compose(spot, turn.setFromAxisAngle(yAxis, -p.heading + Math.PI + (sign < 0 ? Math.PI : 0)), unit);
+        const mesh = freight[kind], n = counts[kind]++;
+        mesh.setMatrixAt(n, place);
+        const palette = kind === 'loco' ? [locoColour] : kind === 'container' ? CONTAINERS : kind === 'tank' ? TANKS : HOPPERS;
+        mesh.setColorAt(n, color.set(palette[(k * 7 + t * 3) % palette.length]));
+        return back + len;
+      }, 0);
+    });
+    for (const [kind, mesh] of Object.entries(freight)) { mesh.count = counts[kind]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
     for (const { fleet, way, side, rotation } of gondolas) {
       gondolaPositions(way, time).forEach(({ u, side: k }, i) => {
         const p = way.at(u);

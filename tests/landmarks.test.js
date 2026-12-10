@@ -199,7 +199,8 @@ test('the scenery stands on its ground, stays low, and costs a handful of draws'
   try {
     const meshes = []; built.group.traverse(m => { if (m.isMesh) meshes.push(m); });
     // Static parts merge by material; lamps, cabins, the gondola fleet and the trains each add one.
-    assert.ok(meshes.length <= 23, `${meshes.length} draws`);
+    // (Four of them are the freight trains: a locomotive and three kinds of wagon, one instanced draw each.)
+    assert.ok(meshes.length <= 27, `${meshes.length} draws`);
     assert.equal(built.lamps.length, STRUCTURES.filter(s => s.type === 'lighthouse').length);
     // Each lamp sits atop its tower.
     for (const [i, s] of STRUCTURES.filter(s => s.type === 'lighthouse').entries()) {
