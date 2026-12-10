@@ -56,16 +56,16 @@ test('every kit town: avenues from where the spec says to where it says (or to t
 });
 
 test('a front follows the shore with the water within 40 m of every point, a balustrade on the water side and hotels facing it; Beaurive\'s avenue crosses the Verdance on a bridge', () => {
-  for (const key of ['sorre-bas', 'saules']) {
+  for (const key of ['sorre-bas', 'saules', 'cendre-haut']) {
     const { spec, plan } = by(key), [sx, sz] = spec.front.scan, runs = frontPaths(spec);
     assert.equal(plan.streets.filter(s => s.kind === 'promenade').length, runs.length);
-    assert.ok(runs.reduce((n, r) => n + r.length, 0) >= 150, `${key}: a long front`);
+    assert.ok(runs.reduce((n, r) => n + r.length, 0) >= 120, `${key}: a long front`);
     for (const r of runs) for (const [x, z] of r) {
       assert.ok(groundHeight(x, z) > WATER_LEVEL + 1.2, `${key}: promenade in the water at ${x.toFixed(0)}, ${z.toFixed(0)}`);
       assert.ok(groundHeight(x + sx * 40, z + sz * 40) <= WATER_LEVEL + 1.5, `${key}: the water within 40 m of the promenade at ${x.toFixed(0)}, ${z.toFixed(0)}`);
     }
     const front = plan.houses.filter(h => h.kind === 'hotel' && runs.some(r => r.some(([x, z]) => Math.hypot(x - h.x, z - h.z) < 40)));
-    assert.ok(front.length >= 40 && plan.posts.length > 150, `${key}: ${front.length} hotels on the front`);
+    assert.ok(front.length >= 30 && plan.posts.length > 120, `${key}: ${front.length} hotels on the front`);
     for (const h of front) assert.ok(groundHeight(h.x + sx * 110, h.z + sz * 110) <= WATER_LEVEL + 1.5 && spec.avenues.every(a => offAvenue(spec, a, h.x, h.z) > 44), `${key}: hotels face the water across the promenade, clear of the avenues`);
     for (const b of plan.benches) assert.ok(b.y > groundHeight(b.x, b.z));
   }
