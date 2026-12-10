@@ -36,6 +36,7 @@ import { CloudDeck } from './imc.js';
 import { Systems } from './systems.js';
 import { createSystemsPanel } from './systems-panel.js';
 import { Atmosphere } from './atmosphere.js';
+import { createHoverDisplay } from './hover-display.js';
 import { StallBehaviour } from './stall-behaviour.js';
 import { createAirPanel } from './air-panel.js';
 import { createThermalView } from './thermal-view.js';
@@ -175,6 +176,9 @@ const glassHud = createGlassHud(document.getElementById('hud'), { state: () => f
   agl: () => flight.state.position.y - world.heightAt(flight.state.position.x, flight.state.position.z), envelope: () => airspeedEnvelope(flight.type, flight.state.flaps, flight.state),
   reminder: () => altitudeReminder.snapshot().target ?? null, groundTrack: () => groundTrack(flight.state, flight.type), press: id => document.getElementById(id)?.click() });
 document.getElementById('hud')?.append(pfd.element);
+// Rotorcraft fly from the helicopter flight display in the same bezel (src/hover-display.js); I toggles either.
+const hfd = createHoverDisplay({ flight: () => flight, systems, groundAt: (x, z) => world.heightAt(x, z) });
+document.getElementById('hud')?.append(hfd.element);
 settings.airport = selection.id; settings.runway = selection.runway;
 let savedFlights = loadFlights();
 let renderer;
@@ -1144,7 +1148,7 @@ window.addEventListener('keydown',e=>{
  if(handledKeys.includes(e.code))e.preventDefault();
  if(e.repeat)return;
  if(!paused&&!flight.state.crashed){keys.add(e.code);queueControls(e.timeStamp/1000);}
- ({KeyU:toggleThermals,Slash:()=>{const b=flight.toggleSpeedbrake();if(b!==null)toast(b?'Speedbrakes out':'Speedbrakes stowed','',b?'/ stows them':'/ extends them');},KeyY:()=>aerotow.release(flight.state),KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyK:()=>navRadio.cycle(),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
+ ({KeyU:toggleThermals,Slash:()=>{const b=flight.toggleSpeedbrake();if(b!==null)toast(b?'Speedbrakes out':'Speedbrakes stowed','',b?'/ stows them':'/ extends them');},KeyY:()=>aerotow.release(flight.state),KeyP:()=>setPaused(!paused),Space:toggleAssist,KeyZ:()=>autopilotPanel.toggle(),KeyI:()=>flight.type.flight.rotorcraft?hfd.toggle():pfd.toggle(),KeyC:cycleView,KeyO:openPhotoMode,KeyL:openReplay,KeyG:gear,KeyF:flaps,KeyM:toggleMap,KeyH:()=>glassScreen()?cycleHudMode():toggleHud(),KeyR:()=>restart(),KeyT:resetTrim,KeyX:transmitRadio,KeyN:()=>showDialog('chart'),KeyJ:()=>showDialog('plate'),KeyK:()=>navRadio.cycle(),KeyV:cycleMapFraming,Minus:()=>zoomMap(-1),NumpadSubtract:()=>zoomMap(-1),Equal:()=>zoomMap(1),NumpadAdd:()=>zoomMap(1)})[e.code]?.();
 });
 window.addEventListener('keyup',e=>{if(dialog.open)return;const trimming=(e.code==='BracketLeft'||e.code==='BracketRight')&&keys.has(e.code);keys.delete(e.code);queueControls(e.timeStamp/1000);if(trimming&&hasPitchTrim(flight.type))toast(`Pitch trim ${trimText(flight.state.pitchTrim)}`);});window.addEventListener('blur',clearControls);
 document.addEventListener('visibilitychange',()=>{clearControls();altitudeReminder.update(flight.state,{suspended:true,finished:activities.finished});});
@@ -1336,7 +1340,7 @@ function updateWindCell(s){const u=settings.units,w=relativeWind(s.windVelocity,
  if(!w.calm){windArrowAngle+=Math.atan2(Math.sin(w.arrow-windArrowAngle),Math.cos(w.arrow-windArrowAngle));$('wind-rel-arrow').style.transform=`rotate(${windArrowAngle}rad)`;}const key=`${speed}|${text}|${u}`;if(key===lastWindCell)return;lastWindCell=key;
  $('wind-speed').textContent=speed;$('wind-parts').textContent=text.replace('Cross ','');$('wind-instrument').title=text;$('wind-rel-arrow').classList.toggle('calm',w.calm);$('wind-instrument').setAttribute('aria-label',relativeWindLabel(w,u));}
 function updateUI(time){
- autopilotPanel.update();pfd.update();systemsPanel.update();airPanel.update();if(atmosphere.windshear&&!lastWindshear)toast('WINDSHEAR · full power, pitch 15°, wings level');lastWindshear=atmosphere.windshear;navRadio.update();if(settings.glassHud)glassHud.update();
+ autopilotPanel.update();pfd.update();hfd.update();systemsPanel.update();airPanel.update();if(atmosphere.windshear&&!lastWindshear)toast('WINDSHEAR · full power, pitch 15°, wings level');lastWindshear=atmosphere.windshear;navRadio.update();if(settings.glassHud)glassHud.update();
  const s=flight.state,h=!!flight.type.flight.rotorcraft;const speed=(s.airspeed??s.speed)*1.94384,alt=s.position.y*3.28084,heading=(s.heading*180/Math.PI+360)%360,vsi=Math.round(s.verticalSpeed*196.85/10)*10;
  updateWindCell(s);$('g-force').textContent=(Math.abs(s.gForce)<0.05?0:s.gForce).toFixed(1);$('g-force-instrument').classList.toggle('overload',s.gForce>6);
  const u=settings.units;$('speed').textContent=formatMeasure('speed',s.airspeed??s.speed,u);$('altitude').textContent=formatMeasure('altitude',s.position.y,u);$('agl').textContent=formatMeasure('altitude',s.position.y-world.heightAt(s.position.x,s.position.z),u);$('heading').textContent=String(Math.round(heading)%360).padStart(3,'0');$('vertical-speed').textContent=formatMeasure('climb',s.verticalSpeed,u,{sign:true});$('vertical-state').textContent=Math.abs(vsi)<50?(h&&(groundTrack(s,flight.type)?.speed??0)<.5?'Hovering':'Level flight'):vsi>0?'Climbing':'Descending';$('heading-cardinal').textContent=['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8];$('throttle-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' · AB':''}`;$('touch-power-label').textContent=h?'Collective':'Power';$('touch-power-value').textContent=`${Math.round(s.throttle*100)}%${s.afterburner?' AB':''}`;$('throttle-slider').value=s.throttle*100;$('gear-state').textContent=h||flight.type.fixedGear?'FIXED':s.gearDown?'DOWN':'UP';$('gear-btn').classList.toggle('active',s.gearDown);$('flaps-state').textContent=h||flight.type.noFlaps?'N/A':`${s.flaps*15}°`;$('flaps-btn').classList.toggle('active',s.flaps>0);updateTouchConfig(s);updateTrim();$('flight-timer').textContent=formatTime(s.flightTime);$('map-distance').textContent=`${(s.distance/1852).toFixed(1)} NM`;$('attitude-inner').style.transform=`rotate(${-s.bank*180/Math.PI}deg) translateY(${s.pitch*45}px)`;
