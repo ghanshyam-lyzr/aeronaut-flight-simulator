@@ -1,0 +1,32 @@
+/* "What's new" (src/whats-new.js): a dimmed hangar behind a glass panel of eight tiles, each in its own hue. */
+.whats-new{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:hsl(220 30% 4% / .66);backdrop-filter:blur(6px);font-family:var(--font);color:var(--foreground);animation:wn-in .4s ease-out}
+.whats-new[hidden]{display:none}
+@keyframes wn-in{from{opacity:0}to{opacity:1}}
+.whats-new svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wn-panel{width:min(1160px,100%);max-height:100%;overflow:auto;padding:26px 28px 20px;border-radius:20px;background:hsl(210 14% 8% / .9);border:1px solid hsl(0 0% 100% / .1);box-shadow:0 30px 80px hsl(220 30% 2% / .6);scrollbar-width:thin}
+.wn-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px}
+.wn-kicker{margin:0 0 2px;font-size:13px;color:var(--accent)}
+.wn-head h1{margin:0;font-size:34px;font-weight:500;letter-spacing:-1px}
+.wn-close{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;border:1px solid hsl(0 0% 100% / .16);background:none;color:var(--foreground);cursor:pointer}.wn-close svg{width:18px;height:18px}.wn-close:hover{border-color:var(--accent)}
+.wn-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.wn-tile{display:flex;flex-direction:column;padding:0 0 14px;border-radius:14px;overflow:hidden;background:hsl(210 12% 11%);border:1px solid hsl(var(--h) 60% 60% / .18);animation:wn-tile .5s ease-out backwards;animation-delay:calc(var(--i) * 50ms)}
+@keyframes wn-tile{from{opacity:0;transform:translateY(8px)}}
+.wn-art{height:104px;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 20%,hsl(var(--h) 70% 55% / .45),transparent 70%),linear-gradient(160deg,hsl(var(--h) 45% 24%),hsl(var(--h) 30% 12%));color:hsl(var(--h) 85% 76%)}
+.wn-art svg{width:64px;height:64px;stroke-width:1.6;filter:drop-shadow(0 4px 12px hsl(var(--h) 80% 30% / .6))}
+.wn-tile h2{margin:12px 14px 4px;font-size:16px;font-weight:600}
+.wn-tile p{flex:1;margin:0 14px 12px;font-size:12.5px;line-height:1.5;color:hsl(60 6% 80%)}
+.wn-foot{display:flex;align-items:center;gap:6px;margin:0 14px;font-size:12px;color:var(--muted)}
+.wn-foot button{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:999px;border:1px solid hsl(var(--h) 70% 65% / .5);background:hsl(var(--h) 70% 55% / .12);color:hsl(var(--h) 85% 82%);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.wn-foot button svg{width:13px;height:13px}.wn-foot button:hover{background:hsl(var(--h) 70% 55% / .3)}
+.wn-foot kbd{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;border:1px solid hsl(0 0% 100% / .22);font-family:var(--numbers);font-size:13px;color:var(--foreground)}
+.wn-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;font-size:12px;color:var(--muted)}
+.wn-go{display:flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:10px;border:0;background:var(--foreground);color:var(--background);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.wn-go:hover{background:var(--accent)}
+.wn-go kbd{font-family:var(--numbers);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid hsl(210 8% 9% / .3)}
+/* The menu's pill that brings it back. */
+.menu-whats-new{display:flex;align-items:center;gap:6px;height:28px;margin-left:16px;padding:0 11px;border-radius:999px;background:hsl(77 88% 67% / .12);border:1px solid hsl(77 88% 67% / .45);color:var(--accent);font:inherit;font-size:12px;font-weight:600;letter-spacing:0;cursor:pointer;pointer-events:auto}
+.menu-whats-new i{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.menu-whats-new:hover{background:hsl(77 88% 67% / .25)}
+@media(max-height:760px) and (min-width:721px){.wn-art{height:84px}.wn-art svg{width:52px;height:52px}.wn-panel{padding:20px 22px 16px}.wn-head{margin-bottom:12px}.wn-head h1{font-size:28px}.wn-tile p{font-size:12px}}
+@media(max-width:1000px){.wn-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.whats-new{padding:10px}.wn-panel{padding:18px 14px 14px}.wn-head h1{font-size:24px}.wn-grid{grid-template-columns:1fr}.wn-art{height:72px}.wn-footer span{display:none}.wn-footer{justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){.whats-new,.wn-tile{animation:none}}

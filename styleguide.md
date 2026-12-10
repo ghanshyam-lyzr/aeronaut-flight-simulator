@@ -322,3 +322,13 @@ The first time a free flight shows the glass HUD, a tour introduces it before th
 - **Callout.** A dark card (340 px) beside the spotlight, on the preferred side, flipped or moved when there is no room and kept on screen. It has a chartreuse "n of N", a DM Sans 22 title, two or three sentences, and a footer: "Skip tour", progress pips (the current one a chartreuse bar), a back chevron and an ivory Next ("Start the tour" on the first card, "Fly" on the last).
 - **Steps:** Your flight deck → Airspeed → Altitude → Attitude (a box round the view's centre) → Heading → Systems → Map → You have the aircraft (a two-column key list: H, O, L, I, C, P). Instruments not on screen are skipped (phones have no heading tape). Rotorcraft and touch get their own wording.
 - Keys: → or Enter for next, ← for back, Esc to skip.
+
+## What's new
+A returning pilot (the welcome done) opens once per edition (`WHATS_NEW_EDITION`, stored in `aeronaut-whats-new`) on "What's new in Aeronaut" over the dimmed hangar (`src/whats-new.js`, `src/whats-new.css`, tiles in `src/whats-new-data.js`). A new pilot gets the welcome instead, which also marks the edition seen. `?whatsnew` forces it.
+- **The panel**: glass, 1160 px wide; "Since your last flight" in chartreuse over a DM Sans 34 title.
+- **Tiles**: a four-by-two grid (two columns on tablets, one on phones) that fades in one tile after another. Each tile has its own hue:
+  - an art band (a radial glow over a hue gradient, with line art);
+  - a title and two lines;
+  - a hue-tinted pill that opens what it describes: the flight-deck tour, the world map, the showroom, a lesson, the missions, the sky, Explore. Or the keys that reach it in flight (O, L).
+- **Footer**: the edition date, and an ivory "To the hangar · Esc".
+- The main menu's brand gets a chartreuse "● What's new" pill that brings it back.
