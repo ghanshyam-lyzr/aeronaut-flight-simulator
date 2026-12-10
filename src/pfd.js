@@ -3,6 +3,8 @@
 // flight-director command bars and the autopilot's mode annunciator. Opens with I, and by itself when the autopilot
 // engages. It only reads the flight state and the Autopilot (src/autopilot.js).
 import './pfd.css';
+import { stallSpeed } from './stall.js';
+import { bestClimb } from './performance.js';
 import { FEET, KNOT, FPM, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE, APR_MINIMUMS, autopilotAvailable } from './autopilot.js';
 
 const DEG = Math.PI / 180;
@@ -94,7 +96,7 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
   }
 
   // A vertical tape: values scroll past a fixed readout box; `bug` marks the autopilot target.
-  function tape(x, y, w, h, value, step, pxPerStep, label, { bug = null, align = 'left', format = v => String(v) } = {}) {
+  function tape(x, y, w, h, value, step, pxPerStep, label, { bug = null, align = 'left', format = v => String(v), bands = [], marks = [] } = {}) {
     ctx.save();
     ctx.fillStyle = TAPE; ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.fill(); ctx.clip();
     const cy = y + h / 2, first = Math.floor((value - (h / 2) / pxPerStep * step) / step) * step;
@@ -104,6 +106,13 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
       const major = Math.round(v / step) % 2 === 0;
       ctx.beginPath(); ctx.moveTo(edge, ty); ctx.lineTo(edge + (align === 'left' ? -1 : 1) * (major ? 12 : 6), ty); ctx.stroke();
       if (major && v >= 0) text(format(v), align === 'left' ? x + w - 18 : x + 18, ty, { size: 13, align: align === 'left' ? 'right' : 'left', color: 'rgba(244,244,238,.85)' });
+    }
+    // Speed bands on the tape's inner edge (the stall's red, the low-speed amber) and labelled marks (Vy).
+    const at = v => cy - (v - value) / step * pxPerStep, inner = align === 'left' ? x + w - 5 : x;
+    for (const band of bands) {
+      const top = Math.max(y, at(band.to)), bottom = Math.min(y + h, at(band.from));
+      if (bottom <= top) continue;
+      ctx.fillStyle = band.color; ctx.fillRect(inner, top, 5, bottom - top);
     }
     if (bug !== null) {
       const by = Math.max(y + 6, Math.min(y + h - 6, cy - (bug - value) / step * pxPerStep)), edge = align === 'left' ? x + w : x;
@@ -117,6 +126,15 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     ctx.beginPath(); ctx.roundRect(x - 2, cy - 15, w + 4, 30, 5); ctx.fill(); ctx.stroke();
     text(format(Math.round(value)), x + w / 2, cy + 1, { size: 21, weight: 500 });
     text(label, x + w / 2, y - 9, { size: 12, color: 'rgba(244,244,238,.7)' });
+    for (const mark of marks) {
+      const my = at(mark.value);
+      if (my < y + 4 || my > y + h - 4) continue;
+      // Drawn outside the tape, beside the attitude display, so it never covers the scale's numbers.
+      const edge = align === 'left' ? x + w : x, dir = align === 'left' ? 1 : -1;
+      ctx.strokeStyle = mark.color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(edge - dir * 8, my); ctx.lineTo(edge + dir * 8, my); ctx.stroke();
+      text(mark.label, edge + dir * 11, my, { size: 13, color: mark.color, weight: 700, align: dir > 0 ? 'left' : 'right' });
+    }
   }
 
   function draw() {
@@ -154,7 +172,12 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     }
     // Fuel: the quantity under the speed tape, amber when low.
     if (systems) text(`FUEL ${Math.round(systems.fuel * 100)}%`, 12, 239, { size: 12, align: 'left', color: systems.lowFuel ? AMBER : 'rgba(244,244,238,.75)', weight: 600 });
-    tape(14, 50, 62, 180, (s.airspeed ?? s.speed) / KNOT, 10, 26, 'KT', { bug: a.autothrottle ? a.targets.speed / KNOT : null, align: 'left' });
+    // The type's own speeds (src/stall.js, src/performance.js): red below the stall at this flap setting, amber to 1.2×,
+    // and a green Vy at the best-climb speed.
+    const stallKt = stallSpeed(f.type, s.flaps, s) / KNOT, climbKt = bestClimb(f.type).speed / KNOT;
+    tape(14, 50, 62, 180, (s.airspeed ?? s.speed) / KNOT, 10, 26, 'KT', { bug: a.autothrottle ? a.targets.speed / KNOT : null, align: 'left',
+      bands: [{ from: 0, to: stallKt, color: '#e0362c' }, { from: stallKt, to: stallKt * 1.2, color: AMBER }],
+      marks: s.flaps || f.type.noEngine ? [] : [{ value: climbKt, label: 'Vy', color: GREEN }] });
     tape(W - 92, 50, 70, 180, s.position.y / FEET, 100, 26, 'FT', { bug: a.engaged ? a.targets.altitude / FEET : null, align: 'right', format: v => String(Math.round(v / 10) * 10) });
     // Vertical speed: a needle on a ±2,000 ft/min scale beside the altitude tape.
     const vx = W - 14, vy = 140, vs = Math.max(-2000, Math.min(2000, s.verticalSpeed / FPM));

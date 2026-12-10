@@ -75,3 +75,25 @@ test('the showroom shows the climb the model flies: classic or the published cla
     assert.equal(climbOf('helicopter'), '—');
   } finally { setPerformance(FLEET, false); }
 });
+
+test('realistic roll rates: every type rolls at its class\'s published rate, and classic restores the original', () => {
+  const ids = Object.keys(PUBLISHED).filter(id => PUBLISHED[id].roll && FLEET[id]);
+  const classic = Object.fromEntries(ids.map(id => [id, FLEET[id].flight.rollRate]));
+  setPerformance(FLEET, true);
+  try {
+    for (const id of ids) {
+      assert.ok(Math.abs(FLEET[id].flight.rollRate * 180 / Math.PI - PUBLISHED[id].roll) < 1e-9, `${id} calibrated`);
+      if (FLEET[id].flight.aerobatic) continue;
+      // Flown: full aileron from wings level, the steadiest rate before the bank limit.
+      const flight = new FlightController(() => -5000, id), s = flight.state;
+      s.autopilot = false;
+      let prev = s.bank, max = 0;
+      for (let i = 0; i < 120 * 2.5; i++) { flight.update(dt, { roll: 1 }); max = Math.max(max, Math.abs(s.bank - prev) / dt); prev = s.bank; }
+      const flown = max * 180 / Math.PI;
+      assert.ok(Math.abs(flown - PUBLISHED[id].roll) / PUBLISHED[id].roll < 0.1, `${id} rolls ${flown.toFixed(0)}°/s against ${PUBLISHED[id].roll} (${PUBLISHED[id].analogue})`);
+    }
+    assert.equal(performanceCard(FLEET.airliner).roll, 20); assert.equal(performanceCard(FLEET.fighter).roll, 270);
+    assert.equal(showroomEntries(FLEET, {}).find(e => e.id === 'aerobatic').specs.find(s => s.key === 'roll').text, '400°/s');
+  } finally { setPerformance(FLEET, false); }
+  for (const id of ids) assert.equal(FLEET[id].flight.rollRate, classic[id], `${id} restored`);
+});

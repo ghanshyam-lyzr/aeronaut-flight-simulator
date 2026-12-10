@@ -16,13 +16,16 @@ export const SPECS = Object.freeze([
   Object.freeze({ key: 'stall', label: 'Stall speed', kind: 'speed', read: t => t.flight.rotorcraft ? null : t.flight.stallSpeed, higher: false }),
   // Best rate of climb as the model flies it (src/performance.js: the class's published figure in realistic mode).
   Object.freeze({ key: 'climb', label: 'Climb rate', kind: 'climb', read: t => calibrated(t) ? Math.round(bestClimb(t).rate / 0.00508 / 10) * 10 : null, higher: true }),
+  // Full-aileron roll rate (the model's rollRate: the class's published figure in realistic mode).
+  Object.freeze({ key: 'roll', label: 'Roll rate', kind: 'roll', read: t => t.flight.rotorcraft ? null : Math.round(t.flight.rollRate * 180 / Math.PI), higher: true }),
   Object.freeze({ key: 'runway', label: 'Runway needed', kind: 'length', read: t => RUNWAY_NEEDS[t.id]?.length ?? null, higher: false }),
 ]);
 
 /** A spec's value for display: "195 kt", "1,100 m"; rotorcraft read "Hover" and "Vertical". */
 export function specText(spec, value, units = 'aviation') {
-  if (value === null) return spec.kind === 'length' ? 'Vertical' : spec.key === 'stall' ? 'None' : spec.kind === 'climb' ? '—' : 'Hover';
+  if (value === null) return spec.kind === 'length' ? 'Vertical' : spec.key === 'stall' ? 'None' : spec.kind === 'climb' || spec.kind === 'roll' ? '—' : 'Hover';
   if (spec.kind === 'climb') return `${value.toLocaleString('en')} ft/min`;
+  if (spec.kind === 'roll') return `${value}°/s`;
   if (spec.kind === 'length') return value === 0 ? 'Vertical' : `${value.toLocaleString('en')} m`;
   return `${measure('speed', value, units).toLocaleString('en')} ${unitLabel('speed', units)}`;
 }

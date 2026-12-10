@@ -37,6 +37,34 @@ lands within 15% for all 22 calibrated types, on both flight engines (tested). F
 The fighters are shown but not calibrated: the speed law would need a nearly dragless vertical climb to reach an F-16's
 50,000 ft/min, and the model already gives them 33,000–36,000.
 
+## Roll rates
+
+Each class also has a published maximum roll rate at cruise. The model's steady roll rate at full aileron is the type's
+`rollRate`, so realistic mode sets it to the published figure directly (flown within 10% for every non-aerobatic type,
+on both engines). Some examples:
+
+| Type | Class | Classic | Published |
+| --- | --- | --- | --- |
+| Boeing 737-800 | 737-800 | 29°/s | 20°/s |
+| Aven W280 | 787-8 | 23 | 15 |
+| Mira T2 | Cessna 172S | 36 | 45 |
+| Arolla F7 | F-16C | 183 | 270 |
+| Silex A3 | Extra 300L | 218 | 400 |
+
+Airliners now roll with weight, and aerobatic aircraft and fighters snap.
+
+## The speed tape knows the aircraft
+
+![The 737's PFD speed tape at 150 kt: red below the stall, amber to 1.2 Vs, and a green Vy at its best-climb speed](speed-tape/after.png)
+
+The PFD's speed tape now carries each type's own speeds:
+
+- a **red band** below the stall speed at the current flap setting;
+- an **amber band** up to 1.2 × the stall speed;
+- a green **Vy** mark at the best-climb speed the model flies (with the flaps up, in powered aircraft).
+
+The **showroom** gains a **Roll rate** spec beside the climb rate.
+
 ## Realistic and classic
 
 **Settings → Realistic performance** (on by default) applies the calibration to the whole fleet. Turned off, the

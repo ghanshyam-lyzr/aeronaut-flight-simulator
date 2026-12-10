@@ -21,8 +21,8 @@ test('every aircraft is in the showroom with its texts, price and ownership', ()
 
 test('specs read the flight model, in the pilot units, with rotorcraft in words', () => {
   const jet = showroomEntries(FLEET, {}).find(e => e.id === 'jet'), heli = showroomEntries(FLEET, {}).find(e => e.id === 'helicopter');
-  assert.deepEqual(jet.specs.map(s => s.text), ['194 kt', '292 kt', '82 kt', '9,140 ft/min', '700 m']);
-  assert.deepEqual(heli.specs.map(s => s.text), ['Hover', 'Hover', 'None', '—', 'Vertical']);
+  assert.deepEqual(jet.specs.map(s => s.text), ['194 kt', '292 kt', '82 kt', '9,140 ft/min', '49°/s', '700 m']);
+  assert.deepEqual(heli.specs.map(s => s.text), ['Hover', 'Hover', 'None', '—', '—', 'Vertical']);
   assert.ok(heli.specs.every(s => s.fraction === 0));
   assert.equal(specText(SPECS[0], 100, 'metric'), '360 km/h');
   const fastest = showroomEntries(FLEET, {}).reduce((a, b) => (b.specs[1].value ?? 0) > (a.specs[1].value ?? 0) ? b : a);
@@ -73,8 +73,8 @@ test('compare stands two aircraft wingtip to wingtip and marks the better spec',
   assert.ok(p.radius >= (small.span + big.span + 4) / 2);
   const entries = showroomEntries(FLEET, {}), jet = entries.find(e => e.id === 'jet'), trainer = entries.find(e => e.id === 'trainer'), heli = entries.find(e => e.id === 'helicopter');
   const c = compareSpecs(jet, trainer);
-  assert.deepEqual(c.map(s => s.better), ['a', 'a', 'b', 'a', 'b'], 'the jet is faster and climbs better; the trainer stalls slower and needs less runway');
-  assert.deepEqual(compareSpecs(jet, heli).map(s => s.better), ['', '', '', '', 'b'], 'no speed or climb winner against a helicopter, which needs no runway');
+  assert.deepEqual(c.map(s => s.better), ['a', 'a', 'b', 'a', 'a', 'b'], 'the jet is faster, climbs and rolls better; the trainer stalls slower and needs less runway');
+  assert.deepEqual(compareSpecs(jet, heli).map(s => s.better), ['', '', '', '', '', 'b'], 'no speed, climb or roll winner against a helicopter, which needs no runway');
 });
 
 test('buying: owned, affordable or short, with the balance after', () => {
