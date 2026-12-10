@@ -44,3 +44,13 @@ test('cirque glaciers and scree fans are in the terrain shader, and their GLSL i
   const src = readFileSync(new URL('../src/world.js', import.meta.url), 'utf8');
   for (const part of ['cirqueShader', 'cirqueGlacier(ground,p,slope,hollow,grain,detail)', 'cirqueScree(p,slope']) assert.ok(src.includes(part), part);
 });
+
+test('the high ranges carry rock relief finer than the mesh, lit by an analytic slope, on Balanced and High', async () => {
+  const { cirqueShader } = await import('../src/cirques.js');
+  assert.ok(cirqueShader.includes('float mountainRelief(vec2 q, float buttressNear, float knobNear)'));
+  const src = readFileSync(new URL('../src/world.js', import.meta.url), 'utf8');
+  for (const part of ['buttressNear', 'knobNear', 'facetRock', 'mountainRelief(p.xz + vec2(1.5, 0.)', 'viewMatrix * vec4(facetSlope.x, 0., facetSlope.y, 0.)']) assert.ok(src.includes(part), part);
+  // Gated off on Performance.
+  const at = src.indexOf('float facetAmount'), gate = src.indexOf('#ifndef FARMLAND_DETAIL', at);
+  assert.ok(at > 0 && gate > at && gate - at < 200);
+});
