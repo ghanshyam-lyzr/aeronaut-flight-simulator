@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition, speedbrakePosition } from './fleet-models.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive, cabinGlass } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Orsino R70: an original 70-seat regional jet. Metres; nose towards -Z, y up, tail +Z. A long pointed
@@ -27,6 +27,7 @@ export const ORSINO = Object.freeze({ span: 25, wingY: -1.45, wingLE: -3.4, swee
 export function createOrsinoR70() {
   const type = aircraftType('regional'), group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
   const materials = hdMaterials(palette);
+  const cabin = cabinGlass(materials.glass); // passenger windows: lit after dark
   const kit = createHdKit(group, HULL), { surfaces, part, skin, rod, ellipsoid, porthole, surfaceGeometry, liftingSurface } = kit;
   const grey = new THREE.MeshPhysicalMaterial({ color: 'hsl(210, 8%, 66%)', roughness: 0.42, metalness: 0.25, clearcoat: 0.5, side: THREE.DoubleSide });
   const well = new THREE.MeshStandardMaterial({ color: 'hsl(210, 8%, 42%)', roughness: 0.7, side: THREE.DoubleSide });
@@ -55,7 +56,7 @@ export function createOrsinoR70() {
     outline(-11.85, -11.0, -0.62, 0.62, side); // forward door
     outline(5.0, 5.75, -0.55, 0.55, side); // aft door
     for (let z = -10.4; z < 4.6; z += 0.78) {
-      part(porthole(z, at(0.22), 0.17, 0.14, 0.012), materials.glass);
+      part(porthole(z, at(0.22), 0.17, 0.14, 0.012), cabin);
       part(porthole(z, at(0.22), 0.21, 0.18, 0.006), materials.dark);
     }
   }

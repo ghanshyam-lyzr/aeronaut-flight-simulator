@@ -5,7 +5,7 @@ import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { lowerAirstair } from './sliding-canopy.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
+import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive, cabinGlass } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
 // High-detail Sarine C24: an original high-wing twin-turboprop commuter. Metres; nose towards -Z, y up, tail +Z. A
@@ -28,6 +28,7 @@ export const SARINE = Object.freeze({ span: 25.8, wingY: 0.95, wingLE: -3.6, roo
 export function createSarineC24() {
   const type = aircraftType('commuter'), group = new THREE.Group(); group.name = `${type.name} — ${type.registration}`;
   const materials = hdMaterials(palette);
+  const cabin = cabinGlass(materials.glass); // passenger windows: lit after dark
   const kit = createHdKit(group, HULL), { surfaces, part, skin, rod, ellipsoid, porthole, surfaceGeometry, liftingSurface } = kit;
 
   // ── Fuselage: white loft, a teal cheat line and gold pinstripe sweeping up the tail cone, a grey belly, a dark radome ─
@@ -49,7 +50,7 @@ export function createSarineC24() {
     part(porthole(-9.15, at(0.55), 0.38, 0.22, 0.012, 3), materials.glass); // flight-deck side window
     part(porthole(-9.15, at(0.55), 0.43, 0.26, 0.006, 3), materials.dark);
     for (let z = -7.3; z < 4.7; z += 0.8) {
-      part(porthole(z, at(0.3), 0.19, 0.17, 0.012), materials.glass);
+      part(porthole(z, at(0.3), 0.19, 0.17, 0.012), cabin);
       part(porthole(z, at(0.3), 0.23, 0.21, 0.006), materials.dark);
     }
     // Forward service door outline on each side.

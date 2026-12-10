@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundSpoilerPosition, reverserPosition, SPOILER_ANGLE, speedbrakePosition } from './fleet-models.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createLightRig, lightPulse } from './aircraft-lights.js';
+import { cabinGlass } from './hd-kit.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -192,7 +193,7 @@ export function create737() {
     pane.scale(0.045, 0.23, 0.16); pane.rotateZ(side * 0.26); pane.translate(x, y, z);
     windows.push(pane);
   }
-  const passengerWindows = mesh(mergeGeometries(windows), glass);
+  const passengerWindows = mesh(mergeGeometries(windows), cabinGlass(glass)); // lit after dark
   passengerWindows.name = 'passenger windows';
   windows.forEach(g => g.dispose());
   for (const side of [-1, 1]) {
