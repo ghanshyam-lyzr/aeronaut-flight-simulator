@@ -3,6 +3,7 @@ import { aircraftType } from './fleet.js';
 import { approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE } from './autopilot.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { MovingMap } from './moving-map.js';
 
 // The Vela J8 glass flight deck, seen from between the two seats: a primary flight display and navigation
 // display per pilot's side, an engine display, a mode control panel on the glareshield, a standby horizon, an
@@ -215,7 +216,7 @@ export function createGlassCockpit(id = 'jet') {
   }
 
   // Canvas displays.
-  const faces = {};
+  const faces = {}, map = new MovingMap();
   const screens = {
     pfd: { width: D.width, height: D.height, x: D.x[0], y: D.y, pixels: [512, 400] },
     nd: { width: D.width, height: D.height, x: D.x[1], y: D.y, pixels: [512, 400] },
@@ -366,10 +367,14 @@ export function createGlassCockpit(id = 'jet') {
 
   // ----- Navigation display -----
   function drawNd(v) {
-    const { ctx, canvas } = faces.nd, w = canvas.width, h = canvas.height, cx = 256, cy = 330, R = 270, scale = R / 5;
+    const { ctx, canvas } = faces.nd, w = canvas.width, h = canvas.height, cx = 256, cy = 330, R = 270;
     screenBackground(ctx, w, h);
+    // The map under the compass arc: terrain, airports, navaids, the tuned station and the destination, heading up.
+    ctx.save(); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI); ctx.closePath(); ctx.clip();
+    map.draw(ctx, { cx, cy, radius: R, rangeNm: 10, state: currentState, world: currentExtras?.world, nav: currentExtras?.nav, destination: v.destination, text: (c, value, x, y, size, color, align) => text(c, value, x, y, size, color, align ?? 'center') });
+    ctx.restore();
     ctx.save(); ctx.beginPath(); ctx.rect(0, 40, w, h - 40); ctx.clip();
-    for (const r of [2.5, 5]) { ctx.strokeStyle = colors.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, r * scale, Math.PI, 2 * Math.PI); ctx.stroke(); }
+    for (const r of [0.5, 1]) { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * r, Math.PI, 2 * Math.PI); ctx.stroke(); }
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(-deg(v.headingExact));
     for (let d = 0; d < 360; d += 5) {
       const a = deg(d - 90), long = d % 10 === 0;
@@ -377,13 +382,6 @@ export function createGlassCockpit(id = 'jet') {
       if (d % 30 === 0) { ctx.save(); ctx.translate(Math.cos(a) * (R - 30), Math.sin(a) * (R - 30)); ctx.rotate(deg(d)); text(ctx, { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] ?? String(d / 10), 0, 0, d % 90 === 0 ? 20 : 15); ctx.restore(); }
     }
     if (v.ap) { ctx.save(); ctx.rotate(deg(v.ap.heading)); ctx.fillStyle = colors.magenta; ctx.beginPath(); ctx.moveTo(-9, -R + 2); ctx.lineTo(9, -R + 2); ctx.lineTo(9, -R + 12); ctx.lineTo(0, -R + 18); ctx.lineTo(-9, -R + 12); ctx.closePath(); ctx.fill(); ctx.restore(); }
-    // Destination and runway in the aircraft's frame (north up, then rotated heading up).
-    if (v.destination) {
-      const px = v.destination.dx / NM * scale, py = v.destination.dz / NM * scale;
-      ctx.setLineDash([8, 6]); line(ctx, 0, 0, px, py, colors.magenta, 2); ctx.setLineDash([]);
-      ctx.fillStyle = colors.magenta; ctx.beginPath(); ctx.moveTo(px, py - 10); ctx.lineTo(px + 10, py); ctx.lineTo(px, py + 10); ctx.lineTo(px - 10, py); ctx.closePath(); ctx.fill();
-      ctx.save(); ctx.translate(px, py); ctx.rotate(deg(v.headingExact)); text(ctx, v.destination.name, 0, -18, 14, colors.magenta); ctx.restore();
-    }
     ctx.restore();
     line(ctx, cx, cy, cx, cy - R, colors.white, 1.5);
     ctx.fillStyle = colors.white; ctx.beginPath(); ctx.moveTo(cx, cy - 14); ctx.lineTo(cx + 12, cy + 8); ctx.lineTo(cx, cy + 2); ctx.lineTo(cx - 12, cy + 8); ctx.closePath(); ctx.fill();
@@ -392,7 +390,8 @@ export function createGlassCockpit(id = 'jet') {
     box(ctx, cx - 28, 8, 56, 26, colors.screen, colors.white); text(ctx, pad(v.heading, 3), cx, 21, 20, colors.white, 'center', 600);
     text(ctx, 'HDG', cx - 40, 21, 12, colors.muted, 'right'); text(ctx, 'MAP', cx + 60, 21, 14, colors.green);
     text(ctx, `GS ${v.groundKt}`, 12, 14, 15, colors.white, 'left'); text(ctx, `TAS ${v.airspeedKt}`, 12, 30, 13, colors.muted, 'left');
-    text(ctx, '5 NM', w - 12, 14, 13, colors.muted, 'right');
+    text(ctx, '10 NM', w - 12, 14, 13, colors.muted, 'right');
+    const tuned = currentExtras?.nav?.tuned; if (tuned) text(ctx, `NAV1 ${tuned}  CRS ${pad(Number(currentExtras.nav.course) * 180 / Math.PI, 3)}`, w - 12, 30, 12, colors.cyan, 'right');
     if (v.destination) { text(ctx, v.destination.name, w - 12, 54, 14, colors.magenta, 'right'); text(ctx, `${v.destination.distanceNm.toFixed(1)} NM  ${pad(v.destination.bearing, 3)}°`, w - 12, 72, 14, colors.white, 'right'); }
     if (v.ils) text(ctx, `ILS ${v.ils.distanceNm.toFixed(1)} NM`, w - 12, 92, 13, colors.green, 'right');
     // Wind arrow and readout, bottom left.
@@ -403,7 +402,6 @@ export function createGlassCockpit(id = 'jet') {
     } else text(ctx, 'WIND CALM', 12, h - 50, 13, colors.muted, 'left');
     text(ctx, `${pad(v.minutes, 2)}:${pad(v.seconds, 2)}`, w - 12, h - 50, 14, colors.white, 'right');
   }
-
   // ----- Engine indication and crew alerting -----
   function arcGauge(ctx, cx, cy, r, value, max, label, unit, color = colors.white, redline = null) {
     const a = val => deg(135) + deg(270) * clamp(val / max, 0, 1);
@@ -499,7 +497,7 @@ export function createGlassCockpit(id = 'jet') {
 
   const painters = {
     pfd: v => [v.airspeedKt, v.altitudeFt, v.verticalFpm, v.heading, v.bank, v.pitch, v.stalled, v.crashed, v.gForce, v.groundKt, JSON.stringify(v.ap), JSON.stringify(v.ils), JSON.stringify(v.director)],
-    nd: v => [v.heading, v.groundKt, v.airspeedKt, v.windKt, v.windFrom, v.minutes, v.seconds, v.ap?.heading, v.destination && [Math.round(v.destination.dx / 20), Math.round(v.destination.dz / 20), v.destination.name], v.ils?.distanceNm.toFixed(1)],
+    nd: v => [v.heading, v.groundKt, v.airspeedKt, v.windKt, v.windFrom, v.minutes, v.seconds, v.ap?.heading, v.destination && [Math.round(v.destination.dx / 20), Math.round(v.destination.dz / 20), v.destination.name], v.ils?.distanceNm.toFixed(1), Math.round((currentState?.position?.x ?? 0) / 60), Math.round((currentState?.position?.z ?? 0) / 60), Math.round((currentState?.position?.y ?? 0) / 40), currentExtras?.nav?.tuned, currentExtras?.nav?.course],
     eicas: v => [v.n1, v.egt, v.n2, v.fuelFlow, v.fuel, v.flapsDeg, v.gearDown, v.trim, v.throttle, JSON.stringify(v.messages), v.grounded, v.assist],
     mcp: v => [JSON.stringify(v.ap)],
     standby: v => [v.bank, v.pitch, v.airspeedKt, v.altitudeFt],

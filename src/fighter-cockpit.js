@@ -3,6 +3,7 @@ import { aircraftType } from './fleet.js';
 import { machNumber } from './hud-tapes.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { MovingMap } from './moving-map.js';
 
 // A single-seat fighter cockpit from the pilot's seat: a head-up display on a combiner glass above the coaming,
 // drawn from the flight state in HUD green (pitch ladder, flight-path marker, heading, speed, Mach, altitude,
@@ -134,7 +135,8 @@ export function createFighterCockpit(id = 'fighter') {
   for (const side of [-1, 1]) { const pedal = new THREE.Group(); pedal.name = side < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(side * 0.2, -1.85, -1.6); root.add(pedal); part(new THREE.BoxGeometry(0.1, 0.16, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pedals.push(pedal); }
   const handle = part(new THREE.TorusGeometry(0.06, 0.012, 8, 20), yellow, root, 'ejection handle'); handle.position.set(0, -1.75, -1.12); handle.rotation.x = Math.PI / 2;
 
-  const faces = {};
+  const faces = {}, map = new MovingMap({ samples: 48 });
+  let currentState = null, currentExtras = null;
   const screens = {
     hud: { width: H.width, height: H.height, x: 0, y: H.height / 2, z: 0.003, pixels: H.pixels, parent: hud, additive: true },
     left: { width: 0.4, height: 0.4, x: -0.4, y: -0.42, pixels: [400, 400] },
@@ -228,7 +230,10 @@ export function createFighterCockpit(id = 'fighter') {
     const { ctx, canvas } = faces.left, w = canvas.width, h = canvas.height, cx = w / 2, cy = h * 0.62, R = 150;
     ctx.fillStyle = colors.screen; ctx.fillRect(0, 0, w, h);
     text(ctx, 'HSD', 12, 16, 13, colors.muted, 'left', 600, false); text(ctx, `GS ${v.groundKt}`, w - 12, 16, 13, colors.white, 'right');
-    for (const r of [0.5, 1]) { ctx.strokeStyle = colors.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * r, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    map.draw(ctx, { cx, cy, radius: R, rangeNm: 10, state: currentState, world: currentExtras?.world, nav: currentExtras?.nav, destination: null, text: (c, value, x, y, size, color, align) => text(c, value, x, y, size, color, align ?? 'center') });
+    ctx.restore();
+    for (const r of [0.5, 1]) { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * r, 0, Math.PI * 2); ctx.stroke(); }
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(-deg(v.headingExact));
     for (let d = 0; d < 360; d += 10) { const a = deg(d - 90); line(ctx, Math.cos(a) * (R - (d % 30 ? 6 : 12)), Math.sin(a) * (R - (d % 30 ? 6 : 12)), Math.cos(a) * R, Math.sin(a) * R, colors.white, d % 30 ? 1 : 2); if (d % 90 === 0) { ctx.save(); ctx.translate(Math.cos(a) * (R - 26), Math.sin(a) * (R - 26)); ctx.rotate(deg(d)); text(ctx, { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d], 0, 0, 16, colors.white); ctx.restore(); } }
     if (v.destination) { const scale = R / 10, px = clamp(v.destination.dx / NM * scale, -R, R), py = clamp(v.destination.dz / NM * scale, -R, R); ctx.setLineDash([6, 5]); line(ctx, 0, 0, px, py, colors.magenta, 2); ctx.setLineDash([]); ctx.fillStyle = colors.magenta; ctx.beginPath(); ctx.moveTo(px, py - 9); ctx.lineTo(px + 9, py); ctx.lineTo(px, py + 9); ctx.lineTo(px - 9, py); ctx.closePath(); ctx.fill(); }
@@ -273,13 +278,14 @@ export function createFighterCockpit(id = 'fighter') {
   }
   const painters = {
     hud: v => [v.airspeedKt, v.mach, v.altitudeFt, v.verticalFpm, v.heading, Math.round(v.headingExact), v.bank, v.pitch, v.fpmX, v.fpmY, v.aoa, v.gForce, v.fuel, v.rpm, v.assist, v.gearDown, v.flapsDeg, v.afterburner, v.messages.join(), v.destination && [v.destination.name, v.destination.bearing, v.destination.distanceNm.toFixed(1)]],
-    left: v => [v.heading, Math.round(v.headingExact), v.groundKt, v.destination && [Math.round(v.destination.dx / 50), Math.round(v.destination.dz / 50), v.destination.name, v.destination.bearing, v.destination.distanceNm.toFixed(1)]],
+    left: v => [v.heading, Math.round(v.headingExact), v.groundKt, v.destination && [Math.round(v.destination.dx / 50), Math.round(v.destination.dz / 50), v.destination.name, v.destination.bearing, v.destination.distanceNm.toFixed(1)], Math.round((currentState?.position?.x ?? 0) / 60), Math.round((currentState?.position?.z ?? 0) / 60), Math.round((currentState?.position?.y ?? 0) / 40), currentExtras?.nav?.tuned],
     right: v => [v.rpm, v.egt, v.nozzle, v.fuelFlow, v.fuel, v.afterburner, v.engineOut, v.messages.join()],
     ufc: v => [v.minutes, v.seconds, v.assist, v.headingHold, v.destination?.name],
     standby: v => [v.bank, v.pitch],
   };
   const draw = { hud: drawHud, left: drawLeft, right: drawRight, ufc: drawUfc, standby: drawStandby };
   root.userData.update = (state, inputs, extras, force = false) => {
+    currentState = state; currentExtras = extras;
     const v = fighterReadout(state, extras ?? {}, type);
     pose(v, inputs); glass.update(state, extras); lighting.update(extras);
     if (!root.visible && !force) return;

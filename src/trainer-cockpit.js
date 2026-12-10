@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { MovingMap } from './moving-map.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
 // cluster drawn to canvas textures from the flight state, a ram's-horn yoke, throttle and mixture knobs, flap
@@ -200,7 +201,7 @@ export function createTrainerCockpit(id = 'trainer') {
   }
 
   // Canvas faces: pilot's six-pack, engine cluster with annunciators, the avionics stack and the compass card.
-  const faces = {};
+  const faces = {}, map = new MovingMap({ samples: 40 });
   const screens = {
     sixpack: { width: tile * 3, height: tile * 2, x: -0.74, y: -0.42, pixels: [768, 512] },
     engine: { width: tile * 2.6, height: tile * 2, x: 0.93, y: -0.42, pixels: [666, 512] },
@@ -454,15 +455,21 @@ export function createTrainerCockpit(id = 'trainer') {
       ctx.fillStyle = colors.lcdDark; ctx.fillRect(x, y, bw, bh);
       lines.forEach(([label, value], i) => { text(ctx, label, x + 6, y + 14 + i * 20, 10, colors.muted, 'left', 500, false); text(ctx, value, x + bw - 6, y + 14 + i * 20, 17, colors.lcd, 'right'); });
     };
-    unit(14, 112, 'GPS'); lcd(24, 34, w - 48, 82, [['TRK', `${String(v.headingDeg).padStart(3, '0')}°`], ['GS', `${v.groundKt} KT`], ['ALT', `${v.altitudeFt} FT`], ['DIST', `${v.nm.toFixed(1)} NM`]]);
-    unit(136, 84, 'COM / NAV'); lcd(24, 156, w - 48, 54, [['COM 1', '118.60'], ['NAV 1', '110.30']]);
-    unit(230, 60, 'XPDR'); lcd(24, 250, w - 48, 30, [['ALT', '7000']]);
-    unit(300, 84, 'FLIGHT TIME'); lcd(24, 320, w - 48, 54, [['ELAPSED', `${String(v.minutes).padStart(2, '0')}:${String(v.seconds).padStart(2, '0')}`], ['MODE', v.crashed ? 'ENDED' : v.assist ? 'ASSIST' : 'MANUAL']]);
-    unit(394, 104, 'ELT · FUEL');
-    text(ctx, 'FUEL SEL', 24, 420, 10, colors.muted, 'left', 500, false); text(ctx, 'BOTH', w - 24, 420, 16, colors.ink, 'right');
-    text(ctx, 'ELT', 24, 450, 10, colors.muted, 'left', 500, false); text(ctx, 'ARM', w - 24, 450, 16, colors.ink, 'right');
-    ctx.fillStyle = colors.green; ctx.beginPath(); ctx.arc(w - 60, 476, 5, 0, Math.PI * 2); ctx.fill();
-    text(ctx, 'AVIONICS', 24, 476, 10, colors.muted, 'left', 500, false);
+    // The GPS: a moving map of terrain, airports, navaids and the destination at 5 NM, heading up, with the track line.
+    unit(14, 212, 'GPS  ·  5 NM');
+    const mx = 24, my = 32, mw = w - 48, mh = 150, cx = mx + mw / 2, cy = my + mh - 14;
+    ctx.fillStyle = colors.lcdDark; ctx.fillRect(mx, my, mw, mh);
+    ctx.save(); ctx.beginPath(); ctx.rect(mx, my, mw, mh); ctx.clip();
+    map.draw(ctx, { cx, cy, radius: mh - 20, rangeNm: 5, state: currentState, world: currentExtras?.world, nav: currentExtras?.nav, destination: currentExtras?.autopilot?.destination && currentState?.position ? { dx: currentExtras.autopilot.destination.x - currentState.position.x, dz: currentExtras.autopilot.destination.z - currentState.position.z, name: currentExtras.autopilot.destination.name } : null, text: (c, value, x, y, size, color, align) => text(c, value, x, y, size, color, align ?? 'center') });
+    ctx.strokeStyle = colors.lcd; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, mh - 20, Math.PI, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = colors.lcd; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, my + 6); ctx.stroke();
+    ctx.fillStyle = colors.lcd; ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx + 6, cy + 5); ctx.lineTo(cx, cy + 1); ctx.lineTo(cx - 6, cy + 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    lcd(24, 186, w - 48, 34, [['TRK ' + String(v.headingDeg).padStart(3, '0') + '°   GS ' + v.groundKt + ' KT', `${v.altitudeFt} FT`]]);
+    unit(236, 84, 'COM / NAV'); lcd(24, 256, w - 48, 54, [['COM 1', '118.60'], ['NAV 1', currentExtras?.nav?.tuned ? `${currentExtras.nav.tuned}` : '110.30']]);
+    unit(330, 60, 'XPDR'); lcd(24, 350, w - 48, 30, [['ALT', '7000']]);
+    unit(400, 98, 'FLIGHT TIME'); lcd(24, 420, w - 48, 54, [['ELAPSED', `${String(v.minutes).padStart(2, '0')}:${String(v.seconds).padStart(2, '0')}`], ['MODE', v.crashed ? 'ENDED' : v.assist ? 'ASSIST' : 'MANUAL']]);
+    text(ctx, `DIST ${v.nm.toFixed(1)} NM`, w - 24, 488, 11, colors.muted, 'right');
   }
   function drawCompass(v) {
     const { ctx, canvas } = faces.compass, w = canvas.width, h = canvas.height;
@@ -484,7 +491,7 @@ export function createTrainerCockpit(id = 'trainer') {
   const painters = {
     sixpack: v => [v.airspeedKt, v.altitudeFt, v.verticalFpm, v.headingDeg, v.bank, v.pitch, v.turn, v.slip, v.selectedHeading],
     engine: v => [v.rpm, v.stalled, v.lowRpm, v.assist, v.headingHold, v.brake, v.flapsDeg, v.grounded, v.crashed, Math.round(v.fuel * 100)],
-    avionics: v => [v.headingDeg, v.groundKt, v.altitudeFt, v.nm, v.minutes, v.seconds, v.assist, v.crashed],
+    avionics: v => [v.headingDeg, v.groundKt, v.altitudeFt, v.nm, v.minutes, v.seconds, v.assist, v.crashed, Math.round((currentState?.position?.x ?? 0) / 40), Math.round((currentState?.position?.z ?? 0) / 40), currentExtras?.nav?.tuned, currentExtras?.autopilot?.destination?.name],
     compass: v => [v.headingDeg],
   };
   const draw = { sixpack: drawSixpack, engine: drawEngine, avionics: drawAvionics, compass: drawCompass };
