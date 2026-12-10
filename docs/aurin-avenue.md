@@ -1,0 +1,16 @@
+# Aurin: the Avenue de la Gare, the station square, a marina and the fish market
+
+Aurin's seafront (docs/aurin-town.md) stood on its own: the harbour quarter at the shore, the old village 1.8 km inland, fields between, and the railway halt out in the fields to the north. The town is now one piece: the Avenue de la Gare runs straight from a new square at the halt down the plain to the harbour square, lined with blocks of flats; a marina of pontoons and moored boats lies behind its own mole east of the harbour; and a fish market hall stands beside the harbour square.
+
+| Before | After |
+| --- | --- |
+| ![](aurin-avenue/before-station.jpg) | ![](aurin-avenue/after-station.jpg) |
+| ![](aurin-avenue/before-avenue.jpg) | ![](aurin-avenue/after-avenue.jpg) |
+| ![](aurin-avenue/before-marina.jpg) | ![](aurin-avenue/after-marina.jpg) |
+
+- **The Avenue de la Gare** (`AURIN.avenue` in `src/aurin.js`): 2.5 km of carriageway with a pavement each side, from the station square to the harbour square, cutting through the west edge of the harbour quarter (whose houses now keep behind the avenue's blocks). Apartment blocks of four or five storeys stand shoulder to shoulder along both sides in blocks of 128 m, the seaward half with shopfronts; a cross lane runs 76 m each way between the blocks, lined with three-storey houses beyond the blocks' backs. Lamps on the kerb, plane trees on both pavements, a bench under every fourth tree, and parked cars along both kerbs (none at the junctions or where the coast road crosses). About 250 blocks of flats and 300 cars.
+- **The station square** (`AURIN.station`): a paved square south of the halt's track, its slab tilted to the plain's fall, with the Hôtel de la Gare (five storeys, shopfront ground floor) on its east side, a kiosk, lamps, benches, a row of plane trees and a taxi rank.
+- **The marina** (`AURIN.marina`): a stone quay along the shore east of the harbour, a mole out to sea and back west with a green light at its head, five timber pontoons running out from the quay, and 160 yachts and launches moored bow-on both sides of them (a few berths empty), in water deep enough for their hulls; a white yacht club with a lookout tower on the quay, and lamps along it.
+- **The fish market hall** (`AURIN.market`): an open hipped pantile roof on twelve pillars west of the harbour square, with fourteen stalls under striped awnings.
+
+`src/aurin-scenery.js` draws the avenue and pavements, the cars, the station slab and kiosk, the marina's works, pontoons, boats and masts, and the hall (28 draws for all of Aurin's scenery); the flats, houses and hotels are the kit's, built by `world.js` as before. `inAurin` now keeps the woods, hedges, farms and the village's own houses off the avenue, the station square and the marina. `tests/aurin.test.js` proves the avenue from square to square with its blocks on both sides, shops seaward, trees, lamps and cars on the kerbs, the Hôtel de la Gare beside the station square, the marina's quay and mole on the sea bed with every boat afloat inside the mole and clear of the harbour, and the hall clear of every house. `npm test`, `npm run test:wasm` and `npm run build` pass; reviewed in the browser from over the station, over the plain and over the sea (above).
