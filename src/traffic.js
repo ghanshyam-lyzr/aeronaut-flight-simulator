@@ -5,9 +5,11 @@
 import { hash } from './terrain.js';
 
 export const TRAFFIC = Object.freeze({
-  spacing: 650,           // metres of road per vehicle, on average
-  lorries: .16,           // the share that are lorries
-  speed: { car: [16, 9], lorry: [12, 5] },   // m/s: least, plus up to
+  spacing: 120,           // metres of road per vehicle, on average: busy alpine roads
+  lorries: .13,           // the share that are lorries
+  buses: .04,             // postbuses
+  vans: .14,              // delivery vans
+  speed: { car: [16, 9], van: [14, 7], bus: [11, 5], lorry: [12, 5] },   // m/s: least, plus up to
   keepRight: 1.9,         // metres from the centreline
   min: 600,               // runs shorter than this carry no traffic
 });
@@ -22,14 +24,15 @@ export function makeRun(points) {
   return { points, along, length: along.at(-1) };
 }
 
-/** The vehicles on run number r: { run, start, speed, lorry, look } each, the same every time. */
+/** The vehicles on run number r: { run, start, speed, kind, lorry, look } each, the same every time (kind: car, van, bus or lorry). */
 export function runVehicles(run, r) {
   const list = [];
   if (run.length < TRAFFIC.min) return list;
   const count = Math.max(1, Math.round(run.length / TRAFFIC.spacing));
   for (let k = 0; k < count; k++) {
-    const v = n => hash(r * 977 + k * 31 + n, k * 13 + n * 7 + 5), lorry = v(1) < TRAFFIC.lorries, [base, extra] = TRAFFIC.speed[lorry ? 'lorry' : 'car'];
-    list.push({ run, start: v(2) * run.length * 2, speed: base + v(3) * extra, lorry, look: v(4) });
+    const v = n => hash(r * 977 + k * 31 + n, k * 13 + n * 7 + 5), pick = v(1), T = TRAFFIC;
+    const kind = pick < T.lorries ? 'lorry' : pick < T.lorries + T.buses ? 'bus' : pick < T.lorries + T.buses + T.vans ? 'van' : 'car', [base, extra] = T.speed[kind];
+    list.push({ run, start: v(2) * run.length * 2, speed: base + v(3) * extra, kind, lorry: kind === 'lorry', look: v(4) });
   }
   return list;
 }
