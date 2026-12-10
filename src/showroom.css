@@ -143,3 +143,13 @@
 .sr-detail>.sr-actions:last-child{position:sticky;bottom:-20px;margin:0 -22px -20px;padding:10px 22px 20px;background:linear-gradient(hsl(210 14% 8% / 0),hsl(210 14% 9%) 22%);z-index:1}
 @media(max-width:700px){.sr-detail>.sr-actions:last-child{bottom:-12px;margin:0 -14px -12px;padding:8px 14px 12px}}
 .sr-fly strong{white-space:nowrap}.sr-paint{flex:none}.sr-buy span{white-space:nowrap}
+
+/* The flight-test card of an aircraft flown from forces (Flight model 2.0). */
+.sr-ft{grid-column:1 / -1;margin:8px 0 4px;padding:10px 12px;border-radius:10px;background:hsl(210 8% 9% / .7);border:1px solid hsl(210 5% 24%)}
+.sr-ft-head{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:600 12px var(--font);color:hsl(210 5% 76%);letter-spacing:.3px}
+.sr-ft-badge{padding:2px 7px;border-radius:999px;background:hsl(77 88% 67%);color:hsl(210 8% 9%);font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+.sr-ft-chart{display:block;width:100%;height:auto;aspect-ratio:640/220}
+.sr-specs .sr-ft .sr-ft-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 10px;margin-top:6px}
+.sr-specs .sr-ft .sr-ft-grid div{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:0;border:0}
+.sr-ft-grid span{font-size:10.5px;color:hsl(210 5% 64%)}
+.sr-ft-grid b{font:500 15px 'Barlow Condensed',sans-serif;color:hsl(60 9% 96%)}

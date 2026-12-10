@@ -195,4 +195,15 @@ export function packParams(flight, b, brakes) {
   b[50] = translationalLift(flight.type);
   b[51] = f.amphibian ?? 0;
   b[52] = f.speedbrakeDrag ?? 0;
+  b[53] = f.forceModel ?? 0;
+  b[54] = f.mass ?? 0;
+  b[55] = f.wingArea ?? 0;
+  b[56] = f.cd0 ?? 0;
+  b[57] = f.inducedK ?? 0;
+  b[58] = f.gearCd ?? 0;
+  b[59] = f.maxThrust ?? 0;
+  b[60] = f.maxPower ?? 0;
+  b[61] = f.propEfficiency ?? 0;
+  b[62] = f.afterburnerThrust ?? 0;
+  b[63] = f.mcrit ?? 0;
 }
