@@ -57,3 +57,91 @@
 }
 /* Phones: the map's square buttons run in a row, clear of the altitude tape. */
 @media(max-width:550px){body.glass-hud .right-tools{flex-direction:row}}
+
+/* ---- The world map, portrait: the map above, the field card as a bottom sheet with its preview beside the facts;
+   regions a row of chips under the title, search and layers at the top right. ---- */
+@media(min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  .wm-head{left:20px;top:20px}.wm-head h1{font-size:24px}
+  .wm-search{top:22px;right:20px;width:min(300px,38vw)}
+  .wm-regions{left:0;right:0;top:82px;width:auto;max-height:none;display:flex;gap:8px;padding:0 20px;overflow-x:auto;background:none;border:0;border-radius:0;scrollbar-width:none}
+  .wm-regions>p,.wm-regions .wm-swatch{display:none}
+  .wm-regions button{flex:none;width:auto;gap:8px;padding:7px 14px;border-radius:999px;background:hsl(210 12% 7% / .82);border:1px solid hsl(60 9% 96% / .14)}
+  .wm-regions button[aria-pressed=true]{box-shadow:none;border-color:var(--accent);background:hsl(80 35% 13% / .92)}
+  .wm-regions strong{white-space:nowrap}.wm-regions small{display:none}
+  .wm-layers{top:132px;right:auto;left:20px}
+  .wm-tools{left:auto;right:20px;bottom:auto;top:130px;flex-direction:row-reverse}.wm-scale{margin:0 10px 0 0;align-items:flex-end}
+  .wm-legend{display:flex;left:20px;bottom:calc(var(--wm-sheet) + 16px)}
+  .wm-hint{right:20px;bottom:calc(var(--wm-sheet) + 16px)}
+  .world-map{--wm-sheet:clamp(420px,46vh,560px)}
+  .wm-card{left:0;right:0;bottom:0;top:auto;width:auto;height:var(--wm-sheet);display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:22px 22px 0 0;border-width:1px 0 0;box-shadow:0 -18px 50px hsl(210 30% 2% / .5)}
+  .wm-preview{grid-row:1;grid-column:1;height:auto}
+  .wm-card-body{grid-row:1 / -1;grid-column:2}
+  .wm-actions{grid-row:2;grid-column:1;flex-direction:column;border-top:0;background:hsl(210 10% 8%)}
+  .wm-choose{width:auto;height:40px}.wm-fly kbd{display:none}
+  .wm-preview:after{inset:0 0 0 auto;width:28%;height:auto;background:linear-gradient(90deg,transparent,hsl(210 10% 8% / .85))}
+  .wm-card-body{margin-top:0;padding:22px 24px 10px}
+  .wm-card h2{font-size:30px}
+  .wm-actions{padding:14px 18px 18px}
+  .wm-regions{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 60px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 60px),transparent)}
+}
+
+/* ---- The world map, landscape: room for the title beside the search. ---- */
+@media(min-width:641px) and (max-width:1100px) and (orientation:landscape){
+  .wm-head h1{font-size:23px}
+  .wm-search{width:min(260px,max(170px,calc(100vw - 764px)))}
+}
+
+/* ---- The showroom, portrait: the aircraft fills the top half, the card and the fleet sit side by side below it
+   and the walkaround stops between them. ---- */
+@media(min-width:701px) and (max-width:1100px) and (orientation:portrait){
+  .showroom{--sr-panels:min(52%,600px);background:radial-gradient(ellipse 80% 42% at 50% 26%,#3a424b 0%,#1c2126 60%,#101316 100%)}
+  .sr-detail{left:20px;bottom:20px;top:auto;width:calc(57% - 30px);height:var(--sr-panels);max-height:none}
+  .sr-detail h2{font-size:34px}
+  .sr-roster{right:20px;bottom:20px;top:auto;width:calc(43% - 22px);height:var(--sr-panels)}
+  .sr-grid{grid-template-columns:1fr 1fr}
+  .sr-walk{left:50%;transform:translateX(-50%);bottom:calc(var(--sr-panels) + 36px)}
+  .sr-actions:last-child .sr-fly kbd{display:none}
+}
+
+/* ---- The showroom, landscape: a slimmer card and a two-column fleet; the stops centred in the gap between. ---- */
+@media(min-width:701px) and (max-width:1100px) and (orientation:landscape){
+  .sr-detail{left:20px;bottom:20px;width:316px;max-height:calc(100% - 100px)}
+  .sr-roster{right:20px;top:20px;bottom:20px;width:300px}
+  .sr-grid{grid-template-columns:1fr 1fr}
+  .sr-walk{left:calc(50% + 8px);bottom:20px}
+  .sr-stops kbd{display:none}.sr-stops button{padding:0 11px}
+  .sr-caption{max-width:calc(100vw - 690px);overflow:hidden;text-overflow:ellipsis}
+  .sr-actions:last-child .sr-fly kbd{display:none}
+}
+@media(min-width:701px) and (max-width:1100px){
+  .sr-detail>.sr-actions:last-child{flex-wrap:wrap}
+  .sr-detail>.sr-actions:last-child .sr-paint{flex:1 1 100%;justify-content:center;height:38px}
+}
+
+/* ---- Photo mode, portrait: the settings as a three-column sheet along the bottom, the shutter bar at the top,
+   so the aircraft in the middle of the frame stays clear. ---- */
+@media(min-width:641px) and (max-width:1100px) and (orientation:portrait){
+  .photo-hint{display:none}.photo-bar button{white-space:nowrap}
+  .photo-bar,.photo-mode-root.card-postcard .photo-bar{top:20px;bottom:auto}
+  .photo-panel,.photo-mode-root.card-postcard .photo-panel{top:auto;left:20px;right:20px;bottom:20px;width:auto;max-height:44%;display:grid;grid-template-columns:1.4fr 1fr 1fr;column-gap:28px;align-items:start;align-content:start;padding:16px 22px 18px}
+  .photo-mode-root.panel-hidden .photo-panel{transform:translateY(20px)}
+  .photo-panel>*{grid-column:var(--c)}
+  .photo-panel h2{display:none}
+  .photo-kicker{grid-column:1 / -1;margin-bottom:2px}
+  .photo-panel h3{margin:8px 0 7px}
+  .photo-panel>:nth-child(3),.photo-panel>:nth-child(4),.photo-panel>:nth-child(5){--c:1}
+  .photo-panel>:nth-child(6),.photo-panel>:nth-child(7),.photo-panel>:nth-child(8){--c:2}
+  .photo-panel>:nth-child(n+9){--c:3}
+  .photo-panel>:nth-child(3),.photo-panel>:nth-child(6),.photo-panel>:nth-child(9){grid-row:2}
+  .photo-panel>:nth-child(4),.photo-panel>:nth-child(7),.photo-panel>:nth-child(10){grid-row:3}
+  .photo-panel>:nth-child(5),.photo-panel>:nth-child(8){grid-row:4 / span 3}
+  .photo-panel>:nth-child(11){grid-row:4}.photo-panel>:nth-child(12){grid-row:5;margin-top:14px}.photo-panel>:nth-child(13){grid-row:6}
+  #photo-look{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}
+}
+
+/* ---- Photo mode, landscape: the shutter bar centred in the frame left of the panel; no hint over the card. ---- */
+@media(min-width:641px) and (max-width:1100px) and (orientation:landscape){
+  .photo-bar{left:calc(50% - 160px)}
+  .photo-bar button:not(.photo-shutter){padding:8px 10px;white-space:nowrap}
+  .photo-mode-root.card-postcard .photo-hint{display:none}
+}

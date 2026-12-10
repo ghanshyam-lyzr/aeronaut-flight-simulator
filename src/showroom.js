@@ -138,8 +138,12 @@ export function createShowroom(root, api) {
     if (w && h) {
       const ratio = Math.min(devicePixelRatio || 1, 1.5);
       if (c.width !== Math.round(w * ratio) || c.height !== Math.round(h * ratio)) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); }
-      // The aircraft stands left of the detail panel on wide screens, above it on phones.
-      const phone = w < 700, f = studioFraming(frameRadius, w / h), d = f.distance * spin.zoom;
+      // The aircraft stands left of the detail panel on wide screens, above it on phones and portrait tablets; on
+      // tablets it is sized to the room the panels leave.
+      const card = $('sr-detail').getBoundingClientRect(), roster = el.querySelector('.sr-roster').getBoundingClientRect();
+      const phone = w < 700, upright = !phone && w <= 1100 && h > w, tablet = !phone && w <= 1100;
+      const share = upright ? .92 : tablet ? Math.min(.62, Math.max(.25, (roster.left - card.right) / w * 1.35)) : undefined;
+      const f = studioFraming(frameRadius, w / h, share), d = f.distance * spin.zoom;
       if (goal) {
         // Ease toward the stop, the short way round.
         const k = 1 - Math.exp(-dt * 3.2), dy = Math.atan2(Math.sin(goal.yaw - spin.yaw), Math.cos(goal.yaw - spin.yaw));
@@ -150,8 +154,7 @@ export function createShowroom(root, api) {
       camera.fov = f.fov; camera.aspect = w / h;
       // Centre the aircraft in the space the panels leave: between the card (left) and the roster (right) on wide
       // screens, above the card on phones.
-      const card = $('sr-detail').getBoundingClientRect(), roster = el.querySelector('.sr-roster').getBoundingClientRect();
-      const freeX = phone ? w / 2 : (card.right + roster.left) / 2, freeY = phone ? card.top * .5 : h * .46;
+      const freeX = phone || upright ? w / 2 : (card.right + roster.left) / 2, freeY = phone ? card.top * .5 : upright ? (card.top - 20) * .5 : h * .46;
       camera.setViewOffset(w, h, w / 2 - freeX, h / 2 - freeY, w, h); camera.updateProjectionMatrix();
       const e = f.elevation + spin.pitch, o = spin.focus;
       camera.position.set(o.x + Math.sin(spin.yaw) * Math.cos(e) * d, o.y + Math.sin(e) * d, o.z + Math.cos(spin.yaw) * Math.cos(e) * d);
