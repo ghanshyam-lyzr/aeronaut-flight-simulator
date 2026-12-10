@@ -2564,7 +2564,7 @@ export function createWorld(scene, renderer, workers = null) {
   const { meshes: terrainMeshes, blocks: terrainBlocks } = terrain(scene), tiles = tileWorker(workers?.tiles);
   const shore = shoreHeights(terrainMeshes.map(m => m.userData));
   shareCoarse(terrainBlocks);
-  const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); scene.add(lake);
+  const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); lake.name = 'lake'; scene.add(lake);
   // The Vérane, running down Val Verdance into Lac Vérane; its water shares the lake's sun, sky and clock.
   scene.add(buildRiver(lake.material.uniforms));
   // Waterfalls off the valley's walls, streams across its floor, and Lac Vérane's jetties.
