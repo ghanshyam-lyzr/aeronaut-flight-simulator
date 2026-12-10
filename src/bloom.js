@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { createAutoExposure, exposureGlsl } from './exposure.js';
 
 /**
  * Bloom: light that is brighter than the screen can show spills over its edges, as in a camera or an eye. The scene
  * draws into a linear, high-dynamic-range target instead of the screen; whatever is brighter than a threshold — the
  * sun, its glint on the water, runway and town lights at night, landing lights, sunlit snow at its brightest — is
  * blurred down a chain of ever smaller copies and back up, and added over the image before the ACES tone mapping
- * that the renderer would otherwise have done on the screen. Balanced and High; Performance draws straight to the
+ * that the renderer would otherwise have done on the screen. The same view is metered for the eye's exposure
+ * (exposure.js), which scales the image before the tone mapping too. Balanced and High; Performance draws straight to the
  * screen as before.
  */
 
@@ -75,12 +77,14 @@ const upFragment = /* glsl */`
   }
 `;
 // Onto the screen: the scene plus its bloom, then the renderer's tone mapping and output colour space.
+// Onto the screen, scaled by the adapted eye (exposure.js) before the tone mapping.
 const compositeFragment = /* glsl */`
   uniform sampler2D scene, bloom;
   uniform float strength;
   varying vec2 vUv;
+  ${exposureGlsl}
   void main() {
-    gl_FragColor = vec4(texture2D(scene, vUv).rgb + texture2D(bloom, vUv).rgb * strength, 1.);
+    gl_FragColor = vec4((texture2D(scene, vUv).rgb + texture2D(bloom, vUv).rgb * strength) * exposureFactor(), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -101,7 +105,8 @@ export function createBloom(renderer) {
   const prefilter = pass(prefilterFragment, { source: { value: null }, texel: { value: new THREE.Vector2() }, threshold: { value: BLOOM.threshold.day }, knee: { value: BLOOM.knee } });
   const down = pass(downFragment, { source: { value: null }, texel: { value: new THREE.Vector2() } });
   const up = pass(upFragment, { source: { value: null }, texel: { value: new THREE.Vector2() }, radius: { value: BLOOM.radius } }, { blending: THREE.AdditiveBlending, transparent: true });
-  const composite = pass(compositeFragment, { scene: { value: hdr.texture }, bloom: { value: mips[0].texture }, strength: { value: BLOOM.strength } }, { toneMapped: true });
+  const exposure = createAutoExposure(renderer);
+  const composite = pass(compositeFragment, { scene: { value: hdr.texture }, bloom: { value: mips[0].texture }, strength: { value: BLOOM.strength }, ...exposure.uniforms }, { toneMapped: true });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite), quadScene = new THREE.Scene(), quadCamera = new THREE.Camera();
   quad.frustumCulled = false; quadScene.add(quad);
   const size = new THREE.Vector2();
@@ -121,13 +126,15 @@ export function createBloom(renderer) {
 
   return {
     /** Draws `scene` from `camera` to the screen: through the bloom when it is on, straight otherwise. */
-    render(scene, camera) {
-      if (!enabled) { renderer.render(scene, camera); return; }
+    render(scene, camera, dt = 0) {
+      if (!enabled) { exposure.disable(); renderer.render(scene, camera); return; }
       fit();
       const autoClear = renderer.autoClear;
       renderer.setRenderTarget(hdr);
       renderer.render(scene, camera);
       renderer.autoClear = true;
+      // The eye meters this frame and adapts by `dt` seconds.
+      exposure.measure(hdr.texture, dt);
       prefilter.uniforms.source.value = hdr.texture; prefilter.uniforms.texel.value.set(1 / hdr.width, 1 / hdr.height);
       blit(prefilter, mips[0]);
       for (let i = 1; i < mips.length; i++) {
@@ -153,6 +160,10 @@ export function createBloom(renderer) {
     /** Where the bloom starts now (linear brightness). */
     get threshold() { return prefilter.uniforms.threshold.value; },
     get enabled() { return enabled; },
+    /** The eye's adapted average brightness and exposure factor (read back from the GPU: tools and tests only). */
+    get exposure() { return enabled ? exposure.read() : { average: null, factor: 1 }; },
+    /** Lets the eye measure afresh on the next frame (after a jump in time or place). */
+    resetExposure() { exposure.reset(); },
     get quality() { return quality; },
     dispose() { hdr.dispose(); mips.forEach(t => t.dispose()); },
   };
