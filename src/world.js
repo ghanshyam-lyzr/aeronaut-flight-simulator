@@ -2751,7 +2751,9 @@ export function createWorld(scene, renderer, workers = null) {
   // (The waterfalls are found a little at a time, after load: see update.)
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
   // Argent 2000, the ski resort in the cirque behind Mont Argent (ski.js); its chairs go round in update.
-  const ski = buildSkiResort(); scene.add(ski);
+  // With workers it is built behind the main menu (see behind), like the wind farms.
+  let ski = null;
+  const buildSki = () => { ski = buildSkiResort(); scene.add(ski); };
   let skiReach = null, furniture = null;
   // Paragliders off the slopes, balloons down Val Verdance and skiers on the pistes (alpine-life.js).
   const life = buildAlpineLife(); scene.add(life);
@@ -2781,6 +2783,8 @@ export function createWorld(scene, renderer, workers = null) {
   // the villages draw the same numbers from the sequences as they always did.
   let built = null, city = null;
   const behind = [
+    // Argent 2000 and the wind farms: out of the menu's sight, and about a third of the world's start-up.
+    ...(workers ? [buildSki, () => { turbines = buildWindFarms(scene); }] : []),
     // Each field, then a detail pass at once, which hides it if it is beyond AIRPORT_DRAWN.
     ...(fieldsLater ?? []).map(build => () => { build(); lastLodX = Infinity; }),
     () => {
@@ -2828,8 +2832,9 @@ export function createWorld(scene, renderer, workers = null) {
     // A flight never waits for the textures' worker: what it has not delivered yet is made here, as before.
     if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
   };
-  let compiled = false;
-  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), tractors = buildTractors(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
+  let compiled = false, turbines = null;
+  if (!workers) { buildSki(); turbines = buildWindFarms(scene); }
+  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), tractors = buildTractors(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
   const cover = createGroundCover(scene, classifyGround, { bushGeometry: forest.geometries.broadleaf, bushMaterial: forest.material });
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
@@ -2912,7 +2917,7 @@ export function createWorld(scene, renderer, workers = null) {
     const windows = buildingLights(walls), near = litPlaces(windows.positions);
     const streets = streetLights(chartRoads().roads.map(r => r.points), near, surfaceHeight);
     // Argent 2000's floodlit runs and lift stations light up with the towns (ski.js).
-    const pistes = ski.userData.lights;
+    const pistes = ski?.userData.lights ?? { positions: [], tints: [], sizes: [] };
     nightLights = createNightLights(scene, { positions: [...windows.positions, ...streets.positions, ...pistes.positions], tints: [...windows.tints, ...streets.tints, ...pistes.tints], sizes: [...windows.sizes, ...streets.sizes, ...pistes.sizes] }, LIT);
     nightLights.update();
   }
@@ -3185,10 +3190,10 @@ export function createWorld(scene, renderer, workers = null) {
     falls.userData.update(1.5);
     // The lifts' chairs are posed only within 4 km of the resort's extent; further off a chair is under half a pixel.
     // (Measured once the first update has put every chair on its cable.)
-    if (!skiReach) { ski.userData.update(time); skiReach = new THREE.Box3().setFromObject(ski).getBoundingSphere(new THREE.Sphere()); }
+    if (!ski) { /* built behind the menu */ } else if (!skiReach) { ski.userData.update(time); skiReach = new THREE.Box3().setFromObject(ski).getBoundingSphere(new THREE.Sphere()); }
     else if (!position || position.distanceTo(skiReach.center) < skiReach.radius + 4000) ski.userData.update(time);
     life.userData.update(time);
-    turbines.update(time);
+    turbines?.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
     for (const field of fields) field.animate?.(time);
