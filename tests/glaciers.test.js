@@ -68,7 +68,8 @@ test('meltwater lakes lie at the southern snouts, below their level inside and d
       const x = lake.x + Math.cos(a) * lake.rx, z = lake.z + Math.sin(a) * lake.rz;
       assert.ok(groundHeight(x, z) > lake.level + 2, `${lake.name}'s rim at ${Math.round(x)}, ${Math.round(z)}`);
     }
-    // A glacier's snout lies at its edge.
+    // A glacier's snout lies at its edge (but for the outwash lake below, which no glacier calves into).
+    if (lake.bergs === false) continue;
     const snout = I.outlets.map(o => o.points.at(-1)).find(([x, z]) => Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) < 2.2);
     assert.ok(snout, `${lake.name} at a snout`);
     assert.ok(LANDMARKS.some(l => l.name === lake.name && l.type === 'lake'));

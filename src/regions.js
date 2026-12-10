@@ -111,6 +111,8 @@ export const SHAPES = Object.freeze({
     lakes: [
       { name: 'Lac de la Vigie', x: -54300, z: -41250, rx: 1150, rz: 640, level: 765, depth: 30 },
       { name: 'Lac Noir', x: -62150, z: -41450, rx: 820, rz: 540, level: 840, depth: 25 },
+      // Below them, where their braided meltwater gathers on its gravel plain: no glacier calves into it.
+      { name: 'Lac des Graviers', x: -56300, z: -37450, rx: 950, rz: 620, level: 672, depth: 14, bergs: false },
     ],
     // Horns of rock through the ice, each [x, z, height over the ice, radius, turn]:
     // a pyramid of four faces, the turn (radians) setting where its ridges run.
@@ -265,6 +267,7 @@ export const LANDMARKS = Object.freeze([
   { name: 'Glacier de Vauclair', type: 'glacier', region: 'northern-glaciers', x: -38000, z: -57800 },
   { name: 'Lac de la Vigie', type: 'lake', region: 'outer-ranges', x: -54300, z: -41300 },
   { name: 'Lac Noir', type: 'lake', region: 'outer-ranges', x: -62150, z: -41450 },
+  { name: 'Lac des Graviers', type: 'lake', region: 'western-highlands', x: -56300, z: -37450 },
   { name: 'Pas des Lacs', type: 'gorge', region: 'outer-ranges', x: 47500, z: -42800, y: 500 },
 ]);
 

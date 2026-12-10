@@ -223,6 +223,11 @@ const OUTLET_BOX = (() => {
 // The cap's nunataks: four-faced horns, each face's outward direction.
 const NUNATAKS = I.nunataks.map(([x, z, rise, r, turn]) => ({ x, z, rise, r, faces: [turn, turn + 1.4, turn + 3.05, turn + 4.6].map(a => [Math.cos(a), Math.sin(a)]) }));
 /** The meltwater lakes at the snouts: a bed below each lake's level within .8 of its ellipse, its moraine 12 m above it at the edge. */
+// The lakes are cut within 1.5 of their ellipses.
+const LAKE_BOX = (() => {
+  const xs = I.lakes.flatMap(L => [L.x - L.rx * 1.5, L.x + L.rx * 1.5]), zs = I.lakes.flatMap(L => [L.z - L.rz * 1.5, L.z + L.rz * 1.5]);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+})();
 function lakeBasin(x, z, h) {
   for (const L of I.lakes) {
     const e = Math.sqrt(((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2);
@@ -339,7 +344,8 @@ function outerHeight(x, z, h) {
     }
   }
   // Its outlet glaciers, pouring through the gaps in its walls, and the lakes at their snouts.
-  if (x > OUTLET_BOX[0] && x < OUTLET_BOX[2] && z > OUTLET_BOX[1] && z < OUTLET_BOX[3]) h = outletCut(x, z, lakeBasin(x, z, h), (noise(x * .004 + 451, z * .004 + 457) - .5) * 8);
+  if (x > LAKE_BOX[0] && x < LAKE_BOX[2] && z > LAKE_BOX[1] && z < LAKE_BOX[3]) h = lakeBasin(x, z, h);
+  if (x > OUTLET_BOX[0] && x < OUTLET_BOX[2] && z > OUTLET_BOX[1] && z < OUTLET_BOX[3]) h = outletCut(x, z, h, (noise(x * .004 + 451, z * .004 + 457) - .5) * 8);
   // Mer d'Aurin: a coastal plain along the north shore, the sea bed and its islands.
   if (z > S.north - 700) {
     const north = smooth(S.north, S.northFull, z + (noise(x * .0007 + 97, z * .0007 + 11) - .5) * 1400), e = seaDistance(x, z) + (noise(x * .0004 + 13, z * .0004 + 29) - .5) * .16;
@@ -656,8 +662,7 @@ ${NUNATAKS.map(n => `      {
       }`).join('\n')}
     }
   }
-  if (x > ${v(OUTLET_BOX[0])} && x < ${v(OUTLET_BOX[2])} && z > ${v(OUTLET_BOX[1])} && z < ${v(OUTLET_BOX[3])}) {
-    float detail = (groundNoise(x * .004 + 451., z * .004 + 457.) - .5) * 8.;
+  if (x > ${v(LAKE_BOX[0])} && x < ${v(LAKE_BOX[2])} && z > ${v(LAKE_BOX[1])} && z < ${v(LAKE_BOX[3])}) {
 ${I.lakes.map(L => `    {
       float lx = (x - ${v(L.x)}) / ${v(L.rx)}, lz = (z - ${v(L.z)}) / ${v(L.rz)}, e = sqrt(lx * lx + lz * lz);
       if (e < 1.5) {
@@ -665,6 +670,9 @@ ${I.lakes.map(L => `    {
         h = mix(${v(L.level)} - ${v(L.depth)} * (1. - groundSmooth(.2, .8, w)) + 12. * groundSmooth(.8, 1., w), h, groundSmooth(1., 1.5, e));
       }
     }`).join('\n')}
+  }
+  if (x > ${v(OUTLET_BOX[0])} && x < ${v(OUTLET_BOX[2])} && z > ${v(OUTLET_BOX[1])} && z < ${v(OUTLET_BOX[3])}) {
+    float detail = (groundNoise(x * .004 + 451., z * .004 + 457.) - .5) * 8.;
     float best = h, fill = -1e5;
 ${I.outlets.flatMap(o => o.points.slice(0, -1).map(([ax, az, ay, aw], k) => { const [bx, bz, by, bw] = o.points[k + 1], args = `${v(ax)}, ${v(az)}, ${v(ay)}, ${v(aw)}, ${v(bx)}, ${v(bz)}, ${v(by)}, ${v(bw)}`; return `    best = min(best, groundOutletSegment(x, z, h, detail, ${args}));\n    fill = max(fill, groundOutletFill(x, z, detail, ${args}));`; })).join('\n')}
     h = max(best, fill);

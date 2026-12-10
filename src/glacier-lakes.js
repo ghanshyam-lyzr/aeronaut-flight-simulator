@@ -14,6 +14,7 @@ export const GLACIER_LAKES = Object.freeze({ water: 0x3c8389, bergs: 46, width: 
 export function bergSpots(ground = groundHeight) {
   const spots = [];
   SHAPES.icecap.lakes.forEach((lake, n) => {
+    if (lake.bergs === false) return;
     for (let k = 0, placed = 0; k < 400 && placed < GLACIER_LAKES.bergs; k++) {
       const a = hash(n * 131 + k, 7) * Math.PI * 2, r = Math.sqrt(hash(n * 131 + k, 11)) * .75;
       const x = lake.x + Math.cos(a) * r * lake.rx, z = lake.z + Math.sin(a) * r * lake.rz;
