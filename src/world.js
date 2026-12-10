@@ -52,7 +52,7 @@ import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
 import { rangedInstances, streetFurniture } from './instance-range.js';
 import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
-import { canopyShader, canopyAt } from './canopy.js';
+import { canopyShader, canopyAt, standAt, edgeDetail } from './canopy.js';
 import { borealMaskShader, graniteShader, borealAt, graniteAt, borealBirch, BOREAL } from './boreal.js';
 import { glacierShader, glacierAt } from './glaciers.js';
 import { cirqueShader } from './cirques.js';
@@ -931,7 +931,9 @@ export function treeGeometries() {
 // 1,150 m; some stands are mixed and some nearly pure. The pick hashes the
 // tree's own position, so it draws nothing from any planting sequence.
 export function broadleaf(x, y, z) {
-  const share = .78 * (1 - smooth(420, 1150, y)) * (.3 + .7 * smooth(.25, .7, noise(x * .0009 + 41, z * .0009 + 17)));
+  // Broadleaves gather in the light stands and give way to conifers in the dark ones (canopy.js standAt).
+  const stand = standAt(x, z), byStand = 1.45 - 1.3 * smooth(.35, .72, stand);
+  const share = Math.min(.95, .78 * (1 - smooth(420, 1150, y)) * (.3 + .7 * smooth(.25, .7, noise(x * .0009 + 41, z * .0009 + 17))) * byStand);
   return hash(Math.floor(x * 8), Math.floor(z * 8)) < share;
 }
 
@@ -964,7 +966,8 @@ export function plantForest() {
     if (h < 30 || h > 1480 || (h > 1180 && random() < smooth(1180, 1500, h))) continue;
     const ap = ((x - airportX) / 430) ** 2 + ((z - airportZ) / 890) ** 2;
     if (ap < 1.5) continue;
-    if (fbm(x * .001, z * .001) < .29 || random() > .81) continue;
+    // (edgeDetail: the woods' ragged outline, as canopy.js paints their floor.)
+    if (fbm(x * .001, z * .001) + edgeDetail(x, z) < .29 || random() > .81) continue;
     const slope = Math.abs(groundHeight(x + 16, z) - h) / 16 + Math.abs(groundHeight(x, z + 16) - h) / 16;
     if (slope > 1.32 || inRiver(x, z)) continue;
     const ix = Math.min(5, Math.max(0, Math.floor((x + 9800) / 3267))), iz = Math.min(5, Math.max(0, Math.floor((z + 13100) / 4367)));
@@ -978,7 +981,7 @@ export function plantForest() {
     if (Math.abs(x) < 9800 && Math.abs(z) < 13100) continue;
     // Woods gather in stands with open meadow between; the plateau keeps to groves.
     const open = regionIdAt(x, z) === 'eastern-plateau' ? .6 : .5;
-    if (fbm(x * .0011 + 3, z * .0011 + 7) < open || chance > .9) continue;
+    if (fbm(x * .0011 + 3, z * .0011 + 7) + edgeDetail(x, z) < open || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < 30 || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (nearAirport(x, z, inProtectedArea)) continue;
@@ -1059,7 +1062,8 @@ function stand(geometries, material, trees) {
       // The atlas carries each species' own colours; the tint only shifts one tree from the next.
       if (kind === 'conifer') {
         dummy.position.set(x, y + 1, z); dummy.scale.set(size, size * (.95 + tone * .3), size);
-        color.setHSL(.24 + tone * .08, .25, .74 + tone * .2);
+        // Darker in the dark stands of spruce and fir.
+        color.setHSL(.24 + tone * .08, .25, .74 + tone * .2 - smooth(.55, .75, standAt(x, z)) * .16);
       } else {
         // Broad crowns in fresher greens; one in nine is turning gold, and some of those russet. The tint
         // goes above white, so it can lift the green leaves' red: gold is green leaves with a third of their blue.
@@ -1067,7 +1071,8 @@ function stand(geometries, material, trees) {
         dummy.position.set(x, y + 1.5, z); dummy.scale.set(s * (1 + tone * .2), s * (.95 + tone * .25), s * (1 + tone * .2));
         if (turn < .04) color.setRGB(2 + tone * .3, .78, .3);
         else if (turn < .11) color.setRGB(1.75 + tone * .3, 1.12, .32);
-        else color.setHSL(.2 + tone * .08, .3, .74 + tone * .18);
+        // Lighter and yellower in the stands of birch and young growth.
+        else { const light = 1 - smooth(.25, .42, standAt(x, z)); color.setHSL(.2 + tone * .08 - light * .03, .3 + light * .1, .74 + tone * .18 + light * .12); }
       }
       dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     });
@@ -1118,7 +1123,7 @@ function* plantCell(i, j) {
     if (attempts % 500 === 499) yield;
     const x = x0 + rand() * WORLD.tileSize, z = z0 + rand() * WORLD.tileSize, chance = rand(), tone = rand(), size = rand();
     const w = boreal ? borealAt(x, z) : 0, open = OUTER_OPEN[regionIdAt(x, z)] ?? .55;
-    if (fbm(x * .0011 + 3, z * .0011 + 7) < open + (BOREAL.forest[0] - open) * w || chance > .9) continue;
+    if (fbm(x * .0011 + 3, z * .0011 + 7) + edgeDetail(x, z) < open + (BOREAL.forest[0] - open) * w || chance > .9) continue;
     const h = groundHeight(x, z);
     if (h < (w > .5 ? BOREAL.floor : 30) || h > 1480 || (h > 1180 && chance < smooth(1180, 1500, h))) continue;
     if (w > 0 && graniteAt(x, z, h) > .45) continue;

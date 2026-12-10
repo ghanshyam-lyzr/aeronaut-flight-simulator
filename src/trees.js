@@ -321,8 +321,13 @@ export function speciesShader(shader) {
     vTreeTop = step(1.5, card);
     #if defined(USE_MAP) && defined(USE_INSTANCING)
       vec3 treeAt = instanceMatrix[3].xyz;
-      float treeRoll = fract(sin(dot(floor(treeAt.xz * .5), vec2(12.9898, 78.233))) * 43758.5453);
-      float treeVariant = step(.5, fract(treeRoll * 7.31));
+      float treeOwn = fract(sin(dot(floor(treeAt.xz * .5), vec2(12.9898, 78.233))) * 43758.5453);
+      float treeVariant = step(.5, fract(treeOwn * 7.31));
+      // Species grow in stands: the roll is mostly the stand's (a smooth noise some 110 m across), a little the tree's own.
+      vec2 standCell = floor(treeAt.xz * .009), standAt = fract(treeAt.xz * .009), standS = standAt * standAt * (3. - 2. * standAt);
+      #define STAND_HASH(c) fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453)
+      float standRoll = mix(mix(STAND_HASH(standCell), STAND_HASH(standCell + vec2(1., 0.)), standS.x), mix(STAND_HASH(standCell + vec2(0., 1.)), STAND_HASH(standCell + vec2(1., 1.)), standS.x), standS.y);
+      float treeRoll = fract(standRoll * 1.6 + (treeOwn - .5) * .3 + 1.);
       // Conifers: 0 fir, 1 spruce, 2 larch, 3 pine. Broadleaves: 0 oak, 1 beech, 2 birch, 3 lime.
       float conifer = treeAt.y < 700. ? (treeRoll < .45 ? 3. : treeRoll < .85 ? 0. : 1.)
         : treeAt.y < 1150. ? (treeRoll < .5 ? 1. : treeRoll < .8 ? 0. : 2.) : (treeRoll < .55 ? 2. : 1.);
