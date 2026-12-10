@@ -168,7 +168,9 @@ const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt
 // frame's world work is main-thread time the frame cannot draw in: over 8 ms it eats half a 60 fps frame, over
 // 16.7 ms it is a dropped frame, a stutter.
 // It follows the ground at `above` metres, as a pilot cruising up the valley and over the passes would.
-export const FLIGHT_ROUTE = Object.freeze({ from: Object.freeze([900, 1500, -3000]), heading: Math.PI / 4, speed: 200, seconds: 60, above: 300 });
+// Before timing it holds still at the start for `warmup` seconds, so the world's one-off start-up work (searches,
+// planning, the first cells around it) is done, as it would be by the time a player leaves the menu.
+export const FLIGHT_ROUTE = Object.freeze({ from: Object.freeze([900, 1500, -3000]), heading: Math.PI / 4, speed: 200, seconds: 60, above: 300, warmup: 10 });
 
 /** The statistics of a list of frame times (ms). */
 export function frameStats(times) {
@@ -185,6 +187,12 @@ export function frameStats(times) {
 export async function runFlightProbe({ update, ground = () => 0, route = FLIGHT_ROUTE, pause = 16, onProgress = () => {}, Vector3 }) {
   const dt = 1 / 60, frames = Math.round(route.seconds / dt), times = new Array(frames), p = new Vector3();
   const [x0, y0, z0] = route.from, dx = Math.sin(route.heading) * route.speed, dz = -Math.cos(route.heading) * route.speed;
+  p.set(x0, 0, z0); p.y = Math.max(y0, ground(x0, z0) + route.above);
+  for (let i = 0, n = Math.round((route.warmup ?? 0) / dt); i < n; i++) {
+    update(dt, 1000 - (n - i) * dt, p);
+    if (i % 60 === 0) onProgress(`settling, ${Math.round((n - i) * dt)} s`);
+    await new Promise(r => setTimeout(r, pause));
+  }
   for (let i = 0; i < frames; i++) {
     const t = i * dt;
     p.set(x0 + dx * t, 0, z0 + dz * t); p.y = Math.max(y0, ground(p.x, p.z) + route.above);

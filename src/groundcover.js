@@ -37,7 +37,7 @@ const CROP_TUFT = { wheat: 2, dry: 3, maize: 4, rape: 5, young: 6, reeds: 8 };
  * bushes: [[x, y, z, size, turn]] }. `classify(x, z)` gives { y, cover } with cover one of
  * 'meadow', 'wheat', 'dry', 'rock' or null for none; `rocky(x, z, y)` whether boulders lie there.
  */
-export function coverCell(i, j, classify) {
+export function coverCell(i, j, classify, withTufts = true) {
   const x0 = i * COVER.cell, z0 = j * COVER.cell, tufts = [], rocks = [], bushes = [], n1 = COVER.grid + 1, step = COVER.cell / COVER.grid;
   // The ground on a grid over the cell: what covers it at each node, and its height, which tufts interpolate.
   const grid = [];
@@ -49,7 +49,8 @@ export function coverCell(i, j, classify) {
     const ys = [grid[b * n1 + a], grid[b * n1 + a + 1], grid[(b + 1) * n1 + a], grid[(b + 1) * n1 + a + 1]].map(g => g?.y ?? near.y);
     return { cover: near.cover, bloom: near.bloom ?? 0, y: ys[0] * (1 - fu) * (1 - fv) + ys[1] * fu * (1 - fv) + ys[2] * (1 - fu) * fv + ys[3] * fu * fv };
   };
-  for (let n = 0; n < COVER.tufts; n++) {
+  // Each tuft, boulder and bush draws from its own hashes, so a cell beyond the tufts' reach can skip them alone.
+  for (let n = 0; n < (withTufts ? COVER.tufts : 0); n++) {
     const r = q => hash(i * 7919 + n * 13 + q, j * 6271 + n * 7 + q * 3);
     const x = x0 + r(1) * COVER.cell, z = z0 + r(2) * COVER.cell;
     const at = sample(x, z);
@@ -341,8 +342,8 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
   for (const m of [tufts, rocks, farRocks, bushes]) if (m) { m.count = 0; m.frustumCulled = false; m.name = 'ground cover'; scene.add(m); }
   // Each cell's instances are worked out once, into arrays ready to copy.
   const cells = new Map(), dummy = new THREE.Object3D(), color = new THREE.Color();
-  function build(i, j) {
-    const { tufts: t, rocks: r, bushes: b } = coverCell(i, j, classify);
+  function build(i, j, withTufts = true) {
+    const { tufts: t, rocks: r, bushes: b } = coverCell(i, j, classify, withTufts);
     r.sort((p, q) => q[3] - p[3]);
     const out = { tufts: new Float32Array(t.length * 16), cells: new Float32Array(t.length), tuftColors: new Float32Array(t.length * 3),
       rocks: new Float32Array(r.length * 16), rockColors: new Float32Array(r.length * 3), bigRocks: r.filter(k => k[3] >= COVER.bigRock).length, bushes: new Float32Array(b.length * 16), bushColors: new Float32Array(b.length * 3), i, j };
@@ -359,6 +360,7 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
       dummy.position.set(x, y, z); dummy.rotation.set(0, turn, 0); dummy.scale.set(size * 1.3, size, size * 1.3); dummy.updateMatrix();
       dummy.matrix.toArray(out.bushes, k * 16); color.setHSL(.22, .3, .7).toArray(out.bushColors, k * 3);
     });
+    out.tufted = withTufts;
     return out;
   }
   // The outcrops: their own coarse cells out to OUTCROPS.range, full slabs near and plain ones far.
@@ -442,7 +444,9 @@ export function createGroundCover(scene, classify, { bushGeometry, bushMaterial 
     for (const [d, i, j] of wanted) {
       const key = i * 100003 + j;
       let cell = cells.get(key);
-      if (!cell) { if (made >= COVER.perFrame) { waiting = true; continue; } cell = build(i, j); cells.set(key, cell); made++; }
+      // Cells beyond the tufts' reach are worked out without them (most of a cell's work), and again with them when the eye comes near.
+      const tufted = d < range.tufts + COVER.cell;
+      if (!cell || (tufted && !cell.tufted)) { if (made >= COVER.perFrame) { waiting = true; continue; } cell = build(i, j, tufted); cells.set(key, cell); made++; }
       // The nearest cells draw all their tufts, further ones a share (their tufts lie in random order).
       const share = d < 60 ? 1 : d < 120 ? .35 : .15, count = Math.floor(cell.cells.length * share);
       if (d < range.tufts + COVER.cell && nt + count <= capacity) {

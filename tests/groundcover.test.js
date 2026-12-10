@@ -149,3 +149,14 @@ test('rock outcrops break through the slopes above the valley floor, the same on
   // None on the flat valley floor.
   for (let a = 0; a < 5; a++) assert.equal(outcropCell(Math.floor(-22200 / OUTCROPS.cell) + a, Math.floor(6300 / OUTCROPS.cell), classifyGround).length, 0);
 });
+
+test('a cell beyond the tufts\' reach is worked out without them, with exactly the same boulders and bushes', () => {
+  const classify = (x, z) => ({ cover: (Math.floor(x / 9) + Math.floor(z / 7)) % 3 === 0 ? 'rock' : 'meadow', y: 100 + x * .01 + z * .02, bloom: .5 });
+  for (const [i, j] of [[3, 5], [-12, 40], [201, -77]]) {
+    const full = coverCell(i, j, classify), bare = coverCell(i, j, classify, false);
+    assert.ok(full.tufts.length > 100, 'the full cell has its tufts');
+    assert.equal(bare.tufts.length, 0);
+    assert.deepEqual(bare.rocks, full.rocks);
+    assert.deepEqual(bare.bushes, full.bushes);
+  }
+});

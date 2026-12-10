@@ -2593,6 +2593,7 @@ export function createWorld(scene, renderer, workers = null) {
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
   // Argent 2000, the ski resort in the cirque behind Mont Argent (ski.js); its chairs go round in update.
   const ski = buildSkiResort(); scene.add(ski);
+  let skiReach = null;
   // Paragliders off the slopes, balloons down Val Verdance and skiers on the pistes (alpine-life.js).
   const life = buildAlpineLife(); scene.add(life);
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
@@ -2956,7 +2957,10 @@ export function createWorld(scene, renderer, workers = null) {
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
     falls.userData.update(1.5);
-    ski.userData.update(time);
+    // The lifts' chairs are posed only within 4 km of the resort's extent; further off a chair is under half a pixel.
+    // (Measured once the first update has put every chair on its cable.)
+    if (!skiReach) { ski.userData.update(time); skiReach = new THREE.Box3().setFromObject(ski).getBoundingSphere(new THREE.Sphere()); }
+    else if (!position || position.distanceTo(skiReach.center) < skiReach.radius + 4000) ski.userData.update(time);
     life.userData.update(time);
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
