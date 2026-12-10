@@ -58,6 +58,7 @@ import { glacierShader, glacierAt } from './glaciers.js';
 import { cirqueShader } from './cirques.js';
 import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
+import { buildValleyRivers } from './valley-rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
 import { buildSkiResort, onPiste } from './ski.js';
 import { buildAlpineLife } from './alpine-life.js';
@@ -2899,6 +2900,8 @@ export function createWorld(scene, renderer, workers = null) {
   const lake = makeLake(sunDirection, waterGeometry(terrainMeshes.map(m => m.userData)), shore); lake.name = 'lake'; scene.add(lake);
   // The Vérane, running down Val Verdance into Lac Vérane; its water shares the lake's sun, sky and clock.
   scene.add(buildRiver(lake.material.uniforms));
+  // The outer valleys' rivers: the Vauclair, and La Calotte's meltwater over its outwash gravel (valley-rivers.js).
+  scene.add(buildValleyRivers(lake.material.uniforms));
   // Waterfalls off the valley's walls, streams across its floor, and Lac Vérane's jetties.
   // (The waterfalls are found a little at a time, after load: see update.)
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
