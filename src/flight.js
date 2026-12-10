@@ -29,7 +29,7 @@ const _gustBefore = { x: 0, z: 0 }, _windSample = {};
 export const BRAKE_DECELERATION = Object.freeze({
   bush: 3.4, trainer: 3, utility: 3, jet: 3, pushpull: 2.9, aerobatic: 2.8, commuter: 2.8, fighter: 2.7,
   canard: 2.6, racer: 2.6, cityliner: 2.6, regional: 2.6, airliner: 2.4, interceptor: 2.4,
-  biplane: 2.2, widebody: 2.1, cargo: 2, motorglider: 2, ultralight: 2.5, gyro: 2.6, warbird: 2.6, twin: 2.8, jettrainer: 2.7,
+  biplane: 2.2, widebody: 2.1, cargo: 2, motorglider: 2, glider: 2, ultralight: 2.5, gyro: 2.6, warbird: 2.6, twin: 2.8, jettrainer: 2.7,
 });
 
 /** A fixed-wing type's full braking deceleration; helicopters have none (their ground translation is frozen). */
@@ -114,6 +114,8 @@ export class FlightController {
 
   reset() {
     const s = this.state;
+    // Counts fresh starts (air, runway, any activity), so layers such as the aerotow can tell a new flight began.
+    this.starts = (this.starts ?? 0) + 1;
     s.position.set(0, Math.max(620, this.groundAt(0, 1900) + 180), 1900);
     s.quaternion.identity();
     const f = this.type.flight;

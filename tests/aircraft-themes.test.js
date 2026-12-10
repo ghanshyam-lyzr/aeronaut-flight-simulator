@@ -76,7 +76,7 @@ for (const [id, type] of Object.entries(FLEET)) {
           assert.ok(!bound.has(o.material), 'blades and tips have independent materials');
         }
       });
-      if (type.flight.rotorcraft || ['piston', 'turboprop', 'aeroprop'].includes(type.engine) || ['canard', 'motorglider', 'racer', 'pushpull'].includes(id)) assert.ok(blades > 0, 'protected rotor geometry was exercised');
+      if (type.flight.rotorcraft || (['piston', 'turboprop', 'aeroprop'].includes(type.engine) && !type.noEngine) || ['canard', 'motorglider', 'racer', 'pushpull'].includes(id)) assert.ok(blades > 0, 'protected rotor geometry was exercised');
 
       const originals = new Map(allMaterials(a.group).map(m => [m, materialState(m)]));
       const other = allMaterials(b.group).map(materialState), deck = allMaterials(cockpit).map(materialState);

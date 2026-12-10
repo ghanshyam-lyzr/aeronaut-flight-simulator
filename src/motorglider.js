@@ -201,8 +201,8 @@ export function createMotorglider() {
 }
 
 /** Camera-local sailplane panel: a low glareshield with airspeed, a central variometer, altimeter and motor monitor. */
-export function createMotorgliderCockpit() {
-  const type = aircraftType('motorglider'), root = new THREE.Group(); root.name = `${type.name} — cockpit`;
+export function createMotorgliderCockpit(id = 'motorglider') {
+  const type = aircraftType(id), root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   const panel = new THREE.Group(); panel.position.set(0, 0.25, -0.45); root.add(panel);
   const dark = new THREE.MeshStandardMaterial({ color: 'hsl(205, 20%, 13%)', roughness: 0.8 });
   const trim = new THREE.MeshStandardMaterial({ color: 'hsl(205, 12%, 30%)', metalness: 0.5, roughness: 0.4 });

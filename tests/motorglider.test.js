@@ -23,8 +23,8 @@ test('Varen G18 is a complete, uniquely identified fleet choice with glider capa
   assert.ok(f.idleSink < 6 && f.glidePitch > 0);
   assert.ok(type.summary.startsWith(type.name));
   assert.match(type.help, /no lift or thermal model/i); assert.match(type.runwayHint, /gear fixed/);
-  // The other aircraft keep the default idle sink and level self-stability.
-  for (const other of Object.values(FLEET)) if (other.id !== id) assert.ok(other.flight.idleSink === undefined && other.flight.glidePitch === undefined, other.id);
+  // The other aircraft keep the default idle sink and level self-stability; only the engineless sailplane glides too.
+  for (const other of Object.values(FLEET)) if (other.id !== id && !other.noEngine) assert.ok(other.flight.idleSink === undefined && other.flight.glidePitch === undefined, other.id);
 });
 
 test('selection, steady motoring cruise and reset keep the motorglider', () => {
@@ -97,7 +97,7 @@ test('landing mission: own low approach speed, power above idle and a normal-inp
   assert.equal(p.flaps, 2); assert.ok(knots(p.speed) > 46 && knots(p.speed) < 52);
   assert.ok(p.throttle > 0.05 && p.throttle < 0.3, `approach power ${p.throttle}`);
   assert.ok(p.speed > f.stallSpeed - 2 * f.flapStallGain + 6 && p.speed < f.maxTouchdownSpeed);
-  for (const other of Object.values(FLEET)) if (!other.flight.rotorcraft && other.id !== id) assert.ok(other.landing.speed > p.speed, other.id);
+  for (const other of Object.values(FLEET)) if (!other.flight.rotorcraft && !other.noEngine && other.id !== id) assert.ok(other.landing.speed > p.speed, other.id);
   const flight = flying(), mission = new LandingMission(), s = flight.state, inputs = new FlightInputs(0);
   mission.start(flight); assert.equal(s.flaps, 2); assert.equal(s.gearDown, true);
   for (let frame = 1; frame < 90 * 60 && mission.active; frame++) {
@@ -164,7 +164,7 @@ test('quiet small-prop voice on the propeller bus; no gear horn; mutes on crash'
   const running = propellerSound('piston', 0.3, 26, type.propVoice), plain = propellerSound('piston', 0.3, 26);
   assert.ok(Math.abs(running.toneGain - plain.toneGain * type.propVoice.level) < 1e-12);
   // Every other aircraft (no voice, or no stopBelow) keeps its idle prop sound exactly.
-  for (const other of Object.values(FLEET)) if (other.id !== id && ['piston', 'aeroprop', 'turboprop'].includes(other.engine)) {
+  for (const other of Object.values(FLEET)) if (other.id !== id && !other.noEngine && ['piston', 'aeroprop', 'turboprop'].includes(other.engine)) {
     const idleOther = propellerSound(other.engine, 0, 20, other.propVoice);
     assert.ok(idleOther.toneGain > 0 && idleOther.washGain > 0, other.id);
     if (!other.propVoice) assert.deepEqual(idleOther, propellerSound(other.engine, 0, 20, {}));

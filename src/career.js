@@ -16,7 +16,7 @@ export const formatMoney = v => `${CURRENCY} ${Math.round(v).toLocaleString('en'
 /** The hangar every career starts with, and what the rest of the fleet costs. */
 export const STARTER_FLEET = Object.freeze(['trainer', 'ultralight', 'gyro']);
 export const PRICES = Object.freeze({
-  trainer: 0, ultralight: 0, gyro: 0, motorglider: 7000, biplane: 9500, bush: 13000, canard: 16000, utility: 22000, pushpull: 24000,
+  trainer: 0, ultralight: 0, gyro: 0, motorglider: 7000, glider: 8500, biplane: 9500, bush: 13000, canard: 16000, utility: 22000, pushpull: 24000,
   aerobatic: 26000, twin: 28000, helicopter: 36000, racer: 48000, commuter: 60000, warbird: 64000, jettrainer: 70000, tiltrotor: 88000,
   jet: 104000, transport: 112000, cityliner: 128000, cargo: 152000, tandem: 168000, regional: 192000, airliner: 260000, fighter: 280000,
   interceptor: 340000, widebody: 400000,
