@@ -36,6 +36,7 @@ import { canopyShader, canopyAt } from './canopy.js';
 import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
+import { buildSkiResort, onPiste } from './ski.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -1062,8 +1063,8 @@ const ROAD_CELL = 20;
 let roadCells = null;
 const roadCell = (x, z) => Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL);
 // The railway counts as a road here, so farmsteads, hedgerows and groves keep off its track too.
-/** Whether (x, z) is in the Vérane or on its banks, where no tree stands. */
-export const inRiver = (x, z) => nearRiver(x, z) && (Math.abs(x - riverX(z)) < riverHalf(z) + 8 || groundHeight(x, z) < WATER_LEVEL);
+/** Whether (x, z) is in the Vérane or on its banks, or on one of Argent 2000's pistes or lift lines: where no tree stands. */
+export const inRiver = (x, z) => (nearRiver(x, z) && (Math.abs(x - riverX(z)) < riverHalf(z) + 8 || groundHeight(x, z) < WATER_LEVEL)) || onPiste(x, z);
 export const nearRoad = (x, z) => (roadCells ??= markRoads([...builtRoads().roads, ...RAIL_ROUTES.map(r => r.samples.map(p => [p.x, p.z]))])).has(roadCell(x, z));
 // The roads are laid out once: their bridges from the full centrelines, then each stopped at the water.
 let roadCache = null;
@@ -2439,6 +2440,8 @@ function classifyAt(x, z) {
   }
   lastCoverSlope = slope;
   // The Vérane: nothing grows in its water; reeds stand along its edges.
+  // Argent 2000's pistes and lift lines: snow, not grass.
+  if (onPiste(x, z)) return null;
   if (nearRiver(x, z)) {
     const d = Math.abs(x - riverX(z)) - riverHalf(z);
     if (d < 2 || y < WATER_LEVEL + 1.5) return null;
@@ -2566,6 +2569,8 @@ export function createWorld(scene, renderer, workers = null) {
   // Waterfalls off the valley's walls, streams across its floor, and Lac Vérane's jetties.
   // (The waterfalls are found a little at a time, after load: see update.)
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
+  // Argent 2000, the ski resort in the cirque behind Mont Argent (ski.js); its chairs go round in update.
+  const ski = buildSkiResort(); scene.add(ski);
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
@@ -2905,6 +2910,7 @@ export function createWorld(scene, renderer, workers = null) {
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
     falls.userData.update(1.5);
+    ski.userData.update(time);
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
