@@ -46,7 +46,7 @@ const DECK_REACH = 36000, DECK_MARCH = 30000;
 /** Where the deck's coverage noise is sampled (an offset into the tile), shared with the ground's deck shadows. */
 export const DECK_OFFSET = Object.freeze([.31, .5, .77]);
 /** The terrain height map the clouds stop at: texels a side. */
-export const GROUND_SIZE = 512;
+export const GROUND_SIZE = 1024;
 /** From inside a cloud, everything nearer than this (m) — the aircraft, the cockpit — stays in front of it. */
 const INSIDE_DEPTH = 150;
 /** The cloud's base sits this share of the sprite's width below the sprite's centre (where the rain shafts start, too). */
@@ -528,5 +528,7 @@ export function createVolumetricClouds(scene, clouds, { sunDirection, sunColor, 
     get insideCount() { return within.count; },
     /** True once the clouds know where the ground is. */
     get grounded() { return uniforms.cloudGroundFrame.value.w > 0; },
+    /** The terrain's height texture (half-float metres over `bounds`), once made: terrain-shadows.js marches it too. */
+    get groundTexture() { return uniforms.cloudGround.value; },
   };
 }

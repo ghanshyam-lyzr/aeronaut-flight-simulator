@@ -51,6 +51,7 @@ import { BIRDS, tileFlocks, birdPose } from './birds.js';
 import { cardTree, treeAtlasTexture, speciesShader } from './trees.js';
 import { createGroundCover } from './groundcover.js';
 import { createVolumetricClouds, synthesiseCloudGround, DECK_OFFSET } from './volumetric-clouds.js';
+import { createTerrainShadows, TERRAIN_SHADOW } from './terrain-shadows.js';
 import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
 import { createNightSky, MOON } from './night-sky.js';
 
@@ -1410,7 +1411,14 @@ uniform float cloudShadowStrength;
 // The weather's cloud deck (volumetric-clouds.js) shades the ground where its cells are, from the same noise.
 uniform sampler3D cloudDeckNoise;
 uniform vec4 cloudDeck; // middle height, coverage threshold, 1 / scale, 1 when it casts
+// The mountains' own shadows (terrain-shadows.js): 1 where the sun is seen, 0 behind a ridge.
+uniform sampler2D terrainShadowMap;
+uniform vec4 terrainShadowFrame; // world min x, min z, 1 / size, 1 when worked out
+float ridgeLight(vec3 p) {
+  return terrainShadowFrame.w > 0. ? texture2D(terrainShadowMap, (p.xz - terrainShadowFrame.xy) * terrainShadowFrame.z).r : 1.;
+}
 float cloudShade(vec3 p) {
+  float mountain = 1. - ${TERRAIN_SHADOW.strength} * (1. - ridgeLight(p));
   vec2 c = p.xz + cloudShadowSun.xz / max(cloudShadowSun.y, .1) * (cloudShadowFrame.w - p.y);
   float shade = texture2D(cloudShadowMap, (c - cloudShadowFrame.xy) * cloudShadowFrame.z).r;
   if (cloudDeck.w > 0. && p.y < cloudDeck.x) {
@@ -1418,7 +1426,7 @@ float cloudShade(vec3 p) {
     float cover = texture(cloudDeckNoise, vec3(d.x, 0., d.y) * cloudDeck.z + vec3(${DECK_OFFSET.join(', ')})).r;
     shade = max(shade, smoothstep(cloudDeck.y - .02, cloudDeck.y + .14, cover));
   }
-  return 1. - cloudShadowStrength * shade;
+  return (1. - cloudShadowStrength * shade) * mountain;
 }
 #endif
 `;
@@ -1432,6 +1440,8 @@ function shadeByClouds(material, uniforms, position) {
       #ifdef CLOUD_SHADOWS
         float cloudLight = cloudShade(${position});
         reflectedLight.directDiffuse *= cloudLight; reflectedLight.directSpecular *= cloudLight;
+        // In a mountain's shadow the sky's light is cooler and dimmer too: the sunlit half of the sky is hidden.
+        reflectedLight.indirectDiffuse *= mix(vec3(${TERRAIN_SHADOW.shade.join(', ')}), vec3(1.), ridgeLight(${position}));
       #endif`);
   };
   material.customProgramCacheKey = () => 'cloud-shadow:' + position;
@@ -2670,6 +2680,9 @@ export function createWorld(scene, renderer, workers = null) {
   const volumes = createVolumetricClouds(scene, clouds, { sunDirection, sunColor: sun.color, bounds: WORLD, worker: workers?.clouds, ground: () => synthesiseCloudGround(groundHeight, WORLD) });
   // The deck's cells shade the ground too; the shadow map keeps the single clouds the deck does not stand in for.
   Object.assign(cloudShadows, volumes.shadow);
+  // The mountains shade the valleys: worked out on the GPU from the clouds' height map, whenever the sun moves.
+  const terrainShadows = createTerrainShadows(renderer);
+  Object.assign(cloudShadows, terrainShadows.uniforms);
   const drawShadows = () => { if (quality !== 'low') shadowMap.draw(clouds.filter(cloud => !volumes.takesOver(cloud))); };
   const terrainMaterial = terrainMeshes[0].material;
   shadeByClouds(terrainMaterial, cloudShadows, 'vAlpinePosition');
@@ -2799,6 +2812,7 @@ export function createWorld(scene, renderer, workers = null) {
     // Rain falls only from the clouds this quality draws; Performance draws none.
     rain.setEnabled(value !== 'low');
     volumes.setQuality(value);
+    terrainShadows.setEnabled(value !== 'low');
     // Real reflections on Balanced and High; Performance keeps the sky-tinted water.
     reflection.setQuality(value);
     if (Boolean(lake.material.defines.WATER_REFLECTION) !== reflection.enabled) { if (reflection.enabled) lake.material.defines.WATER_REFLECTION = 1; else delete lake.material.defines.WATER_REFLECTION; lake.material.needsUpdate = true; }
@@ -2948,6 +2962,7 @@ export function createWorld(scene, renderer, workers = null) {
     }
     clouds.forEach((cloud, i) => { cloud.position.x = cloud.userData.baseX + Math.sin(time * .007 + i) * 85; });
     rain.update(time);
+    terrainShadows.update(sunDirection, volumes.groundTexture, WORLD);
     if (skyState) nightSky.update(skyState, time, renderer.getPixelRatio());
     // Seen from above the cloud bases, the rain hangs beneath the clouds: drawn first, so they cover its tops.
     rain.mesh.renderOrder = position && position.y > RAIN_UNDER_CLOUDS ? -3 : 1;
@@ -2975,6 +2990,6 @@ export function createWorld(scene, renderer, workers = null) {
   // In a browser the main menu opens first and draws none of this: it grows a little each
   // frame until finish() builds the rest before any flight. Elsewhere it is built now.
   if (!workers) grow(Infinity);
-  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
+  return { heightAt: surfaceHeight, update, finish, setWeather, setTime, getTime: () => skyState, setQuality, terrainShadows, reflectSky, fitShadow, landmarks, airport: airfield, airports: fields,
     bounds: WORLD, regions: REGIONS, regionAt, clouds };
 }
