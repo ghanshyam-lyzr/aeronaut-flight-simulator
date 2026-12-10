@@ -3,6 +3,7 @@ import { aircraftType } from './fleet.js';
 import { approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE } from './autopilot.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
 
 // The Vela J8 glass flight deck, seen from between the two seats: a primary flight display and navigation
@@ -216,6 +217,11 @@ export function createGlassCockpit(id = 'jet') {
   }
 
   // Canvas displays.
+  const pilotX = C + L.yokeX[0];
+  const pilot = addPilotHands(root, [
+    { parent: yokes[0].wheel, position: [-0.24, 0.2, 0.03], rotation: [-Math.PI / 2, 0, Math.PI / 2], elbow: [pilotX - 0.28, -1.1, -1.06], mirror: -1, name: 'pilot left hand' },
+    { parent: thrustLevers[0], position: [0, 0.2, 0.03], rotation: [-Math.PI / 2, 0, 0], elbow: [pilotX + 0.3, -1.15, -1.06], name: 'pilot right hand' },
+  ], { skin: '#d4a57c', sleeve: '#f2f2f0' });
   const faces = {}, map = new MovingMap();
   const screens = {
     pfd: { width: D.width, height: D.height, x: D.x[0], y: D.y, pixels: [512, 400] },
@@ -243,7 +249,7 @@ export function createGlassCockpit(id = 'jet') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [-1.3, -0.5, 0.5, 1.3].map(x => [C + x, P.y + 0.04, P.z + 0.12]) });
-  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(glassReadout(state, extras, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(glassReadout(state, extras, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -507,7 +513,7 @@ export function createGlassCockpit(id = 'jet') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = glassReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

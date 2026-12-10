@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 
 // The Laret H4's bubble cabin from the pilot's seat: a narrow centre console of round instruments (airspeed, attitude,
 // altimeter, dual tachometer, torque, vertical speed) and an engine strip drawn to a canvas from the flight state,
@@ -129,6 +130,10 @@ export function createLaretCockpit(id = 'helicopter') {
     part(new THREE.BoxGeometry(0.1, 0.16, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pedals.push(pedal);
   }
 
+  const pilot = addPilotHands(root, [
+    { parent: cyclic, position: [0, 0.7, 0.02], rotation: [-Math.PI / 2, 0, 0], elbow: [C + 0.3, -1.4, -1.06], name: 'pilot right hand' },
+    { parent: collective, position: [0, 0.03, -0.5], rotation: [0, -Math.PI / 2, 0], elbow: [C - 0.55, -1.45, -1.06], mirror: -1, name: 'pilot left hand' },
+  ], { skin: '#d4a57c', sleeve: '#2f3e4a' });
   const faces = {};
   const screens = {
     console: { width: 0.9, height: 0.7, x: 0, y: -0.39, pixels: [720, 560] },
@@ -148,7 +153,7 @@ export function createLaretCockpit(id = 'helicopter') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[C - 0.38, P.y + 0.03, P.z + 0.08], [C + 0.38, P.y + 0.03, P.z + 0.08]] });
-  root.userData.update = (state, inputs, extras) => { pose(laretReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(laretReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -278,7 +283,7 @@ export function createLaretCockpit(id = 'helicopter') {
   const draw = { console: drawConsole, roof: drawRoof };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = laretReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

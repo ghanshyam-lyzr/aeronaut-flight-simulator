@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
@@ -112,7 +113,7 @@ export function createTrainerCockpit(id = 'trainer') {
   } else {
     for (const side of [-1, 1]) {
       tube([[C + side * 1.58, -1.3, -1.45], [C + side * 1.5, -0.3, -1.85], [C + side * 1.36, 0.7, -2.15], [C + side * 1.22, 1.42, -2.3]], 0.05, cabin, root, 'door post');
-      tube([[C + side * 1.6, -0.95, -1.4], [C + side * 1.62, -0.98, -1.2], [C + side * 1.64, -1.02, -1.02]], 0.045, cabin, root, 'window sill');
+      tube([[C + side * 1.6, -0.95, -1.4], [C + side * 1.62, -0.98, -1.2], [C + side * 1.64, -1.02, -1.06]], 0.045, cabin, root, 'window sill');
       if (style === 'highwing') tube([[C + side * 1.66, -0.9, -1.35], [C + side * 2.3, 0.1, -1.2], [C + side * 3.1, 1.3, -1.06]], 0.035, trim, root, 'wing strut');
       const visor = part(new THREE.BoxGeometry(0.62, 0.02, 0.22), leather, root, 'sun visor'); visor.position.set(C + side * 0.72, 1.36, -2.12); visor.rotation.x = 0.25;
     }
@@ -201,6 +202,11 @@ export function createTrainerCockpit(id = 'trainer') {
   }
 
   // Canvas faces: pilot's six-pack, engine cluster with annunciators, the avionics stack and the compass card.
+  // The pilot: left hand on the yoke's left horn, right hand on the throttle, forearms from below the view.
+  const pilot = addPilotHands(root, [
+    { parent: wheel, position: [-0.2, 0.2, 0.03], rotation: [-Math.PI / 2, 0, Math.PI / 2], elbow: [C - 1.0, -1.05, -1.06], mirror: -1, name: 'pilot left hand' },
+    { parent: throttles[0], position: [0, 0, 0.21], rotation: [0, Math.PI, 0], elbow: [C - 0.45, -1.1, -1.06], name: 'pilot right hand' },
+  ], { skin: '#d4a57c', sleeve: '#e9ecef' });
   const faces = {}, map = new MovingMap({ samples: 40 });
   const screens = {
     sixpack: { width: tile * 3, height: tile * 2, x: -0.74, y: -0.42, pixels: [768, 512] },
@@ -233,7 +239,7 @@ export function createTrainerCockpit(id = 'trainer') {
   }
   // Night: post lights along the glareshield flood the panel and the gauges dim to a backlit glow.
   const lighting = addCockpitLighting(root, { posts: [-1.05, -0.3, 0.45, 1.15].map(x => [C + x, P.y + 0.035, P.z + 0.1]) });
-  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -498,7 +504,7 @@ export function createTrainerCockpit(id = 'trainer') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = trainerReadout(state, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     // Needles sweep continuously in flight, so cap repaints at ~15 Hz on the wall clock; while the flight clock
     // stands still (paused, a dialog open) any changed value repaints at once so the one frame drawn is right.

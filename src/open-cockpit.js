@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { aircraftType } from './fleet.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
+import { addPilotHands } from './pilot-hands.js';
 
 // The open-frame machines, the Sova U1 ultralight and the Ardea G2 autogyro, from the pilot's seat: an instrument
 // pod on a mast ahead with four round gauges drawn from the flight state (airspeed, altimeter, vertical speed and the
@@ -103,6 +104,10 @@ export function createOpenCockpit(id = 'ultralight') {
   const pedals = [];
   for (const side of [-1, 1]) { const pedal = new THREE.Group(); pedal.name = side < 0 ? 'left pedal' : 'right pedal'; pedal.position.set(side * 0.16, -1.55, -2.05); root.add(pedal); part(new THREE.BoxGeometry(0.09, 0.12, 0.02), black, pedal, 'pedal plate').rotation.x = -0.5; pedals.push(pedal); }
 
+  const pilot = addPilotHands(root, [
+    { parent: stick, position: [0, 0.62, 0.02], rotation: [-Math.PI / 2, 0, 0], elbow: [0.25, -1.45, -1.06], name: 'pilot right hand' },
+    { parent: throttle, position: [0, 0.17, 0.02], rotation: [-Math.PI / 2, 0, 0], elbow: [-0.4, -1.45, -1.06], mirror: -1, name: 'pilot left hand' },
+  ], { skin: '#d4a57c', sleeve: '#c94a2a' });
   const faces = {};
   const screens = { pod: { width: P.width, height: P.height, x: 0, y: 0, pixels: [600, 420] } };
   let lastDraw = -Infinity, lastFlightTime = null;
@@ -117,7 +122,7 @@ export function createOpenCockpit(id = 'ultralight') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[-0.28, P.y + 0.24, P.z + 0.02], [0.28, P.y + 0.24, P.z + 0.02]] });
-  root.userData.update = (state, inputs, extras) => { pose(openReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(openReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -186,7 +191,7 @@ export function createOpenCockpit(id = 'ultralight') {
   const draw = { pod: drawPod };
   root.userData.update = (state, inputs, extras, force = false) => {
     const v = openReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;
