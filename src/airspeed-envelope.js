@@ -26,6 +26,7 @@ export const UPPER_LIMITS = Object.freeze({
   cargo: { caution: 260, overspeed: 265 },
   motorglider: { caution: 85, overspeed: 105 },  // the long wing gains speed fast in any dive
   glider: { caution: 100, overspeed: 120 },
+  amphibian: { caution: 156, overspeed: 165 },  // the floats cap a full-power dive near 170 kt
   ultralight: { caution: 82, overspeed: 86 },   // level ~77 kt, full-power dive ceiling ~92 kt
   gyro: { caution: 93, overspeed: 98 },
   warbird: { caution: 320, overspeed: 340 },

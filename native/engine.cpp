@@ -298,7 +298,9 @@ class Flight {
     double surface=ground(pos.x,pos.z)+f.groundClearance;
     if(pos.y<=surface) {
       pos.y=surface; record();
-      bool gentle=raw(pos.x,pos.z)>10.2 && s.gearDown && abs(s.verticalSpeed)<f.maxTouchdownSink && s.speed<f.maxTouchdownSpeed && abs(s.bank)<0.3;
+      // Land takes the wheels; water only takes an amphibian's hull, with its wheels up (matching src/flight.js).
+      bool water=raw(pos.x,pos.z)<=10.2;
+      bool gentle=(water ? f.amphibian>0 && !s.gearDown : s.gearDown) && abs(s.verticalSpeed)<f.maxTouchdownSink && s.speed<f.maxTouchdownSpeed && abs(s.bank)<0.3;
       if(gentle) { s.grounded=1; if(w.x||w.z) s.speed=max(0.,s.speed+along(w)); s.gForce=1; s.stalled=0; }
       else { s.crashed=1; impact.reason=s.gearDown ? 1 : 2; s.speed=0; }
       s.verticalSpeed=0; s.autopilot=0;

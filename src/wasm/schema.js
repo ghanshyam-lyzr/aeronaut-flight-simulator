@@ -30,6 +30,7 @@ export const PARAMS = [
   'flapStallGain', 'idleSink', 'groundThrust', 'groundRate', 'rotateSpeed', 'maxTouchdownSink',
   'maxTouchdownSpeed', 'groundClearance', 'brakeDeceleration', 'levelRate', 'hoverCollective',
   'collectiveResponse', 'rotorSpinUp', 'rotorSpinDown', 'footprintX', 'footprintZ', 'groundTurnRate', 'wingspan', 'weathervane', 'propTorque', 'translationalLift',
+  'amphibian',
 ];
 export const CONTROLS = ['pitch', 'roll', 'yaw', 'throttle', 'brake', 'trim'];
 export const WIND = ['time', 'direction', 'speed', 'gust', 'veer', 'seed', 'blending', 'fromX', 'fromZ', 'start'];

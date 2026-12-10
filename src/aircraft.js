@@ -32,6 +32,7 @@ import { createMerlaD4 } from './merla-d4.js';
 import { createSarineC24 } from './sarine-c24.js';
 import { createSylphS15 } from './sylph-s15.js';
 import { createVelaroZ12 } from './velaro-z12.js';
+import { createOndineA6 } from './ondine-a6.js';
 import { createOrsinoR70 } from './orsino-r70.js';
 import { createAvenW280 } from './aven-w280.js';
 import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
@@ -56,6 +57,7 @@ export function createAircraft(type = 'jet') {
   if (type === 'commuter') return createSarineC24();
   if (type === 'glider') return createSylphS15();
   if (type === 'airship') return createVelaroZ12();
+  if (type === 'amphibian') return createOndineA6();
   if (type === 'regional') return createOrsinoR70();
   if (type === 'widebody') return createAvenW280();
   if (type === 'tiltrotor') return createTiltrotor();
@@ -485,7 +487,7 @@ function createVela() {
 }
 
 /** Which modelled deck each type flies from. */
-export const DIAL_DECK_TYPES = Object.freeze(['trainer', 'bush', 'utility', 'twin', 'pushpull', 'canard', 'racer', 'motorglider', 'glider', 'warbird', 'aerobatic', 'jettrainer', 'biplane']);
+export const DIAL_DECK_TYPES = Object.freeze(['trainer', 'bush', 'utility', 'twin', 'pushpull', 'canard', 'racer', 'motorglider', 'glider', 'amphibian', 'warbird', 'aerobatic', 'jettrainer', 'biplane']);
 export const GLASS_DECK_TYPES = Object.freeze(['jet', 'airliner', 'commuter', 'regional', 'widebody', 'cityliner', 'cargo']);
 export const ROTORCRAFT_DECK_TYPES = Object.freeze(['helicopter', 'tandem', 'transport', 'tiltrotor']);
 // Camera-local cockpit. Attach to the active camera and feed userData.update the current flight state.
