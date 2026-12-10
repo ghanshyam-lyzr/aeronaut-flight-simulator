@@ -127,30 +127,24 @@ test('open-frame model has ground contact, moving surfaces and pusher, protected
   const released = new Set(); resources.forEach(r => r.addEventListener('dispose', () => released.add(r))); a.dispose(); assert.equal(released.size, resources.size);
 });
 
-test('Sova cockpit fits desktop, laptop and phone gaps and releases its canvas textures', t => {
+test('Sova cockpit is the open-frame pod deck: four gauges, a stick, throttle and pedals that move, beyond the near plane, disposing cleanly', t => {
   const original = globalThis.document, calls = [];
-  const ctx = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]), set: () => true });
+  const ctx = new Proxy({}, { get: (_, name) => name.startsWith('create') ? () => ({ addColorStop() {} }) : (...args) => calls.push([name, ...args]), set: () => true });
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   t.after(() => { if (original === undefined) delete globalThis.document; else globalThis.document = original; });
-  const deck = createCockpit(id), { wide, compact } = deck.userData.panels;
-  const labels = () => calls.filter(([name]) => name === 'fillText').map(([, value]) => value);
-  const s = { speed: 30, airspeed: 26, position: { y: 1000 }, verticalSpeed: -2, spool: 0.4, throttle: 0.9, autopilot: true };
-  const before = structuredClone(s); deck.userData.update(s); assert.deepEqual(s, before);
-  for (const value of ['Sova U1', '51', '3281', '-394', '40', 'Flight assist', 'Fixed gear · No flaps']) assert.ok(labels().includes(value), value);
-  const version = wide.texture.version; calls.length = 0; deck.userData.update(s); assert.equal(calls.length, 0); assert.equal(wide.texture.version, version);
-  for (const [width, height, top, layout, gap] of [
-    [1600, 900, 70, 'wide', [330, 530, 1270, 735]], [1280, 800, 70, 'wide', [260, 440, 1010, 646]], [390, 844, 58, 'compact', [14, 358, 340, 458]],
-  ]) {
-    deck.userData.fit(width / (height - top)); deck.updateMatrixWorld(true);
-    assert.deepEqual(Object.entries(deck.userData.panels).filter(([, p]) => p.group.visible).map(([name]) => name), [layout]);
-    const box = new Box3().setFromObject(deck.userData.panels[layout].group), focal = (height - top) / 2 / Math.tan(67 * Math.PI / 360), depth = -box.max.z;
-    const rect = [width / 2 + box.min.x / depth * focal, top + (height - top) / 2 - box.max.y / depth * focal,
-      width / 2 + box.max.x / depth * focal, top + (height - top) / 2 - box.min.y / depth * focal];
-    assert.ok(rect[0] >= gap[0] && rect[1] >= gap[1] && rect[2] <= gap[2] && rect[3] <= gap[3], `${width}: ${rect} outside ${gap}`);
-    deck.traverse(o => { if (o.isMesh) { assert.equal(o.frustumCulled, false); assert.ok(new Box3().setFromObject(o).max.z < -1); } });
+  const deck = createCockpit(id); assert.match(deck.name, /Sova U1/);
+  const labels = () => calls.filter(([name]) => name === 'fillText').map(([, value]) => String(value));
+  const s = { speed: 30, airspeed: 26, position: { y: 1000 }, verticalSpeed: -2, spool: 0.4, throttle: 0.9, autopilot: true, flightTime: 1 };
+  const before = structuredClone(s); deck.userData.update(s, { pitch: -1, roll: 1, yaw: 1 }, {}); assert.deepEqual(s, before);
+  for (const value of ['AIRSPEED', 'ALTITUDE', 'VERT SPEED', 'RPM', 'ASSIST']) assert.ok(labels().includes(value), value);
+  let stick = null, throttle = null, pedals = [], pod = null; deck.traverse(o => { if (o.name === 'stick') stick = o; if (o.name === 'throttle') throttle = o; if (/pedal$/.test(o.name)) pedals.push(o); if (o.name === 'pod screen') pod = o; });
+  assert.ok(stick.rotation.x < -0.2 && stick.rotation.z < -0.2, 'the stick leans forward and right'); assert.ok(throttle.position.z < -1.3, 'the throttle sits forward at 90%'); assert.equal(pedals.length, 2); assert.ok(pod);
+  calls.length = 0; deck.userData.update(s, { pitch: -1, roll: 1, yaw: 1 }, {}); assert.equal(calls.length, 0, 'unchanged values repaint nothing');
+  for (const aspect of [1600 / 830, 1280 / 730, 390 / 786]) {
+    deck.userData.fit(aspect); deck.updateMatrixWorld(true);
+    deck.traverse(o => { if (o.isMesh) { assert.equal(o.frustumCulled, false); assert.ok(new Box3().setFromObject(o).max.z < -1, `${aspect} ${o.name}`); } });
   }
-  assert.ok(labels().includes('40')); assert.ok(compact.texture.version > 0);
-  calls.length = 0; deck.userData.update({ crashed: true }); assert.ok(labels().includes('Crashed')); assert.ok(labels().includes('—'));
+  calls.length = 0; deck.userData.update({ crashed: true, flightTime: 2 }, {}, {}, true); assert.ok(labels().includes('CRASHED'));
   const resources = new Set(); deck.traverse(o => { if (o.isMesh) { resources.add(o.geometry); resources.add(o.material); if (o.material.map) resources.add(o.material.map); } });
   const released = new Set(); resources.forEach(r => r.addEventListener('dispose', () => released.add(r))); disposeObject(deck); assert.equal(released.size, resources.size);
 });
