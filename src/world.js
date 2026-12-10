@@ -48,10 +48,11 @@ import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
 import { meadowShader, meadowBloom } from './meadows.js';
-import { buildRiver, buildJetties } from './rivers.js';
+import { buildRiver, buildJetties, drawnHeight } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
 import { buildSkiResort, onPiste } from './ski.js';
 import { buildAlpineLife } from './alpine-life.js';
+import { carGeometry, vanGeometry, busGeometry, lorryGeometry, tractorGeometry, TRACTORS, tractorCell, tractorPose } from './vehicles.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -2232,7 +2233,7 @@ export function trafficRuns() {
 // SMALLEST_DRAWN radians long: half a pixel on a 1600 × 830 view with the 54°
 // camera. Beyond that a car (VEHICLE_LENGTH) is gone into the haze anyway, and
 // skipping it saves posing, uploading and drawing it every frame.
-export const SMALLEST_DRAWN = (54 * Math.PI / 180) / 830 / 2, VEHICLE_LENGTH = { car: 4.3, lorry: 9.8 }, BOAT_LENGTH = 10.8;
+export const SMALLEST_DRAWN = (54 * Math.PI / 180) / 830 / 2, VEHICLE_LENGTH = { car: 4.3, van: 5.2, bus: 12, lorry: 9.8, tractor: 6 }, BOAT_LENGTH = 10.8;
 /** Send the GPU only the instances drawn this frame, not the mesh's whole capacity. */
 function uploadDrawn(mesh) {
   for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
@@ -2252,25 +2253,62 @@ function runDistance(run, eye) {
   const b = run.bounds;
   return Math.hypot(eye.x - b.x, eye.y - b.y, eye.z - b.z) - b.r;
 }
+/**
+ * Tractors working the fields round the eye (vehicles.js), found a cell at a time and
+ * posed each frame on the ground: up and down their fields, a lane over at each headland.
+ */
+function buildTractors(scene) {
+  const T = TRACTORS, ground = (x, z) => Math.max(groundHeight(x, z), drawnHeight(x, z));
+  const m = new THREE.InstancedMesh(tractorGeometry(), new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .6, metalness: .1 }), 400);
+  m.count = 0; m.frustumCulled = false; m.name = 'tractors'; scene.add(m);
+  const cells = new Map(), dummy = new THREE.Object3D(), color = new THREE.Color();
+  let key = null, active = [];
+  function update(time, eye) {
+    if (!eye) return;
+    const ci = Math.floor(eye.x / T.cell), cj = Math.floor(eye.z / T.cell), now = ci * 100003 + cj, reach = Math.ceil(T.range / T.cell);
+    if (now !== key) {
+      key = now; active = [];
+      for (let j = cj - reach; j <= cj + reach; j++) for (let i = ci - reach; i <= ci + reach; i++) {
+        const k = i * 100003 + j;
+        if (!cells.has(k)) cells.set(k, tractorCell(i, j, groundHeight));
+        active.push(...cells.get(k));
+      }
+      if (cells.size > 4000) cells.clear();
+    }
+    let n = 0;
+    for (const t of active) {
+      if (n >= m.instanceMatrix.count) break;
+      const p = tractorPose(t, time);
+      if (Math.hypot(p.x - eye.x, p.z - eye.z) > T.range) continue;
+      // Green, red, blue or orange: the makes' colours.
+      dummy.position.set(p.x, ground(p.x, p.z), p.z); dummy.rotation.set(0, Math.PI / 2 - p.heading, 0); dummy.updateMatrix();
+      m.setMatrixAt(n, dummy.matrix); m.setColorAt(n++, color.set([0x2f7d32, 0xc0392b, 0x1f5fa8, 0xe67e22][Math.floor(t.look * 4)]));
+    }
+    m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+  return { update };
+}
+
 function buildTraffic(scene) {
-  // Noses along +z, wheels on the road.
-  const car = mergeGeometries([new THREE.BoxGeometry(1.8, .75, 4.3).translate(0, .62, 0), new THREE.BoxGeometry(1.6, .62, 2.2).translate(0, 1.3, -.25)].map(g => g.deleteAttribute('uv')));
-  const lorry = mergeGeometries([new THREE.BoxGeometry(2.4, 2.4, 2.2).translate(0, 1.55, 3.6), new THREE.BoxGeometry(2.5, 3.2, 7.6).translate(0, 2.05, -1.4)].map(g => g.deleteAttribute('uv')));
+  // Noses along +z, wheels on the road: cars, vans, postbuses and lorries with their glass, tyres and lamps (vehicles.js).
   const mesh = (geometry, capacity) => {
-    const m = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .45, metalness: .2 }), capacity);
+    const m = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .45, metalness: .2 }), capacity);
     m.count = 0; m.frustumCulled = false; m.name = 'traffic'; scene.add(m);
     return m;
   };
-  const meshes = { car: mesh(car, 1200), lorry: mesh(lorry, 300) }, lists = { car: [], lorry: [] }, color = new THREE.Color(), dummy = new THREE.Object3D();
-  const vehicleLights = createMovingLights(scene, 1500, LIT);
+  const meshes = { car: mesh(carGeometry(), 4000), van: mesh(vanGeometry(), 900), bus: mesh(busGeometry(), 300), lorry: mesh(lorryGeometry(), 800) };
+  const lists = { car: [], van: [], bus: [], lorry: [] }, color = new THREE.Color(), dummy = new THREE.Object3D();
+  const vehicleLights = createMovingLights(scene, 4000, LIT);
   const planning = planTrafficRuns();
   let runs = 0, planned = false;
   function add(v) {
-    const kind = v.lorry ? 'lorry' : 'car', list = lists[kind], m = meshes[kind], k = v.look;
+    const kind = v.kind ?? (v.lorry ? 'lorry' : 'car'), list = lists[kind], m = meshes[kind], k = v.look;
     if (list.length >= m.instanceMatrix.count) return;
-    // Cars in white, silver, black, red, blue or the odd yellow; lorries with white, red or blue boxes. Each keeps its
-    // colour, set again wherever it is packed among the vehicles drawn.
-    if (v.lorry) color.setHSL(k < .55 ? 0 : k < .78 ? .99 : .6, k < .55 ? 0 : k < .78 ? .65 : .55, k < .55 ? .88 : k < .78 ? .38 : .35);
+    // Cars in white, silver, black, red, blue or the odd yellow; vans white or silver; the postbuses yellow; lorries with
+    // white, red or blue boxes. Each keeps its colour, set again wherever it is packed among the vehicles drawn.
+    if (kind === 'bus') color.setRGB(.95, .72, .08);
+    else if (kind === 'van') color.setHSL(.6, .03, k < .6 ? .9 : .6);
+    else if (v.lorry) color.setHSL(k < .55 ? 0 : k < .78 ? .99 : .6, k < .55 ? 0 : k < .78 ? .65 : .55, k < .55 ? .88 : k < .78 ? .38 : .35);
     else if (k < .28) color.setHSL(0, 0, .85); else if (k < .5) color.setHSL(.6, .04, .55); else if (k < .66) color.setHSL(0, 0, .07);
     else if (k < .8) color.setHSL(.99, .7, .35); else if (k < .94) color.setHSL(.61, .6, .3); else color.setHSL(.13, .8, .5);
     v.color = color.clone();
@@ -2286,7 +2324,7 @@ function buildTraffic(scene) {
         for (const run of step.value) runVehicles(run, runs++).forEach(add);
       }
     }
-    for (const kind of ['car', 'lorry']) {
+    for (const kind of ['car', 'van', 'bus', 'lorry']) {
       const m = meshes[kind], range = VEHICLE_LENGTH[kind] / SMALLEST_DRAWN;
       let n = 0;
       for (const v of lists[kind]) {
@@ -2302,7 +2340,7 @@ function buildTraffic(scene) {
     // and red along the roads seen from the air (night-lights.js).
     if (LIT.value > .01 && eye) {
       let n = 0;
-      for (const kind of ['car', 'lorry']) for (const v of lists[kind]) {
+      for (const kind of ['car', 'van', 'bus', 'lorry']) for (const v of lists[kind]) {
         if (runDistance(v.run, eye) > VEHICLE_LIGHTS.range) continue;
         const { x, y, z, heading } = vehiclePose(v, time);
         vehicleLights.write(n++, x, y, z, heading);
@@ -2728,7 +2766,7 @@ export function createWorld(scene, renderer, workers = null) {
     if (wantTextures && !surfaces) texturedGround(terrainMeshes[0].material, true);
   };
   let compiled = false;
-  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
+  const clouds = withSeeds(CLOUD_SEEDS, () => buildClouds(scene)), rain = createRainShafts(scene, clouds), boats = buildBoats(scene), fleet = buildFleet(scene), traffic = buildTraffic(scene), tractors = buildTractors(scene), turbines = buildWindFarms(scene), grazing = buildHerds(scene), birds = buildBirds(scene);
   const cover = createGroundCover(scene, classifyGround, { bushGeometry: forest.geometries.broadleaf, bushMaterial: forest.material });
   const shadowMap = cloudShadowMap(), cloudShadows = {
     cloudShadowMap: { value: shadowMap.texture },
@@ -3076,6 +3114,7 @@ export function createWorld(scene, renderer, workers = null) {
     boats.forEach((boat, i) => { boat.rotation.z = Math.sin(time * .72 + i) * .018; boat.position.y = 11 + Math.sin(time * .9 + i) * .12; });
     fleet.update(time, 2, position);
     traffic.update(time, 1.5, position);
+    tractors.update(time, position);
     falls.userData.update(1.5);
     // The lifts' chairs are posed only within 4 km of the resort's extent; further off a chair is under half a pixel.
     // (Measured once the first update has put every chair on its cable.)
