@@ -218,18 +218,25 @@ function industryBlock(x0, x1, z0, z1, k, place) {
 // The old town: lanes in jittered rings about the cathedral square and radial
 // lanes out from it, every lane lined both sides with narrow houses standing
 // shoulder to shoulder. A house keeps off the square and off every other lane.
-function oldTown(place, streets) {
-  const o = CITY.oldTown, lanes = [];
+/**
+ * An old town of ring lanes and radial lanes about a square, lined shoulder to
+ * shoulder with narrow houses: `spec` is { x, z, radius, rings, lanes, lane,
+ * seed }, `onSquare(x, z, margin)` names its square, `dry` the lowest ground
+ * a lane may run on, and `place(house, limit)` builds a house (city.js's rules
+ * for Calmeterre, aurin.js's for Aurin).
+ */
+export function oldTownPlan(spec, place, streets, onSquare = () => false, dry = 30) {
+  const o = spec, seed = spec.seed ?? 0, lanes = [];
   o.rings.forEach((r, n) => {
     const count = 18 + n * 6, pts = [];
     for (let i = 0; i <= count; i++) {
-      const a = i / count * Math.PI * 2, rr = r * (1 + (hash(n * 31 + (i % count), 77) - .5) * .12);
+      const a = i / count * Math.PI * 2, rr = r * (1 + (hash(n * 31 + (i % count) + seed, 77) - .5) * .12);
       pts.push([o.x + Math.cos(a) * rr, o.z + Math.sin(a) * rr]);
     }
     lanes.push(resample(pts, 8));
   });
   for (let n = 0; n < o.lanes; n++) {
-    const a = n / o.lanes * Math.PI * 2 + (hash(n, 5) - .5) * .5, bend = (hash(n, 6) - .5) * .5, pts = [];
+    const a = n / o.lanes * Math.PI * 2 + (hash(n + seed, 5) - .5) * .5, bend = (hash(n + seed, 6) - .5) * .5, pts = [];
     for (let r = 40; r <= o.radius + 20; r += 8) { const aa = a + bend * (r / o.radius) ** 2; pts.push([o.x + Math.cos(aa) * r, o.z + Math.sin(aa) * r]); }
     lanes.push(pts);
   }
@@ -248,7 +255,7 @@ function oldTown(place, streets) {
   };
   const occupy = (x, z, r, n) => { const key = tcell(x, z); if (!taken.has(key)) taken.set(key, []); taken.get(key).push({ x, z, r, n }); };
   lanes.forEach((pts, n) => {
-    streets.push({ points: pts.filter(([x, z]) => groundHeight(x, z) >= 30 && !onCathedralSquare(x, z, -6)), width: o.lane, kind: 'lane' });
+    streets.push({ points: pts.filter(([x, z]) => groundHeight(x, z) >= dry && !onSquare(x, z, -6)), width: o.lane, kind: 'lane' });
     // A ring closes on itself: its last houses stop short of its first.
     const total = pts.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
     const closed = Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) < 1, end = closed ? total - 12 : total;
@@ -259,12 +266,12 @@ function oldTown(place, streets) {
       travelled += l;
       while (travelled >= next && next < end) {
         const t = 1 - (travelled - next) / l, x = ax + (bx - ax) * t, z = az + (bz - az) * t, ux = (bx - ax) / l, uz = (bz - az) / l;
-        const q = c => hash(n * 977 + Math.round(next) * 7 + c, c * 31 + 11), front = 7 + q(1) * 4, depth = 9 + q(2) * 4;
+        const q = c => hash(n * 977 + Math.round(next) * 7 + c + seed, c * 31 + 11), front = 7 + q(1) * 4, depth = 9 + q(2) * 4;
         for (const side of [-1, 1]) {
           const hx = x - uz * side * (o.lane / 2 + 1.5 + depth / 2), hz = z + ux * side * (o.lane / 2 + 1.5 + depth / 2), r = Math.max(depth, front) * .5 + .3;
           // On the inside of a bend the row closes up: a house too near the one before it is left out.
           const prev = last[side], crowded = prev && Math.hypot(prev.x - hx, prev.z - hz) < (prev.d + front) / 2 + .5;
-          if (crowded || q(3 + side) < .1 || onCathedralSquare(hx, hz, depth / 2 + 2) || !offLanes(hx, hz, n, depth / 2 + o.lane / 2 + 2) || !free(hx, hz, r, n)) continue;
+          if (crowded || q(3 + side) < .1 || onSquare(hx, hz, depth / 2 + 2) || !offLanes(hx, hz, n, depth / 2 + o.lane / 2 + 2) || !free(hx, hz, r, n)) continue;
           const floors = 3 + (q(6 + side) < .35 ? 1 : 0);
           if (place({ x: hx, z: hz, w: depth, d: front - .4, angle: Math.atan2(ux, uz), h: floors * 3 + .6, kind: 'old', roof: 'gable', floors, bay: 2.8, look: q(8 + side) }, 3)) { occupy(hx, hz, r, n); last[side] = { x: hx, z: hz, d: front }; }
         }
@@ -387,7 +394,7 @@ export function cityPlan(blocked = () => false) {
     const points = resample([[ax(i), sz(j)], [ax(i + 1), sz(j)]], 16);
     if (dry(points)) streets.push({ points, width: W.street, kind: 'street' });
   }
-  oldTown(place, streets);
+  oldTownPlan(CITY.oldTown, place, streets, onCathedralSquare);
   // The promenade's lanes and trees, and the bridge's ramps, join the streets; a
   // ramp runs on along the ground to the nearest street where its junction was not built.
   const promenade = promenadePlan();

@@ -337,7 +337,7 @@ function tops(list, geometry, material, name, fit, tint, repeats = null) {
 }
 
 /** Paved ribbons along `streets`, `extra` metres wider than each street, `lift` metres over the ground (a point's own height, [x, z, y], wins). */
-function ribbons(streets, lift, extra = 0) {
+export function ribbons(streets, lift, extra = 0) {
   const positions = [], indices = [];
   for (const { points, width } of streets) {
     const half = width / 2 + extra;
