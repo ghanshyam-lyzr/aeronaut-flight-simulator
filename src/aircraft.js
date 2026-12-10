@@ -11,6 +11,7 @@ import { createCargo, createCargoCockpit } from './cargo.js';
 import { createFighter } from './fighter.js';
 import { createHelicopter } from './helicopter.js';
 import { createLaretCockpit } from './laret-cockpit.js';
+import { createFighterCockpit } from './fighter-cockpit.js';
 import { aircraftType } from './fleet.js';
 import { createCanard, createCanardCockpit } from './canard.js';
 import { createTransport, createTransportCockpit } from './transport.js';
@@ -18,7 +19,7 @@ import { createMotorglider, createMotorgliderCockpit } from './motorglider.js';
 import { createRacer, createRacerCockpit } from './racer.js';
 import { createPushpull, createPushpullCockpit } from './pushpull.js';
 import { createTandem, createTandemCockpit } from './tandem.js';
-import { createInterceptor, createInterceptorCockpit } from './interceptor.js';
+import { createInterceptor } from './interceptor.js';
 import { createGlassCockpit } from './glass-cockpit.js';
 import { createTrainerCockpit } from './trainer-cockpit.js';
 import { createUltralight, createUltralightCockpit } from './ultralight.js';
@@ -496,188 +497,10 @@ export function createCockpit(type = 'jet') {
   // the bubble-cabin deck for rotorcraft. Open-frame machines and the fighters keep their own.
   if (type === 'ultralight') return createUltralightCockpit();
   if (type === 'gyro') return createGyroCockpit();
-  if (type === 'interceptor') return createInterceptorCockpit();
+  if (type === 'fighter' || type === 'interceptor') return createFighterCockpit(type);
   if (type === 'airship') return createTiltrotorCockpit(type);
   if (DIAL_DECK_TYPES.includes(type)) return createTrainerCockpit(type);
   if (ROTORCRAFT_DECK_TYPES.includes(type)) return createLaretCockpit(type);
   if (GLASS_DECK_TYPES.includes(type)) return createGlassCockpit(type);
-  if (type !== 'fighter') return createGlassCockpit('jet');
-  const fighter = type === 'fighter', airliner = type === 'airliner';
-  const info = aircraftType(type);
-  const cockpit = new THREE.Group();
-  cockpit.name = `${info.name} — cockpit`;
-  const charcoal = new THREE.MeshStandardMaterial({ color: '#162126', roughness: 0.72, metalness: 0.13 });
-  const trim = new THREE.MeshStandardMaterial({ color: '#354249', roughness: 0.34, metalness: 0.65 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#202b2e', roughness: 0.95, metalness: 0 });
-  const rubber = new THREE.MeshStandardMaterial({ color: '#0b1114', roughness: 0.85 });
-  function part(geometry, material, parent = cockpit) {
-    const object = new THREE.Mesh(geometry, material);
-    object.frustumCulled = false;
-    parent.add(object);
-    return object;
-  }
-  function tube(points, radius, material) {
-    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-    return part(new THREE.TubeGeometry(curve, 32, radius, 12, false), material);
-  }
-  // Swept pillars stay at the sides. The horizon has a clear, uninterrupted opening.
-  // The fighter's bubble canopy has no pillars: one bow arch ahead of the pilot and low sills.
-  if (fighter) {
-    tube([[-2.3, -1.0, -1.75], [-2.05, 0.4, -2.05], [-1.3, 1.45, -2.25], [0, 1.85, -2.35], [1.3, 1.45, -2.25], [2.05, 0.4, -2.05], [2.3, -1.0, -1.75]], 0.03, charcoal);
-    for (const side of [-1, 1]) tube([[side * 1.52, -0.86, -1.95], [side * 1.6, -0.84, -0.9], [side * 1.62, -0.86, 0.2]], 0.05, charcoal);
-    // Head-up display combiner: a faint green-tinted glass above the glare shield.
-    const combiner = part(new THREE.PlaneGeometry(0.42, 0.2), new THREE.MeshBasicMaterial({ color: '#9fe3b0', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
-    combiner.position.set(0, -0.44, -1.9); combiner.rotation.x = -0.32;
-    const frame = part(new THREE.BoxGeometry(0.44, 0.012, 0.012), trim);
-    frame.position.set(0, -0.335, -1.935);
-  } else for (const side of [-1, 1]) {
-    tube([[side * 1.56, -1.15, -1.18], [side * 1.34, -0.36, -1.55], [side * 1.12, 0.58, -1.94], [side * 0.91, 1.28, -2.06]], 0.048, charcoal);
-    tube([[side * 1.53, -1.12, -1.18], [side * 1.31, -0.34, -1.55], [side * 1.09, 0.59, -1.94], [side * 0.88, 1.28, -2.06]], 0.008, trim);
-    tube([[side * 1.55, -0.83, -1.21], [side * 1.51, -0.71, -1.85], [side * 1.45, -0.67, -2.48]], 0.047, charcoal);
-  }
-  if (!fighter) tube([[-0.94, 1.27, -2.06], [-0.5, 1.38, -2.02], [0, 1.40, -2.01], [0.5, 1.38, -2.02], [0.94, 1.27, -2.06]], 0.055, charcoal);
-
-  if (airliner) {
-    // 737-style centre windshield post and paired control columns; keep everything beyond the 1 m near plane.
-    tube([[0.66, -0.78, -2.1], [0.53, 0.55, -2.25], [0.46, 1.6, -2.3]], 0.045, charcoal);
-    for (const x of [-0.35, 1.05]) {
-      tube([[x, -1.4, -1.3], [x, -0.95, -1.45], [x, -0.73, -1.55]], 0.035, trim);
-      tube([[x - 0.16, -0.64, -1.55], [x - 0.16, -0.78, -1.55], [x, -0.84, -1.55], [x + 0.16, -0.78, -1.55], [x + 0.16, -0.64, -1.55]], 0.03, rubber);
-    }
-  }
-  const dashboard = new THREE.Group();
-  dashboard.position.set(0, -0.91, -1.75);
-  dashboard.rotation.x = -0.17;
-  cockpit.add(dashboard);
-  const shape = new THREE.Shape();
-  shape.moveTo(-1.48, -0.34); shape.lineTo(-1.48, 0.12);
-  shape.quadraticCurveTo(-1.45, 0.30, -1.23, 0.33);
-  shape.quadraticCurveTo(0, 0.40, 1.23, 0.33);
-  shape.quadraticCurveTo(1.45, 0.30, 1.48, 0.12);
-  shape.lineTo(1.48, -0.34); shape.closePath();
-  const shellGeometry = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.035, bevelSegments: 4, curveSegments: 20 });
-  part(shellGeometry, charcoal, dashboard);
-  const hood = part(new THREE.BoxGeometry(3.03, 0.055, 0.40), leather, dashboard);
-  hood.position.set(0, 0.355, -0.03);
-  const stitching = tube([[-1.40, -0.515, -1.79], [-0.7, -0.49, -1.79], [0, -0.48, -1.79], [0.7, -0.49, -1.79], [1.4, -0.515, -1.79]], 0.004, trim);
-  stitching.name = 'glare-shield stitching';
-
-  if (typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = 2048; canvas.height = 440;
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
-    ctx.fillStyle = '#131d22'; ctx.fillRect(0, 0, W, H);
-    // Satin panel finish, with engraved labels and inset instrument bezels.
-    const finish = ctx.createLinearGradient(0, 0, 0, H);
-    finish.addColorStop(0, '#253136'); finish.addColorStop(0.2, '#1b272b'); finish.addColorStop(1, '#121d22');
-    ctx.fillStyle = finish; ctx.fillRect(0, 0, W, H);
-    function roundRect(x, y, w, h, radius, fill, stroke = null) {
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, radius);
-      ctx.fillStyle = fill; ctx.fill();
-      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
-    }
-    function text(label, x, y, size = 14, color = '#b8c6c6', align = 'center', font = 'Arial') {
-      ctx.font = `${size}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y);
-    }
-    function dial(x, y, radius, label, value, max, units) {
-      ctx.save(); ctx.translate(x, y);
-      const bezel = ctx.createRadialGradient(-radius * 0.3, -radius * 0.5, radius * 0.25, 0, 0, radius);
-      bezel.addColorStop(0, '#435052'); bezel.addColorStop(0.78, '#161f22'); bezel.addColorStop(0.87, '#4a575a'); bezel.addColorStop(1, '#0b1317');
-      ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fillStyle = bezel; ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2); ctx.fillStyle = '#0a1418'; ctx.fill();
-      ctx.strokeStyle = '#8de3c3'; ctx.lineWidth = radius * 0.024;
-      ctx.beginPath(); ctx.arc(0, 0, radius * 0.71, Math.PI * 0.88, Math.PI * 1.97); ctx.stroke();
-      for (let i = 0; i <= 40; i++) {
-        const a = Math.PI * 0.75 + i / 40 * Math.PI * 1.5;
-        const r1 = radius * (i % 5 === 0 ? 0.61 : 0.67), r2 = radius * 0.75;
-        ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
-        ctx.strokeStyle = i % 5 === 0 ? '#d4ded9' : '#79898b'; ctx.lineWidth = i % 5 === 0 ? 2 : 1; ctx.stroke();
-        if (i % 10 === 0) text(Math.round(i / 40 * max).toString(), Math.cos(a) * radius * 0.49, Math.sin(a) * radius * 0.49, radius * 0.13, '#d0dbd6');
-      }
-      text(label, 0, -radius * 0.24, radius * 0.11, '#8daba8');
-      text(units, 0, radius * 0.22, radius * 0.095, '#718b89');
-      const angle = Math.PI * 0.75 + value / max * Math.PI * 1.5;
-      ctx.save(); ctx.rotate(angle);
-      ctx.beginPath(); ctx.moveTo(-radius * 0.17, -3); ctx.lineTo(radius * 0.66, 0); ctx.lineTo(-radius * 0.17, 3); ctx.closePath(); ctx.fillStyle = '#e9dfb7'; ctx.fill(); ctx.restore();
-      ctx.beginPath(); ctx.arc(0, 0, radius * 0.065, 0, Math.PI * 2); ctx.fillStyle = '#b1bcb8'; ctx.fill();
-      ctx.restore();
-    }
-    dial(177, 226, 139, 'AIRSPEED', airliner ? 250 : fighter ? 330 : 210, fighter ? 600 : 400, 'KNOTS');
-    dial(482, 226, 139, 'ALTIMETER', 6800, 10000, 'FEET');
-    // Central glass avionics: attitude and a small navigation display.
-    roundRect(657, 54, 410, 336, 15, '#080e11', '#526165');
-    roundRect(674, 70, 376, 301, 4, '#0a1b21');
-    ctx.save(); ctx.beginPath(); ctx.rect(687, 112, 350, 224); ctx.clip();
-    ctx.fillStyle = '#234752'; ctx.fillRect(687, 112, 350, 112);
-    ctx.fillStyle = '#665b40'; ctx.fillRect(687, 224, 350, 112);
-    ctx.strokeStyle = '#e7dfba'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(687, 224); ctx.lineTo(1037, 224); ctx.stroke();
-    for (const offset of [-75, -50, -25, 25, 50, 75]) {
-      const half = Math.abs(offset) % 50 === 0 ? 42 : 25;
-      ctx.strokeStyle = '#b3d7c8'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(862 - half, 224 + offset); ctx.lineTo(862 + half, 224 + offset); ctx.stroke();
-      text(Math.abs(offset / 2.5).toString(), 862 - half - 17, 224 + offset, 11, '#d0e7da');
-    }
-    ctx.strokeStyle = '#f7d57d'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(799, 224); ctx.lineTo(840, 224); ctx.lineTo(850, 234); ctx.moveTo(925, 224); ctx.lineTo(884, 224); ctx.lineTo(874, 234); ctx.stroke();
-    ctx.strokeStyle = '#e3eee0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(862, 218, 83, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
-    ctx.restore();
-    text('HDG  062°', 862, 91, 18, '#b5ebbd', 'center', 'monospace');
-    text(airliner ? '250' : fighter ? '330' : '210', 716, 224, 24, '#d3f9d2', 'center', 'monospace');
-    text('6,800', 994, 224, 22, '#d3f9d2', 'center', 'monospace');
-    text('AP  ·  ALT', 862, 352, 15, '#a6ddb8', 'center', 'monospace');
-
-    roundRect(1090, 54, 408, 336, 15, '#080e11', '#526165');
-    roundRect(1107, 71, 374, 300, 4, '#0b211f');
-    ctx.save(); ctx.beginPath(); ctx.rect(1107, 71, 374, 300); ctx.clip();
-    ctx.strokeStyle = '#1f4a3c'; ctx.lineWidth = 1;
-    for (let x = 1115; x < 1490; x += 39) { ctx.beginPath(); ctx.moveTo(x, 95); ctx.lineTo(x, 352); ctx.stroke(); }
-    for (let y = 103; y < 370; y += 39) { ctx.beginPath(); ctx.moveTo(1107, y); ctx.lineTo(1481, y); ctx.stroke(); }
-    ctx.strokeStyle = '#416b48'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(1107, 314); ctx.bezierCurveTo(1190, 240, 1160, 145, 1275, 130); ctx.bezierCurveTo(1370, 115, 1360, 210, 1480, 190); ctx.stroke();
-    ctx.strokeStyle = '#a4db9d'; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(1294, 352); ctx.lineTo(1294, 102); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#e5f4cb'; ctx.beginPath(); ctx.moveTo(1294, 208); ctx.lineTo(1279, 240); ctx.lineTo(1294, 233); ctx.lineTo(1309, 240); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    text('NAV  062°  ·  GPS', 1294, 91, 17, '#ade5b4', 'center', 'monospace');
-    text('DEST  LOWI', 1130, 345, 13, '#86b79c', 'left', 'monospace');
-    text('18.4 NM', 1460, 345, 13, '#86b79c', 'right', 'monospace');
-    // Engine monitor and the right-hand analog vertical-speed instrument.
-    dial(1834, 226, 139, 'VERTICAL SPEED', 900, 4000, 'FT / MIN');
-    roundRect(1525, 92, 137, 278, 6, '#091717', '#4a5b5c');
-    text('N1', 1594, 111, 14, '#87a89a');
-    text(fighter ? 'ENG    AB' : 'L      R', 1594, 146, 12, '#a9d7b8', 'center', 'monospace');
-    for (let i = 0; i < 2; i++) {
-      const x = 1564 + i * 59;
-      roundRect(x - 13, 174, 26, 114, 2, '#1d3931');
-      if (fighter && i === 1) { text('OFF', x, 315, 17, '#86b79c', 'center', 'monospace'); continue; }
-      roundRect(x - 10, 203 + i * 2, 20, 82 - i * 2, 1, '#7cb99a');
-      text('72', x, 315, 19, '#b5e0bb', 'center', 'monospace');
-    }
-    text('% RPM', 1594, 346, 11, '#6c9182', 'center', 'monospace');
-    text(airliner ? 'BOEING' : fighter ? 'AROLLA' : 'VELA', 45, 27, 17, '#b7c6c5', 'left');
-    text(airliner ? '737-800  /  TWIN TURBOFAN' : fighter ? 'F7  /  SINGLE-SEAT FIGHTER' : 'J8  /  TWIN TURBOFAN', fighter ? 150 : 140, 27, 12, '#788f90', 'left');
-    text(info.registration, 2004, 27, 15, '#b6c8c6', 'right', 'monospace');
-    for (const x of [31, 635, 1510, 2017]) for (const y of [46, 403]) {
-      ctx.fillStyle = '#58676a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#101b20'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.lineTo(x + 2, y); ctx.stroke();
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
-    const instrumentMaterial = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
-    const screen = part(new THREE.PlaneGeometry(2.84, 0.61), instrumentMaterial, dashboard);
-    screen.position.set(0, 0.005, 0.174);
-  }
-  // A short center console and two knurled knobs add depth without covering the view.
-  const consoleBody = part(new THREE.BoxGeometry(0.46, 0.42, 0.58), charcoal);
-  consoleBody.position.set(0.45, -1.25, -1.28);
-  consoleBody.visible = !fighter;
-  for (const x of [-0.58, 0.58]) {
-    const knob = part(new THREE.CylinderGeometry(0.033, 0.033, 0.065, 20), rubber, dashboard);
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(x, -0.25, 0.21);
-    const cap = part(new THREE.CylinderGeometry(0.024, 0.024, 0.068, 20), trim, dashboard);
-    cap.rotation.x = Math.PI / 2; cap.position.copy(knob.position);
-  }
-  return cockpit;
+  return createGlassCockpit('jet');
 }
