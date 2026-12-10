@@ -4,7 +4,7 @@ import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition } from './fleet-models.js';
+import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition, speedbrakePosition } from './fleet-models.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
@@ -68,7 +68,7 @@ export function createOrsinoR70() {
     const chord = t => t < 0.3 ? mix(4.6, 2.9, t / 0.3) : mix(2.9, 1.2, (t - 0.3) / 0.7);
     const wing = { thick: 0.12, camber: 0.02, fowler: 0.7, side, section: t => ({ x: mix(0.9, half, t), y: ORSINO.wingY + t * 0.75, z: ORSINO.wingLE + t * ORSINO.sweep, chord: chord(t) }) };
     liftingSurface(wing, [['flap', 0.06, 0.6], ['aileron', 0.63, 0.94, side]], materials.paint, materials.paint, 0.74);
-    spoilers.push(kit.spoiler(wing, 0.14, 0.5, 0.52, 0.72, materials.paint, well));
+    spoilers.push(kit.spoiler(wing, 0.12, 0.58, 0.46, 0.73, materials.paint, well));
     kit.slat(wing, 0.08, 0.5, 0.08, materials.paint); kit.slat(wing, 0.52, 0.97, 0.08, materials.paint); // leading-edge slats
     const tip = wing.section(1);
     part(surfaceGeometry({ thick: 0.1, vertical: true, side, section: t => ({ x: half + 0.05 + t * 0.12, y: tip.y + 0.02 + t * 1.4, z: tip.z + 0.1 + t * 0.95, chord: mix(tip.chord * 0.95, 0.5, t) }) }, 0, 1, 0, 1, 6, 20), materials.accent);
@@ -137,7 +137,7 @@ export function createOrsinoR70() {
   addLiveryDecals(kit, group, { registration: type.registration, title: 'ORSINO', emblem: { color: '#1e2f57', ring: '#ef7b5c', letter: 'O' }, color: '#1e2f57', marks: [{ text: 'registration', z: 11.6, height: 0.6, angle: -0.1 }, { text: 'title', z: -6.5, height: 1.1, angle: 0.62 }, { text: 'emblem', fin: { x: 0.21, y: 3.1, z: 13.7, height: 1.5 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces, { slats: kit.slats });
-  let spoilerPosition = 0, reverserOpen = 0;
+  let spoilerPosition = 0, airbrake = 0, reverserOpen = 0;
   const drive = createPropDrive(engines.map(e => e.fan), { feather: false });
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
@@ -149,13 +149,15 @@ export function createOrsinoR70() {
       reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
       for (const { sleeve, travel } of engines) sleeve.position.z = reverserOpen * travel;
       spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
-      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
+      // The same panels serve as speedbrakes in flight: they show whichever stands higher.
+      airbrake = speedbrakePosition(airbrake, state, dt);
+      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -Math.max(spoilerPosition, airbrake) * SPOILER_ANGLE);
       animate(dt, state);
     },
     get gearPosition() { return gear.position; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get lights() { return rig.lights; },
-    get spoilers() { return spoilerPosition; },
+    get spoilers() { return Math.max(spoilerPosition, airbrake); },
     get reversers() { return reverserOpen; },
     get sit() { return 0; },
     get door() { return null; }, get canopy() { return null; }, get airstair() { return null; },

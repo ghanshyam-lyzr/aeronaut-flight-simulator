@@ -47,6 +47,12 @@ export function reverserPosition(position, state, spool, dt) {
   const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 20 ? 1 : 0;
   return position + clamp(target - position, -dt / 2, dt / 1.2);
 }
+/** In flight the speedbrake lever stands the spoiler panels up to half their travel (1.5 s out, 1.5 s in). */
+export const SPEEDBRAKE_SHARE = 0.5;
+export function speedbrakePosition(position, state, dt) {
+  const target = !state.grounded && !state.crashed ? (state.speedbrake ?? 0) * SPEEDBRAKE_SHARE : 0;
+  return position + clamp(target - position, -dt / 1.5, dt / 1.5);
+}
 export function groundSpoilerPosition(position, state, spool, dt) {
   const target = state.grounded && !state.crashed && spool < 0.35 && (state.speed ?? 0) > 3 ? 1 : 0;
   return position + clamp(target - position, -dt / 2, dt / 0.6);

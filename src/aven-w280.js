@@ -5,7 +5,7 @@ import { createAircraftPaint } from './aircraft-paint.js';
 import { disposeObject } from './helicopter.js';
 import { createLightRig } from './aircraft-lights.js';
 import { batchStaticMeshes } from './static-batch.js';
-import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition } from './fleet-models.js';
+import { SPOILER_ANGLE, groundSpoilerPosition, reverserPosition, speedbrakePosition } from './fleet-models.js';
 import { hdMaterials, createHdKit, createSurfaceAnimator, createRetractableGear, createPropDrive } from './hd-kit.js';
 import { addLiveryDecals } from './livery-decals.js';
 
@@ -69,7 +69,7 @@ export function createAvenW280() {
     const chord = t => t < 0.33 ? mix(10.5, 6.2, t / 0.33) : mix(6.2, 2.0, (t - 0.33) / 0.67);
     const wing = { thick: 0.11, camber: 0.02, fowler: 0.75, side, section: t => ({ x: mix(2.2, half, t), y: AVEN.wingY + t * 1.2 + t * t * 1.5, z: AVEN.wingLE + t * AVEN.sweep, chord: chord(t) }) };
     liftingSurface(wing, [['flap', 0.05, 0.56], ['aileron', 0.6, 0.92, side]], materials.paint, materials.paint, 0.76);
-    spoilers.push(kit.spoiler(wing, 0.1, 0.45, 0.56, 0.74, materials.paint, well));
+    spoilers.push(kit.spoiler(wing, 0.08, 0.5, 0.5, 0.75, materials.paint, well));
     kit.slat(wing, 0.06, 0.97, 0.07, materials.paint); // leading-edge slats
     const tip = wing.section(1);
     part(surfaceGeometry({ ...wing, section: t => ({ x: half + t * 1.6, y: tip.y + t * 0.3, z: tip.z + t * 1.6, chord: mix(tip.chord, 0.2, t) }) }, 0, 1, 0, 1, 6, 24), materials.accent);
@@ -135,7 +135,7 @@ export function createAvenW280() {
   addLiveryDecals(kit, group, { registration: type.registration, title: 'AVEN', emblem: { color: '#0e4b52', ring: '#e5b25c', letter: 'A' }, color: '#0e4b52', marks: [{ text: 'registration', z: 21.5, height: 0.9, angle: 0 }, { text: 'title', z: -13, height: 2.4, angle: 0.66 }, { text: 'emblem', fin: { x: 0.34, y: 7.1, z: 25.3, height: 2.6 } }] });
   batchStaticMeshes(group);
   const animate = createSurfaceAnimator(surfaces, { slats: kit.slats });
-  let spoilerPosition = 0, reverserOpen = 0;
+  let spoilerPosition = 0, airbrake = 0, reverserOpen = 0;
   const drive = createPropDrive(engines.map(e => e.fan), { feather: false });
   return {
     group, materials, paint: createAircraftPaint({ body: [materials.paint], accent: [materials.accent], stripe: [materials.stripe] }),
@@ -147,13 +147,15 @@ export function createAvenW280() {
       reverserOpen = reverserPosition(reverserOpen, state, spool, dt);
       for (const { sleeve, travel } of engines) sleeve.position.z = reverserOpen * travel;
       spoilerPosition = groundSpoilerPosition(spoilerPosition, state, spool, dt);
-      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -spoilerPosition * SPOILER_ANGLE);
+      // The same panels serve as speedbrakes in flight: they show whichever stands higher.
+      airbrake = speedbrakePosition(airbrake, state, dt);
+      for (const { pivot, axis } of spoilers) pivot.quaternion.setFromAxisAngle(axis, -Math.max(spoilerPosition, airbrake) * SPOILER_ANGLE);
       animate(dt, state);
     },
     get gearPosition() { return gear.position; },
     get surfaces() { return Object.fromEntries(Object.entries(surfaces).map(([k, list]) => [k, list.map(s => s.angle)])); },
     get lights() { return rig.lights; },
-    get spoilers() { return spoilerPosition; },
+    get spoilers() { return Math.max(spoilerPosition, airbrake); },
     get reversers() { return reverserOpen; },
     get sit() { return 0; },
     get door() { return null; }, get canopy() { return null; }, get airstair() { return null; },
