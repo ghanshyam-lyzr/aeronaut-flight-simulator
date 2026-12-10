@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import './showroom.css';
-import { showroomEntries, showroomFilters, filterEntries, studioFraming, WALKAROUND, walkaroundPose, walkaroundCaption, modelDims, pairLayout, compareSpecs, buyState } from './showroom-data.js';
+import { showroomEntries, showroomFilters, filterEntries, studioFraming, WALKAROUND, walkaroundPose, walkaroundCaption, modelDims, pairLayout, compareSpecs, buyState, RUN_UP, runUp } from './showroom-data.js';
 import { AIRCRAFT_THEME_PRESETS, normalizeAircraftTheme } from './aircraft-themes.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -57,7 +57,7 @@ function disposeModel(model) {
 /**
  * Builds the showroom into `root`. `api`: fleet, create(id) (createAircraft), theme(id) / saveTheme(id, theme),
  * career(), units(), current() (the selected aircraft's id), choose(id) (fly it), paint(id) (open the Paint Hangar
- * for it), buy(id) (career.js buyAircraft: { ok, reason }), closed(). Returns { open(id), close(), isOpen(), select(id),
+ * for it), buy(id) (career.js buyAircraft: { ok, reason }), notes(id) (pilotNotes), audio { enabled(), start(), stop() }, closed(). Returns { open(id), close(), isOpen(), select(id),
  * stop(id), compare(id), buy(id) }.
  */
 export function createShowroom(root, api) {
@@ -69,7 +69,11 @@ export function createShowroom(root, api) {
       <p class="sr-family" id="sr-family"></p><h2 id="sr-name"></h2><p class="sr-type" id="sr-type"></p>
       <p class="sr-dims" id="sr-dims"></p>
       <p class="sr-choice" id="sr-choice"></p>
+      <div class="sr-tabs" role="tablist" aria-label="About this aircraft"><button role="tab" data-tab="specs" aria-selected="true">Specs</button><button role="tab" data-tab="notes" aria-selected="false">Pilot's notes</button>
+        <button class="sr-sound" id="sr-sound" aria-pressed="false" title="Hear the engine run up (E)">${icon('<path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>')}<span>Hear the engine</span></button></div>
+      <div class="sr-runup" id="sr-runup" hidden><span id="sr-runup-phase">Start</span><i><b id="sr-runup-bar"></b></i><span id="sr-runup-power">0%</span></div>
       <dl class="sr-specs" id="sr-specs"></dl>
+      <div class="sr-notes" id="sr-notes" role="tabpanel" hidden></div>
       <div class="sr-buy" id="sr-buy"></div>
       <h3>Livery</h3><div class="sr-liveries" id="sr-liveries" role="radiogroup" aria-label="Livery"></div>
       <div class="sr-actions"><button class="sr-compare" id="sr-compare" aria-pressed="false" title="Compare with another aircraft (V)">${icon('<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>')}Compare</button></div>
@@ -86,7 +90,9 @@ export function createShowroom(root, api) {
   const $ = id => el.querySelector(`#${id}`);
   let open = false, entries = [], filter = 'all', selected = null, frame = 0, spin = { yaw: .9, pitch: 0, zoom: 1, drag: null, idle: 0, focus: { x: 0, y: 0, z: 0 } }, last = 0;
   // A walkaround stop eases the camera to its pose; compare stands a second aircraft beside the first at true scale.
-  let stop = 'overview', goal = null, compare = null, compareMode = false;
+  let stop = 'overview', goal = null, compare = null, compareMode = false, tab = 'specs';
+  // The engine preview: a run-up played through the game's own engine sounds (api.audio), with its phase and power.
+  let sound = null;
 
   // ---- The turntable ---------------------------------------------------------------------------------------------
   let renderer = null, set = null, camera = null, current = null, other = null, frameRadius = 10;
@@ -229,15 +235,61 @@ export function createShowroom(root, api) {
         + (other ? `<p class="sr-scale">${esc(e.name)} ${current.dims.span.toFixed(0)} m and ${esc(b.name)} ${other.dims.span.toFixed(0)} m across, side by side.</p>` : '');
     } else if (compareMode) {
       $('sr-specs').innerHTML = `<p class="sr-pick">${icon('<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>')}Pick an aircraft from the fleet to stand beside the ${esc(e.name)}.</p>`;
+    } else if (tab === 'notes') {
+      $('sr-specs').innerHTML = '';
     } else {
       $('sr-specs').innerHTML = e.specs.map(s => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.text)}</dd><i class="${s.higher ? '' : 'lower'}" style="--f:${(s.fraction * 100).toFixed(1)}%"></i></div>`).join('');
     }
+    renderNotes(e, !b && !compareMode && tab === 'notes');
     const buy = buyState(e, api.career().balance ?? 0);
     $('sr-buy').innerHTML = buy.owned ? '' : `<button class="sr-buy-btn" id="sr-buy-btn" ${buy.can ? '' : 'disabled'}>${icon('<path d="M3 7h18l-2 12H5Z"/><path d="M8 7a4 4 0 0 1 8 0"/>')}${esc(buy.label)}</button><span>${esc(buy.note)}</span>`;
     $('sr-buy-btn')?.addEventListener('click', () => purchase(e.id));
     $('sr-compare').setAttribute('aria-pressed', String(compareMode)); $('sr-compare').lastChild.textContent = compareMode ? 'Done comparing' : 'Compare';
     $('sr-fly-note').textContent = e.owned || e.price === 0 ? 'Free flight, and missions pay in it' : 'Free flight · missions pay once it is in your hangar';
     renderLiveries();
+  }
+  // Pilot's notes: how to fly it, approach speed and gear, the fields it suits, and the missions built for it.
+  const KIND_LETTER = { cargo: 'C', tour: 'T', race: 'R', landing: 'L', rescue: 'H', aerobatic: 'A', lesson: 'S' };
+  function renderNotes(e, show) {
+    const box = $('sr-notes'); box.hidden = !show; $('sr-specs').hidden = show;
+    el.querySelectorAll('[data-tab]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === (show ? 'notes' : 'specs'))));
+    if (!show) return;
+    const n = api.notes?.(e.id); if (!n) { box.innerHTML = ''; return; }
+    const shown = n.fields.slice(0, 6), more = n.fields.length + n.tight.length - shown.length;
+    box.innerHTML = `<p class="sr-notes-text">${esc(n.flying)}</p>
+      <dl class="sr-notes-facts">${n.approach ? `<div><dt>Approach</dt><dd>${esc(n.approach)}</dd></div>` : `<div><dt>Approach</dt><dd>Vertical</dd></div>`}<div><dt>Undercarriage</dt><dd>${esc(n.gear)}</dd></div><div><dt>Airfields</dt><dd>${n.fieldCount}<small> of ${n.airportCount}</small></dd></div></dl>
+      <h4>Lands well at</h4><p class="sr-chiplist">${shown.map(f => `<span>${esc(f)}</span>`).join('')}${more > 0 ? `<span class="more">+${more} more</span>` : ''}${!n.fieldCount ? '<span class="more">Water and open country only</span>' : ''}</p>
+      <h4>Built for</h4>${n.missions.length ? `<ul class="sr-built">${n.missions.slice(0, 4).map(m => `<li><b class="k-${m.kind}">${KIND_LETTER[m.kind] ?? (m.kind?.[0]?.toUpperCase() ?? '•')}</b>${esc(m.name)}</li>`).join('')}${n.missions.length > 4 ? `<li class="more">and ${n.missions.length - 4} more missions</li>` : ''}</ul>` : '<p class="sr-empty-note">Free flight: no mission is built around it yet.</p>'}`;
+  }
+  function setTab(t) { tab = t; renderCard(); }
+  // ---- Engine run-up --------------------------------------------------------------------------------------------
+  async function hear() {
+    if (sound) { stopSound(); return; }
+    if (!api.audio) return;
+    const wasOn = api.audio.enabled(); if (!wasOn) await api.audio.start();
+    sound = { id: selected, start: performance.now(), wasOn };
+    $('sr-sound').setAttribute('aria-pressed', 'true'); $('sr-sound').querySelector('span').textContent = 'Stop'; $('sr-runup').hidden = false;
+    tickSound();
+  }
+  function tickSound() {
+    if (!sound) return;
+    const t = (performance.now() - sound.start) / 1000, r = runUp(t);
+    if (!r || sound.id !== selected) { stopSound(); return; }
+    $('sr-runup-phase').textContent = r.phase; $('sr-runup-power').textContent = `${Math.round(r.spool * 100)}%`;
+    $('sr-runup-bar').style.width = `${(r.spool * 100).toFixed(1)}%`;
+    sound.frame = requestAnimationFrame(tickSound);
+  }
+  function stopSound() {
+    if (!sound) return;
+    cancelAnimationFrame(sound.frame); const wasOn = sound.wasOn; sound = null;
+    if (!wasOn) setTimeout(() => api.audio?.stop(), 250);
+    $('sr-sound').setAttribute('aria-pressed', 'false'); $('sr-sound').querySelector('span').textContent = 'Hear the engine'; $('sr-runup').hidden = true;
+  }
+  /** The engine state the game's audio should play while the run-up is on, or null. */
+  function soundState() {
+    if (!sound) return null;
+    const r = runUp((performance.now() - sound.start) / 1000); if (!r) return null;
+    return { aircraft: sound.id, throttle: r.throttle, spool: r.spool, rotorSpeed: r.rotorSpeed, speed: 0, airspeed: 0, grounded: true, crashed: r.fade < .05, stalled: false, afterburner: false, gearDown: true };
   }
   function purchase(id) {
     const r = api.buy?.(id); if (!r) return;
@@ -267,6 +319,8 @@ export function createShowroom(root, api) {
 
   $('sr-back').onclick = () => close();
   $('sr-compare').onclick = toggleCompare;
+  el.querySelectorAll('[data-tab]').forEach(t => { t.onclick = () => setTab(t.dataset.tab); });
+  $('sr-sound').onclick = hear;
   el.querySelectorAll('[data-stop]').forEach(b => { b.onclick = () => setStop(b.dataset.stop); });
   $('sr-fly').onclick = () => { const id = selected; close(false); api.choose(id); };
   $('sr-paint').onclick = () => { const id = selected; close(false); api.paint(id); };
@@ -274,6 +328,8 @@ export function createShowroom(root, api) {
     if (e.key === 'Escape') { e.preventDefault(); if (compareMode) toggleCompare(); else close(); return; }
     const n = Number(e.key); if (n >= 1 && n <= WALKAROUND.length && !e.target.closest('input')) { e.preventDefault(); setStop(WALKAROUND[n - 1].id); return; }
     if ((e.key === 'v' || e.key === 'V') && !e.repeat) { e.preventDefault(); toggleCompare(); return; }
+    if ((e.key === 'e' || e.key === 'E') && !e.repeat) { e.preventDefault(); hear(); return; }
+    if ((e.key === 'n' || e.key === 'N') && !e.repeat) { e.preventDefault(); setTab(tab === 'notes' ? 'specs' : 'notes'); return; }
     if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); $('sr-fly').click(); return; }
     if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest('.sr-grid, .sr-stage, .showroom')) {
       const list = filterEntries(entries, api.fleet, filter), i = list.findIndex(x => x.id === selected), step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
@@ -286,7 +342,7 @@ export function createShowroom(root, api) {
     open = false; el.hidden = true; cancelAnimationFrame(frame); clearTimeout(photoTimer);
     if (current) { disposeModel(current.model); current = null; }
     if (other) { disposeModel(other.model); other = null; }
-    compareMode = false; compare = null; stop = 'overview';
+    compareMode = false; compare = null; stop = 'overview'; stopSound();
     if (notify) api.closed?.();
   }
   return {
@@ -297,7 +353,7 @@ export function createShowroom(root, api) {
       el.querySelector(`[data-aircraft="${selected}"]`)?.focus({ preventScroll: true });
     },
     close, isOpen: () => open, select: id => { if (open) select(id); },
-    stop: id => { if (open) setStop(id); }, compare: id => { if (!open) return; if (!compareMode) toggleCompare(); if (id) select(id); }, buy: id => purchase(id ?? selected),
+    stop: id => { if (open) setStop(id); }, tab: t => { if (open) setTab(t); }, hear: () => hear(), sound: soundState, compare: id => { if (!open) return; if (!compareMode) toggleCompare(); if (id) select(id); }, buy: id => purchase(id ?? selected),
     photographed: () => photos.size,
   };
 }
