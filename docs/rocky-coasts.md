@@ -12,3 +12,15 @@ The seas and lakes used to meet the land in smooth grass banks with a band of sa
 | --- | --- |
 | ![](rocky-coasts/before.png) | ![](rocky-coasts/after.png) |
 | ![](rocky-coasts/lake-azure-before.png) | ![](rocky-coasts/lake-azure-after.png) |
+
+## Milestone 2: surf and sea arches
+
+- **Surf** (world.js lake shader, `SURF`): on the southern seas (from z 42 km), a white breaking line lies along the shore where the water is under 4 m deep. Swell rolls in across the shallows down to 14 m.
+  - Both are drawn from the air: they fade in from 300–400 m out and away beyond 11 km. The lakes keep their soft lap of foam.
+- **Sea arches** (src/sea-stacks.js `seaArchSpots`, `ARCHES`): up to 12 stacks close under a cliff are still joined to it by an arch of rough, strata-banded rock, 60–140 m across. They stay clear of the approaches.
+- Stacks and arches are darker grey-brown rock now, not pale stone. Everything is still in one mesh.
+
+| Before | After |
+| --- | --- |
+| ![](rocky-coasts-2/before.png) | ![](rocky-coasts-2/after.png) |
+| ![](rocky-coasts-2/surf-before.png) | ![](rocky-coasts-2/surf-after.png) |

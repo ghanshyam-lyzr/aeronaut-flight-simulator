@@ -603,6 +603,8 @@ float drawnHeight(sampler2D grid, vec2 p, float spacing, int last, out bool undr
 }
 `;
 
+/** Surf on the southern seas: from what z (m) it starts, the depth of its breaking line and of the swell it rolls in over, and how far it is drawn. */
+export const SURF = Object.freeze({ from: 42000, line: 4, depth: 14, reach: 11000 });
 function makeLake(sunDirection, geometry, shore) {
   const material = new THREE.ShaderMaterial({
     fog: true,
@@ -714,6 +716,16 @@ function makeLake(sunDirection, geometry, shore) {
         float lap = depth+sin(time*1.4+p.x*.045+p.y*.037)*.12;
         float foam = (1.-smoothstep(.0,.45,lap))*smoothstep(-.3,.05,depth);
         color = mix(color,vec3(.88,.92,.9)*waterLight,foam*.4*near);
+        // Surf on the southern seas (the Mer d'Aurin and the Îles de Kervenn): a white line breaking on the rocks
+        // and the shores, and bands of swell rolling in over the shallows toward it, read from ${SURF.reach / 1000} km.
+        float sea = smoothstep(${SURF.from}., ${SURF.from + 2000}., p.y);
+        if (sea > 0. && depth < ${SURF.depth}.) {
+          float roll = sin(depth*1.3 - time*1.15 + (p.x*.7+p.y)*.0035)*.5+.5;
+          // The breaking line is drawn from the air only: close by it would trace the shoreline's facets, and the lap of foam does that work.
+          float surf = (1.-smoothstep(.6,${SURF.line}.,depth))*.85*smoothstep(400.,2200.,range) + (1.-smoothstep(2.,${SURF.depth}.,depth))*smoothstep(.62,.95,roll)*.45*smoothstep(300.,1500.,range);
+          surf *= smoothstep(-.4,.3,depth)*sea*(1.-smoothstep(${Math.round(SURF.reach * .55)}.,${SURF.reach}.,range));
+          color = mix(color,vec3(.93,.96,.97)*(.25+.75*waterLight),clamp(surf,0.,1.)*.8);
+        }
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

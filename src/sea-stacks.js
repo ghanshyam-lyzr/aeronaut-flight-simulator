@@ -1,6 +1,6 @@
-// Sea stacks: pillars of rock standing in the shallows off the cliffs of the Îles de
-// Kervenn and the Mer d'Aurin, where the sea has cut the headlands back and left their
-// hardest rock behind. Too narrow for the terrain's 85 m mesh, so each is a mesh of its
+// Sea stacks and arches: pillars of rock standing in the shallows off the cliffs of the
+// Îles de Kervenn and the Mer d'Aurin, where the sea has cut the headlands back and left
+// their hardest rock behind, and here and there the arch that still joins one to its cliff. Too narrow for the terrain's 85 m mesh, so each is a mesh of its
 // own: a tapered, uneven column banded with strata, dark where the sea wets its foot,
 // green where turf holds on its top. All of them are one draw.
 import * as THREE from 'three';
@@ -59,6 +59,51 @@ export function seaStackSpots(ground = groundHeight) {
   return kept;
 }
 
+/** Sea arches: how many at most, and the gap they span between a stack and its cliff (m). */
+export const ARCHES = Object.freeze({ max: 12, span: Object.freeze([60, 140]), tube: Object.freeze([9, 15]) });
+
+/**
+ * The arches: for some stacks close under a cliff, the rock that still joins them to it, a span from the stack's
+ * foot to the cliff's: { x, z (the middle), yaw (along the span), half (half the span), tube, seed } each.
+ */
+export function seaArchSpots(stacks = seaStackSpots(), ground = groundHeight) {
+  const arches = [];
+  for (const s of stacks) {
+    if (arches.length >= ARCHES.max) break;
+    if (s.seed > .35) continue;
+    // The nearest dry ground on 16 bearings, within the span band.
+    let best = null;
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8;
+      for (let r = ARCHES.span[0]; r <= ARCHES.span[1]; r += 10) {
+        if (ground(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r) > WATER_LEVEL + 12) { if (!best || r < best.r) best = { a, r }; break; }
+      }
+    }
+    if (!best) continue;
+    const half = best.r / 2, x = s.x + Math.cos(best.a) * half, z = s.z + Math.sin(best.a) * half;
+    if (inApproach(x, z)) continue;
+    arches.push({ x, z, yaw: best.a, half, tube: ARCHES.tube[0] + s.seed / .35 * (ARCHES.tube[1] - ARCHES.tube[0]), seed: s.seed });
+  }
+  return arches;
+}
+
+/** One arch's geometry: half a ring of rough rock standing on the water, its ends in the stack and the cliff. */
+function archGeometry(a) {
+  const g = new THREE.TorusGeometry(a.half, a.tube, 7, 14, Math.PI);
+  const pos = g.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), bump = 1 + (hash(Math.round(x * .4 + a.seed * 90), Math.round(y * .4 + z * .3)) - .5) * .22;
+    pos.setXYZ(k, x * bump, y * bump, z * bump);
+    const strata = Math.sin(y * .35 + a.seed * 9) * .5 + .5;
+    c.setRGB(.3 + strata * .08, .28 + strata * .07, .25 + strata * .06).multiplyScalar(y < 4 ? .6 : 1);
+    colors.set([c.r, c.g, c.b], k * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // The ring stands upright across x; turn it to run along the span and set its feet just below the water.
+  g.rotateY(-a.yaw).translate(a.x, WATER_LEVEL - 3, a.z);
+  return g.toNonIndexed();
+}
+
 /** One stack's geometry in world coordinates: an uneven, tapering column from below its foot to its top. */
 function stackGeometry(s) {
   const sides = 9, rings = 7, foot = s.base - 3, top = WATER_LEVEL + s.h, height = top - foot;
@@ -72,7 +117,7 @@ function stackGeometry(s) {
     pos.setXYZ(k, x * bump + lean, y, z * bump);
     // Grey-brown rock banded by strata, dark and wet at the foot, a cap of turf on the top.
     const wy = y + foot + height / 2, strata = Math.sin(u * height * .35 + s.seed * 9) * .5 + .5, wet = 1 - THREE.MathUtils.smoothstep(wy, WATER_LEVEL + 1, WATER_LEVEL + 5);
-    c.setRGB(.44 + strata * .1, .41 + strata * .09, .37 + strata * .07).multiplyScalar(1 - wet * .45);
+    c.setRGB(.3 + strata * .08, .28 + strata * .07, .25 + strata * .06).multiplyScalar(1 - wet * .45);
     if (u > .97 && s.h > 35) c.setRGB(.28, .36, .18);
     colors.set([c.r, c.g, c.b], k * 3);
   }
@@ -82,9 +127,9 @@ function stackGeometry(s) {
 }
 
 /** Adds every stack to `scene` as one flat-shaded mesh; returns it (null when there are none). */
-export function buildSeaStacks(scene, spots = seaStackSpots()) {
+export function buildSeaStacks(scene, spots = seaStackSpots(), arches = seaArchSpots(spots)) {
   if (!spots.length) return null;
-  const parts = spots.map(stackGeometry);
+  const parts = [...spots.map(stackGeometry), ...arches.map(archGeometry)];
   const geometry = parts.length > 1 ? mergeAll(parts) : parts[0];
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }));
