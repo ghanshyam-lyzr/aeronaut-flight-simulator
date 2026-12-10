@@ -78,7 +78,7 @@ export const SHAPES = Object.freeze({
   // soft, its hills rising `rise` metres per unit of noise inland. The walls
   // close in again `edge` metres from the world's centre, and each field in
   // the isles (airports.js) stands on an island of its own.
-  isles: { x: -49000, z: 56000, rx: 20000, rz: 11500, scale: .0006, floor: -55, land: .6, rise: 1000, cliff: [6, 70], edge: 66000 },
+  isles: { x: -49000, z: 56000, rx: 20000, rz: 11500, scale: .0006, floor: -55, land: .6, rise: 1000, cliff: [18, 115], edge: 66000 },
   // Les Mille Lacs: a lowland scoured by the ice north of Lac Long. Inside a noisy
   // ellipse the ranges give way to low rock knolls and lakes, long in the way the
   // ice flowed (`flow`, radians from +x toward +z): wherever the lake noise falls

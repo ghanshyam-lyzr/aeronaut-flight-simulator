@@ -38,6 +38,7 @@ import { buildLandmarks } from './landmark-scenery.js';
 import { buildNavaids } from './navaid-scenery.js';
 import { litAtNight, setAirportNight } from './airport-night.js';
 import { pilotLights, updatePilotLighting } from './pilot-lighting.js';
+import { buildSeaStacks } from './sea-stacks.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
@@ -207,6 +208,10 @@ function makeTerrainMaterial() {
       rock*=.85+detail*.28;
       float cliff=smoothstep(.15,.52,slope);
       cliff=max(cliff,smoothstep(1050.,1750.,p.y)*.65);
+      // Shores: steep ground near the water is bare rock (sea cliffs, gorge walls, rocky lake shores), where grass
+      // would not hold against the waves.
+      float shoreRock=smoothstep(.1,.26,slope)*(1.-smoothstep(70.,170.,p.y+(broad-.5)*60.));
+      cliff=max(cliff,shoreRock);
       float scree=smoothstep(1120.,1620.,p.y)*(.36+broad*.35);
       float gully=0.,band=0.;
       #ifdef TERRAIN_TEXTURES
@@ -246,7 +251,8 @@ function makeTerrainMaterial() {
       ground=cityGround(ground,p.xz,p.y,slope,grain);
       snow*=1.-smoothstep(.40,.77,slope);
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
-      float beach=1.-smoothstep(12.,38.,p.y);
+      // Sand and shingle only where the shore is gentle, and only in some coves, not round every lake and island.
+      float beach=(1.-smoothstep(12.,38.,p.y))*(1.-smoothstep(.05,.14,slope))*smoothstep(.22,.48,broad);
       #ifdef TERRAIN_TEXTURES
         // Steep faces shed their snow: dark rock walls stand between the snowfields.
         snow*=1.-smoothstep(.26,.52,slope)*.88;
@@ -2696,6 +2702,8 @@ export function createWorld(scene, renderer, workers = null) {
     () => { built = buildLandmarks(scene); },
     // The radio stations: VORs, NDBs and the ILS aerials (src/navaid-scenery.js).
     () => buildNavaids(scene),
+    // Sea stacks off the cliffs of the Îles de Kervenn and the Mer d'Aurin (sea-stacks.js).
+    () => buildSeaStacks(scene),
   ];
   // finish() also grows the hedgerows, groves and orchards around the start, which the menu lets grow a few a frame.
   const finish = () => {
