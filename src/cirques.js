@@ -47,6 +47,12 @@ vec3 cirqueGlacier(vec3 ground, vec3 p, float slope, float hollow, float grain, 
   col = mix(col, vec3(.3, .29, .27) * (.85 + detail * .3), (1. - smoothstep(.15, .5, ice)) * .85);
   return mix(ground, col, smoothstep(.05, .35, ice));
 }
+// Mountain relief finer than the terrain mesh, in metres: ridged buttresses and gullies some 60 m apart and knobs
+// some 15 m apart, each scaled by how near (0 to 1) it is drawn (world.js fades them by pixel footprint).
+float mountainRelief(vec2 q, float buttressNear, float knobNear) {
+  return (1. - abs(alpineNoise(q * .016 + vec2(3., 9.)) * 2. - 1.)) * 14. * buttressNear
+    + (1. - abs(alpineNoise(q * .07 + vec2(41., 7.)) * 2. - 1.)) * 3.5 * knobNear;
+}
 // Scree fans: how much of the ground at the foot of a steep slope is loose scree.
 float cirqueScree(vec3 p, float slope, float hollow) {
   return smoothstep(${g(C.scree.height[0])}, ${g(C.scree.height[1])}, p.y) * smoothstep(.05, .4, hollow)

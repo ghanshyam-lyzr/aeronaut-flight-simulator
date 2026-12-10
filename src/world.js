@@ -225,6 +225,14 @@ function makeTerrainMaterial() {
       meadow=riverBanks(meadow,p.xz,p.y,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
+      // Mountain relief finer than the mesh: buttresses and gullies some 60 m apart and knobs some 15 m apart, as ridged
+      // noise, bent into the light below (the normal) and darkening the rock in their grooves, on the rock and steep
+      // ground of the high ranges. Each fades out before it is under a few pixels, so it never shimmers.
+      float facetFoot=fwidth(p.x)+fwidth(p.z);
+      float buttress=1.-abs(alpineNoise(p.xz*.016+vec2(3.,9.))*2.-1.), knob=1.-abs(alpineNoise(p.xz*.07+vec2(41.,7.))*2.-1.);
+      float buttressNear=1.-smoothstep(.25,.8,facetFoot*.016), knobNear=1.-smoothstep(.25,.8,facetFoot*.07);
+      float facetRock=smoothstep(.1,.28,slope)*smoothstep(1050.,1450.,p.y);
+      rock*=1.-((1.-buttress)*.22*buttressNear+(1.-knob)*.12*knobNear)*facetRock;
       float cliff=smoothstep(.15,.52,slope);
       cliff=max(cliff,smoothstep(1050.,1750.,p.y)*.65);
       // Shores: steep ground near the water is bare rock (sea cliffs, gorge walls, rocky lake shores), where grass
@@ -312,6 +320,18 @@ function makeTerrainMaterial() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
       #include <normal_fragment_maps>
       float alpineBump = grain * 1.4 + detail * .19 + strata * cliff * .45 - gully * 1.2 + band * 1.4;
+      // The rock's own relief, finer than the mesh (cirques.js mountainRelief, see buttress above), where it is rock
+      // rather than snow: its slope from world-space differences tilts the normal, smoothly from pixel to pixel.
+      // (Balanced and High only: Performance keeps to the mesh's own light.)
+      float facetAmount = facetRock * (1. - snow * .7);
+      #ifndef FARMLAND_DETAIL
+        facetAmount = 0.;
+      #endif
+      if (facetAmount > .01) {
+        float h0 = mountainRelief(p.xz, buttressNear, knobNear);
+        vec2 facetSlope = vec2(mountainRelief(p.xz + vec2(1.5, 0.), buttressNear, knobNear) - h0, mountainRelief(p.xz + vec2(0., 1.5), buttressNear, knobNear) - h0) / 1.5 * facetAmount;
+        normal = normalize(normal - (viewMatrix * vec4(facetSlope.x, 0., facetSlope.y, 0.)).xyz);
+      }
       vec3 alpineDx = dFdx(-vViewPosition), alpineDy = dFdy(-vViewPosition);
       vec3 alpineR1 = cross(alpineDy,normal), alpineR2 = cross(normal,alpineDx);
       float alpineDet = dot(alpineDx,alpineR1);
