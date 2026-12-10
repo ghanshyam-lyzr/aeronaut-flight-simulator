@@ -227,8 +227,10 @@ export function railRoute(line) {
   // allows: dips become embankments, a gorge a viaduct; the ground is never cut.
   for (let i = 1; i < samples.length; i++) samples[i].y = Math.max(samples[i].y, samples[i - 1].y - grade * (samples[i].d - samples[i - 1].d));
   for (let i = samples.length - 2; i >= 0; i--) samples[i].y = Math.max(samples[i].y, samples[i + 1].y - grade * (samples[i + 1].d - samples[i].d));
+  // The first sample at or past t, by halving (the samples run in order of d): the trains ask every frame.
+  const firstFrom = t => { let lo = 0, hi = samples.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (samples[mid].d >= t) hi = mid; else lo = mid + 1; } return lo < samples.length ? lo : -1; };
   function at(distance) {
-    const t = Math.min(d, Math.max(0, distance)), i = Math.min(samples.length - 2, Math.max(0, samples.findIndex(p => p.d >= t) - 1)), a = samples[i], b = samples[i + 1];
+    const t = Math.min(d, Math.max(0, distance)), i = Math.min(samples.length - 2, Math.max(0, firstFrom(t) - 1)), a = samples[i], b = samples[i + 1];
     const f = (t - a.d) / (b.d - a.d || 1);
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, heading: Math.atan2(b.x - a.x, -(b.z - a.z)) };
   }

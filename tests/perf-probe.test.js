@@ -40,3 +40,18 @@ test('each part costs the frame with it minus the frame without it, and everythi
     assert.deepEqual(result.size, [640, 360]);
   } finally { performance.now = realNow; }
 });
+
+test('the flight probe times the world\'s update per frame along the route, following the ground', async () => {
+  const { runFlightProbe, frameStats, FLIGHT_ROUTE } = await import('../src/perf-probe.js');
+  const route = { ...FLIGHT_ROUTE, seconds: .5 }, seen = [];
+  let now = 0; const realNow = performance.now; performance.now = () => now;
+  try {
+    const result = await runFlightProbe({ route, pause: 0, Vector3: THREE.Vector3, ground: x => x > 950 ? 2000 : 0,
+      update: (dt, t, p) => { seen.push(p.y); now += seen.length % 10 ? 3 : 20; } });
+    assert.equal(result.times.length, 30);
+    assert.equal(result.stats.over16, 3); assert.equal(result.stats.max, 20); assert.equal(result.stats.median, 3);
+    assert.ok(seen.every(y => y >= route.from[1]));
+    assert.ok(seen.some(y => y === 2000 + route.above), 'over high ground it climbs to keep its height above it');
+  } finally { performance.now = realNow; }
+  assert.deepEqual(frameStats([1, 2, 30]).over16, 1);
+});
