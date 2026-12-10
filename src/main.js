@@ -35,6 +35,7 @@ import { CloudDeck } from './imc.js';
 import { Systems } from './systems.js';
 import { createSystemsPanel } from './systems-panel.js';
 import { Atmosphere } from './atmosphere.js';
+import { StallBehaviour } from './stall-behaviour.js';
 import { createAirPanel } from './air-panel.js';
 import { createThermalView } from './thermal-view.js';
 import { createGlassHud } from './glass-hud.js';
@@ -158,10 +159,12 @@ const atmosphere = new Atmosphere({ groundAt: (x, z) => world.heightAt(x, z), we
   thermals: () => (world.clouds ?? []).filter(c => c.userData.enabled !== false).map(c => ({ x: c.position.x, z: c.position.z, base: c.position.y - c.scale.y * 0.5, width: c.scale.x, kind: c.userData.kind ?? 'cumulus' })) });
 if (new URLSearchParams(location.search).get('air') === 'off') atmosphere.enabled = false;
 const airPanel = createAirPanel({ atmosphere });
+// How each class stalls (src/stall-behaviour.js): the warning always, buffet and wing drop in realistic performance.
+const stallBehaviour = new StallBehaviour();
 let lastWindshear = false;
 document.getElementById('hud')?.append(airPanel.element);
 const nd = createNd({ autopilot, flight: () => flight, airports: () => AIRPORTS, systems, atmosphere, groundAt: (x, z) => world.heightAt(x, z) });
-const pfd = createPfd({ autopilot, flight: () => flight, runway: () => autopilot.runway, extras: [nd], systems, atmosphere });
+const pfd = createPfd({ autopilot, flight: () => flight, runway: () => autopilot.runway, extras: [nd], systems, atmosphere, stall: stallBehaviour });
 // The glass HUD (src/glass-hud.js): tapes and a systems bar in place of the classic strip (Settings → Glass HUD).
 const glassHud = createGlassHud(document.getElementById('hud'), { state: () => flight.state, type: () => flight.type, family: () => aircraftFamily(flight.type), units: () => settings.units,
   agl: () => flight.state.position.y - world.heightAt(flight.state.position.x, flight.state.position.z), envelope: () => airspeedEnvelope(flight.type, flight.state.flaps, flight.state),
@@ -1459,7 +1462,7 @@ function tick(){
  const canFly=!paused&&!dialog.open&&!document.hidden&&!flight.state.crashed&&!activities.finished&&!menuState.open;canFlyNow=canFly;
  if(menuState.open&&!document.hidden&&!worldMap.isOpen()&&!showroom.isOpen()&&!welcome.isOpen()&&!whatsNew.isOpen())sceneDirty=true;
  if(canFly){
-  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;if(!systems.powered&&(autopilot.engaged||autopilot.autothrottle))autopilot.disengage('power');aerotow.sync(flight);atmosphere.apply(flight,step);flight.update(step,aerotow.control(flight.state,systems.step(flight.state,flight.type,step,autopilot.command(flight,step,inputs))));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
+  controls.advance(performance.now()/1000,(step,inputs)=>{if(activities.beforeStep(flight.state))return;if(!systems.powered&&(autopilot.engaged||autopilot.autothrottle))autopilot.disengage('power');aerotow.sync(flight);atmosphere.apply(flight,step);stallBehaviour.apply(flight,step,settings.realisticPerformance);flight.update(step,aerotow.control(flight.state,systems.step(flight.state,flight.type,step,autopilot.command(flight,step,inputs))));activities.update(step,flight.state);altitudeReminder.update(flight.state,{finished:activities.finished});});flightMaxAlt=Math.max(flightMaxAlt,flight.state.position.y);
   recorder.record(flight.state);
   trailClock+=dt;if(trailClock>1){trailClock=0;flightTrail.push({x:flight.state.position.x,z:flight.state.position.z});if(flightTrail.length>2000)flightTrail.shift();}
  }else controls.reset(performance.now()/1000);

@@ -5,6 +5,7 @@
 import './pfd.css';
 import { stallSpeed } from './stall.js';
 import { bestClimb } from './performance.js';
+import { stallCharacter } from './stall-behaviour.js';
 import { FEET, KNOT, FPM, approachGeometry, LOC_FULL_SCALE, GS_FULL_SCALE, APR_MINIMUMS, autopilotAvailable } from './autopilot.js';
 
 const DEG = Math.PI / 180;
@@ -13,7 +14,7 @@ const SKY = '#2f6fb6', SKY_TOP = '#1f4f8c', GROUND = '#7a5230', GROUND_LOW = '#5
 const RED = '#ff5a4f', WHITE = '#f4f4ee', MAGENTA = '#ff6cf0', GREEN = '#b8f15a', AMBER = '#ffbf3c', CYAN = '#6fe3ff', TAPE = 'rgba(28,32,38,0.86)';
 const PX_PER_DEG = 4.2;
 
-export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null, atmosphere = null }) {
+export function createPfd({ flight, autopilot, runway = () => null, extras = [], systems = null, atmosphere = null, stall = null }) {
   const root = document.createElement('section');
   root.className = 'pfd';
   root.setAttribute('aria-label', 'Primary flight display');
@@ -220,6 +221,14 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
       diamond(W / 2 + 126, 140 + gs * 40);
       text(rw.name || 'ILS', W / 2 - 104, 232, { size: 12, color: a.lateral === 'LOC' && a.engaged ? GREEN : CYAN });
     }
+    // STALL (src/stall-behaviour.js): the warning ahead of the stall, named for the aircraft's device, flashing red.
+    if (stall?.warning && !s.grounded) {
+      const flash = Math.floor(performance.now() / 300) % 2 === 0, device = stallCharacter(f.type).device;
+      ctx.fillStyle = flash ? 'rgba(170,20,20,.92)' : 'rgba(11,13,16,.85)'; ctx.strokeStyle = RED; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(W / 2 - 62, 58, 124, 40, 6); ctx.fill(); ctx.stroke();
+      text('STALL', W / 2, 73, { size: 22, color: flash ? WHITE : RED, weight: 700 });
+      text(device === 'shaker' ? 'STICK SHAKER' : 'STALL HORN', W / 2, 90, { size: 11, color: flash ? WHITE : RED, weight: 600 });
+    }
     // WINDSHEAR (src/atmosphere.js): a red warning across the attitude display, and the recovery's pitch target: full
     // power and 15° nose up, held until the shear is flown out of.
     if (atmosphere?.windshear) {
@@ -253,6 +262,9 @@ export function createPfd({ flight, autopilot, runway = () => null, extras = [],
     root.hidden = !available || !userChoice;
     document.body.classList.toggle('pfd-open', !root.hidden);
     if (!root.hidden) { draw(); for (const extra of extras) extra.draw(); }
+    // Buffet (and a stick shaker) shake the panel.
+    const shake = stall && !root.hidden ? stall.buffet * 2.5 + (stall.warning && stallCharacter(flight().type).device === 'shaker' ? 1.2 : 0) : 0;
+    root.style.translate = shake ? `${((Math.random() - 0.5) * shake).toFixed(1)}px ${((Math.random() - 0.5) * shake).toFixed(1)}px` : '';
   }
 
   return { element: root, update, toggle: () => { userChoice = !userChoice; update(); return userChoice; }, get open() { return !root.hidden; } };

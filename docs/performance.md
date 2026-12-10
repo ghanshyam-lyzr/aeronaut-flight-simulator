@@ -65,6 +65,30 @@ The PFD's speed tape now carries each type's own speeds:
 
 The **showroom** gains a **Roll rate** spec beside the climb rate.
 
+## How each class stalls
+
+![A 737 at the stall: the stick shaker on the PFD, and the wing dropping 20° to the left](stall/after.png)
+
+`src/stall-behaviour.js` gives each class its stall:
+
+| Character | Types | Warning | Wing drop (6 s into the stall, tested) |
+| --- | --- | --- | --- |
+| Gentle | trainer, bush, biplane, ultralight, gyro, amphibian, gliders | stall horn at 1.12 Vs | ~4°: straight ahead |
+| Canard | Neris P2 | horn | none: the canard stalls first |
+| Twin | utility, push-pull, twins, commuters, C-130 class | horn | ~13° |
+| Fighter | F-16, F-15 classes | stick shaker at 1.10 Vs | ~19° |
+| Swept | business jet, jet trainer, regional, 737, 787 | stick shaker | ~41° |
+| Sharp | Extra 300, racer, P-51 | horn | ~44°: it snaps |
+
+- **Warning:** before the stall, the PFD flashes a red **STALL** with the device (**STALL HORN** or **STICK SHAKER**),
+  0.5–1.4 s ahead when pulling into it at idle. With a stick shaker, the panel shakes.
+- **Buffet:** from 1.04 Vs the airframe shakes, harder the deeper into the stall.
+- **Wing drop:** at the stall, one wing lets go: the one already low, or the one the yaw favours.
+
+These work between physics updates on the roll and pitch rates, so both engines behave the same. The warning always
+shows; the buffet and wing drop apply in realistic performance, and classic flies the original, symmetric stall
+exactly.
+
 ## Realistic and classic
 
 **Settings → Realistic performance** (on by default) applies the calibration to the whole fleet. Turned off, the
