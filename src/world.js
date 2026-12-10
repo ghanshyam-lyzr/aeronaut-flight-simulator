@@ -181,6 +181,7 @@ uniform float alpineSnow, alpineGlow;
 uniform vec3 alpineSun;
 varying vec3 vAlpinePosition;
 varying vec3 vAlpineNormal;
+varying float vAlpineRelief;
 float alpineHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float alpineNoise(vec2 p) { vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(alpineHash(i),alpineHash(i+vec2(1,0)),f.x),mix(alpineHash(i+vec2(0,1)),alpineHash(i+1.),f.x),f.y); }
 `;
@@ -189,8 +190,8 @@ function makeTerrainMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .96, metalness: 0, dithering: true });
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, terrainWeather);
-    shader.vertexShader = 'varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal;');
+    shader.vertexShader = 'attribute float relief; varying float vAlpineRelief; varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal; vAlpineRelief=relief;');
     shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + glacierShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
@@ -263,19 +264,35 @@ function makeTerrainMaterial() {
         ground=mix(ground,rock,scree);
       #endif
       float snowDrop=alpineSnow*${FRESH_SNOW.drop}.;
-      float snow=smoothstep(1580.-snowDrop,1870.-snowDrop*.5,p.y+(broad-.5)*330.+grain*38.);
+      // Snow lies where snow lies. It drifts into hollows and gullies and is scoured off the ridges and crests
+      // (relief: + in a hollow, - on a ridge), and it lies lower on the shaded faces than on those facing the sun.
+      vec3 snowN=normalize(vAlpineNormal);
+      float snowTilt=length(snowN.xz), hollow=clamp(vAlpineRelief/30.,-1.,1.);
+      vec2 snowFall=snowTilt>.01?snowN.xz/snowTilt:vec2(0.,1.);
+      float sunny=dot(snowFall,normalize(alpineSun.xz+vec2(1e-4)))*smoothstep(.03,.2,snowTilt);
+      // (Finer noise in the line breaks up the straight edges the coarse mesh's relief would draw.)
+      float snowEdge=alpineNoise(p.xz*.021+7.)-.5;
+      float snow=smoothstep(1580.-snowDrop,1870.-snowDrop*.5,p.y+(broad-.5)*330.+grain*38.+snowEdge*120.-sunny*190.+hollow*170.);
+      // Wind-scoured crests: above the treeline the ridges go bare rock, a dark line drawn along every crest.
+      snow*=1.-smoothstep(.15,.55,-hollow)*smoothstep(1650.,1950.,p.y)*.8;
+      // Couloirs: on the steep faces snow survives where it gathers, in the gullies and in patches between ribs of
+      // bare rock (the patches fade to their average once they are under a few pixels).
+      float couloirNoise=mix(alpineNoise(p.xz*.013+31.),.5,smoothstep(.15,.5,fwidth(p.x)*.013+fwidth(p.z)*.013));
+      float couloir=smoothstep(.45,.7,couloirNoise*.75+max(hollow,0.)*.6);
       // Below the usual line the fresh snow is a thin, patchy dusting.
       float dusting=alpineSnow*(1.-smoothstep(1500.,1700.,p.y));
       snow*=mix(1.,.45+.45*smoothstep(.35,.75,grain*.7+detail*.3),dusting);
       // Calmeterre's paved plots and yards grey the ground under the city (city.js).
       ground=cityGround(ground,p.xz,p.y,slope,grain);
-      snow*=1.-smoothstep(.40,.77,slope);
+      snow*=1.-smoothstep(.40,.77,slope)*(1.-couloir*.8);
+      // On the middling slopes the ribs between the couloirs are swept thinner.
+      snow*=1.-smoothstep(.16,.36,slope)*(1.-couloir)*.55;
       vec3 snowColor=mix(vec3(.69,.79,.84),vec3(.97,.98,.98),grain*.3+max(vAlpineNormal.y,0.)*.7);
       // Sand and shingle only where the shore is gentle, and only in some coves, not round every lake and island.
       float beach=(1.-smoothstep(12.,38.,p.y))*(1.-smoothstep(.05,.14,slope))*smoothstep(.22,.48,broad)*(1.-borealW);
       #ifdef TERRAIN_TEXTURES
         // Steep faces shed their snow: dark rock walls stand between the snowfields.
-        snow*=1.-smoothstep(.26,.52,slope)*.88;
+        snow*=1.-smoothstep(.26,.52,slope)*.88*(1.-couloir*.75);
         if(snow>.01){snowColor=surfaceAlbedo(SNOW_LAYER,p.xz,${SURFACE_TILE.snow}.)*mix(vec3(.86,.9,.95),vec3(1.06),max(vAlpineNormal.y,0.));ground=mix(ground,snowColor,snow);}
         if(beach>.01)ground=mix(ground,surfaceAlbedo(SAND_LAYER,p.xz,${SURFACE_TILE.sand}.),beach*.72);
       #else
@@ -372,13 +389,15 @@ export function* buildTile(tx, tz, step) {
     heightGrid(heights.subarray((j + 1) * (row + 2)), WORLD.minX, WORLD.minZ, spacing, spacing, row + 2, count, groundHeight, tx * SEGMENTS - step, tz * SEGMENTS + j * step, step);
     yield;
   }
-  const vertices = row * row + 8 * row, position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3);
+  const vertices = row * row + 8 * row, position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3), relief = new Float32Array(vertices);
   const at = (i, j) => heights[(j + 1) * (row + 2) + i + 1];
   for (let j = 0; j < row; j++) {
     for (let i = 0; i < row; i++) {
       const v = (j * row + i) * 3, nx = at(i - 1, j) - at(i + 1, j), nz = at(i, j - 1) - at(i, j + 1), ny = 2 * spacing * step, length = Math.hypot(nx, ny, nz);
       position[v] = gx(i); position[v + 1] = at(i, j); position[v + 2] = gz(j);
       normal[v] = nx / length; normal[v + 1] = ny / length; normal[v + 2] = nz / length;
+      // How far the ground here lies below its four neighbours' mean, per 100 m: + in a hollow or gully, - on a ridge.
+      relief[j * row + i] = ((at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) / 4 - at(i, j)) / (spacing * step) * 100;
     }
     if ((j + 1) % 8 === 0) yield;
   }
@@ -386,14 +405,16 @@ export function* buildTile(tx, tz, step) {
     const from = edge[k](i) * 3, to = (row * row + (layer + k) * row + i) * 3;
     position[to] = position[from]; position[to + 1] = position[from + 1] - drop; position[to + 2] = position[from + 2];
     normal[to] = normal[from]; normal[to + 1] = normal[from + 1]; normal[to + 2] = normal[from + 2];
+    relief[to / 3] = relief[from / 3];
   }
-  return tileFrom(position, normal, step);
+  return tileFrom(position, normal, step, relief);
 }
-/** A tile's geometry from its vertex positions and normals (built here or in terrain-worker.js). */
-function tileFrom(position, normal, step) {
+/** A tile's geometry from its vertex positions, normals and relief (built here or in terrain-worker.js). */
+function tileFrom(position, normal, step, relief) {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geom.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geom.setAttribute('relief', new THREE.BufferAttribute(relief ?? new Float32Array(position.length / 3), 1));
   geom.setIndex(step === 1 ? FULL_INDICES[1] : COARSE_INDICES);
   geom.computeBoundingSphere();
   return geom;
@@ -411,9 +432,9 @@ function tileWorker(start) {
   if (!worker) return null;
   const asked = new Map(), arrived = [];
   let failed = false;
-  worker.onmessage = ({ data: { key, position, normal } }) => {
+  worker.onmessage = ({ data: { key, position, normal, relief } }) => {
     const mesh = asked.get(key);
-    if (mesh) { asked.delete(key); arrived.push([mesh, tileFrom(position, normal, 1)]); }
+    if (mesh) { asked.delete(key); arrived.push([mesh, tileFrom(position, normal, 1, relief)]); }
   };
   // A failed worker hands its tiles back unbuilt, for the main thread to build.
   worker.onerror = event => { event.preventDefault?.(); failed = true; for (const mesh of asked.values()) arrived.push([mesh, null]); asked.clear(); worker.terminate(); };
