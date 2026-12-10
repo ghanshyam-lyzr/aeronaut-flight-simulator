@@ -38,6 +38,7 @@ import { meadowShader, meadowBloom } from './meadows.js';
 import { buildRiver, buildJetties } from './rivers.js';
 import { buildWaterfalls } from './waterfalls.js';
 import { buildSkiResort, onPiste } from './ski.js';
+import { buildAlpineLife } from './alpine-life.js';
 import { vineyardShader, vineyardAt, mayBeVineyard } from './vineyards.js';
 import { makeRun, runVehicles, vehiclePose } from './traffic.js';
 import { WIND, windFarms, rotorAngle } from './windfarms.js';
@@ -2572,6 +2573,8 @@ export function createWorld(scene, renderer, workers = null) {
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
   // Argent 2000, the ski resort in the cirque behind Mont Argent (ski.js); its chairs go round in update.
   const ski = buildSkiResort(); scene.add(ski);
+  // Paragliders off the slopes, balloons down Val Verdance and skiers on the pistes (alpine-life.js).
+  const life = buildAlpineLife(); scene.add(life);
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
   const reflection = createWaterReflection(renderer, scene, WATER_LEVEL);
   lake.material.uniforms.reflectionMap = { value: reflection.texture }; lake.material.uniforms.reflectionMatrix = { value: reflection.matrix };
@@ -2926,6 +2929,7 @@ export function createWorld(scene, renderer, workers = null) {
     traffic.update(time, 1.5, position);
     falls.userData.update(1.5);
     ski.userData.update(time);
+    life.userData.update(time);
     turbines.update(time);
     if (position) { grazing.update(position); birds.update(time, position); cover.update(position); }
     fields.forEach((field, i) => { if (field.windsock) updateWindsock(field.windsock, wind, i); });
