@@ -65,7 +65,8 @@ export function orbitPose(t, subject, distance, still = false, elevation = Math.
 
 /**
  * A diorama on `canvas` (sized by CSS). show(scene) builds it: { heights, n, bounds, texture (a canvas painted over
- * the bounds), subject { x, z }, extent (metres across the subject), marker { x, y, z, heading } or null, weather }.
+ * the bounds), subject { x, z }, extent (metres across the subject), marker { x, y, z, heading } or null, weather,
+ * route { points: [[x, z]…], colour } or null: a mission's route draped over the block as a tube above the ground }.
  * It draws while shown; hide() stops it, dispose() frees it. Returns null when WebGL is not available. Options: `offset(w, h)`
  * shifts the framing ([x, y] pixels, the card's default lifts it 14%), `minutes` is one orbit's length.
  */
@@ -78,7 +79,7 @@ export function createDiorama(canvas, { reducedMotion = () => false, offset = (w
   let frame = 0, start = 0, shown = null, owned = [];
   const clear = () => { for (const o of owned) o.dispose(); owned = []; group.clear(); };
 
-  function show({ heights, n, bounds, texture, subject, extent, marker = null, weather = 'clear' }) {
+  function show({ heights, n, bounds, texture, subject, extent, marker = null, weather = 'clear', route = null }) {
     clear();
     let lo = Infinity, hi = -Infinity; for (const h of heights) { lo = Math.min(lo, Math.max(h, WATER_LEVEL)); hi = Math.max(hi, h); }
     const size = bounds[2] - bounds[0], base = lo - size * .06, exaggeration = size > 30000 ? 1.6 : 1.25;
@@ -108,11 +109,46 @@ export function createDiorama(canvas, { reducedMotion = () => false, offset = (w
       group.add(dart, line); owned.push(dart.geometry, dart.material, line.geometry, line.material);
       target = { x: marker.x, y: (y + ground) / 2, z: marker.z };
     }
+    if (route?.points.length) { addRoute(route, at, extent); target = { ...target, y: target.y + extent * .02 }; }
     const sky = DIORAMA_SKY[weather] ?? DIORAMA_SKY.clear;
     canvas.style.background = `linear-gradient(${sky.zenith}, ${sky.horizon} 78%)`;
     scene.fog = new THREE.Fog(sky.horizon, extent * 1.8, extent * 4.5);
     shown = { target, distance: extent * 1.3, elevation: orbitElevation(base + (hi - base) * exaggeration - target.y, size) };
     start = performance.now(); loop();
+  }
+
+  // The route: a tube a little above the ground (sampled along each leg so it clears every ridge), dashed drop
+  // lines from each turn point, a white ring at the start and a disc in the route's colour at the end.
+  function addRoute({ points, colour }, at, extent) {
+    const clear = extent * .028, step = extent / 70, path = [];
+    points.forEach(([x, z], i) => {
+      if (i) {
+        const [px, pz] = points[i - 1], d = Math.hypot(x - px, z - pz), k = Math.max(1, Math.ceil(d / step));
+        for (let j = 1; j < k; j++) { const t = j / k; path.push([px + (x - px) * t, pz + (z - pz) * t, false]); }
+      }
+      path.push([x, z, true]);
+    });
+    // Height: the ground plus clearance, eased so the tube glides over ridges instead of tracing every bump.
+    let ys = path.map(([x, z]) => at(x, z) + clear);
+    for (let pass = 0; pass < 3; pass++) ys = ys.map((y, i) => Math.max(y, ((ys[i - 1] ?? y) + y + (ys[i + 1] ?? y)) / 3));
+    const vs = path.map(([x, z], i) => new THREE.Vector3(x, ys[i], z)), color = new THREE.Color(colour);
+    const own = (...o) => { owned.push(...o); };
+    if (vs.length > 1) {
+      const curve = new THREE.CatmullRomCurve3(vs, false, 'centripetal', .2);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, vs.length * 6), extent * .0065, 6, false), new THREE.MeshBasicMaterial({ color, fog: false }));
+      const halo = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(600, vs.length * 6), extent * .016, 6, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .25, depthWrite: false, fog: false }));
+      group.add(tube, halo); own(tube.geometry, tube.material, halo.geometry, halo.material);
+    }
+    const dashes = new THREE.LineDashedMaterial({ color, dashSize: extent * .006, gapSize: extent * .005, transparent: true, opacity: .8, fog: false });
+    own(dashes);
+    path.forEach(([x, z, turn], i) => {
+      if (!turn) return;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([vs[i], new THREE.Vector3(x, at(x, z), z)]), dashes);
+      line.computeLineDistances(); group.add(line); own(line.geometry);
+    });
+    const ball = (v, r, c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: c, fog: false })); m.position.copy(v); group.add(m); own(m.geometry, m.material); };
+    if (vs.length > 1) ball(vs.at(-1), extent * .012, color);
+    ball(vs[0], extent * .011, 0xf4f4ef);
   }
 
   function loop() {

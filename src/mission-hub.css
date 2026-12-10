@@ -21,8 +21,23 @@
 .mh-totals button{display:flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:1px solid hsl(60 9% 96% / .16);background:hsl(210 12% 7% / .7);font-size:12px}
 .mh-totals button svg{width:15px;height:15px}.mh-totals button:hover{border-color:var(--accent)}
 
-/* Kind chips, in one scrolling row. */
-.mh-filters{position:absolute;left:28px;right:calc(var(--side) + 24px);top:82px;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+/* Search, the kind chips (one scrolling row) and the sort. */
+.mh-tools{position:absolute;left:28px;right:calc(var(--side) + 24px);top:82px;display:flex;align-items:center;gap:10px}
+.mh-search{position:relative;flex:none;width:200px;height:34px;display:flex;align-items:center}
+.mh-search svg{position:absolute;left:11px;width:16px;height:16px;color:var(--muted);pointer-events:none}
+.mh-search input{width:100%;height:100%;padding:0 32px 0 34px;border-radius:999px;background:hsl(210 12% 7% / .8);border:1px solid hsl(60 9% 96% / .16);color:var(--foreground);font:inherit;font-size:13px;outline:none}
+.mh-search input:focus{border-color:var(--accent)}.mh-search input::placeholder{color:var(--subtle)}
+.mh-search input::-webkit-search-cancel-button{display:none}
+.mh-search kbd{position:absolute;right:9px;font-size:11px;color:var(--subtle);border-color:hsl(60 9% 96% / .18);padding:0 5px}
+.mh-search:focus-within kbd{display:none}
+.mh-sort{flex:none;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--subtle)}
+.mh-sort select{height:32px;padding:0 26px 0 12px;border-radius:999px;background:hsl(210 12% 7% / .8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a39a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center/13px;border:1px solid hsl(60 9% 96% / .16);color:var(--foreground);font:inherit;font-size:12.5px;appearance:none;cursor:pointer}
+.mh-sort select:focus{outline:none;border-color:var(--accent)}
+.mh-yours{padding:1px 7px;border-radius:999px;background:hsl(77 88% 67% / .14);color:var(--accent);font-size:11px}
+.mh-empty{grid-column:1 / -1;margin:30px 0;font-size:14px;color:var(--muted)}.mh-empty button{margin-left:8px;padding:5px 12px;border-radius:999px;border:1px solid hsl(60 9% 96% / .2);background:none;font-size:12px}
+@media(max-width:1180px) and (min-width:641px){.mh-search{width:160px}.mh-sort span{display:none}}
+
+.mh-filters{flex:1;min-width:0;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 .mh-filters button{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;border:1px solid hsl(60 9% 96% / .14);background:hsl(210 12% 7% / .6);font-size:13px;white-space:nowrap}
 .mh-filters button i{width:8px;height:8px;border-radius:50%;background:var(--kind)}
 .mh-filters small{font-family:var(--numbers);font-size:12px;color:var(--subtle)}
@@ -78,7 +93,7 @@
 /* The chosen mission. */
 .mh-detail{position:absolute;right:24px;top:22px;bottom:22px;width:var(--side);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:hsl(210 10% 8%);border:1px solid hsl(60 9% 96% / .1);box-shadow:0 24px 60px hsl(210 30% 2% / .55)}
 .mh-detail[hidden]{display:none}
-.mh-hero{position:relative;flex:none;height:clamp(170px,32vh,270px);background:linear-gradient(135deg,#1c2429,#141a1e)}
+.mh-hero{position:relative;flex:none;height:clamp(190px,38vh,330px);background:linear-gradient(135deg,#1c2429,#141a1e)}
 .mh-hero canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .35s}.mh-hero canvas.painted{opacity:1}
 .mh-hero:after{content:"";position:absolute;inset:auto 0 0;height:42%;background:linear-gradient(transparent,hsl(210 10% 8%));pointer-events:none}
 .mh-hero-note{position:absolute;left:16px;top:14px;font-size:12px;color:var(--muted)}
@@ -106,12 +121,12 @@
 /* Small laptops and landscape tablets: a narrower panel. */
 @media(max-width:1180px){.mission-hub{--side:350px}.mh-totals>span:nth-child(3){display:none}.mh-head h1{font-size:23px}.mh-detail h2{font-size:26px}}
 @media(max-width:1100px){.mh-totals>span{display:none}}
-@media(max-height:760px) and (min-width:641px){.mh-hero{height:clamp(150px,28vh,220px)}.mh-brief{font-size:12.5px;line-height:1.5}}
+@media(max-height:760px) and (min-width:641px){.mh-hero{height:clamp(180px,35vh,260px)}.mh-brief{font-size:12.5px;line-height:1.5}}
 
 /* Portrait tablets: the board above, the chosen mission as a bottom sheet with its route beside the brief. */
 @media(min-width:641px) and (max-width:1100px) and (orientation:portrait){
   .mission-hub{--side:0px;--sheet:clamp(380px,40vh,520px)}
-  .mh-head{left:20px;right:20px}.mh-filters{left:20px;right:20px}
+  .mh-head{left:20px;right:20px}.mh-tools{left:20px;right:20px}
   .mh-board{right:0;padding-left:20px;padding-right:16px;bottom:var(--sheet)}
   .mh-detail{left:0;right:0;bottom:0;top:auto;width:auto;height:var(--sheet);display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:22px 22px 0 0;border-width:1px 0 0;box-shadow:0 -18px 50px hsl(210 30% 2% / .55)}
   .mh-hero{grid-row:1;grid-column:1;height:auto}.mh-hero:after{inset:0 0 0 auto;width:30%;height:auto;background:linear-gradient(90deg,transparent,hsl(210 10% 8%))}
@@ -124,7 +139,8 @@
   .mission-hub{--side:0px;--sheet:46%}
   .mh-head{left:12px;right:12px;top:12px;gap:10px}.mh-head h1{font-size:19px}.mh-back span{display:none}.mh-back{padding:0 8px;height:34px}
   .mh-totals>span{display:none}.mh-totals button{padding:0 10px;font-size:0;gap:0}.mh-totals button svg{width:16px;height:16px}
-  .mh-filters{left:12px;right:0;top:60px}.mh-filters button{height:30px;padding:0 11px;font-size:12px}
+  .mh-tools{left:12px;right:12px;top:58px;gap:6px}.mh-filters button{height:30px;padding:0 11px;font-size:12px}
+  .mh-search{width:44px;flex:none;transition:width .2s}.mh-search input:not(:focus)::placeholder{color:transparent}.mh-search:focus-within{width:180px}.mh-search input{padding-right:6px}.mh-search kbd,.mh-sort span{display:none}.mh-sort select{width:44px;padding:0 6px;color:transparent}.mh-sort{background-position:center}
   .mh-board{right:0;top:100px;bottom:var(--sheet);padding:4px 12px 16px}
   .mh-featured{grid-template-columns:1fr;gap:10px}.mh-daily,.mh-school{min-height:0}
   .mh-grid{grid-template-columns:1fr 1fr;gap:10px}.mh-tagline,.mh-card-foot span:last-child{display:none}.mh-card strong{font-size:14px}.mh-card-text{padding:8px 10px 10px}
@@ -132,3 +148,11 @@
   .mh-hero{display:none}.mh-detail-body{margin-top:0;padding:16px 16px 8px}.mh-detail h2{font-size:22px}.mh-facts dd{font-size:15px}
   .mh-actions{padding:10px 14px 14px}.mh-open kbd{display:none}
 }
+
+/* The route in 3D (src/world-map-diorama.js with a route) and the 3D / Chart switch. */
+.mh-diorama{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .4s}.mh-diorama.ready{opacity:1}
+.mh-hero[data-view="3d"]>#mh-hero{visibility:hidden}.mh-hero[data-view=chart]>.mh-diorama{display:none}
+.mh-view{position:absolute;top:12px;right:12px;z-index:1;display:flex;padding:2px;border-radius:999px;background:hsl(210 12% 7% / .78);border:1px solid hsl(60 9% 96% / .14)}
+.mh-view button{height:24px;padding:0 10px;border:0;border-radius:999px;background:none;font-size:11px;color:var(--muted)}
+.mh-view button[aria-pressed=true]{background:var(--foreground);color:var(--background)!important}
+.mh-hero-note{z-index:1;text-shadow:0 1px 4px hsl(210 30% 2% / .8)}
