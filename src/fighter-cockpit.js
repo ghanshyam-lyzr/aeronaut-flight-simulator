@@ -4,6 +4,7 @@ import { machNumber } from './hud-tapes.js';
 import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
+import { addCockpitExterior } from './cockpit-exterior.js';
 import { MovingMap } from './moving-map.js';
 
 // A single-seat fighter cockpit from the pilot's seat: a head-up display on a combiner glass above the coaming,
@@ -101,6 +102,7 @@ export function createFighterCockpit(id = 'fighter') {
   tube([[-1.35, -0.95, -1.72], [-1.2, 0.3, -2.0], [-0.7, 1.3, -2.15], [0, 1.65, -2.2], [0.7, 1.3, -2.15], [1.2, 0.3, -2.0], [1.35, -0.95, -1.72]], 0.032, frame, root, 'canopy bow');
   for (const side of [-1, 1]) { tube([[side * 1.36, -0.92, -1.72], [side * 1.42, -0.92, -1.4], [side * 1.46, -0.95, -1.05]], 0.045, frame, root, 'canopy sill'); }
   const glass = addCockpitGlass(root, { width: 2.7, topWidth: 1.2, height: 2.6, y: -0.5, z: -1.7, tilt: -0.36 }, []);
+  const exterior = addCockpitExterior(root, { kind: 'fighter' });
 
   // Coaming and the main panel, with the HUD's combiner on a frame above the coaming.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(0, -0.4, -1.72); panel.rotation.x = -0.1; root.add(panel);
@@ -163,7 +165,7 @@ export function createFighterCockpit(id = 'fighter') {
     root.userData.pose = c;
   }
   const lighting = addCockpitLighting(root, { posts: [[-0.55, -0.36, -1.66], [0.55, -0.36, -1.66]] });
-  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
+  root.userData.update = (state, inputs, extras) => { pose(fighterReadout(state, extras ?? {}, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -292,7 +294,7 @@ export function createFighterCockpit(id = 'fighter') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentExtras = extras;
     const v = fighterReadout(state, extras ?? {}, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs);
     if (!root.visible && !force) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const moving = state.flightTime !== lastFlightTime; lastFlightTime = state.flightTime;

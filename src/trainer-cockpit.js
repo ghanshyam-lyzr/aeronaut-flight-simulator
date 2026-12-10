@@ -4,6 +4,7 @@ import { addCockpitGlass } from './cockpit-glass.js';
 import { addCockpitLighting } from './cockpit-lighting.js';
 import { addPilotHands } from './pilot-hands.js';
 import { MovingMap } from './moving-map.js';
+import { addCockpitExterior, PROP_TYPES } from './cockpit-exterior.js';
 
 // A modelled high-wing trainer cabin seen from the left seat: a six-pack of round instruments and an engine
 // cluster drawn to canvas textures from the flight state, a ram's-horn yoke, throttle and mixture knobs, flap
@@ -124,6 +125,8 @@ export function createTrainerCockpit(id = 'trainer') {
   const glass = style === 'bubble'
     ? addCockpitGlass(root, { width: 2.8, topWidth: 1.4, height: 2.5, y: -0.34, z: -1.84, tilt: -0.32, centre: C }, [])
     : addCockpitGlass(root, { width: 3.0, topWidth: 2.4, height: 1.78, y: -0.34, z: -1.88, tilt: -0.22, centre: C }, [{ x: -0.78, length: 0.72, rest: 0.12 }, { x: 0.78, length: 0.72, rest: 0.12 }]);
+  // What the pilot sees of the aircraft itself: the cowling and propeller ahead, the wing and its surfaces beside.
+  const exterior = addCockpitExterior(root, { kind: 'dial', style, engines, prop: PROP_TYPES.includes(id), C });
   // The panel: a tilted group whose local origin is the centre of the panel's top edge, with the face at z = 0.
   const panel = new THREE.Group(); panel.name = 'panel'; panel.position.set(P.x + C, P.y, P.z); panel.rotation.x = P.tilt; root.add(panel);
   const shape = new THREE.Shape();
@@ -239,7 +242,7 @@ export function createTrainerCockpit(id = 'trainer') {
   }
   // Night: post lights along the glareshield flood the panel and the gauges dim to a backlit glow.
   const lighting = addCockpitLighting(root, { posts: [-1.05, -0.3, 0.45, 1.15].map(x => [C + x, P.y + 0.035, P.z + 0.1]) });
-  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); };
+  root.userData.update = (state, inputs, extras) => { currentState = state; currentInputs = inputs; currentExtras = extras; pose(trainerReadout(state, type), inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs); };
   if (typeof document === 'undefined') return root;
 
   for (const [name, s] of Object.entries(screens)) {
@@ -504,7 +507,7 @@ export function createTrainerCockpit(id = 'trainer') {
   root.userData.update = (state, inputs, extras, force = false) => {
     currentState = state; currentInputs = inputs; currentExtras = extras;
     const v = trainerReadout(state, type);
-    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras);
+    pose(v, inputs); glass.update(state, extras); lighting.update(extras); pilot.update(extras); exterior.update(state, inputs);
     if (!root.visible && !force) return;
     // Needles sweep continuously in flight, so cap repaints at ~15 Hz on the wall clock; while the flight clock
     // stands still (paused, a dialog open) any changed value repaints at once so the one frame drawn is right.
