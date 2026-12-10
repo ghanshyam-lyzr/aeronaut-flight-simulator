@@ -25,7 +25,7 @@ export const PRICES = Object.freeze({
 export const priceOf = id => PRICES[id] ?? 100000;
 
 /** Pay: the kind's rate, the difficulty, and the score out of 1,500 (never under 30% for finishing), to the nearest 100. */
-export const PAY_RATES = Object.freeze({ cargo: 9000, tour: 5000, race: 6000, landing: 4000, rescue: 8000, aerobatic: 7000, ifr: 10000, lesson: 3000 });
+export const PAY_RATES = Object.freeze({ cargo: 9000, tour: 5000, race: 6000, landing: 4000, rescue: 8000, aerobatic: 7000, ifr: 10000, lesson: 3000, emergency: 11000 });
 const DIFFICULTY_PAY = Object.freeze([0, 1, 1.5, 2.2]);
 /** Missions that start from the pilot's home base pay this much more. */
 export const HOME_BONUS = 0.1;

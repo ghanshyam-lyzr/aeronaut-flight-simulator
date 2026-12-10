@@ -17,9 +17,9 @@ function run(id, type = 'trainer') {
 test('every tour, rescue, instrument and cargo flight carries something, drawn the same way every time from the mission id', () => {
   for (const m of MISSIONS) {
     const p = payloadFor(m);
-    if (['tour', 'rescue', 'ifr', 'cargo'].includes(m.kind)) {
+    if (['tour', 'rescue', 'ifr', 'cargo', 'emergency'].includes(m.kind)) {
       assert.ok(p, m.id); assert.deepEqual(payloadFor(m), p, 'deterministic');
-      if (p.kind === 'passengers') { assert.ok(p.people.length >= 2 && p.people.length <= 4 && p.count >= p.people.length); assert.equal(new Set(p.people.map(x => x.name)).size, p.people.length, 'distinct names'); for (const x of p.people) assert.ok(x.age >= 18 && traitLine(x.trait)); }
+      if (p.kind === 'passengers') { assert.ok(p.people.length >= (m.kind === 'emergency' ? 1 : 2) && p.people.length <= 4 && p.count >= p.people.length); assert.equal(new Set(p.people.map(x => x.name)).size, p.people.length, 'distinct names'); for (const x of p.people) assert.ok(x.age >= 18 && traitLine(x.trait)); }
       else { assert.equal(p.kind, 'cargo'); assert.ok(p.title && p.line); }
     } else assert.equal(p, null, m.id);
   }

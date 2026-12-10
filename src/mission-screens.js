@@ -1,5 +1,6 @@
 // The words and markup of the mission screens: the Missions list, a mission's brief, the in-flight card and the
 // result. Pure functions of the catalog, the progress and a run: no DOM, so main.js only places the strings.
+import { airportById } from './airports.js';
 import { splitText } from './ghost.js';
 import { MISSION_KINDS, DIFFICULTY, missionsOfKind, missionDestination, missionLength, missionById, nextMission } from './mission-catalog.js';
 import { missionTotals } from './mission-progress.js';
@@ -49,6 +50,8 @@ const objectiveLine = o => {
     case 'figure': return `${o.name}: ${FIGURES[o.figure].steps.join(', ').toLowerCase()}.`;
     case 'descend': return `${o.name}: come down to ${o.below.toLocaleString('en')} m (${feet(o.below).toLocaleString('en')} ft) above sea level.`;
     case 'clearance': return `${o.name}${o.tip ? `: ${o.tip.toLowerCase()}` : ''}.`;
+    case 'mayday': return `${o.name} on the radio: ${(o.tip ?? 'press X when the call is offered').toLowerCase()}. ATC names the nearest field and clears you to land.`;
+    case 'divert': return `${o.name}: ${o.airports.map(id => airportById(id)?.name ?? id).join(' or ')}, whichever ATC names. Touch down on the runway, gear down and gently, then stop.`;
     case 'steady': return `${o.name}: within ${o.altitude} m and ${o.heading}° of where you begin, for ${o.seconds} s.`;
     case 'turn': return `${o.name}: bank between ${o.bankMin}° and ${o.bankMax}°.`;
     case 'slow': return `${o.name}: below ${Math.round(o.below * 1.94384)} kt, without a stall.`;
@@ -67,7 +70,7 @@ export function missionBriefMarkup({ mission, type, progress, availability, extr
   const body = `<span class="landing-eyebrow">${eyebrow}</span><h3>${escape(mission.name)}</h3><p class="mission-brief-tagline">${escape(mission.tagline)}</p>`
     + mission.briefing.map(p => `<p>${escape(p)}</p>`).join('') + recommend + extra
     + `<h4 class="mission-objectives-title">Objectives</h4><ol class="mission-objectives">${mission.objectives.map(o => `<li>${escape(objectiveLine(o))}</li>`).join('')}</ol>`
-    + `<p class="dialog-note">${escape(limits)}. Score: 500 for finishing, up to 500 for time against par, up to 500 for precision (${mission.kind === 'ifr' ? 'the airway centreline and the landing' : dest ? 'the landing' : 'clean gates and figures'}), less hard pulls and stalls. Three stars from 1,350; two from 1,050.${mission.kind === 'ifr' ? ' Instrument flights score the airway centreline first: time within the corridor at or above the minimum altitude.' : ''}${best ? ` Your best: ${best.score.toLocaleString('en')} points, ${starsMarkup(best.stars)} in ${best.time === null ? '—' : formatMissionTime(best.time)}.` : ''}</p>`
+    + `<p class="dialog-note">${escape(limits)}. Score: 500 for finishing, up to 500 for time against par, up to 500 for precision (${mission.kind === 'ifr' ? 'the airway centreline and the landing' : dest || mission.kind === 'emergency' ? 'the landing' : 'clean gates and figures'}), less hard pulls and stalls. Three stars from 1,350; two from 1,050.${mission.kind === 'ifr' ? ' Instrument flights score the airway centreline first: time within the corridor at or above the minimum altitude.' : ''}${best ? ` Your best: ${best.score.toLocaleString('en')} points, ${starsMarkup(best.stars)} in ${best.time === null ? '—' : formatMissionTime(best.time)}.` : ''}</p>`
     + (availability.available ? `<button class="primary-btn" id="start-mission" data-mission="${mission.id}">Start the mission <i data-lucide="arrow-up-right"></i></button>`
       : `<p class="mission-caution unavailable" role="note"><i data-lucide="triangle-alert"></i><span>Not in the ${escape(type.name)}: ${escape(availability.reason.charAt(0).toLowerCase() + availability.reason.slice(1))}.</span></p>`)
     + `<button class="secondary-btn" data-next-dialog="missions">All missions <i data-lucide="arrow-up-right"></i></button>`;
@@ -101,13 +104,14 @@ export function missionCardView(run, g, state) {
         objective = `${g.airway} ${g.from} → ${g.to} · MEA ${g.mea.toLocaleString('en')} ft · ${g.total > 0 ? `${Math.round(g.on / g.total * 100)}% on track` : 'on the needles'}`; break; }
       case 'descend': nextLabel = 'Altitude'; nextValue = `${feet(state.position.y).toLocaleString('en')} ft`; cue = `Descend to ${feet(g.below).toLocaleString('en')} ft · ${feet(g.height).toLocaleString('en')} ft to go`; objective = `Come down to ${g.below.toLocaleString('en')} m above sea level`; break;
       case 'clearance': nextLabel = 'Radio'; nextValue = g.given ? 'Given' : 'Waiting'; cue = g.tip ?? 'Transmit when the panel offers the call'; objective = g.name; break;
+      case 'mayday': nextLabel = 'Radio'; nextValue = g.given ? 'Sent' : run.emergency ? 'MAYDAY' : 'Standby'; cue = run.emergency ? (g.tip ?? 'Press X: declare Mayday') : 'Fly the aircraft; the radio comes when it goes wrong'; objective = run.emergency ? `${run.emergency.warning} Declare on the radio.` : g.name; break;
       case 'steady': { nextLabel = 'Steady for'; nextValue = `${Math.min(g.seconds, g.held).toFixed(0)} / ${g.seconds} s`; const alt = feet(g.altError), hdg = Math.round(g.headingError);
         cue = Math.abs(g.altError) > g.tolerance.altitude * 0.6 ? `${Math.abs(alt)} ft ${g.altError > 0 ? 'high' : 'low'} · ease it back` : Math.abs(hdg) > g.tolerance.heading * 0.6 ? `${Math.abs(hdg)}° ${hdg > 0 ? 'right' : 'left'} of heading · wings level` : 'Steady · hold it there'; objective = `Within ${g.tolerance.altitude} m and ${g.tolerance.heading}° · ${g.seconds} s`; break; }
       case 'turn': { nextLabel = 'Turned'; nextValue = `${Math.min(g.degrees, Math.round(g.turned))}°`; const b = Math.abs(g.bank), ok = b >= g.bankMin && b <= g.bankMax && (g.bank > 0) === (g.direction === 'right');
         cue = ok ? `Hold the bank · ${Math.round(g.degrees - g.turned)}° to go` : b < g.bankMin ? `Bank ${g.direction} to at least ${g.bankMin}°` : b > g.bankMax ? `Too steep · ease to under ${g.bankMax}°` : `Turn ${g.direction}, not ${g.direction === 'right' ? 'left' : 'right'}`; objective = `${g.degrees}° ${g.direction} · bank ${g.bankMin}–${g.bankMax}°`; break; }
       case 'slow': nextLabel = 'Slow for'; nextValue = `${Math.min(g.seconds, g.held).toFixed(0)} / ${g.seconds} s`; cue = g.speed >= g.below ? `Slow below ${Math.round(g.below * 1.94384)} kt · power back, nose up` : 'Slow · hold height with power, wings level'; objective = `Below ${Math.round(g.below * 1.94384)} kt for ${g.seconds} s, no stall`; break;
       case 'figure': nextLabel = 'Figure'; nextValue = `${g.step} / ${g.steps.length}`; cue = g.step ? `${g.steps[g.step]} (${Math.max(0, g.window - g.since).toFixed(0)} s)` : `${g.name}: ${g.steps[0].toLowerCase()} to begin`; objective = g.steps.join(' · '); break;
-      case 'land': { const f = g.field; nextLabel = g.phase === 'rollout' ? 'Runway left' : 'To runway'; nextValue = g.phase === 'rollout' ? `${Math.max(0, Math.round(f.runwayLength - g.along))} m` : distanceText(g.distance);
+      case 'land': case 'divert': { const f = g.field; nextLabel = g.phase === 'rollout' ? 'Runway left' : 'To runway'; nextValue = g.phase === 'rollout' ? `${Math.max(0, Math.round(f.runwayLength - g.along))} m` : distanceText(g.distance);
         if (run.profile.helicopter) cue = state.grounded ? (g.offField ? 'Set down on the field itself' : `Down · hold still (${Math.min(2, g.stableTime).toFixed(1)} / 2 s)`) : g.distance > 400 ? `${turnWord(g) || 'Straight ahead'} · ${distanceText(g.distance)} to ${f.name}` : 'Over the field · lower collective gently';
         else if (g.phase === 'rollout') cue = `Idle power · brake · keep straight (${Math.min(2, g.stableTime).toFixed(1)} / 2 s)`;
         else if (g.distance > 2500) cue = `${turnWord(g) || 'Straight ahead'} · ${distanceText(g.distance)} to ${f.name}`;
