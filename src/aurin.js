@@ -27,7 +27,7 @@ export const AURIN = Object.freeze({
   // The Avenue de la Gare: from the station square straight down the plain to the harbour square, a
   // carriageway with a pavement each side, apartment blocks (`flats`) shoulder to shoulder in blocks of
   // `block` metres with a cross lane of `cross` metres each way between them, lamps, plane trees and parked cars.
-  avenue: Object.freeze({ from: Object.freeze([4900, 43567]), to: Object.freeze([4800, 46098]), width: 14, pavement: 4, block: 128, gap: 10, cross: 76, lamp: 30, tree: 18, car: 7.5,
+  avenue: Object.freeze({ from: Object.freeze([4900, 43567]), to: Object.freeze([4800, 46098]), width: 14, pavement: 4, block: 128, gap: 10, cross: 76, lamp: 30, trees: 18, tree: 1, car: 7.5,
     flats: Object.freeze({ depth: 14, front: Object.freeze([16, 26]), floors: 4, shops: 45350 }) }),
   // The station square south of the halt's track, with the Hôtel de la Gare on its east side, a kiosk and a taxi rank.
   station: Object.freeze({ x: 4900, z: 43545, w: 64, d: 44, hotel: Object.freeze({ w: 14, d: 28, floors: 5 }) }),
@@ -77,7 +77,7 @@ export function aurinPlan(blocked = () => false) {
     && cornersOf(b).every(([x, z]) => !blocked(x, z) && !onHarbour(x, z) && !onStationSquare(x, z) && !onMarket(x, z, 2));
   const place = (b, limit) => { const f = footing(b, limit); if (!f || !clear(b)) return false; built.push({ ...b, base: f.base, top: f.g + b.h }); return true; };
   // The avenue first: its blocks line it, and the quarter's houses keep behind them.
-  const cars = avenuePlan(place, streets, trees, lamps, benches, blocked);
+  const cars = avenuePlan(AURIN.avenue, place, streets, trees, lamps, benches, blocked);
   // The harbour quarter, lanes down to just above the water, its houses off the avenue's blocks.
   oldTownPlan(AURIN.quarter, (b, limit) => offAvenue(b.x, b.z) > 36 && place(b, limit), streets, onAurinSquare, WATER_LEVEL + 2);
   // The promenade: for each x, the first land north of the sea, set back, smoothed, in two runs either side of the harbour.
@@ -119,12 +119,16 @@ export function aurinPlan(blocked = () => false) {
 }
 
 /**
- * The Avenue de la Gare: its carriageway (`streets`, kind 'avenue'), the cross lanes (kind 'lane'), the apartment
- * blocks and the cross lanes' houses (through `place`), lamps on the kerb, plane trees on the pavements and the
- * parked cars along the kerb (returned: { x, z, rot, look }), which keep off the junctions and the road that crosses.
+ * An avenue such as Aurin's Avenue de la Gare, from spec `av` (see AURIN.avenue; `flats.shops` a z beyond which the
+ * blocks have shopfronts, or a function of (x, z); `flats.grand` the number of blocks at each side of the first
+ * block that are hotels two storeys taller; `cross` 0 for no cross lanes; `tree` the trees' kind, 1 broadleaf, 0
+ * conifer): its carriageway (`streets`, kind 'avenue'), the cross lanes (kind 'lane'), the apartment blocks and
+ * the cross lanes' houses (through `place`), lamps on the kerb, trees on the pavements and the parked cars along
+ * the kerb (returned: { x, z, rot, look }), which keep off the junctions and the road that crosses.
  */
-function avenuePlan(place, streets, trees, lamps, benches, blocked) {
-  const av = AURIN.avenue, [ax, az] = av.from, [bx, bz] = av.to, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, lx = uz, lz = -ux;
+export function avenuePlan(av, place, streets, trees, lamps, benches, blocked) {
+  const [ax, az] = av.from, [bx, bz] = av.to, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, lx = uz, lz = -ux;
+  const shops = typeof av.flats.shops === 'function' ? av.flats.shops : (x, z) => z > av.flats.shops;
   const at = (s, side = 0, off = 0) => [ax + ux * s + lx * side * off, az + uz * s + lz * side * off], cars = [];
   const points = []; for (let s = 0; s <= L; s += 12) points.push(at(s)); points.push([bx, bz]);
   streets.push({ points, width: av.width, kind: 'avenue' });
@@ -132,18 +136,19 @@ function avenuePlan(place, streets, trees, lamps, benches, blocked) {
   for (let k = 0; k * pitch < L - 30; k++) {
     const start = k * pitch, end = Math.min(start + av.block, L - 8);
     for (const side of [-1, 1]) {
-      let s = start + 2;
+      let s = start + 2, count = 0;
       while (s < end - 12) {
-        const q = c => hash(k * 131 + Math.round(s) * 7 + side * 3 + c, 4321 + c), front = Math.min(f.front[0] + q(1) * (f.front[1] - f.front[0]), end - s - 1);
+        const q = c => hash(k * 131 + Math.round(s) * 7 + side * 3 + c, 4321 + c), grand = k === 0 && count < (f.grand ?? 0);
+        const front = Math.min(f.front[0] + q(1) * (f.front[1] - f.front[0]) + (grand ? 10 : 0), end - s - 1);
         if (front < 12) break;
-        const [hx, hz] = at(s + front / 2, side, back - f.depth / 2), floors = f.floors + (q(2) < .4 ? 1 : 0);
-        place({ x: hx, z: hz, w: f.depth, d: front - .6, angle: along, h: floors * 3.2 + 1, kind: hz > f.shops ? 'shop' : 'house', look: q(3) }, 3);
-        s += front;
+        const [hx, hz] = at(s + front / 2, side, back - f.depth / 2), floors = f.floors + (q(2) < .4 ? 1 : 0) + (grand ? 2 : 0);
+        place({ x: hx, z: hz, w: f.depth, d: front - .6, angle: along, h: floors * 3.2 + 1, kind: grand ? 'hotel' : shops(hx, hz) ? 'shop' : 'house', look: q(3) }, 3);
+        s += front; count++;
       }
     }
     // The cross lane at the block's end, and its houses beyond the blocks' backs.
     const cs = start + av.block + av.gap / 2;
-    if (cs < L - 60) for (const side of [-1, 1]) {
+    if (av.cross > 0 && cs < L - 60) for (const side of [-1, 1]) {
       const lane = []; for (let r = 0; r <= av.cross; r += 8) lane.push(at(cs, side, r));
       streets.push({ points: lane, width: 6, kind: 'lane' });
       for (const flank of [-1, 1]) {
@@ -159,9 +164,9 @@ function avenuePlan(place, streets, trees, lamps, benches, blocked) {
   }
   // Lamps on the kerb, a side at a time; plane trees in the pavements both sides; a bench under every fourth tree.
   for (let s = 15, n = 0; s < L - 10; s += av.lamp, n++) { const [x, z] = at(s, n % 2 ? 1 : -1, av.width / 2 + .6); lamps.push({ x, z }); }
-  for (let s = 9, n = 0; s < L - 12; s += av.tree, n++) for (const side of [-1, 1]) {
+  for (let s = 9, n = 0; s < L - 12; s += av.trees, n++) for (const side of [-1, 1]) {
     const [x, z] = at(s, side, av.width / 2 + av.pavement - .8), t = hash(Math.round(s), 808 + side);
-    trees.push([x, groundHeight(x, z) - 2, z, .75 + t * .3, t, 1, .8 + t * .15]);
+    trees.push([x, groundHeight(x, z) - 2, z, .75 + t * .3, t, av.tree ?? 1, .8 + t * .15]);
     if (n % 4 === 1) { const [bx2, bz2] = at(s + 6, side, av.width / 2 + 1.4); benches.push({ x: bx2, z: bz2, rot: Math.atan2(-lx * side, -lz * side) }); }
   }
   // Parked cars along both kerbs, most bays taken, none at the junctions or on the road that crosses.
