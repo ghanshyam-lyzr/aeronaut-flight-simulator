@@ -48,3 +48,19 @@ Consequences:
 | --- | --- |
 | ![](alpine-ridges-2/before.png) | ![](alpine-ridges-2/after.png) |
 | ![](alpine-ridges-2/west-before.png) | ![](alpine-ridges-2/west-after.png) |
+
+## Milestone 3: couloirs and rock bands on the faces
+
+The crests' faces were smooth pyramids. Now they are cut and stepped (terrain.js `alpineFace` and its GLSL twin, wasm rebuilt):
+- **Couloirs**: grooves about 130 m deep, every 330 m across the faces, running down each face's fall line. The fall line comes from the crests' broad shape.
+  - They are laid out from a lattice every 600 m. Each lattice point has its own phase and holds most of the ground round it.
+  - Grooves measured from far-off world coordinates would sweep into metre-scale jitter wherever the fall line turned. A ground-cover test and a terrain-relief test caught that in the first draft.
+- **Rock bands**: steep high ground is pulled 60% of the way toward ledges every 180 m of height, so faces read as layered rock.
+- Both apply only where the crests' own slope is steep, and both stay off the valley band and every field's finals, like the crests.
+- Snow and the cirque ice (#428, #434) now lie in the new gullies and on the ledges.
+- Re-recorded deliberately: the original world's checksum and both streaming tile digests, from uninterrupted builds.
+
+| Before | After |
+| --- | --- |
+| ![](alpine-ridges-3/before.png) | ![](alpine-ridges-3/after.png) |
+| ![](alpine-ridges-3/far-before.png) | ![](alpine-ridges-3/far-after.png) |
