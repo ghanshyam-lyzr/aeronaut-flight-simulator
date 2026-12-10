@@ -16,7 +16,7 @@ const centre = o => new Box3().setFromObject(o).getCenter(new Vector3());
 test('Cervin P6 is dispatched to its own factory and named for its type', () => {
   const dispatch = readFileSync(new URL('../src/aircraft.js', import.meta.url), 'utf8');
   assert.match(dispatch, /if \(type === 'pushpull'\) return createPushpull\(\);/);
-  assert.match(dispatch, /if \(type === 'pushpull'\) return createPushpullCockpit\(\);/);
+  assert.match(dispatch, /DIAL_DECK_TYPES = Object\.freeze\(\[[^\]]*'pushpull'/, 'the Cervin flies from the dial deck');
   const a = createPushpull();
   assert.equal(a.group.name, `${type.name} — ${type.registration}`);
   assert.equal(a.group.name, 'Cervin P6 — A-CP06');

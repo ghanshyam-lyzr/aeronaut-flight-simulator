@@ -182,10 +182,10 @@ test('cargo: transport silhouette, four propellers, multi-wheel gear clearance, 
 
 test('cargo: transport cockpit fits phones, keeps the 1 m near plane and moves four power levers', () => {
   const deck = createCockpit('cargo'); assert.match(deck.name, /Montis C90/);
-  assert.equal(deck.userData.levers.length, 4);
+  const levers = []; deck.traverse(o => { if (o.name === 'thrust lever') levers.push(o); }); assert.equal(levers.length, 2, 'the glass deck\'s thrust levers');
   deck.userData.fit(390 / 844); deck.userData.fit(1600 / 900);
-  deck.userData.update({ throttle: 0 }); const idle = deck.userData.levers.map(l => l.rotation.x);
-  deck.userData.update({ throttle: 1 }); deck.userData.levers.forEach((l, i) => assert.ok(l.rotation.x - idle[i] > 0.9));
+  deck.userData.update({ throttle: 0 }, {}, {}); const idle = levers.map(l => l.rotation.x);
+  deck.userData.update({ throttle: 1 }, {}, {}); levers.forEach((l, i) => assert.ok(idle[i] - l.rotation.x > 0.5, 'full thrust swings the levers forward'));
   deck.updateMatrixWorld(true);
   deck.traverse(o => { if (o.isMesh) { const b = new Box3().setFromObject(o); assert.ok(b.max.z < -1, `${o.geometry.type} reaches ${b.max.z}`); } });
   const resources = new Set(); deck.traverse(o => { if (o.isMesh) { resources.add(o.geometry); resources.add(o.material); } });

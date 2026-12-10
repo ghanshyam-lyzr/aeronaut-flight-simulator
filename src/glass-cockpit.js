@@ -30,6 +30,12 @@ export const GLASS_LAYOUTS = {
   jet: { centre: 0, displays: GLASS_DISPLAYS, mirror: [[3, 'pfd']], centrePost: false, halfWidth: 1.6, yokeX: [-0.74, 0.74], gearX: 0.76, mcpWidth: 2.64, overhead: { width: 1.5, depth: 0.62, rows: 2 }, post: 1.62 },
   airliner: { centre: 0.65, displays: { width: 0.56, height: 0.5, y: -0.4, x: [-1.2, -0.6, 0, 0.6, 1.2] }, mirror: [[3, 'nd'], [4, 'pfd']], centrePost: true, halfWidth: 1.85, yokeX: [-0.65, 0.65], gearX: 0.42, mcpWidth: 3.2, overhead: { width: 1.7, depth: 0.9, rows: 3 }, post: 1.7 },
 };
+/** The layout for a type: its own, or the jet's or airliner's with the centreline offset read from its eye point. */
+export function glassLayout(id) {
+  if (GLASS_LAYOUTS[id]) return GLASS_LAYOUTS[id];
+  const centre = -(aircraftType(id).cockpitOffset?.[0] ?? 0);
+  return { ...(centre > 0.45 ? GLASS_LAYOUTS.airliner : GLASS_LAYOUTS.jet), centre };
+}
 /** Control travel: yoke turn (rad) and column swing (rad), thrust lever swing (rad), flap lever per stage, gear lever, trim wheel. */
 export const GLASS_TRAVEL = { yokeTurn: 1.2, yokePull: 0.16, thrust: 0.6, thrustIdle: 0.25, flapStep: 0.22, gear: 0.45, trimTurn: 2.2 };
 
@@ -99,7 +105,7 @@ const colors = {
 
 /** The Vela J8 glass deck. */
 export function createGlassCockpit(id = 'jet') {
-  const type = aircraftType(id), P = GLASS_PANEL, L = GLASS_LAYOUTS[id] ?? GLASS_LAYOUTS.jet, D = L.displays, C = L.centre;
+  const type = aircraftType(id), P = GLASS_PANEL, L = glassLayout(id), D = L.displays, C = L.centre;
   const root = new THREE.Group(); root.name = `${type.name} — cockpit`;
   root.userData.eyePitch = P.eyePitch;
   const charcoal = new THREE.MeshStandardMaterial({ color: colors.panel, roughness: 0.8, metalness: 0.1 });

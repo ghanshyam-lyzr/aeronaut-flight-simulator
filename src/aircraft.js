@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { createFleetAircraft, EXPANDED_AIRCRAFT } from './fleet-models.js';
-import { createFleetCockpit } from './fleet-cockpit.js';
 import { createUtility, createUtilityCockpit } from './utility.js';
 import { createBiplane, createBiplaneCockpit } from './biplane.js';
 import { createCityliner, createCitylinerCockpit } from './cityliner.js';
@@ -485,26 +484,21 @@ function createVela() {
   };
 }
 
+/** Which modelled deck each type flies from. */
+export const DIAL_DECK_TYPES = Object.freeze(['trainer', 'bush', 'utility', 'twin', 'pushpull', 'canard', 'racer', 'motorglider', 'glider', 'warbird', 'aerobatic', 'jettrainer', 'biplane']);
+export const GLASS_DECK_TYPES = Object.freeze(['jet', 'airliner', 'commuter', 'regional', 'widebody', 'cityliner', 'cargo']);
+export const ROTORCRAFT_DECK_TYPES = Object.freeze(['helicopter', 'tandem', 'transport', 'tiltrotor']);
 // Camera-local cockpit. Attach to the active camera and feed userData.update the current flight state.
 export function createCockpit(type = 'jet') {
+  // Three modelled decks cover the fleet: the dial deck for light aircraft, the glass deck for jets and airliners,
+  // the bubble-cabin deck for rotorcraft. Open-frame machines and the fighters keep their own.
   if (type === 'ultralight') return createUltralightCockpit();
   if (type === 'gyro') return createGyroCockpit();
-  if (type === 'trainer' || type === 'bush') return createTrainerCockpit(type);
-  if (EXPANDED_AIRCRAFT.includes(type)) return createFleetCockpit(type);
-  if (type === 'canard') return createCanardCockpit();
-  if (type === 'utility') return createUtilityCockpit();
-  if (type === 'cargo') return createCargoCockpit();
-  if (type === 'motorglider' || type === 'glider') return createMotorgliderCockpit(type);
-  if (type === 'biplane') return createBiplaneCockpit();
-  if (type === 'cityliner') return createCitylinerCockpit();
-  if (type === 'racer') return createRacerCockpit();
-  if (type === 'pushpull') return createPushpullCockpit();
-  if (type === 'tandem') return createTandemCockpit();
-  if (type === 'tiltrotor' || type === 'airship') return createTiltrotorCockpit(type);
   if (type === 'interceptor') return createInterceptorCockpit();
-  if (type === 'helicopter') return createLaretCockpit();
-  if (type === 'transport') return createTransportCockpit();
-  if (type === 'airliner') return createGlassCockpit('airliner');
+  if (type === 'airship') return createTiltrotorCockpit(type);
+  if (DIAL_DECK_TYPES.includes(type)) return createTrainerCockpit(type);
+  if (ROTORCRAFT_DECK_TYPES.includes(type)) return createLaretCockpit(type);
+  if (GLASS_DECK_TYPES.includes(type)) return createGlassCockpit(type);
   if (type !== 'fighter') return createGlassCockpit('jet');
   const fighter = type === 'fighter', airliner = type === 'airliner';
   const info = aircraftType(type);

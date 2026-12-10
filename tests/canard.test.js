@@ -176,9 +176,10 @@ test('Neris P2 propeller turns with power, fixed gear stays down and surfaces de
 test('Neris P2 cockpit is its own canard deck, fits phones and animates its canard', () => {
   const deck = createCockpit(id); assert.match(deck.name, /Neris P2/);
   assert.equal(typeof deck.userData.fit, 'function'); deck.userData.fit(390 / 844); deck.userData.fit(1600 / 900);
-  const state = { flightTime: 0, pitch: 0, bank: 0, speed: 50, grounded: false, crashed: false };
-  for (let i = 1; i <= 30; i++) { state.flightTime = i / 60; state.pitch += 0.004; deck.userData.update(state); }
-  assert.ok(deck.userData.elevators.every(h => h.rotation.x > 0.1));
+  // The Neris flies from the dial deck: a low-wing cabin with no flap lever, whose yoke turns with the stick.
+  let wheel = null, flapLever = null; deck.traverse(o => { if (o.name === 'yoke wheel') wheel = o; if (o.name === 'flap lever') flapLever = o; });
+  deck.userData.update({ flightTime: 0, pitch: 0, bank: 0, speed: 50, grounded: false, crashed: false }, { roll: 1 }, {});
+  assert.ok(wheel.rotation.z < -0.5); assert.equal(flapLever.visible, false, 'no flaps on the canard');
   const resources = new Set(); deck.traverse(o => { if (o.isMesh) { resources.add(o.geometry); resources.add(o.material); } });
   let count = 0; resources.forEach(r => r.addEventListener('dispose', () => count++)); disposeObject(deck); assert.equal(count, resources.size);
 });
