@@ -4,7 +4,8 @@ import { Color, ShaderLib } from 'three';
 import { createAircraft } from '../src/aircraft.js';
 import { FLEET } from '../src/fleet.js';
 import { AIRCRAFT_THEME_PRESETS, LIVERY_SCHEME_CHOICES, normalizeAircraftTheme } from '../src/aircraft-themes.js';
-import { FACTORY_LIVERIES, LIVERY_SCHEMES, liverySlot, rivalScheme } from '../src/livery-schemes.js';
+import { FACTORY_LIVERIES, LIVERY_SCHEMES, liverySlot, liveryWeathering, rivalScheme, WEAR } from '../src/livery-schemes.js';
+import { bakedAircraft } from '../src/parked-aircraft.js';
 
 // Every baked vertex of the model's body paint, with its livery coordinates and colour slot.
 function vertices(model) {
@@ -115,4 +116,35 @@ test('race rivals each wear a scheme of their own, the same one every race', () 
   assert.ok(field.every(id => id in LIVERY_SCHEMES));
   assert.ok(new Set(field).size >= 3, field.join(' '));
   assert.equal(rivalScheme('Racer 7'), field[0]);
+});
+
+test('parked aircraft keep their livery: the baked body paint still carries the coordinates', () => {
+  for (const id of ['airliner', 'regional', 'jet', 'twin']) {
+    const model = createAircraft(id), body = new Set(model.paint.materials.body);
+    const parts = bakedAircraft(`livery-${id}`, () => model);
+    const painted = parts.filter(p => body.has(p.material));
+    assert.ok(painted.length && painted.every(p => p.geometry.attributes.livery?.count === p.geometry.attributes.position.count), id);
+  }
+});
+
+test('a mesh drawn without livery coordinates keeps plain paint instead of turning wingtip-coloured', () => {
+  // WebGL feeds a missing vec4 attribute as (0, 0, 0, 1): s = 1 would otherwise read as a wingtip.
+  for (const scheme of Object.values(LIVERY_SCHEMES)) assert.equal(liverySlot(scheme, [0, 0, 0, 1]), 0);
+});
+
+test('wear: fresh paint is clean, in-service paint has a grimy belly and sooty tail cone, weathered more so', () => {
+  const belly = [0.6, -0.95, 0.3, 0.02], crown = [0.5, 0.95, 0.3, 0.02], tail = [0.98, 0.2, 0.5, 0.01];
+  assert.deepEqual(liveryWeathering(WEAR.new, belly), { grime: 0, soot: 0 });
+  assert.ok(liveryWeathering(WEAR.used, belly).grime > 0.05);
+  assert.ok(liveryWeathering(WEAR.weathered, belly).grime > liveryWeathering(WEAR.used, belly).grime);
+  assert.equal(liveryWeathering(WEAR.weathered, crown).grime, 0, 'the roof stays clean');
+  assert.ok(liveryWeathering(WEAR.used, tail).soot > 0.1);
+  const model = createAircraft('widebody'), wear = model.livery.uniforms.liveryWear.value;
+  assert.equal(wear.x, WEAR.used, 'aircraft come in service');
+  assert.ok(wear.y > 40 && wear.z > 20, 'panel sizes in metres need the airframe\'s length and span');
+  model.paint.apply({ preset: 'factory', wear: 'weathered' }); assert.equal(wear.x, 1);
+  assert.equal(normalizeAircraftTheme({ preset: 'glacier', wear: 'new' }).wear, 'new');
+  assert.equal('wear' in normalizeAircraftTheme({ preset: 'glacier', wear: 'used' }), false, 'the default is not stored');
+  model.paint.restore(); assert.equal(wear.x, WEAR.used);
+  model.dispose?.();
 });

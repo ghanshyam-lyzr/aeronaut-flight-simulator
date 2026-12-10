@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { runwayGlow, glowPoints } from './runway-glow.js';
 import { litAtNight, floodPools } from './airport-night.js';
 import { aircraftLights } from './nav-lights.js';
-import { create737 } from './airliner.js';
+import { createAircraft } from './aircraft.js';
 import { impostorCards } from './parked-aircraft.js';
 
 /** The hub's plan, in runway-local metres (see the header). */
@@ -100,15 +100,16 @@ export function trafficPose(route, time, timing = routeLegs(route)) {
 }
 
 let airlinerParts = null;
-/** The 737 once, its meshes baked into one geometry per material, ready to instance at every stand. */
+/** The 737 once, in its airline livery, its meshes baked into one geometry per material, ready to instance at every stand. */
 function parkedAirliner() {
   if (airlinerParts) return airlinerParts;
-  const plane = create737(), byMaterial = new Map();
+  const plane = createAircraft('airliner'), byMaterial = new Map();
   plane.group.updateMatrixWorld(true);
   plane.group.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || !o.visible || Array.isArray(o.material)) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    // The livery coordinates stay: the body paint's shader paints the airline scheme from them.
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'livery') g.deleteAttribute(name);
     if (g.index) g = g.toNonIndexed();
     if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
     byMaterial.get(o.material).push(g);
@@ -326,7 +327,7 @@ export function buildHub(group, airport, kit) {
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.lod = 'near';
     instanced.push({ parent: group, object: mesh });
   }
-  const cards = impostorCards('airliner', create737);
+  const cards = impostorCards('airliner', () => createAircraft('airliner'));
   if (cards) { const far = gate(new THREE.InstancedMesh(cards.geometry, cards.material, stands.length)); far.userData.lod = 'far'; instanced.push({ parent: group, object: far }); }
 
   // Small lights as instanced spheres: blue taxiway edges, white runway centrelines and edges.
