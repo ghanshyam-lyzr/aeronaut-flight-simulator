@@ -248,3 +248,20 @@ The last five minutes of flying are always recorded (`src/flight-recorder.js`: 1
 - **The route** is drawn in the sky as a thin chartreuse line (the Path toggle).
 - **Timeline.** A glass bar: an ivory play/pause button (chartreuse on hover), times either side of a chartreuse-filled scrubber, ¼× to 4× speeds, Path, Photo (opens photo mode on that moment) and "Back to flight · Esc". Space plays, and ← → seek 5 s.
 - **Leaving.** The real flight is snapshotted on entry and put back exactly on exit. Touchdowns are not counted during a replay.
+
+### Photo mode: share card, share sheet and free camera
+- **Share card** (panel → Card: None / Postcard / Stamp; Postcard by default). It is drawn by one function (`drawShareCard`, `src/share-card.js`) for both the live preview over the frame and the saved PNG, so they match. It scales with the photo (1 at 720 px tall).
+  - **Postcard**: a dark band rising from the bottom edge. A chartreuse brandmark and tracked kicker ("AERONAUT · 9 DECEMBER 2026 · TWIN TURBOFAN"), the aircraft in DM Sans 46, and a place line ("Over/Near <place> · <region> · <weather>").
+  - On the right of the postcard, the readings (Altitude, Speed, Heading in Barlow Condensed 36 with muted labels and units) and a frosted square with the route so far, north up, in chartreuse: an ivory start dot and a ringed dot for the photo's moment.
+  - Narrow frames (4:5, 1:1) stack the readings above the text.
+  - **Stamp**: a dark pill at the bottom right with the brandmark, "AERONAUT · aircraft · place".
+  - With a postcard on, the shutter bar moves to the top so the card shows.
+- **Share sheet** after the shutter, replacing the auto-download:
+  - the photo large, with a soft shadow, on a dimmed, lightly blurred backdrop;
+  - beside it, "✓ Photo taken", the aircraft, and "w × h · size · card";
+  - an ivory "Download PNG" button, then "Copy image" (clipboard) and "Share…" (the Web Share API, shown only where files can be shared), with a chartreuse status line;
+  - "Keep shooting · Esc".
+- **Free camera** (Camera → Orbit / Free camera) starts where the orbit camera stood:
+  - drag to look; W A S D to fly; Q E for down and up; Shift for faster (35 → 160 m/s); scroll to glide; Shift + scroll for the lens;
+  - kept within 3 km of the aircraft and above the ground;
+  - the Distance slider hides and the hint names the keys.
