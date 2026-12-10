@@ -29,7 +29,7 @@ export const DISPLAY = Object.freeze(['showHud', 'showInstruments', 'showHints',
 export const FEATURES = Object.freeze(['showFlightPath', 'glassHud']);
 
 const DEFAULTS = Object.freeze({
-  quality: 'high', invertPitch: false, mouseSteering: false, units: 'aviation',
+  quality: 'high', invertPitch: false, mouseSteering: false, cockpitShake: true, units: 'aviation',
   response: Object.freeze({ pitch: 1, roll: 1, yaw: 1, throttle: 1 }),
   camera: 'chase', chaseDistance: 1,
   // Sound stays off until the pilot turns it on, as before; unmuting is remembered.
@@ -45,7 +45,7 @@ const DEFAULTS = Object.freeze({
 
 // Restore defaults resets these; aircraft, airfield/runway, weather, wind and map framing are choices
 // made elsewhere and survive, as do the logbook and the flight in progress.
-export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'units', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES, 'hudMode']);
+export const CUSTOMIZATION_KEYS = Object.freeze(['quality', 'invertPitch', 'mouseSteering', 'cockpitShake', 'units', 'response', 'camera', 'chaseDistance', 'volume', 'muted', ...DISPLAY, ...FEATURES, 'hudMode']);
 
 export function defaultSettings() {
   return { ...DEFAULTS, response: { ...DEFAULTS.response }, version: SETTINGS_VERSION };
@@ -72,6 +72,7 @@ export function normalizeSettings(raw) {
     quality: oneOf(QUALITIES, s.quality, d.quality),
     invertPitch: flag(s.invertPitch, d.invertPitch),
     mouseSteering: flag(s.mouseSteering, d.mouseSteering),
+    cockpitShake: flag(s.cockpitShake, d.cockpitShake),
     units: oneOf(UNIT_SYSTEMS, s.units, d.units),
     hudMode: oneOf(['full', 'minimal', 'clean'], s.hudMode, d.hudMode),
     response: Object.fromEntries(AXES.map(axis => [axis, bounded(response[axis], RESPONSE, 1)])),
