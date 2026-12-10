@@ -85,6 +85,8 @@ function facadeTexture(kind, ground = false) {
  */
 export function facadeMaterial(kind, options = {}, ground = false) {
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, map: facadeTexture(kind, ground), ...options });
+  // Walls with window panes: what night-lights.js lights from afar.
+  material.userData.windows = true;
   material.onBeforeCompile = shader => {
     shader.uniforms.lit = LIT;
     shader.vertexShader = shader.vertexShader
