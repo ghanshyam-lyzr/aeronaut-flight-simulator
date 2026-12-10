@@ -2,8 +2,9 @@
 // Côte's western end with a seafront on the Baie de Kervenn, Beaurive in the
 // Lower Verdance with its halt across the river, Saules on Lac Serein's south
 // shore, Cendre-Haut with a lakefront on the Cendre shore, Sorre as a market
-// town on its plateau, Lisse-Haut on the plain above the Lisse, and Col-Vert
-// under its pass. Each keeps its old village's square and church.
+// town on its plateau, Lisse-Haut on the plain above the Lisse, Col-Vert
+// under its pass, and the plateau towns of Val-Blanc, Orvane, Saint-Loup,
+// Cendre and Calme-Amont. Each keeps its old village's square and church.
 import { townPlan, inTown } from './town-kit.js';
 
 const flats = (floors, shops, grand = 0) => Object.freeze({ depth: 14, front: Object.freeze([16, 26]), floors, grand, shops });
@@ -84,6 +85,52 @@ export const TOWNS = Object.freeze([
       avenue([-25500, -10970], { to: [-24586, -10970] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 2, shops: (x, z) => x > -24950 }) }),
       // The Boulevard des Alpages, down the slope across it.
       avenue([-25000, -11800], { to: [-25000, -10100] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 0, shops: (x, z) => Math.abs(z + 10970) < 300 }) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'val-blanc', name: 'Val-Blanc', x: 27800, z: -9000, village: 11,
+    avenues: Object.freeze([
+      // The Grande Rue, from the west into the village square and on from its east side down the plateau; shops near the square.
+      avenue([26800, -9049], { to: [27767, -9049] }, { flats: flats(3, (x, z) => x > 27300) }),
+      avenue([27819, -9049], { to: [28800, -9049] }, { flats: flats(3, (x, z) => x < 28300, 2) }),
+      // The Boulevard du Plateau, north to south across the Grande Rue.
+      avenue([28200, -10000], { to: [28200, -8200] }, { flats: flats(4, (x, z) => Math.abs(z + 9049) < 300) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'orvane', name: 'Orvane', x: 23800, z: 3800, village: 10,
+    avenues: Object.freeze([
+      // The Avenue du Plateau, from the west down into the village square; shops near the square.
+      avenue([22900, 3779], { to: [23846, 3779] }, { flats: flats(3, (x, z) => x > 23400, 2) }),
+      // The Boulevard d'Orvane, north to south east of the square.
+      avenue([24300, 2800], { to: [24300, 4800] }, { flats: flats(3, (x, z) => Math.abs(z - 3779) < 350) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'saint-loup', name: 'Saint-Loup', x: -60000, z: -20000, village: 25,
+    avenues: Object.freeze([
+      // The Grande Rue, from the west into the village square; shops near the square.
+      avenue([-61000, -20004], { to: [-60076, -20004] }, { flats: flats(3, (x, z) => x > -60500, 2) }),
+      // The Boulevard de Saint-Loup, north to south east of the square.
+      avenue([-59700, -21000], { to: [-59700, -19000] }, { flats: flats(3, (x, z) => Math.abs(z + 20004) < 350) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'cendre', name: 'Cendre', x: -47000, z: -15500, village: 23,
+    avenues: Object.freeze([
+      // The Grande Rue, from the west into the village square; shops near the square.
+      avenue([-47700, -15451], { to: [-47018, -15451] }, { flats: flats(3, (x, z) => x > -47450, 2) }),
+      // The Boulevard de Cendre, north to south east of the square, down the slope.
+      avenue([-46600, -16300], { to: [-46600, -14700] }, { flats: flats(3, (x, z) => Math.abs(z + 15451) < 350) }),
+    ]),
+  }),
+  Object.freeze({
+    key: 'calme-amont', name: 'Calme-Amont', x: 4500, z: -48300, village: 13, tree: 0, footing: 'any',
+    avenues: Object.freeze([
+      // The Rue de la Calme, from the west down into the village square; chalet blocks, shops near the square.
+      avenue([3500, -48250], { to: [4469, -48250] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 2, shops: (x, z) => x > 4150 }) }),
+      // The Boulevard des Sources, north to south east of the square.
+      avenue([4800, -49300], { to: [4800, -47300] }, { width: 12, pavement: 3, cross: 50, tree: 0, flats: Object.freeze({ depth: 13, front: Object.freeze([14, 22]), floors: 3, grand: 0, shops: (x, z) => Math.abs(z + 48250) < 350 }) }),
     ]),
   }),
 ]);
