@@ -2,6 +2,7 @@
 // points (the sum of best mission scores), ratings from what has been flown, money from every mission completed
 // in an aircraft the pilot owns, and the hangar from what that money bought. The fleet stays flyable in free
 // flight; the career only decides what pays. No DOM; storage is handed in, as for the other records.
+import { payloadPayFactor } from './payload.js';
 import { FLEET } from './fleet.js';
 import { AIRPORTS } from './airports.js';
 import { MISSIONS, missionById, missionDestination, missionAvailability } from './mission-catalog.js';
@@ -31,7 +32,7 @@ export const HOME_BONUS = 0.1;
 export const fromHome = (mission, home) => !!home && mission.start.airport === home;
 export function payFor(mission, result, home = null) {
   const base = PAY_RATES[mission.kind] * DIFFICULTY_PAY[mission.difficulty] * Math.max(0.3, Math.min(1, (result?.score ?? 0) / 1500));
-  return Math.round(base * (fromHome(mission, home) ? 1 + HOME_BONUS : 1) / 100) * 100;
+  return Math.round(base * (fromHome(mission, home) ? 1 + HOME_BONUS : 1) * payloadPayFactor(result) / 100) * 100;
 }
 export const maxPay = (mission, home = null) => payFor(mission, { score: 1500 }, home);
 
