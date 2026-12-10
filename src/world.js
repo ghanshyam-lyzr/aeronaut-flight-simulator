@@ -44,6 +44,7 @@ import { buildSeaStacks } from './sea-stacks.js';
 import { buildHub } from './hub-airport.js';
 import { dressField } from './airfield-dressing.js';
 import { useImpostorRenderer, PARKED_DETAIL } from './parked-aircraft.js';
+import { rangedInstances, streetFurniture } from './instance-range.js';
 import { FIELD, farmlandShader, inField, farmable, hedgerowSpots, farmsteadSites, fieldAt, orchardSpots } from './farmland.js';
 import { FLEET, planBoats, boatPose } from './boats.js';
 import { canopyShader, canopyAt } from './canopy.js';
@@ -2694,7 +2695,7 @@ export function createWorld(scene, renderer, workers = null) {
   const falls = buildWaterfalls(lake.material.uniforms); scene.add(falls); scene.add(buildJetties());
   // Argent 2000, the ski resort in the cirque behind Mont Argent (ski.js); its chairs go round in update.
   const ski = buildSkiResort(); scene.add(ski);
-  let skiReach = null;
+  let skiReach = null, furniture = null;
   // Paragliders off the slopes, balloons down Val Verdance and skiers on the pistes (alpine-life.js).
   const life = buildAlpineLife(); scene.add(life);
   // The lake mirrors the world: drawn again from the mirrored camera just before the water itself draws.
@@ -3132,6 +3133,8 @@ export function createWorld(scene, renderer, workers = null) {
     // Once all of it is built, browsers that compile shaders in parallel compile its shaders in the
     // background, so leaving the menu does not stall on them; a fresh camera sees every light.
     else if (!compiled) { compiled = true; if (!nightLights) lightTowns(); if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, new THREE.PerspectiveCamera()).catch(() => {}); }
+    // Street furniture near the eye only (instance-range.js), once every town is built.
+    if (!behind.length && position) { furniture ??= rangedInstances(streetFurniture(scene)); furniture.update(position); }
   }
   setWeather('clear');
   setQuality('high');
