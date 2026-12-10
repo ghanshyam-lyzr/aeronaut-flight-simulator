@@ -142,3 +142,32 @@ export function createNightLights(scene, lights, lit) {
     get count() { return lights.positions.length / 3; },
   };
 }
+
+/** Head- and tail-lights: white ahead of each vehicle, red behind it (metres from its centre along its heading). */
+export const VEHICLE_LIGHTS = Object.freeze({ head: [1, .95, .82], tail: [1, .12, .06], ahead: 2.4, behind: 2.3, height: .8, range: 14000 });
+
+/**
+ * Lights that move: the road traffic's head- and tail-lights, written each frame. `capacity` vehicles at most;
+ * `write(i, x, y, z, heading)` places vehicle i's pair and `done(n)` draws the first n. Same look and haze as the towns.
+ */
+export function createMovingLights(scene, capacity, lit) {
+  const positions = new Float32Array(capacity * 6), tints = new Float32Array(capacity * 6), sizes = new Float32Array(capacity * 2);
+  for (let i = 0; i < capacity; i++) { tints.set(VEHICLE_LIGHTS.head, i * 6); tints.set(VEHICLE_LIGHTS.tail, i * 6 + 3); sizes[i * 2] = 2.6; sizes[i * 2 + 1] = 1.8; }
+  const geometry = new THREE.BufferGeometry(), position = new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', position); geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3)); geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  geometry.setDrawRange(0, 0);
+  const lights = createNightLights(scene, { positions: [], tints: [], sizes: [] }, lit);
+  lights.points.geometry.dispose(); lights.points.geometry = geometry; lights.points.name = 'vehicle lights';
+  let drawn = 0;
+  return {
+    points: lights.points,
+    write(i, x, y, z, heading) {
+      const cx = Math.cos(heading), sz = Math.sin(heading), h = y + VEHICLE_LIGHTS.height;
+      positions[i * 6] = x + cx * VEHICLE_LIGHTS.ahead; positions[i * 6 + 1] = h; positions[i * 6 + 2] = z + sz * VEHICLE_LIGHTS.ahead;
+      positions[i * 6 + 3] = x - cx * VEHICLE_LIGHTS.behind; positions[i * 6 + 4] = h; positions[i * 6 + 5] = z - sz * VEHICLE_LIGHTS.behind;
+    },
+    done(n) { drawn = Math.min(n, capacity); geometry.setDrawRange(0, drawn * 2); position.needsUpdate = true; lights.update(); },
+    update() { lights.update(); },
+    get count() { return drawn; },
+  };
+}

@@ -9,7 +9,7 @@ import { buildHouses, kitMaterials } from './house-kit.js';
 import { villageSquares, onSquare } from './villages.js';
 import { shoreHamlets, onShoreHamlet } from './shore-hamlets.js';
 import { setLit, LIT } from './lighting.js';
-import { buildingLights, streetLights, litPlaces, createNightLights } from './night-lights.js';
+import { buildingLights, streetLights, litPlaces, createNightLights, createMovingLights, VEHICLE_LIGHTS } from './night-lights.js';
 import { aurinPlan, inAurin } from './aurin.js';
 import { buildAurin } from './aurin-scenery.js';
 import { buildVillageCharacter } from './village-scenery.js';
@@ -2195,6 +2195,7 @@ function buildTraffic(scene) {
     return m;
   };
   const meshes = { car: mesh(car, 1200), lorry: mesh(lorry, 300) }, lists = { car: [], lorry: [] }, color = new THREE.Color(), dummy = new THREE.Object3D();
+  const vehicleLights = createMovingLights(scene, 1500, LIT);
   const planning = planTrafficRuns();
   let runs = 0, planned = false;
   function add(v) {
@@ -2230,6 +2231,17 @@ function buildTraffic(scene) {
       }
       m.count = n; uploadDrawn(m);
     }
+    // After dark every vehicle within sight carries its lights, far beyond where its body is drawn: streams of white
+    // and red along the roads seen from the air (night-lights.js).
+    if (LIT.value > .01 && eye) {
+      let n = 0;
+      for (const kind of ['car', 'lorry']) for (const v of lists[kind]) {
+        if (runDistance(v.run, eye) > VEHICLE_LIGHTS.range) continue;
+        const { x, y, z, heading } = vehiclePose(v, time);
+        vehicleLights.write(n++, x, y, z, heading);
+      }
+      vehicleLights.done(n);
+    } else vehicleLights.update();
   }
   return { update };
 }
