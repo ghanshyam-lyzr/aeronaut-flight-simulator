@@ -126,7 +126,7 @@ test('each village has a character of its own: a market hall, a walled churchyar
   assert.deepEqual(villageCharacter(), list);
 });
 
-test('Bellarive has a shore hamlet on its nearest shore, with a jetty out to deep water (Port Serein\'s gave way to its lakefront)', () => {
+test('the shore hamlets, when a lakeside village has one, stand on its nearest shore with a jetty out to deep water (Port Serein\'s and Bellarive\'s gave way to their lakefronts)', () => {
   const hamlets = shoreHamlets();
   assert.equal(hamlets.length, SHORE.villages.length);
   for (const h of hamlets) {
