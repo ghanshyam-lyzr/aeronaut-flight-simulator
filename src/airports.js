@@ -110,7 +110,7 @@ export const AIRPORTS = Object.freeze([
     x: 100, z: -34700, elevation: 1785, headingDegrees: 0, runwayLength: 900, runwayWidth: 20, surface: 'asphalt', lit: false,
     apron: { along: [300, 480], cross: [30, 110] },
     summary: 'A strip on the floor of the Col de Vauclair, the pass through the Divide between the Alpine Valley and the glaciers, beside a mountain refuge.',
-    caution: 'The highest field, at 1,785 m between ridges: approaches along the pass only, light and short-field aircraft.',
+    caution: 'At 1,785 m between ridges: approaches along the pass only, light and short-field aircraft.',
   }),
   field({
     id: 'plan-de-vauclair', ident: 'QAPV', name: 'Plan de Vauclair', kind: 'alpage', region: 'northern-glaciers',
@@ -130,8 +130,16 @@ export const AIRPORTS = Object.freeze([
     id: 'pic-blanc', ident: 'QAPB', name: 'Altiport du Pic Blanc', kind: 'altiport', region: 'northern-glaciers',
     x: -19500, z: -51750, elevation: 1718, headingDegrees: 100, runwayLength: 750, runwayWidth: 20, surface: 'asphalt', lit: false,
     apron: { along: [250, 420], cross: [30, 100] },
-    summary: 'The highest field: a short strip on the Vauclair trough floor below the glacier, walled in on both sides.',
+    summary: 'A short strip on the Vauclair trough floor below the glacier, walled in on both sides.',
     caution: 'Short and narrow at 1,718 m in a glacial trough: approaches along the valley only, light and short-field aircraft.',
+  }),
+  // On the summit of La Calotte's dome: a ski-plane strip groomed in the snow, its edges flagged.
+  field({
+    id: 'calotte', ident: 'QACA', name: 'Altiport de la Calotte', kind: 'glacier', region: 'ice-cap',
+    x: -55000, z: -56500, elevation: 3035, headingDegrees: 100, runwayLength: 1500, runwayWidth: 40, surface: 'grass', lit: false,
+    apron: { along: [560, 820], cross: [45, 150] },
+    summary: 'The highest field: a strip groomed in the snow on the summit of La Calotte at 3,035 m, its edges flagged, with a refuge beside it and nunataks all round.',
+    caution: 'Snow at 3,035 m: thin air, long take-off rolls and no visual horizon in cloud. Light aircraft and helicopters only.',
   }),
   // The Îles de Kervenn: terrain.js raises each of these on an island of its own, cliffs all round.
   field({

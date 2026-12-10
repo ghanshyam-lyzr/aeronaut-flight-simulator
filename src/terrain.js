@@ -258,7 +258,9 @@ function outerHeight(x, z, h) {
     if (weight > 0) {
       // Long swells in the ice and the wind's ripples on it.
       const dome = I.top - (I.top - I.rim) * Math.min(e, 1) ** 2 + (fbm(x * .0005 + 431, z * .0005 + 433) - .5) * 70 + (noise(x * .004 + 439, z * .004 + 443) - .5) * 6;
-      h = mix(h, Math.max(dome, h - I.bury), weight);
+      // Round the summit the ice lies deeper still, smooth for the altiport's strip.
+      const summit = smooth(I.summit[1], I.summit[0], Math.sqrt((x - I.x) ** 2 + (z - I.z) ** 2)) * I.summit[2];
+      h = mix(h, Math.max(dome, h - I.bury - summit), weight);
       // Horns of rock standing through the ice, their faces concave and steepening to the summit.
       for (const n of NUNATAKS) {
         const dx = x - n.x, dz = z - n.z;
@@ -572,7 +574,8 @@ ${FLOWS.map(([ux, uz, length, width, thick]) => `      {
     if (weight > 0.) {
       float reach = min(e, 1.);
       float dome = ${v(I.top)} - ${v(I.top - I.rim)} * (reach * reach) + (groundFbm(x * .0005 + 431., z * .0005 + 433.) - .5) * 70. + (groundNoise(x * .004 + 439., z * .004 + 443.) - .5) * 6.;
-      h = mix(h, max(dome, h - ${v(I.bury)}), weight);
+      float summit = groundSmooth(${v(I.summit[1])}, ${v(I.summit[0])}, length(vec2(x - ${v(I.x)}, z - ${v(I.z)}))) * ${v(I.summit[2])};
+      h = mix(h, max(dome, h - ${v(I.bury)} - summit), weight);
 ${NUNATAKS.map(n => `      {
         float dx = x - ${v(n.x)}, dz = z - ${v(n.z)};
         if (dx * dx + dz * dz <= ${v(n.r * n.r * 2.6)}) {

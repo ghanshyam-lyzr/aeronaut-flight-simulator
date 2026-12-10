@@ -395,7 +395,7 @@ export function createWorldMap(root, api) {
     $('wm-card-name').textContent = a.name;
     $('wm-card-ident').textContent = `${a.ident} · runway ${a.runway}/${a.reciprocal}${a.parallel ? ' and a parallel runway' : ''}`;
     $('wm-details').innerHTML = facts([['Runway', `${a.runwayLength.toLocaleString('en')}<small>m</small>`], ['Width', `${a.runwayWidth}<small>m</small>`],
-      ['Surface', a.surface === 'grass' ? 'Grass' : 'Asphalt'], ['Elevation', unitHtml(altitudeText(a.elevation))], ['Lights', a.lit ? 'Lit' : 'Day only']])
+      ['Surface', a.surface === 'grass' ? 'Grass' : a.surface === 'snow' ? 'Snow' : 'Asphalt'], ['Elevation', unitHtml(altitudeText(a.elevation))], ['Lights', a.lit ? 'Lit' : 'Day only']])
       + `<p class="wm-summary">${esc(a.summary)}</p>${a.caution ? `<p class="wm-caution">${esc(a.caution)}</p>` : ''}`
       + `<p class="wm-fit ${a.fit}">${icon(ICONS.plane)}<span><strong>${FIT_LABEL[a.fit]} for the ${esc(api.aircraft().name)}</strong>${esc(a.fitReason)}</span></p>`
       + `<div class="wm-row"><h3${phone() ? ' hidden' : ''}>Departure runway</h3><div class="wm-chips" role="radiogroup" aria-label="Departure runway">${[a.runway, a.reciprocal].map(r => `<button role="radio" data-runway="${r}" aria-checked="${r === runway}" aria-label="Runway ${r}">${r}</button>`).join('')}</div></div>`;
@@ -655,7 +655,7 @@ function drawDiagram(ctx, airport, to, mpp, strong, departure) {
   ctx.save();
   poly(d.apron); ctx.fillStyle = 'hsl(40 10% 72% / .55)'; ctx.fill();
   for (const r of d.runways) {
-    poly(r.polygon, 3.2); ctx.fillStyle = d.surface === 'grass' ? 'hsl(95 40% 34%)' : 'hsl(210 8% 16%)'; ctx.fill();
+    poly(r.polygon, 3.2); ctx.fillStyle = d.surface === 'grass' ? 'hsl(95 40% 34%)' : d.surface === 'snow' ? 'hsl(205 30% 90%)' : 'hsl(210 8% 16%)'; ctx.fill();
     ctx.lineWidth = strong ? 1.6 : 1; ctx.strokeStyle = strong ? 'hsl(77 88% 67%)' : 'hsl(60 9% 96% / .8)'; ctx.stroke();
   }
   if (strong && (departure || mpp < 30)) {

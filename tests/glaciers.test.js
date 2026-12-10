@@ -87,3 +87,21 @@ test('nunataks stand as horns of rock well above the ice round them', () => {
     assert.ok(top - half > rise * .15, `${x}, ${z}: ${Math.round(top - half)} m in half its radius`);
   }
 });
+
+test('the Altiport de la Calotte: a flagged snow strip on the smooth summit of the dome, the highest field, ringed by horns', async () => {
+  const { airportById, AIRPORTS, GRADED_AIRPORTS } = await import('../src/airports.js');
+  const a = airportById('calotte');
+  assert.ok(a && a.kind === 'glacier' && a.region === 'ice-cap' && a.surface === 'grass' && !a.lit);
+  assert.ok(AIRPORTS.every(b => b === a || b.elevation < a.elevation), 'the highest field');
+  assert.ok(Math.hypot(a.x - I.x, a.z - I.z) < 1500, 'on the summit');
+  assert.ok(GRADED_AIRPORTS.some(g => g.airport === a));
+  // The ice round the summit lies smooth: no buried range pokes through within the summit's reach.
+  for (let r = 0; r <= I.summit[0]; r += 200) for (let k = 0; k < 16; k++) {
+    const x = I.x + Math.cos(k * Math.PI / 8) * r, z = I.z + Math.sin(k * Math.PI / 8) * r;
+    assert.ok(groundHeight(x, z) < I.top + 60, `${Math.round(x)}, ${Math.round(z)}: ${Math.round(groundHeight(x, z))} m`);
+  }
+  // The horns stand well clear of the strip and its finals.
+  for (const [x, z, , r] of I.nunataks) assert.ok(Math.hypot(x - a.x, z - a.z) > a.runwayLength / 2 + r + 2500);
+  // No crevasses or glacier ice on the strip: the margins and outlets lie far off.
+  assert.equal(glacierAt(a.x, a.z).ice, 0);
+});

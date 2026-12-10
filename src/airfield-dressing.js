@@ -27,6 +27,7 @@ export const PARKED = Object.freeze({
   commercial: ['airliner', 'regional', 'commuter', 'regional'],
   farm: ['biplane', 'ultralight'],
   altiport: ['bush', 'trainer'],
+  glacier: ['bush', 'utility'],
   pass: ['bush'],
   alpage: ['bush', 'biplane'],
   island: ['commuter', 'trainer', 'utility', 'bush', 'commuter'],
