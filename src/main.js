@@ -22,6 +22,7 @@ import { FlightInputs } from './controls.js';
 import { loadFlights, saveFlights as storeFlights, recordFlight, flightTotals, formatFlightDate, flightOutcome, logHighlights, sketchRoute, routeSketch, routeFraming } from './flight-log.js';
 import { clockText, PRESET_HOURS } from './time-of-day.js';
 import { createLandingLight } from './landing-lights.js';
+import { createCrashEffects } from './crash-effects.js';
 import { createBloom } from './bloom.js';
 import { LIT } from './lighting.js';
 import { browserStorage, loadSettings, saveSettings as storeSettings, resetSettings, CUSTOMIZATION_KEYS, anyDisplayHidden, toggleDisplay, flightPathShown, RESPONSE, CHASE_DISTANCE, VOLUME, percent } from './settings.js';
@@ -221,6 +222,8 @@ aircraft.paint.apply(loadAircraftTheme(settings.aircraft));
 scene.add(aircraft.group);world.reflectSky(aircraft.group);world.fitShadow(aircraft.group);
 // The landing light (src/landing-lights.js): on with the gear after dark, a pool of light on the runway ahead.
 const landingLight=createLandingLight(scene);
+// A crash shows from outside: fireball, burning wreck, smoke column and debris, or a spray plume on water (src/crash-effects.js).
+const crashFx=createCrashEffects(scene,world.heightAt);
 // Engineless sailplanes start on an aerotow behind a tug; Y lets go of the rope (src/aerotow.js).
 const aerotow=new Aerotow(),towView=createTowView(scene,createAircraft,id=>aircraftType(id).groundClearance);
 // Raptors circling in the thermals, and the columns of rising air in a sailplane (U toggles them).
@@ -1510,6 +1513,7 @@ function tick(){
  if(replay.active)replay.step(dt);else updateTouchdown();aerotow.sync(flight);
  aircraft.group.position.copy(flight.state.position);aircraft.group.quaternion.copy(flight.state.quaternion);cockpit.userData.update?.(flight.state,controls.value,view==='cockpit'?{autopilot:autopilot.snapshot(flight.state),systems:systems.snapshot(),director:autopilot.director,sky:world.getTime(),wetness:WETNESS[settings.weather]??0,time:frameTime,world:cockpitWorld,nav:navRadio.snapshot(),hands:settings.pilotHands!==false}:undefined);aircraft.update(canFly?dt:flight.type.flight.rotorcraft?0:dt*.15,flight.state.throttle,{...flight.state,time:frameTime,engines:systems.dead.map(d=>!d)});nightGlow(aircraft,LIT.value);contrails.update(flight.state,flight.type,aircraft.group,canFly);
  thermalView.update(canFly?dt:0,camera,flight.type);towView.update(canFly?dt:0,menuState.open||replay.active?{phase:'off'}:aerotow,flight.state,aircraft);for(const e of aerotow.drain())if(e.reason!=='crash')toast(e.reason==='height'?'The tug waves you off: released. Glide!':'Tow rope released');
+ crashFx.update(paused?0:dt,flight.state,{size:flight.type.cameraScale??1});if(crashFx.active){sceneDirty=true;crashFx.setScale(renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)));}
  if(canFly||sceneDirty||orbitDrag){updateGlideLights();if(canFly){tyreSmoke.downwash(flight.state,flight.type,world.heightAt,settings.quality);tyreSmoke.skim(flight.state,flight.type,world.heightAt,settings.quality);}tyreSmoke.update(flight.state.flightTime);world.update(dt,frameTime,flight.state.position,windsockWind());landingLight.update(flight.state,LIT.value,dt);bloom.setDaylight(world.getTime()?.day??1);updateCamera(dt);windscreenRain.update({on:view==='cockpit'&&settings.quality!=='low',time:frameTime,airspeed:flight.state.airspeed??flight.state.speed,wetness:WETNESS[settings.weather]??0});cloudDeck.update(camera);bloom.render(scene,camera);updateFlightPath();sceneDirty=false;fpsFrames++;if(canFly)resolution.frame(dt*1000);}audio.update(showroom.sound()??{...flight.state,stalled:canFly&&flight.state.stalled,throttle:paused||activities.finished?0:flight.state.throttle,speed:paused||activities.finished?0:flight.state.speed,crashed:flight.state.crashed||paused||activities.finished},flight.gearWarning);
  if(dialogType==='appearance'&&dialog.open)paintEditor.render();
  if(frameTime-lastUi>.12){lastUi=frameTime;updateUI(frameTime);}const now=performance.now();if(now-lastFps>1500){if(canFly)$('fps-label').textContent=`${Math.round(fpsFrames/((now-lastFps)/1000))} FPS${resolution.scale<1?` · ${Math.round(resolution.scale*100)}% res`:''}`;fpsFrames=0;lastFps=now;}
