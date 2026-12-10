@@ -360,4 +360,18 @@ A layout of their own between the phone and the desktop (`src/tablet.css`, loade
   - the settings are a three-column sheet along the bottom: Look with its sliders in pairs, then Camera, then Frame and Card, with no title;
   - the shutter bar moves to the top, so the aircraft in the middle of the frame stays clear.
 - **Photo mode, landscape:** the shutter bar is centred in the frame left of the panel, and the hint steps aside while the postcard is on.
+- **Welcome, portrait (761–1100 px):**
+  - the valley turns in the top half (diorama offset 0.27 of the height), with the scrim from the bottom;
+  - a 96 px title, then the name, then the three ways in as tall cards side by side (icon, title, line, tag at the foot, key at the top right).
+- **What's new, portrait (561–1100 px):** two columns of wide tiles with the art beside the words, so all eight tiles and "To the hangar" fit without scrolling. On landscape tablets up to 820 px tall the art is lower, for the same reason.
+- **Replays, portrait (641–1100 px):**
+  - the camera chips sit at the top right, clear of the REPLAY badge;
+  - the timeline has two rows: play, times and a full-width scrubber, then every speed (¼× to 4×) and the tools.
+- **Flight view, more fits:**
+  - the radio stays in the left column, short of the speed tape;
+  - on narrow tablets the radio sits above the camera chip, and on tall portrait screens the tapes start below the map (top ≥ 500 px);
+  - from 801 to 900 px the variometer strip hides (it already hid at 800 px and below), but a windshear warning still shows;
+  - on phones the map's square-button row no longer stretches down over the altitude tape;
+  - on every glass layout the variometer strip starts at 166 px, just below the autopilot bar.
+- **Every screen at 768×1024:** see docs/tablet-3/every-screen-768x1024.png. The overlap audit (now also covering the radio and the variometer strip) is clean at all seven sizes.
 - **Overlap audit:** no fixed panel overlaps another at 768×1024, 1024×768, 820×1180, 1180×820, 1280×720, 1440×900 and 390×844. That covers the mission pill, the fuel panel, the map and its buttons, the camera chip, the tapes, the heading tape, the systems bar, the autopilot bar and the header.

@@ -41,7 +41,7 @@ export function createWelcome(root, api) {
   // The valley behind: its ground and a painted relief from the world map's worker, shown as a turning block.
   function backdrop() {
     if (diorama) { if (diorama.scene) diorama.show(diorama.scene); return; }
-    diorama = createDiorama($('welcome-world'), { reducedMotion, minutes: 2.5, offset: (w, h) => w > 760 ? [-w * .2, h * .02] : [0, h * .3] });
+    diorama = createDiorama($('welcome-world'), { reducedMotion, minutes: 2.5, offset: (w, h) => w > 760 && !(w <= 1100 && h > w) ? [-w * .2, h * .02] : [0, h * (w > 760 ? .27 : .3)] });
     if (!diorama) return;
     const { centre, size, grid, texture } = WELCOME_VIEW, bounds = [centre.x - size / 2, centre.z - size / 2, centre.x + size / 2, centre.z + size / 2];
     worker = new Worker(new URL('./world-map-worker.js', import.meta.url), { type: 'module' });
