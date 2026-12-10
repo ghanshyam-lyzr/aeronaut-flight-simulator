@@ -38,6 +38,7 @@ export function fuselageSection(t) {
 export function createBiplane() {
   const type = aircraftType('biplane'), group = new THREE.Group();
   group.name = `${type.name} — ${type.registration}`;
+  group.userData.fuselage = { z0: D.noseZ, z1: D.noseZ + D.length, at: z => { const s = fuselageSection((z - D.noseZ) / D.length); return { y: s.y, top: s.height, bottom: s.height, w: s.width }; } };
   const standard = (color, roughness = 0.45, metalness = 0.1) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
   // Alpine Meadow livery: olive doped body, ivory fabric wings, polished cowl and a single copper line.
   const materials = {

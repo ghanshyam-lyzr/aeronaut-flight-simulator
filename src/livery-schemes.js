@@ -42,7 +42,16 @@ export const FACTORY_LIVERIES = Object.freeze({
   airliner: 'sweep', widebody: 'sweep', regional: 'band', commuter: 'band', cargo: 'workhorse', jet: 'executive',
   twin: 'sport', trainer: 'sport', bush: 'workhorse', aerobatic: 'sport', warbird: 'sport', jettrainer: 'sport',
   amphibian: 'workhorse', glider: 'sport', tiltrotor: 'band',
+  cityliner: 'sweep', canard: 'sport', utility: 'workhorse', transport: 'band', racer: 'sport', pushpull: 'sport',
+  tandem: 'workhorse', motorglider: 'sport', biplane: 'sport',
 });
+
+/** A rival's scheme, the same for a callsign every race, so the field looks like aircraft from different operators. */
+export function rivalScheme(callsign = '') {
+  const ids = Object.keys(LIVERY_SCHEMES);
+  let hash = 2166136261; for (const c of String(callsign)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+  return ids[(Math.imul(hash, 2654435761) >>> 16) % ids.length];
+}
 
 const BANDS = ['belly', 'cheat', 'line', 'tail', 'tips', 'nose'];
 

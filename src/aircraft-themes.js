@@ -7,6 +7,21 @@ export const AIRCRAFT_THEME_PRESETS = Object.freeze([
   Object.freeze({ id: 'midnight', label: 'Midnight', colors: Object.freeze({ body: '#26343f', accent: '#111d27', stripe: '#c49a60' }) }),
 ]);
 
+// Paint schemes a pilot can pick over any finish (src/livery-schemes.js paints them); 'plain' is no scheme at all.
+// A theme without `scheme` wears the type's factory scheme.
+export const LIVERY_SCHEME_CHOICES = Object.freeze([
+  Object.freeze({ id: 'sweep', label: 'Airline sweep', note: 'Belly colour rising into the tail' }),
+  Object.freeze({ id: 'band', label: 'Window band', note: 'A broad band along the cabin' }),
+  Object.freeze({ id: 'executive', label: 'Executive', note: 'Dark lower fuselage, pinstripe' }),
+  Object.freeze({ id: 'sport', label: 'Speed stripes', note: 'Twin stripes, coloured tips' }),
+  Object.freeze({ id: 'workhorse', label: 'High-vis', note: 'Bold belly and tail' }),
+  Object.freeze({ id: 'plain', label: 'Plain', note: 'Body colour only' }),
+]);
+const withScheme = (theme, value) => {
+  const scheme = isObject(value) ? value.scheme : undefined;
+  return LIVERY_SCHEME_CHOICES.some(c => c.id === scheme) ? { ...theme, scheme } : theme;
+};
+
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const factoryAircraftTheme = () => ({ preset: 'factory', colors: null });
 
@@ -17,12 +32,12 @@ export function normalizePaintHex(value) {
   return `#${hex.length === 3 ? [...hex].map(c => c + c).join('') : hex}`;
 }
 
-/** Invalid/partial custom input restores Factory; presets always use their authoritative palette. */
+/** Invalid/partial custom input restores Factory; presets always use their authoritative palette. A valid `scheme` is kept. */
 export function normalizeAircraftTheme(value) {
   const preset = typeof value === 'string' ? value : isObject(value) ? value.preset : null;
   const known = AIRCRAFT_THEME_PRESETS.find(p => p.id === preset);
-  if (known) return { preset: known.id, colors: known.colors ? { ...known.colors } : null };
+  if (known) return withScheme({ preset: known.id, colors: known.colors ? { ...known.colors } : null }, value);
   if (preset !== 'custom' || !isObject(value.colors)) return factoryAircraftTheme();
   const colors = Object.fromEntries(PAINT_ROLES.map(role => [role, normalizePaintHex(value.colors[role])]));
-  return PAINT_ROLES.every(role => colors[role]) ? { preset: 'custom', colors } : factoryAircraftTheme();
+  return PAINT_ROLES.every(role => colors[role]) ? withScheme({ preset: 'custom', colors }, value) : factoryAircraftTheme();
 }

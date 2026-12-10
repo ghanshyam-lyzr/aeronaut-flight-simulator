@@ -64,6 +64,7 @@ export function createMotorglider() {
     const a = stations[i], b = stations[i + 1], u = clamp((z - a[0]) / (b[0] - a[0]), 0, 1), s = u * u * (3 - 2 * u);
     return [mix(a[1], b[1], s), mix(a[2], b[2], s), mix(a[3], b[3], s)];
   }
+  group.userData.fuselage = { z0: NOSE, z1: TAIL, at: z => { const [w, r, y] = section(z); return { y, top: r, bottom: r, w }; } };
   const hull = (from, to, a0, a1, grow = 0) => (t, v) => {
     const z = mix(from, to, t), [rx, ry, cy] = section(z), a = mix(a0, a1, v);
     return [(rx + grow) * Math.cos(a), cy + (ry + grow) * Math.sin(a), z];

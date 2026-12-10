@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { Color, ShaderLib } from 'three';
 import { createAircraft } from '../src/aircraft.js';
 import { FLEET } from '../src/fleet.js';
-import { AIRCRAFT_THEME_PRESETS } from '../src/aircraft-themes.js';
-import { FACTORY_LIVERIES, LIVERY_SCHEMES, liverySlot } from '../src/livery-schemes.js';
+import { AIRCRAFT_THEME_PRESETS, LIVERY_SCHEME_CHOICES, normalizeAircraftTheme } from '../src/aircraft-themes.js';
+import { FACTORY_LIVERIES, LIVERY_SCHEMES, liverySlot, rivalScheme } from '../src/livery-schemes.js';
 
 // Every baked vertex of the model's body paint, with its livery coordinates and colour slot.
 function vertices(model) {
@@ -93,4 +93,26 @@ test('the rule: later bands paint over earlier ones, and unbaked vertices stay p
   assert.equal(liverySlot(sweep, [0.01, 0.5, 0.2, 0.01]), 3, 'radome over everything');
   assert.equal(liverySlot(sweep, [0.5, 0, 4, 0.97]), 1, 'wingtip');
   assert.equal(liverySlot(sweep, [0.5, 0, 99, 0.5]), 0);
+});
+
+test('a theme can pick any scheme over any finish; Plain removes it and Factory brings the type\'s own back', () => {
+  assert.deepEqual(LIVERY_SCHEME_CHOICES.map(c => c.id), [...Object.keys(LIVERY_SCHEMES), 'plain']);
+  assert.deepEqual(normalizeAircraftTheme({ preset: 'glacier', scheme: 'band' }).scheme, 'band');
+  assert.equal('scheme' in normalizeAircraftTheme({ preset: 'glacier', scheme: 'stars' }), false, 'unknown schemes are dropped');
+  assert.equal(normalizeAircraftTheme({ preset: 'custom', colors: { body: '#fff', accent: '#123', stripe: '#abc' }, scheme: 'sport' }).scheme, 'sport');
+  const model = createAircraft('airliner');
+  model.paint.apply({ preset: 'midnight', scheme: 'executive' });
+  assert.equal(model.livery.scheme, 'executive'); assert.equal(model.paint.theme.scheme, 'executive');
+  model.paint.apply({ preset: 'factory', scheme: 'plain' });
+  assert.equal(model.livery.scheme, null); assert.ok(vertices(model).every(v => v.slot === 0));
+  model.paint.restore();
+  assert.equal(model.livery.scheme, 'sweep');
+  model.dispose?.();
+});
+
+test('race rivals each wear a scheme of their own, the same one every race', () => {
+  const field = ['Racer 7', 'Racer 12', 'Racer 3', 'Racer 21', 'Racer 9'].map(rivalScheme);
+  assert.ok(field.every(id => id in LIVERY_SCHEMES));
+  assert.ok(new Set(field).size >= 3, field.join(' '));
+  assert.equal(rivalScheme('Racer 7'), field[0]);
 });
