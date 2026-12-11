@@ -415,3 +415,8 @@ When a mission ends, the flight's panels step away and the debrief fills the scr
 - **Bottom bar:** Retry (white, primary), Next mission (chartreuse outline), Watch the replay, Save & share the card, and Back to free flight on the right.
 - **Portrait tablets and phones:** one scrolling column.
 - **Motion:** entrances and stars use transitions (headless-safe). Reduced motion shows the final state at once.
+- **The replay behind:**
+  - while the debrief is open, the flight replays behind it: the last 45 s on a loop (`replay.open({ ambient: true })`), with no replay controls and keys left alone;
+  - the cameras cut every 7 s through flyby, chase, from the tower, and a slowly turning orbit, and the view offset (`AMBIENT_FRAME`, 20% right and 25% up) keeps the aircraft clear of the left column;
+  - a "● Replay · Flyby" chip names the camera at top right, the side column narrows to 380 px at the bottom, and the wash lifts on the right;
+  - Watch the replay swaps to the full replay, and the backdrop returns when it closes. Retry, next and exit stop it first, which restores the flight as it was.

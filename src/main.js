@@ -705,11 +705,14 @@ function updateMissionUI(){
  $('landing-result-retry').innerHTML=`${r.retryLabel} <i data-lucide="rotate-ccw"></i>`;refreshIcons();
  showResultCard();
  $('landing-result').hidden=false;$('landing-result-retry').focus();sceneDirty=true;
- if(resultInfo)debrief.show(debriefData({info:resultInfo,mission:missionRun.mission,report:r.debrief??[],total:missionRun.snapshot().total??(r.debrief??[]).length,next:r.next&&{label:r.next.label,lesson:r.next.kind==='Flight school lesson'},retryLabel:r.retryLabel,promotion:prHtml||'',reviews:pv||null,replay:replay.available()}),$('landing-result'));
+ if(resultInfo)debrief.show(debriefData({info:resultInfo,mission:missionRun.mission,report:r.debrief??[],total:missionRun.snapshot().total??(r.debrief??[]).length,next:r.next&&{label:r.next.label,lesson:r.next.kind==='Flight school lesson'},retryLabel:r.retryLabel,promotion:prHtml||'',reviews:pv||null,replay:replay.available()}),$('landing-result'));debriefBackdrop();
 }
 // The mission debrief (src/debrief.js): the end of a mission fills the screen in place of the result panel, whose
 // buttons it presses and whose hiding closes it.
-const debrief=createDebrief(document.querySelector('.flight-stage'),{retry:()=>$('landing-result-retry').click(),next:()=>$('landing-result-next').click(),replay:()=>$('landing-result-replay').click(),share:()=>$('landing-result-share').click(),exit:()=>$('landing-result-exit').click()});
+// Behind it the flight replays (src/replay-mode.js, ambient): the last 45 s on a loop, the cameras cutting between
+// flyby, chase, tower and a slow orbit; it stops before any way on, which restores the flight as it was.
+function debriefBackdrop(){if(debrief.isOpen()&&!replay.active&&replay.available()&&!photoMode.active)replay.open({from:'end',ambient:true});}
+const debrief=createDebrief(document.querySelector('.flight-stage'),{closed:()=>{if(replay.ambient)replay.close();},backdrop:()=>replay.ambient?{camera:replay.camera}:null,retry:()=>$('landing-result-retry').click(),next:()=>$('landing-result-next').click(),replay:()=>$('landing-result-replay').click(),share:()=>$('landing-result-share').click(),exit:()=>$('landing-result-exit').click()});
 // The result card (src/result-card.js): the flight's last frame is kept the moment the mission ends, the card is painted on the
 // panel's canvas, and Save & share bakes the same drawing into a 1200 × 675 PNG for the share sheet (src/share-sheet.js).
 let resultFrame=null,resultInfo=null;
@@ -722,7 +725,7 @@ async function shareResultCard(){if(!resultInfo)return null;const c=document.cre
  shareSheet.show({blob,name,width:c.width,height:c.height,title:resultInfo.done?`${resultInfo.name}: ${resultInfo.score.toLocaleString('en')} points`:resultInfo.name,meta:`${c.width} × ${c.height} · ${(blob.size/1024).toFixed(0)} kB PNG · ${resultInfo.verdict}`,text:resultShareText(resultInfo),close:()=>$('landing-result-share').focus({preventScroll:true})});
  return {name,size:blob.size};}
 $('landing-result-share').onclick=()=>{shareResultCard();};
-$('landing-result-replay').onclick=()=>{if(!replay.available()){toast('Nothing to replay yet');return;}replay.open({from:'end'});};
+$('landing-result-replay').onclick=()=>{if(!replay.available()){toast('Nothing to replay yet');return;}if(replay.ambient)replay.close();replay.open({from:'end'});};
 // Same mission card and quiet result surface; the measurements describe only what the controller observed.
 function updateRecoveryUI(){
  const s=flight.state,r=RECOVERY,at=recovery.snapshot(),result=at.result;
@@ -906,9 +909,9 @@ $('photo-btn').onclick=openPhotoMode;
 const recorder=new FlightRecorder();let replayPaused=false,replayCrashed=false;
 const shareSheet=createShareSheet(document.querySelector('.flight-stage'));
 const replay=createReplayMode(document.querySelector('.flight-stage'),{recorder,state:()=>flight.state,radius:()=>aircraftRadius(),heightAt:world.heightAt,scene,units:()=>settings.units,
- title:()=>({aircraft:flight.type.name,place:$('mission-title').textContent}),changed:()=>{sceneDirty=true;},photo:()=>photoMode.open(),
- enter:()=>{replayPaused=paused;replayCrashed=!$('crash-overlay').hidden;paused=true;clearControls();closeHeadingSelect();altitudeControls?.close();$('pause-overlay').hidden=$('crash-overlay').hidden=true;document.body.classList.add('replay-mode');resize();sceneDirty=true;},
- exit:()=>{document.body.classList.remove('replay-mode');touchdown.sync(flight.state);paused=false;if(replayCrashed)$('crash-overlay').hidden=false;else if(replayPaused)setPaused(true);initialCamera=true;resize();sceneDirty=true;}});
+ title:()=>({aircraft:flight.type.name,place:$('mission-title').textContent}),changed:()=>{sceneDirty=true;},photo:()=>photoMode.open(),camera:()=>camera,
+ enter:ambient=>{replayPaused=paused;replayCrashed=!$('crash-overlay').hidden;paused=true;clearControls();closeHeadingSelect();altitudeControls?.close();$('pause-overlay').hidden=$('crash-overlay').hidden=true;document.body.classList.add(ambient?'replay-ambient':'replay-mode');resize();sceneDirty=true;},
+ exit:ambient=>{document.body.classList.remove('replay-mode','replay-ambient');if(!ambient)setTimeout(debriefBackdrop,0);touchdown.sync(flight.state);paused=false;if(replayCrashed)$('crash-overlay').hidden=false;else if(replayPaused)setPaused(true);initialCamera=true;resize();sceneDirty=true;}});
 function openReplay(){if(menuState.open||dialog.open||replay.active||photoMode.active)return;if(!replay.available()){toast('Nothing to replay yet: replays keep the last five minutes of flying');return;}replay.open({from:flight.state.crashed?'end':'start'});}
 $('pause-replay').onclick=openReplay;$('crash-replay').onclick=openReplay;
 $('nav-flight').onclick=()=>{if($('main-dialog').open)$('main-dialog').close();};

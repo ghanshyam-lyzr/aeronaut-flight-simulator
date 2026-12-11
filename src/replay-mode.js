@@ -28,6 +28,9 @@ function restore(state, saved) {
  * title() ({ aircraft, place }), enter() / exit() (pause the flight and hide its cards around it), changed(),
  * photo() (open photo mode). Returns { open(), close(), active, step(dt), place(camera, dt), key(event), available() }.
  */
+/** Where the aircraft sits in an ambient replay: shifted right and up by these shares of the frame. */
+export const AMBIENT_FRAME = Object.freeze({ x: .2, y: .25 });
+
 export function createReplayMode(stage, api) {
   const root = document.createElement('div');
   root.className = 'replay-root'; root.hidden = true;
@@ -49,6 +52,9 @@ export function createReplayMode(stage, api) {
   const $ = id => root.querySelector(`#${id}`);
   const sample = { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } }, ahead = { position: { x: 0, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } };
   let active = false, playing = true, speed = 1, time = 0, cameraId = 'chase', saved = null, path = null, uiClock = 0;
+  // Ambient: the mission debrief's backdrop. No controls; the last stretch loops, cutting between cameras.
+  let ambient = false, loopStart = 0, cut = 0;
+  const AMBIENT_CUTS = ['flyby', 'chase', 'tower', 'orbit'], AMBIENT_SHOT = 7;
   let anchor = null, side = 1, orbit = { yaw: .6, pitch: .2, distance: 0 }, smooth = null, radius = 10;
 
   // ---- The recorded route, drawn in the sky ----------------------------------------------------------------------
@@ -75,9 +81,10 @@ export function createReplayMode(stage, api) {
     if (!active) return;
     if (playing) {
       time += dt * speed;
-      if (time >= rec().end) { time = rec().end; setPlaying(false); }
+      if (time >= rec().end) { if (ambient) { time = loopStart; anchor = null; smooth = null; } else { time = rec().end; setPlaying(false); } }
     }
     apply();
+    if (ambient) { if ((cut += dt) > AMBIENT_SHOT) { cut = 0; setCamera(AMBIENT_CUTS[(AMBIENT_CUTS.indexOf(cameraId) + 1) % AMBIENT_CUTS.length]); } return; }
     uiClock += dt; if (uiClock > .1 || !playing) { uiClock = 0; renderTime(); }
   }
   function setPlaying(on) {
@@ -117,11 +124,14 @@ export function createReplayMode(stage, api) {
       fov = towerFov(Math.hypot(p.x - pos.x, p.y - pos.y, p.z - pos.z), r);
     } else {
       if (!orbit.distance) orbit.distance = r * 3.4;
+      if (ambient) orbit.yaw += Math.max(0, dt) * .16;
       const o = orbitOffset(h, orbit.yaw, orbit.pitch, orbit.distance); pos = { x: p.x + o.x, y: p.y + o.y, z: p.z + o.z };
     }
     cam.position.set(pos.x, pos.y, pos.z);
     const floor = api.heightAt(cam.position.x, cam.position.z) + 1.5; if (cam.position.y < floor) cam.position.y = floor;
     cam.up.set(0, 1, 0); cam.lookAt(p.x, p.y, p.z); cam.fov = fov;
+    // Ambient: the aircraft sits up and to the right of the frame, clear of the debrief's column.
+    if (ambient) { const W = 1000, H = W / (cam.aspect || 1.6); cam.setViewOffset(W, H, -W * AMBIENT_FRAME.x, H * AMBIENT_FRAME.y, W, H); }
   }
   let drag = null;
   $('replay-drag').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; $('replay-drag').setPointerCapture?.(e.pointerId); if (cameraId !== 'orbit') setCamera('orbit'); });
@@ -141,8 +151,17 @@ export function createReplayMode(stage, api) {
   $('replay-photo').onclick = () => { setPlaying(false); api.photo(); };
   $('replay-exit').onclick = () => close();
 
-  function open({ from = 'start' } = {}) {
+  /**
+   * Opens the replay: from the start, or the last 20 s (`from: 'end'`). `ambient` plays the last `window` seconds on a
+   * loop behind another screen: no controls, keys left alone, the cameras cutting every few seconds.
+   */
+  function open({ from = 'start', ambient: quiet = false, window: span = 45 } = {}) {
     if (active || rec().duration < 1) return false;
+    if (quiet) {
+      active = ambient = true; saved = snapshot(api.state()); api.enter(true);
+      loopStart = time = Math.max(rec().start, rec().end - span); cut = 0; orbit.distance = 0; orbit.yaw = 0; buildPath(); setCamera('flyby'); setPlaying(true); apply();
+      return true;
+    }
     active = true; root.hidden = false; saved = snapshot(api.state()); api.enter();
     const t = api.title(); $('replay-aircraft').textContent = t.aircraft; $('replay-place').textContent = `${t.place} · ${clockText(rec().duration)} recorded`;
     time = from === 'end' ? Math.max(rec().start, rec().end - 20) : rec().start; orbit.distance = 0; buildPath(); setCamera(cameraId); setPlaying(true); apply(); renderTime();
@@ -151,11 +170,13 @@ export function createReplayMode(stage, api) {
   }
   function close() {
     if (!active) return;
-    active = false; root.hidden = true; removePath();
-    if (saved) restore(api.state(), saved); saved = null; api.exit();
+    const was = ambient; active = ambient = false; root.hidden = true; removePath();
+    if (was) api.camera?.()?.clearViewOffset();
+    if (saved) restore(api.state(), saved); saved = null; api.exit(was);
   }
   /** Keys while replaying: Space plays and pauses, ← → seek 5 s, 1–4 cameras, O photo, Esc leaves. True when handled. */
   function key(e) {
+    if (ambient) return false;
     if (e.key === 'Escape' || e.code === 'KeyL') { close(); return true; }
     if (e.repeat && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return false;
     if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) { setPlaying(!playing); return true; }
@@ -164,5 +185,5 @@ export function createReplayMode(stage, api) {
     if (e.code === 'KeyO') { $('replay-photo').click(); return true; }
     return false;
   }
-  return { open, close, step, place, key, available: () => rec().duration >= 1, get active() { return active; }, get time() { return time; }, setCamera, seek, setPlaying };
+  return { open, close, step, place, key, available: () => rec().duration >= 1, get active() { return active; }, get ambient() { return ambient; }, get camera() { return cameraId; }, get time() { return time; }, setCamera, seek, setPlaying };
 }
