@@ -41,11 +41,17 @@ export function createDebrief(stage, api) {
   const el = document.createElement('section');
   el.className = 'debrief-root'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'db-name');
   stage.append(el);
-  let open = false, data = null, frame = 0, opened = 0, watcher = null, worker = null;
+  let open = false, data = null, frame = 0, opened = 0, watcher = null, worker = null, poll = 0;
+  const CAMERA_NAMES = { flyby: 'Flyby', chase: 'Chase', tower: 'From the tower', orbit: 'Orbit' };
+  // The replay behind (main.js's ambient replay): a chip names the camera while it runs.
+  function backdrop() {
+    const b = api.backdrop?.(), chip = el.querySelector('#db-replay'); if (!chip) return;
+    chip.hidden = !b; el.classList.toggle('replaying', !!b); if (b) el.querySelector('#db-camera').textContent = CAMERA_NAMES[b.camera] ?? b.camera;
+  }
 
   function markup(d) {
     const tone = verdictTone(d.done, d.stars), steps = d.steps ?? [];
-    return `<div class="db-shade" aria-hidden="true"></div>
+    return `<div class="db-shade" aria-hidden="true"></div><p class="db-replay" id="db-replay" hidden><i></i>Replay <span id="db-camera"></span></p>
     <div class="db-main">
       <p class="db-verdict ${tone}"><span class="db-badge" style="--kind:${d.colour}">${esc(d.letter)}</span>${esc(d.verdict)}</p>
       <h1 id="db-name">${esc(d.name)}</h1>
@@ -121,7 +127,8 @@ export function createDebrief(stage, api) {
 
   function close() {
     if (!open) return;
-    open = false; el.hidden = true; document.body.classList.remove('debrief-open'); cancelAnimationFrame(frame); watcher?.disconnect(); watcher = null;
+    open = false; el.hidden = true; document.body.classList.remove('debrief-open'); cancelAnimationFrame(frame); watcher?.disconnect(); watcher = null; clearInterval(poll);
+    api.closed?.();
   }
   return {
     /** Opens over the stage with `d`; closes by itself when `panel` (the result panel it stands in for) hides. */
@@ -129,12 +136,12 @@ export function createDebrief(stage, api) {
       data = d; open = true; opened = performance.now();
       el.innerHTML = markup(d); el.hidden = false; document.body.classList.add('debrief-open');
       el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
-      paintMap(d); animate();
+      paintMap(d); animate(); clearInterval(poll); poll = setInterval(backdrop, 500); setTimeout(backdrop, 50);
       el.querySelector('.db-primary')?.focus({ preventScroll: true });
       watcher?.disconnect();
       if (panel && 'MutationObserver' in globalThis) { watcher = new MutationObserver(() => { if (panel.hidden) close(); }); watcher.observe(panel, { attributes: true, attributeFilter: ['hidden'] }); }
     },
     close, isOpen: () => open,
-    view: () => open && { name: data.name, score: el.querySelector('#db-score')?.textContent ?? null, stars: el.querySelectorAll('.db-stars i.in').length, map: el.querySelector('#db-map')?.classList.contains('painted') ?? false },
+    view: () => open && { replay: !el.querySelector('#db-replay')?.hidden, camera: el.querySelector('#db-camera')?.textContent ?? '', name: data.name, score: el.querySelector('#db-score')?.textContent ?? null, stars: el.querySelectorAll('.db-stars i.in').length, map: el.querySelector('#db-map')?.classList.contains('painted') ?? false },
   };
 }
