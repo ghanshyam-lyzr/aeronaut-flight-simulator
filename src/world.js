@@ -77,6 +77,7 @@ import { createTerrainOcclusion, TERRAIN_OCCLUSION } from './terrain-occlusion.j
 import { timeOfDay, PRESET_HOURS } from './time-of-day.js';
 import { createNightSky, MOON } from './night-sky.js';
 import { makePaved, runwayUv } from './pavement.js';
+import { airfieldGroundsShader } from './airfield-grounds.js';
 
 const CALM_SOCK = Object.freeze({ x: 0, z: 0, speed: 0, time: 0 });
 
@@ -195,7 +196,7 @@ function makeTerrainMaterial() {
     Object.assign(shader.uniforms, terrainWeather);
     shader.vertexShader = 'attribute float relief; varying float vAlpineRelief; varying vec3 vAlpinePosition; varying vec3 vAlpineNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpinePosition=(modelMatrix*vec4(position,1.)).xyz; vAlpineNormal=normal; vAlpineRelief=relief;');
-    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + graniteShader + glacierShader + cirqueShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
+    shader.fragmentShader = terrainShader + borealMaskShader + surfaceShader(surfaces?.mean ?? SURFACE_MEAN_FALLBACK) + farmlandShader + airfieldGroundsShader() + graniteShader + glacierShader + cirqueShader + meadowShader + riverBankShader + canopyShader + vineyardShader + cityShader + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
       vec3 p=vAlpinePosition;
@@ -221,9 +222,12 @@ function makeTerrainMaterial() {
         meadow=meadowFlowers(meadow,p.xz,p.y,slope,cover);
       #endif
       meadow=canopy(meadow,p.xz,p.y,slope,grain,broad,pasture,cover);
+      vec3 openGrass=meadow;
       meadow=farmland(meadow,p.xz,slope,p.y,grain);
       // The Vérane's shingle banks and the lusher grass along it (terrain.js).
       meadow=riverBanks(meadow,p.xz,p.y,grain);
+      // Each field's own mown ground, with its rough and its worn shoulders, in place of the fields (airfield-grounds.js).
+      meadow=airfieldGrounds(meadow,openGrass,p.xz,grain);
       vec3 rock=mix(vec3(.25,.262,.262),vec3(.45,.44,.405),grain*.63+strata*.2);
       rock*=.85+detail*.28;
       // Mountain relief finer than the mesh: buttresses and gullies some 60 m apart and knobs some 15 m apart, as ridged
