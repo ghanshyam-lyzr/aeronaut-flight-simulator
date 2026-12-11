@@ -156,6 +156,7 @@ export function cutAirframe(model, level) {
   root.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry?.attributes.position || !shown(o)) return;
     if (o.material.transparent && o.material.opacity < 0.05) return;    // idle prop discs, hidden glow
+    if (o.userData.noWreck) return;                                       // the crew (src/aircraft-crew.js)
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(m.multiplyMatrices(toRoot, o.matrixWorld));
     const pos = g.attributes.position, names = Object.keys(g.attributes).sort(), tris = pos.count / 3, owned = new Map();

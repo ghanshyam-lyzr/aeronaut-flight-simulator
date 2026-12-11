@@ -42,6 +42,7 @@ import { createTiltrotor, createTiltrotorCockpit } from './tiltrotor.js';
 import { batchStaticMeshes } from './static-batch.js';
 import { createLightRig } from './aircraft-lights.js';
 import { applyLivery, FACTORY_LIVERIES } from './livery-schemes.js';
+import { addCrew } from './aircraft-crew.js';
 
 const clamp = THREE.MathUtils.clamp;
 const ease = (value, target, rate, dt) => THREE.MathUtils.lerp(value, target, 1 - Math.exp(-rate * dt));
@@ -61,11 +62,13 @@ export function nightGlow(model, lit) {
 /**
  * Builds the procedural airframe for any fleet id; unknown saved choices fall back to the Vela J8. Types with a
  * fuselage profile wear their factory airline scheme (src/livery-schemes.js); `model.livery.set(name)` switches it.
+ * Bubble-canopy and open-cockpit types carry their crew (src/aircraft-crew.js, model.crew).
  */
 export function createAircraft(type = 'jet') {
   const model = buildAircraft(type), scheme = FACTORY_LIVERIES[type in FLEET ? type : 'jet'];
   if (scheme && model.paint) model.livery = applyLivery(model, scheme);
   // A theme may pick another scheme ('plain' for none); without one the type's factory scheme returns.
+  addCrew(model, FLEET[type]);
   if (model.livery) model.paint.listen(theme => { model.livery.set(theme.scheme === 'plain' ? null : theme.scheme ?? scheme); model.livery.setWear(theme.wear ?? 'used'); });
   return model;
 }

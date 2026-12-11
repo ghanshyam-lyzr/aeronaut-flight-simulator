@@ -18,6 +18,7 @@ export function bakedAircraft(type, create = () => createAircraft(type)) {
   plane.group.updateMatrixWorld(true);
   plane.group.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || Array.isArray(o.material) || !o.geometry?.attributes.position) return;
+    if (o.userData.noWreck) return;    // parked aircraft stand empty: no crew aboard (src/aircraft-crew.js)
     // Skip anything hidden by a hidden parent (a cockpit, a stowed part).
     for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);

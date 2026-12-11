@@ -1482,6 +1482,7 @@ function menuCamera(dt){
  camera.updateProjectionMatrix();
 }
 function updateCamera(dt){
+ if(aircraft.crew)aircraft.crew.visible=view!=='cockpit'||menuState.open;
  if(menuState.open){menuCamera(dt);return;}
  if(photoMode.active){photoMode.place(camera,flight.state,aircraftRadius());camera.updateProjectionMatrix();return;}
  if(replay.active){replay.place(camera,dt);camera.updateProjectionMatrix();return;}
